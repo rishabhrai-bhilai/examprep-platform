@@ -2,7 +2,7 @@
 //
 //   SS   source        01 official GATE paper, 02 other exam, 03 AI-generated (not reviewed),
 //                      04 ExamPrep original (written and independently verified)
-//   EE   exam/paper    CS, IT, DA; for other exams IS (ISRO), NI (NIELIT), UN (UGC NET)
+//   EE   exam/paper    CS, IT, DA, EE (GATE Electrical); for other exams IS (ISRO), NI (NIELIT), UN (UGC NET)
 //   PPP  which paper   past papers: 2-digit year + set (261 = 2026 Set 1; 0 when the
 //                      year had one paper, 120 = 2012); originals/AI: batch (M01, A01)
 //   SB   subject       see SUBJECT_CODES
@@ -22,7 +22,7 @@ export const SOURCES = {
   '04': 'ExamPrep original'
 }
 
-export const EXAMS = { CS: 'GATE CS', IT: 'GATE IT', DA: 'GATE DA', IS: 'ISRO', NI: 'NIELIT', UN: 'UGC NET' }
+export const EXAMS = { CS: 'GATE CS', IT: 'GATE IT', DA: 'GATE DA', EE: 'GATE EE', IS: 'ISRO', NI: 'NIELIT', UN: 'UGC NET' }
 
 export const SUBJECT_CODES = {
   'General Aptitude': 'GA',
@@ -37,7 +37,17 @@ export const SUBJECT_CODES = {
   'Operating Systems': 'OS',
   Databases: 'DB',
   'Computer Networks': 'CN',
-  'Software Engineering & Web Technologies': 'SE'
+  'Software Engineering & Web Technologies': 'SE',
+  // GATE EE (General Aptitude and Engineering Mathematics are shared)
+  'Electric Circuits': 'EC',
+  'Electromagnetic Fields': 'EF',
+  'Signals and Systems': 'SS',
+  'Electrical Machines': 'MC',
+  'Power Systems': 'PS',
+  'Control Systems': 'CT',
+  'Electrical and Electronic Measurements': 'MS',
+  'Analog and Digital Electronics': 'AD',
+  'Power Electronics': 'PE'
 }
 const SUBJECT_BY_CODE = Object.fromEntries(Object.entries(SUBJECT_CODES).map(([name, code]) => [code, name]))
 

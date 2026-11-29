@@ -3,11 +3,15 @@ import { Link } from 'react-router-dom'
 import { Flame, Trophy, Calendar, CheckCircle, Clock, BookOpen, ChevronRight, Play, Bookmark, Lock, ArrowRight, Target } from 'lucide-react'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
+import { selectionLabel } from '../utils/exams'
+
+// "GATE CSE" / "GATE EE" for the exam and branch being studied
+const useBranchLabel = () => useAppStore(s => selectionLabel(s.exam, s.branch).replace(' · ', ' '))
 import { questionPreview } from '../utils/questionPreview'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import { ProblemOfTheDayCard, DiscussionStatsCard, AnalyticsLinkCard } from '../components/EngagementCards'
 import { dayKey } from '../../shared/practice.js'
-import { parseSet, pyqPaperId } from '../../shared/pyqPapers.js'
+import { parseSet, pyqPaperId, pyqExamName } from '../../shared/pyqPapers.js'
 import { findPaperAttempt } from '../utils/testSession'
 import { practiceSummary, subjectProgress, topicProgress, weakestTopics, recentActivity, formatDuration, timeAgo } from '../utils/practiceStats'
 import { gateCountdown } from '../utils/gateExamDate'
@@ -30,6 +34,7 @@ const fmtMarks = (n) => `${Number(n.toFixed(2))}`
 // EXAM COUNTDOWN & FOCUS CARD
 // ==========================================
 function GateExamTargetFocusCard({ solved, bankSize, weakTopics, nextPaper, targetYear }) {
+  const branchLabel = useBranchLabel()
   // Counts down to the student's own target year
   const { year: examYear, date: examDate, daysRemaining: daysLeft } = gateCountdown(targetYear)
   const solvedPct = bankSize ? (solved / bankSize) * 100 : 0
@@ -63,7 +68,7 @@ function GateExamTargetFocusCard({ solved, bankSize, weakTopics, nextPaper, targ
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
               Exam Countdown
             </span>
-            <span className="text-xs text-slate-400 font-semibold">GATE CSE {examYear}</span>
+            <span className="text-xs text-slate-400 font-semibold">{branchLabel} {examYear}</span>
           </div>
 
           <h3 className="text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-baseline gap-2 flex-wrap">
@@ -205,6 +210,7 @@ const nextPaperToTake = (papers) =>
 // PYQ YEAR-PAPER COVERAGE CARD
 // ==========================================
 function OfficialPyqCoverageCard({ papers }) {
+  const branchLabel = useBranchLabel()
   const done = papers.filter(p => p.attempt).length
   const pct = papers.length ? Math.round((done / papers.length) * 100) : 0
   const next = nextPaperToTake(papers)
@@ -220,7 +226,7 @@ function OfficialPyqCoverageCard({ papers }) {
             <h3 className="font-extrabold text-base text-slate-900 dark:text-slate-100">PYQ Paper Coverage</h3>
           </div>
           <p className="text-xs text-slate-500">
-            {done} of {papers.length} full GATE CS papers taken ({pct}%).
+            {done} of {papers.length} full {branchLabel} papers taken ({pct}%).
           </p>
         </div>
 
@@ -519,7 +525,7 @@ function ComprehensiveTestHistoryCard({ tests }) {
 
 export default function DashboardPage() {
   const { user, isAuthenticated } = useAuthStore()
-  const { bookmarks, questions, practice } = useAppStore()
+  const { bookmarks, questions, practice, branch } = useAppStore()
 
   const summary = useMemo(() => practiceSummary(practice), [practice])
   const subjects = useMemo(() => subjectProgress(practice, questions), [practice, questions])
@@ -567,16 +573,17 @@ export default function DashboardPage() {
     const list = [...map.values()].sort((a, b) => Number(a.year) - Number(b.year) || a.set - b.set)
     return list.map(p => {
       const multi = list.filter(o => o.year === p.year).length > 1
-      const id = pyqPaperId(p.year, p.set)
+      const id = pyqPaperId(p.year, p.set, branch)
+      const gate = pyqExamName(branch)
       return {
         ...p,
         id,
         multi,
-        title: multi ? `GATE ${p.year} (Set ${p.set})` : `GATE ${p.year}`,
-        attempt: findPaperAttempt(id, `PYQ Mock: GATE ${p.year} Set ${p.set}`)
+        title: multi ? `${gate} ${p.year} (Set ${p.set})` : `${gate} ${p.year}`,
+        attempt: findPaperAttempt(id, `PYQ Mock: ${gate} ${p.year} Set ${p.set}`)
       }
     })
-  }, [questions, testHistory])
+  }, [questions, testHistory, branch])
 
   // --- GATED ACCESS VIEW FOR GUESTS ---
   if (!isAuthenticated) {

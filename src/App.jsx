@@ -11,6 +11,7 @@ import DashboardLayout from './layouts/DashboardLayout'
 // downloaded the first time it's opened.
 import LandingPage from './pages/LandingPage'
 import QuestionsGate, { PageLoader } from './components/QuestionsGate'
+import BranchOnly from './components/BranchOnly'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
@@ -26,6 +27,7 @@ const ReportPage = lazy(() => import('./pages/ReportPage'))
 const BookletPage = lazy(() => import('./pages/BookletPage'))
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'))
+const ExamsPage = lazy(() => import('./pages/ExamsPage'))
 
 // Pages that read the question bank wait until it has loaded
 const withQuestions = (page) => <QuestionsGate>{page}</QuestionsGate>
@@ -85,8 +87,8 @@ function App() {
           <Route path="/dashboard" element={withQuestions(<DashboardPage />)} />
           <Route path="/pyq" element={withQuestions(<PYQPage />)} />
           <Route path="/pyq-mock" element={withQuestions(<PYQMockTestsPage />)} />
-          <Route path="/mock-tests" element={<QuestionsGate originals><MockTestsPage /></QuestionsGate>} />
-          <Route path="/booklet" element={withQuestions(<BookletPage />)} />
+          <Route path="/mock-tests" element={<BranchOnly what="Original mock tests"><QuestionsGate originals><MockTestsPage /></QuestionsGate></BranchOnly>} />
+          <Route path="/booklet" element={<BranchOnly what="PYQ booklets">{withQuestions(<BookletPage />)}</BranchOnly>} />
           <Route path="/analytics" element={withQuestions(<AnalyticsPage />)} />
           {/* The analytics design was previewed here; it is now the Analytics page */}
           <Route path="/analytics-prototype" element={<Navigate to="/analytics" replace />} />
@@ -97,6 +99,7 @@ function App() {
           <Route path="/profile" element={withQuestions(<ProfilePage />)} />
           <Route path="/settings" element={withQuestions(<ProfilePage />)} />
           <Route path="/report" element={withQuestions(<ReportPage />)} />
+          <Route path="/exams" element={withQuestions(<ExamsPage />)} />
         </Route>
 
         {/* Fallback Redirect */}

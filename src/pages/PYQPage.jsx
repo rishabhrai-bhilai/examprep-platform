@@ -20,6 +20,7 @@ import { compareSubjects } from '../utils/subjects'
 import { buildTopicsMap, getTags, hasTag, subtopicText, topicKey } from '../utils/topics'
 import { useTopicScheme } from '../store/useTopicScheme'
 import TopicSchemeSwitch from '../components/TopicSchemeSwitch'
+import { eeSubjectConfig } from '../utils/eeSubjectConfig'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { clickableProps } from '../utils/a11y'
@@ -40,6 +41,7 @@ export default function PYQPage() {
     setScratchpadOpenQuestionId,
     questionNotes,
     questions,
+    branch,
     setIsPracticeActive,
     practice,
     recordAttempt
@@ -47,6 +49,8 @@ export default function PYQPage() {
   const openReportModal = useReportStore((state) => state.openReportModal)
 
   const getSubjectConfig = (subject) => {
+    const eeConfig = eeSubjectConfig(subject)
+    if (eeConfig) return eeConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':
@@ -223,7 +227,7 @@ export default function PYQPage() {
     // The day's first answer counts toward the Problem of the Day streak, right or wrong
     if (potdQuestionIdRef.current === currentQuestion.id && isSignedIn()) {
       potdQuestionIdRef.current = null
-      submitProblemOfTheDay(currentQuestion.id, answer).catch(err => console.warn('Problem of the Day:', err.message))
+      submitProblemOfTheDay(currentQuestion.id, answer, currentQuestion.branch || 'CS').catch(err => console.warn('Problem of the Day:', err.message))
     }
   }
 
@@ -312,7 +316,7 @@ export default function PYQPage() {
     setSelectedTopics([])
     setWizardConfig(prev => ({ ...prev, topics: [] }))
   }, [topicScheme])
-  const topicsMap = useMemo(() => buildTopicsMap(questions, topicScheme), [questions, topicScheme])
+  const topicsMap = useMemo(() => buildTopicsMap(questions, topicScheme, branch), [questions, topicScheme, branch])
 
   // Subject alias mapping for quick matching (e.g. "os" -> "Operating Systems", "dbms" -> Database)
   const subjectAliases = {
@@ -715,7 +719,7 @@ export default function PYQPage() {
               </div>
               <div className="space-y-1">
                 <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Subject Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Drill down into core subjects like Computer Science, Mathematics, etc.</p>
+                <p className="text-xs text-slate-500 leading-relaxed">Drill down into core subjects like {branch === 'EE' ? 'Electrical Machines, Power Systems' : 'Algorithms, Operating Systems'}, etc.</p>
               </div>
             </div>
 
@@ -732,7 +736,7 @@ export default function PYQPage() {
               </div>
               <div className="space-y-1">
                 <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Topic Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Practice specific topics in a structured hierarchy (Algorithms, Calculus...).</p>
+                <p className="text-xs text-slate-500 leading-relaxed">Practice specific topics in a structured hierarchy ({branch === 'EE' ? 'Bode Plot, Transformers' : 'Sorting, Paging'}...).</p>
               </div>
             </div>
 

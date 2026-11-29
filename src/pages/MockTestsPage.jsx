@@ -111,8 +111,6 @@ const MOCK_CATEGORIES = [
 ]
 
 
-
-
 export default function MockTestsPage() {
   const { questions, calculatorOpen, setCalculatorOpen, setIsPracticeActive, recordAttempts } = useAppStore()
   // Tests inside a test series are locked unless the student's coaching centre gives them that series.

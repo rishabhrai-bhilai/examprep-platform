@@ -11,7 +11,7 @@ export function PageLoader({ label = 'Loading…' }) {
   )
 }
 
-// Pages below this only render once the question bank (its own ~1 MB chunk) has
+// Pages below this only render once the question bank (its own chunk) has
 // arrived, so they never see an empty list and behave as they always have.
 // With `originals`, they also wait for the mock tests' own questions.
 export default function QuestionsGate({ children, originals = false }) {

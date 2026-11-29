@@ -18,20 +18,26 @@ const read = (file) => {
 const write = (file, list, eol) => fs.writeFileSync(file, JSON.stringify(list, null, 2).split('\n').join(eol) + eol)
 const withCode = (q, code) => { const { id, code: _old, ...rest } = q; return { id, code, ...rest } }
 
-// Past papers
-const pyq = read('src/data/questions.json')
+// Past papers: GATE CS in questions.json, other branches in their own file
+// (questions_ee.json), so the app only downloads the branch being studied
+const PYQ_FILES = ['src/data/questions.json', 'src/data/questions_ee.json']
+const pyqFiles = PYQ_FILES.map(file => ({ file, ...read(file) }))
+const pyq = { list: pyqFiles.flatMap(f => f.list) }
+// Each branch is its own exam code (CS, EE); questions without `branch` are CS
+const branchOf = (q) => q.branch || 'CS'
 const setsByYear = {}
-pyq.list.forEach(q => { (setsByYear[q.year] = setsByYear[q.year] || new Set()).add(Number(q.set) || 1) })
+pyq.list.forEach(q => { const k = `${branchOf(q)}/${q.year}`; (setsByYear[k] = setsByYear[k] || new Set()).add(Number(q.set) || 1) })
 const pyqOut = pyq.list.map(q => withCode(q, buildQuestionCode({
   source: '01',
-  exam: 'CS',
-  paper: pastPaperPart(q.year, q.set || 1, setsByYear[q.year].size),
+  exam: branchOf(q),
+  paper: pastPaperPart(q.year, q.set || 1, setsByYear[`${branchOf(q)}/${q.year}`].size),
   subject: q.subject,
   marks: q.marks,
   type: q.type,
   serial: q.questionNumber
 })))
-write('src/data/questions.json', pyqOut, pyq.eol)
+const codeById = new Map(pyqOut.map(q => [q.id, q]))
+pyqFiles.forEach(f => write(f.file, f.list.map(q => codeById.get(q.id)), f.eol))
 
 // Originals
 const orig = read('shared/originalQuestions.json')

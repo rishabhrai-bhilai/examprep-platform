@@ -1,5 +1,6 @@
-// Maps every question's `subject` onto the fixed GATE CS subject list in
-// src/utils/subjects.js and rewrites both copies of questions.json.
+// Maps every GATE CS question's `subject` onto the fixed CS subject list in
+// src/utils/subjects.js and rewrites both copies of questions.json. Other
+// branches (server/data/questions.json also holds GATE EE) are left alone.
 // Safe to re-run: questions that already use a canonical name are left alone.
 //
 //   node scripts/normalize-subjects.mjs
@@ -79,6 +80,7 @@ for (const rel of FILES) {
   let changed = 0
   const unknown = new Set()
   for (const q of questions) {
+    if ((q.branch || 'CS') !== 'CS') continue
     const next = OVERRIDES[q.id] || (SUBJECTS.includes(q.subject) ? q.subject : ALIASES[q.subject])
     if (!next) {
       unknown.add(q.subject)

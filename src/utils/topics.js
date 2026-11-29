@@ -1,5 +1,6 @@
 import CHAPTER_LIST from '../data/topics.json'
 import GO_TOPIC_LIST from '../data/goTopics.json'
+import EE_TOPIC_LIST from '../data/topics_ee.json'
 import { currentTopicScheme } from '../store/useTopicScheme'
 
 // Two ways to group questions, chosen by the user (see store/useTopicScheme):
@@ -10,8 +11,14 @@ import { currentTopicScheme } from '../store/useTopicScheme'
 // Every helper takes the scheme as an optional last argument and otherwise uses
 // the user's current choice.
 
-// [{ subject, topics: [name] }] for a scheme
-export const topicList = (scheme = currentTopicScheme()) => (scheme === 'topics' ? GO_TOPIC_LIST : CHAPTER_LIST)
+// GATE EE has one topic list (src/data/topics_ee.json, built by
+// scripts/build-topics-ee.mjs) whichever scheme is chosen; its questions keep
+// those topics in `tags` and have no `topicTags`.
+const TOPICS_BY_BRANCH = { EE: EE_TOPIC_LIST }
+
+// [{ subject, topics: [name] }] for a scheme and branch
+export const topicList = (scheme = currentTopicScheme(), branch = 'CS') =>
+  TOPICS_BY_BRANCH[branch] || (scheme === 'topics' ? GO_TOPIC_LIST : CHAPTER_LIST)
 
 // The book's chapter list (kept for code that always wants chapters)
 export const TOPICS = CHAPTER_LIST
@@ -42,9 +49,9 @@ export const topicKey = (subject, topic) => `${subject}::${topic}`
 
 // { subject: { topic: questionCount } } covering every listed topic, so topics
 // with no questions yet show up with 0. Tags outside the list are kept too.
-export const buildTopicsMap = (questions, scheme = currentTopicScheme()) => {
+export const buildTopicsMap = (questions, scheme = currentTopicScheme(), branch = 'CS') => {
   const map = {}
-  topicList(scheme).forEach(({ subject, topics }) => {
+  topicList(scheme, branch).forEach(({ subject, topics }) => {
     map[subject] = {}
     topics.forEach(t => { map[subject][t] = 0 })
   })
