@@ -138,7 +138,7 @@ export default function ReportPage() {
   const [searchParams] = useSearchParams()
   const { fetchMyReports, fetchAllReports } = useReportStore()
   const { isAuthenticated, user } = useAuthStore()
-  const { questions } = useAppStore()
+  const questions = useAppStore((s) => s.allQuestions)
   const isAdmin = !!user?.isAdmin
 
   const questionIdParam = searchParams.get('questionId')

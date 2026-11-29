@@ -283,8 +283,11 @@ app.get('/api/health', (req, res) => {
 // Get Questions with query parameters (server-side filtering)
 app.get('/api/questions', (req, res) => {
   let filtered = [...questions]
-  const { year, subject, topic, type, marks } = req.query
+  const { exam, branch, year, subject, topic, type, marks } = req.query
 
+  // Questions without exam/branch are the original GATE CS bank
+  if (exam) filtered = filtered.filter(q => (q.exam || 'GATE').toLowerCase() === exam.toString().toLowerCase())
+  if (branch) filtered = filtered.filter(q => (q.branch || 'CS').toLowerCase() === branch.toString().toLowerCase())
   if (year) filtered = filtered.filter(q => q.year.toString() === year.toString())
   if (subject) {
     const subjectsList = subject.toString().split(',').map(s => s.trim().toLowerCase())
@@ -300,6 +303,19 @@ app.get('/api/questions', (req, res) => {
 
   res.status(200).json(filtered)
 })
+
+// Question and paper counts per exam/branch, for the exam picker (the app only
+// downloads the bank of the branch being studied, so it can't count the others)
+const questionBanks = {}
+questions.forEach(q => {
+  const key = `${q.exam || 'GATE'}/${q.branch || 'CS'}`
+  if (!questionBanks[key]) questionBanks[key] = { questions: 0, papers: new Set() }
+  questionBanks[key].questions += 1
+  questionBanks[key].papers.add(`${q.year}-${q.set || 1}`)
+})
+const questionBankSummary = Object.fromEntries(Object.entries(questionBanks)
+  .map(([key, b]) => [key, { questions: b.questions, papers: b.papers.size }]))
+app.get('/api/question-banks', (req, res) => res.status(200).json(questionBankSummary))
 
 // Get Single Question by ID
 app.get('/api/questions/:id', (req, res) => {
@@ -1082,14 +1098,20 @@ app.get('/api/analytics/peers', requireAuth, (req, res) => {
 // 9. Problem of the Day: the same question for everyone on a given date, picked
 // from the date itself. The day's first attempt counts toward the streak, right or
 // wrong, so a hard question never breaks it.
-const potdIds = potdCandidates(questions)
+// Each branch has its own daily problem (questions without `branch` are GATE CS);
+// the app sends the branch the user is studying
+const potdIdsByBranch = {
+  CS: potdCandidates(questions.filter(q => (q.branch || 'CS') === 'CS')),
+  EE: potdCandidates(questions.filter(q => q.branch === 'EE'))
+}
+const potdIdsFor = (branch) => potdIdsByBranch[String(branch || '').toUpperCase()] || potdIdsByBranch.CS
 
 app.get('/api/potd', (req, res) => {
   const user = refreshPracticeStats(optionalUser(req))
   const queryZone = isValidTimeZone(req.query.timeZone) ? req.query.timeZone : null
   const timeZone = (user && userTimeZone(user.id)) || queryZone
   const date = dayKey(Date.now(), timeZone)
-  const questionId = problemOfTheDay(date, potdIds)
+  const questionId = problemOfTheDay(date, potdIdsFor(req.query.branch))
   const today = user ? potdDb.getUserDays(user.id)[date] || null : null
   res.status(200).json({
     date,
@@ -1109,7 +1131,7 @@ app.post('/api/potd/attempt', requireAuth, postLimiter, (req, res) => {
       attemptDb.saveUserAttempts(userId, { ...sanitizePractice(saved), timeZone: req.body.timeZone })
     }
     const date = dayKey(Date.now(), userTimeZone(userId))
-    const questionId = problemOfTheDay(date, potdIds)
+    const questionId = problemOfTheDay(date, potdIdsFor(req.body?.branch))
     if (Number(req.body?.questionId) !== questionId) {
       return res.status(409).json({ error: "That isn't today's problem any more. Refresh to get the new one." })
     }
@@ -1319,7 +1341,8 @@ app.delete('/api/me/institute', requireAuth, (req, res) => {
 // --- TEST SERIES AND THE ADMIN APP'S API ---
 registerSeriesRoutes(app, { mockTests, originalQuestions: publicOriginals, optionalUser, isAdminEmail })
 registerAdminRoutes(app, { mockTests, refreshPracticeStats, questionSubjects, testTitle, questionById })
-registerCoachingRoutes(app, { questions, testTitle })
+// Coaching centres build GATE CS tests, so they get the CS past papers
+registerCoachingRoutes(app, { questions: questions.filter(q => (q.branch || 'CS') === 'CS'), testTitle })
 
 // --- STATIC ASSETS & PRODUCTION SERVING ---
 // The admin app (admin/, built with `npm run build:admin` into dist-admin) is a

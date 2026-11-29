@@ -32,7 +32,7 @@ const formatQuestionLabel = (q) => {
 export default function ReportIssueForm({ initialQuestionId = null, initialCategory, onSubmitted, compact = false }) {
   const { submitReport } = useReportStore()
   const { isAuthenticated, openAuthPrompt } = useAuthStore()
-  const { questions } = useAppStore()
+  const questions = useAppStore((s) => s.allQuestions)
 
   const hasInitialQuestion = initialQuestionId !== null && initialQuestionId !== undefined && initialQuestionId !== ''
   const [category, setCategory] = useState(initialCategory || (hasInitialQuestion ? 'question' : 'bug'))

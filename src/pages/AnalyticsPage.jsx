@@ -6,6 +6,7 @@ import {
 
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
+import { selectionLabel } from '../utils/exams'
 import { LoginToCompare } from '../components/GlobalComparison'
 import { fetchPeerAnalytics, fetchMockComparison, isSignedIn } from '../utils/engagementApi'
 import { readHistory, countUncounted, buildPersonal, buildPyqCoverage, buildHeatmap, buildHistoryRows } from '../utils/analyticsData'
@@ -96,7 +97,7 @@ export default function AnalyticsPage() {
   }
 
   const isAuthenticated = useAuthStore(s => s.isAuthenticated)
-  const { questions, practice } = useAppStore()
+  const { questions, practice, exam, branch } = useAppStore()
   // Questions written for the mock tests come from the server without answers;
   // a test's answers are fetched only for tests this student has submitted
   const { list: originalQuestions } = useOriginalQuestionsState(isAuthenticated)
@@ -120,7 +121,7 @@ export default function AnalyticsPage() {
   }, [])
   const spaceHistory = activeSpace === 'mock' ? mockHistory : pyqHistory
   const personal = useMemo(() => buildPersonal(spaceHistory, questionsById), [spaceHistory, questionsById])
-  const coverage = useMemo(() => buildPyqCoverage(questions, pyqHistory), [questions, pyqHistory])
+  const coverage = useMemo(() => buildPyqCoverage(questions, pyqHistory, branch), [questions, pyqHistory, branch])
   const historyRows = useMemo(() => buildHistoryRows(mockHistory, pyqHistory), [mockHistory, pyqHistory])
   const coverageDone = coverage.filter(p => p.done).length
   const coveragePct = coverage.length ? Math.round((coverageDone / coverage.length) * 100) : 0
@@ -722,7 +723,7 @@ export default function AnalyticsPage() {
               <span>Official PYQ Paper Coverage</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {coverageDone} of {coverage.length} full GATE CS papers taken ({coveragePct}%).
+              {coverageDone} of {coverage.length} full {selectionLabel(exam, branch).replace(' · ', ' ')} papers taken ({coveragePct}%).
             </p>
           </div>
 

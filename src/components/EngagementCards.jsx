@@ -11,16 +11,16 @@ const card = 'p-5 rounded-card border border-border-light dark:border-border-dar
 // Attempting it (right or wrong) keeps the streak going.
 export function ProblemOfTheDayCard() {
   const navigate = useNavigate()
-  const { questions } = useAppStore()
+  const { questions, branch } = useAppStore()
   const user = useAuthStore(s => s.user)
   const [potd, setPotd] = useState(null)
 
   // Refetch when the user changes (an attempt updates the user)
   useEffect(() => {
     let active = true
-    fetchProblemOfTheDay().then(d => active && setPotd(d)).catch(() => {})
+    fetchProblemOfTheDay(branch).then(d => active && setPotd(d)).catch(() => {})
     return () => { active = false }
-  }, [user?.potdStreak, user?.id])
+  }, [user?.potdStreak, user?.id, branch])
 
   const question = potd && questions.find(q => q.id === potd.questionId)
   if (!question) return null

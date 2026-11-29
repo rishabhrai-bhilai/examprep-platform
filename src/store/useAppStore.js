@@ -3,17 +3,37 @@ import { dummyDiscussions } from '../utils/dummyData'
 import { useAuthStore } from './useAuthStore'
 import { addAttempt, mergePractice, sanitizePractice } from '../../shared/practice.js'
 import { timeAgo } from '../utils/practiceStats'
+import { DEFAULT_EXAM, DEFAULT_BRANCH, isValidSelection, questionExam, questionBranch } from '../utils/exams'
 
-// The question bank (~4 MB) is its own chunk, loaded after the first render so the
-// app's code doesn't wait for it. Pages that need it wait behind <QuestionsGate>.
-let questionsPromise = null
-const loadQuestionBank = () => {
-  if (!questionsPromise) {
-    questionsPromise = import('../data/questions.json').then(m => m.default || [])
-    questionsPromise.catch(() => { questionsPromise = null }) // let a retry try again
-  }
-  return questionsPromise
+// Each branch's question bank (~4 MB for CS) is its own chunk, loaded after the
+// first render so the app's code doesn't wait for it, and only for the branch
+// being studied. Pages that need it wait behind <QuestionsGate>.
+const BANK_LOADERS = {
+  CS: () => import('../data/questions.json'),
+  EE: () => import('../data/questions_ee.json')
 }
+const bankPromises = {}
+const loadQuestionBank = (branch) => {
+  const key = BANK_LOADERS[branch] ? branch : 'CS'
+  if (!bankPromises[key]) {
+    bankPromises[key] = BANK_LOADERS[key]().then(m => m.default || [])
+    bankPromises[key].catch(() => { delete bankPromises[key] }) // let a retry try again
+  }
+  return bankPromises[key]
+}
+
+// The exam and branch the user is studying for (kept per browser)
+const getInitialSelection = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('examSelection') || 'null')
+    if (saved && isValidSelection(saved.exam, saved.branch)) return saved
+  } catch { /* ignore a corrupt value */ }
+  return { exam: DEFAULT_EXAM, branch: DEFAULT_BRANCH }
+}
+const initialSelection = getInitialSelection()
+
+const forSelection = (all, exam, branch) =>
+  (all || []).filter(q => questionExam(q) === exam && questionBranch(q) === branch)
 
 const getInitialTheme = () => {
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -344,9 +364,23 @@ export const useAppStore = create((set, get) => ({
   scratchpadOpenQuestionId: null,
   sidebarOpen: false,
   sidebarCollapsed: true,
+  // Every question loaded so far (banks load per branch, see loadQuestionBank)
+  // and the ones for the current selection. Pages read `questions`, so they only
+  // ever see the selected branch; look a question up by id in `allQuestions`.
+  exam: initialSelection.exam,
+  branch: initialSelection.branch,
+  loadedBranches: [],
+  allQuestions: [],
   questions: [],
   loadingQuestions: true,
   questionsError: null,
+
+  setExamBranch: (exam, branch) => {
+    if (!isValidSelection(exam, branch)) return
+    try { localStorage.setItem('examSelection', JSON.stringify({ exam, branch })) } catch { /* private mode */ }
+    set({ exam, branch, questions: forSelection(get().allQuestions, exam, branch), activeQuestionIndex: 0 })
+    get().fetchQuestions()
+  },
   isPracticeActive: false,
 
   setIsPracticeActive: (isPracticeActive) => set({ isPracticeActive }),
@@ -604,11 +638,20 @@ export const useAppStore = create((set, get) => ({
   },
 
   fetchQuestions: async () => {
-    if (get().questions.length > 0) return
+    const branch = get().branch
+    if (get().loadedBranches.includes(branch)) return
     set({ loadingQuestions: true, questionsError: null })
     try {
-      const questions = await loadQuestionBank()
-      set({ questions, loadingQuestions: false })
+      const bank = await loadQuestionBank(branch)
+      const state = get()
+      if (state.loadedBranches.includes(branch)) return // a parallel call got there first
+      const all = [...state.allQuestions, ...bank]
+      set({
+        allQuestions: all,
+        loadedBranches: [...state.loadedBranches, branch],
+        questions: forSelection(all, state.exam, state.branch),
+        loadingQuestions: false
+      })
     } catch (e) {
       console.error('Failed to load questions:', e)
       set({ loadingQuestions: false, questionsError: 'Could not load the questions. Check your connection and try again.' })

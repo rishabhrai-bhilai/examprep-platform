@@ -6,7 +6,7 @@
 
 import { isAnswerCorrect } from '../../shared/answers.js'
 import { isAnswered } from '../../shared/testAnalytics.js'
-import { parseSet, pyqPaperId } from '../../shared/pyqPapers.js'
+import { parseSet, pyqPaperId, pyqExamName } from '../../shared/pyqPapers.js'
 import { dayKey } from '../../shared/practice.js'
 
 export const HISTORY_KEYS = { mock: 'gate_mock_history', pyq: 'gate_pyq_mock_history' }
@@ -264,7 +264,8 @@ export function buildPersonal(history, questionsById) {
 }
 
 // Every full year paper, with the account's score on the ones taken
-export function buildPyqCoverage(questions, pyqHistory) {
+export function buildPyqCoverage(questions, pyqHistory, branch = 'CS') {
+  const gate = pyqExamName(branch)
   const map = new Map()
   for (const q of questions || []) {
     if (!q.year) continue
@@ -274,15 +275,15 @@ export function buildPyqCoverage(questions, pyqHistory) {
   const list = [...map.values()].sort((a, b) => a.year - b.year || a.set - b.set)
   return list.map(p => {
     const multi = list.filter(o => o.year === p.year).length > 1
-    const id = pyqPaperId(p.year, p.set)
-    const attempt = [...pyqHistory].reverse().find(h => h.paperId === id || h.testTitle === `PYQ Mock: GATE ${p.year} Set ${p.set}`)
+    const id = pyqPaperId(p.year, p.set, branch)
+    const attempt = [...pyqHistory].reverse().find(h => h.paperId === id || h.testTitle === `PYQ Mock: ${gate} ${p.year} Set ${p.set}`)
     const d = attempt?.timestamp ? new Date(attempt.timestamp) : null
     return {
       id,
       year: p.year,
       set: p.set,
       label: multi ? `'${String(p.year).slice(2)} S${p.set}` : String(p.year),
-      title: multi ? `GATE ${p.year} (Set ${p.set})` : `GATE ${p.year}`,
+      title: multi ? `${gate} ${p.year} (Set ${p.set})` : `${gate} ${p.year}`,
       done: Boolean(attempt),
       score: attempt ? round2(attempt.score) : null,
       date: d ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : null

@@ -40,13 +40,16 @@ export const fetchMockComparison = (testId) =>
   request('GET', `mock-tests/${encodeURIComponent(testId)}/comparison`).then(d => d.comparison)
 
 // { date, questionId, attempted, correct, potdStreak }
-export const fetchProblemOfTheDay = () => {
+// `branch` is the GATE branch the user is studying (each has its own problem)
+export const fetchProblemOfTheDay = (branch = 'CS') => {
+  const params = new URLSearchParams({ branch })
   const tz = userTimeZone()
-  return request('GET', `potd${tz ? `?timeZone=${encodeURIComponent(tz)}` : ''}`)
+  if (tz) params.set('timeZone', tz)
+  return request('GET', `potd?${params}`)
 }
 
-export const submitProblemOfTheDay = (questionId, answer) =>
-  request('POST', 'potd/attempt', { questionId, answer, timeZone: userTimeZone() })
+export const submitProblemOfTheDay = (questionId, answer, branch = 'CS') =>
+  request('POST', 'potd/attempt', { questionId, answer, branch, timeZone: userTimeZone() })
 
 export const markBadgesSeen = (ids) => request('POST', 'badges/seen', { ids })
 

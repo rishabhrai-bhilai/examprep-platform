@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library } from 'lucide-react'
+import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
+import { findBranch } from '../utils/exams'
 
 export default function Sidebar() {
   const location = useLocation()
@@ -13,6 +14,8 @@ export default function Sidebar() {
     toggleSidebarCollapsed, 
     isPracticeActive, 
     questions,
+    exam,
+    branch,
     questionNotes,
     bookmarks,
     bookmarkFolders 
@@ -135,6 +138,37 @@ export default function Sidebar() {
           >
             <X size={20} />
           </button>
+        </div>
+
+        {/* Exam / branch switcher */}
+        <div className="px-3 pt-4">
+          <NavLink
+            to="/exams"
+            onClick={handleLinkClick}
+            onMouseEnter={(e) => handleItemMouseEnter(e, `${exam} · ${findBranch(exam, branch)?.name || branch} (change)`)}
+            onMouseLeave={handleItemMouseLeave}
+            title={isCollapsed ? `${exam} ${findBranch(exam, branch)?.short || branch}: change exam or branch` : undefined}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-btn border px-3 py-2.5 transition-all ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isActive
+                  ? 'border-primary bg-indigo-50 dark:bg-indigo-950/40'
+                  : 'border-border-light dark:border-border-dark hover:border-primary/60'
+              }`
+            }
+          >
+            <span className="h-8 w-8 shrink-0 rounded-btn bg-primary text-white text-[10px] font-extrabold flex items-center justify-center">
+              {findBranch(exam, branch)?.short || <GraduationCap size={16} />}
+            </span>
+            <span className={`flex-1 min-w-0 ${isCollapsed ? 'md:hidden' : ''}`}>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{exam}</span>
+              <span className="block text-sm font-semibold truncate text-text-primary-light dark:text-text-primary-dark">
+                {findBranch(exam, branch)?.name || branch}
+              </span>
+            </span>
+            <ChevronsUpDown size={16} className={`shrink-0 text-slate-400 ${isCollapsed ? 'md:hidden' : ''}`} />
+          </NavLink>
         </div>
 
         {/* Sidebar Links */}

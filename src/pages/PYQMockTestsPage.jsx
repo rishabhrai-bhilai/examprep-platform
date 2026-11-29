@@ -21,7 +21,7 @@ import { formatAnswer, formatResponse, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { isValidAttempt, MIN_VALID_SECONDS } from '../../shared/testAnalytics.js'
 import { isSignedIn, submitMockAttempt, fetchMockComparison } from '../utils/engagementApi'
-import { pyqPaperId, pyqPaperQuestions, pyqPaperMinutes } from '../../shared/pyqPapers.js'
+import { pyqPaperId, pyqPaperQuestions, pyqPaperMinutes, pyqExamName } from '../../shared/pyqPapers.js'
 import GlobalComparison, { LoginToCompare } from '../components/GlobalComparison'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ResumeTestBanner from '../components/ResumeTestBanner'
@@ -30,13 +30,15 @@ import { loadSession, saveSession, clearSession, findPaperAttempt, canStartNewTe
 import { clickableProps } from '../utils/a11y'
 import { hasAnswer } from '../utils/testAnswers'
 import SubmitConfirmModal from '../components/SubmitConfirmModal'
+import { eeSubjectConfig } from '../utils/eeSubjectConfig'
+import { selectionLabel } from '../utils/exams'
 
 
 
 
 
 export default function PYQMockTestsPage() {
-  const { questions, calculatorOpen, setCalculatorOpen, setIsPracticeActive, recordAttempts } = useAppStore()
+  const { questions, exam, branch, calculatorOpen, setCalculatorOpen, setIsPracticeActive, recordAttempts } = useAppStore()
   
   // Selection Hub State
   const [view, setView] = useState('list') // 'list' | 'testing' | 'report'
@@ -149,6 +151,8 @@ export default function PYQMockTestsPage() {
 
   // Subject Configurations for Styling
   const getSubjectConfig = (subject) => {
+    const eeConfig = eeSubjectConfig(subject)
+    if (eeConfig) return eeConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':
@@ -289,7 +293,7 @@ export default function PYQMockTestsPage() {
     setSelectedTopics([])
     setWizardConfig(prev => ({ ...prev, topics: [] }))
   }, [topicScheme])
-  const topicsMap = useMemo(() => buildTopicsMap(questions, topicScheme), [questions, topicScheme])
+  const topicsMap = useMemo(() => buildTopicsMap(questions, topicScheme, branch), [questions, topicScheme, branch])
 
   // Subject alias mapping for quick matching (e.g. "os" -> "Operating Systems")
   const subjectAliases = {
@@ -497,9 +501,9 @@ export default function PYQMockTestsPage() {
     const filtered = questions.filter(q => 
       String(q.year) === String(year) && (set === null || parseSet(q.set) === parseSet(set))
     )
-    const title = set ? `PYQ Mock: GATE ${year} Set ${set}` : `PYQ Year Mock Test (${year})`
+    const title = set ? `PYQ Mock: ${pyqExamName(branch)} ${year} Set ${set}` : `PYQ Year Mock Test (${branch === 'CS' ? '' : `${pyqExamName(branch)} `}${year})`
     const modeInfo = set ? `Exam year ${year} • Set ${set}` : `Exam year ${year}`
-    const paperId = pyqPaperId(year, set)
+    const paperId = pyqPaperId(year, set, branch)
     // Each year paper can be taken once: a submitted one opens its analysis,
     // and one in progress resumes instead of starting over
     const done = findPaperAttempt(paperId, title)
@@ -1408,8 +1412,8 @@ export default function PYQMockTestsPage() {
                       </span>
 
                       {(() => {
-                        const id = pyqPaperId(paper.year, paper.set)
-                        const title = paper.set ? `PYQ Mock: GATE ${paper.year} Set ${paper.set}` : `PYQ Year Mock Test (${paper.year})`
+                        const id = pyqPaperId(paper.year, paper.set, branch)
+                        const title = paper.set ? `PYQ Mock: ${pyqExamName(branch)} ${paper.year} Set ${paper.set}` : `PYQ Year Mock Test (${branch === 'CS' ? '' : `${pyqExamName(branch)} `}${paper.year})`
                         const inProgress = session?.page === 'pyq' && session.testId === id
                         const done = !inProgress && findPaperAttempt(id, title)
                         return (
@@ -2663,7 +2667,7 @@ export default function PYQMockTestsPage() {
       <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 bg-bg-light dark:bg-bg-dark print:bg-white print:p-0 print:text-black">
         {/* Print Title */}
         <div className="hidden print:block text-center space-y-2 pb-6 border-b border-slate-200">
-          <h1 className="text-2xl font-bold">GATE CSE PYQ Mock Exam Report</h1>
+          <h1 className="text-2xl font-bold">{selectionLabel(exam, branch).replace(" · ", " ")} PYQ Mock Exam Report</h1>
           <p className="text-sm text-slate-500">Test: {activeTestTitle} | Taken on: {reportData.date}</p>
           <p className="text-xs font-semibold">Raw Score: {reportData.score} / {reportData.maxScore} | Accuracy: {reportData.percentage}%</p>
         </div>

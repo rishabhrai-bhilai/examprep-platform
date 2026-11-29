@@ -16,6 +16,7 @@ import RichTextEditor from '../components/RichTextEditor'
 import FormattedContent from '../components/FormattedContent'
 import FilterDropdown from '../components/FilterDropdown'
 import { compareSubjects } from '../utils/subjects'
+import { eeSubjectConfig } from '../utils/eeSubjectConfig'
 import { getTags, hasTopicName } from '../utils/topics'
 import { matchesQuestionRef, parseQuestionCode, EXAMS } from '../../shared/questionCodes.js'
 import { clickableProps } from '../utils/a11y'
@@ -187,7 +188,7 @@ export const getQuestionExam = (q) => {
   if (q.code) {
     const parsed = parseQuestionCode(q.code)
     if (parsed?.exam) {
-      if (['CS', 'IT', 'DA'].includes(parsed.exam)) return 'GATE'
+      if (['CS', 'IT', 'DA', 'EE'].includes(parsed.exam)) return 'GATE'
       if (parsed.exam === 'IS') return 'ISRO'
       if (parsed.exam === 'NI') return 'NIELIT'
       if (parsed.exam === 'UN') return 'UGC NET'
@@ -228,7 +229,8 @@ export default function DiscussionPage() {
     isCommentAuthor,
     voteSolution,
     activeDiscussionQuestionId,
-    setActiveDiscussionQuestionId
+    setActiveDiscussionQuestionId,
+    allQuestions
   } = useAppStore()
   
   const { user, isAuthenticated, openAuthPrompt } = useAuthStore()
@@ -372,13 +374,14 @@ export default function DiscussionPage() {
       const urlQId = params.get('questionId')
       const targetId = urlQId || activeDiscussionQuestionId
       if (targetId) {
-        const found = questions.find(q => String(q.id) === String(targetId))
+        // A link may point at another branch's question, so look in the whole bank
+        const found = (allQuestions || questions).find(q => String(q.id) === String(targetId))
         if (found) {
           setSelectedQuestion(found)
         }
       }
     }
-  }, [questions, activeDiscussionQuestionId])
+  }, [questions, allQuestions, activeDiscussionQuestionId])
 
   // A question's posts load when it's opened
   const selectedQuestionId = selectedQuestion?.id
@@ -401,6 +404,8 @@ export default function DiscussionPage() {
 
   // Subject Configurations for Styling
   const getSubjectConfig = (subject) => {
+    const eeConfig = eeSubjectConfig(subject)
+    if (eeConfig) return eeConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':
