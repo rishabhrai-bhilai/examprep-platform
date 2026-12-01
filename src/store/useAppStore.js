@@ -4,13 +4,16 @@ import { useAuthStore } from './useAuthStore'
 import { addAttempt, mergePractice, sanitizePractice } from '../../shared/practice.js'
 import { timeAgo } from '../utils/practiceStats'
 import { DEFAULT_EXAM, DEFAULT_BRANCH, isValidSelection, questionExam, questionBranch } from '../utils/exams'
+import { setSubjectOrderBranch } from '../utils/subjects'
 
 // Each branch's question bank (~4 MB for CS) is its own chunk, loaded after the
 // first render so the app's code doesn't wait for it, and only for the branch
 // being studied. Pages that need it wait behind <QuestionsGate>.
 const BANK_LOADERS = {
   CS: () => import('../data/questions.json'),
-  EE: () => import('../data/questions_ee.json')
+  EE: () => import('../data/questions_ee.json'),
+  EC: () => import('../data/questions_ec.json'),
+  ME: () => import('../data/questions_me.json')
 }
 const bankPromises = {}
 const loadQuestionBank = (branch) => {
@@ -31,6 +34,7 @@ const getInitialSelection = () => {
   return { exam: DEFAULT_EXAM, branch: DEFAULT_BRANCH }
 }
 const initialSelection = getInitialSelection()
+setSubjectOrderBranch(initialSelection.branch)
 
 const forSelection = (all, exam, branch) =>
   (all || []).filter(q => questionExam(q) === exam && questionBranch(q) === branch)
@@ -378,9 +382,16 @@ export const useAppStore = create((set, get) => ({
   setExamBranch: (exam, branch) => {
     if (!isValidSelection(exam, branch)) return
     try { localStorage.setItem('examSelection', JSON.stringify({ exam, branch })) } catch { /* private mode */ }
+    setSubjectOrderBranch(branch)
     set({ exam, branch, questions: forSelection(get().allQuestions, exam, branch), activeQuestionIndex: 0 })
     get().fetchQuestions()
   },
+  // "Ask AI" panel (components/AskAiPanel): open, and the question it's about (if any)
+  aiChat: { open: false, questionId: null, answered: false },
+  openAiChat: (questionId = null, answered = false) => set({ aiChat: { open: true, questionId, answered } }),
+  closeAiChat: () => set(state => ({ aiChat: { ...state.aiChat, open: false } })),
+  detachAiQuestion: () => set(state => ({ aiChat: { ...state.aiChat, questionId: null, answered: false } })),
+
   isPracticeActive: false,
 
   setIsPracticeActive: (isPracticeActive) => set({ isPracticeActive }),

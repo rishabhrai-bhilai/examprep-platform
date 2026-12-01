@@ -4,7 +4,7 @@ import {
   ThumbsUp, ThumbsDown, MessageSquare, Bookmark, Play, ChevronUp, ChevronDown, 
   ChevronLeft, ChevronRight,
   Check, X, AlertCircle, Calendar, BookOpen, Layers, Shuffle, Settings2, ArrowLeft, ArrowRight,
-  Edit3, Cpu, Database, Globe, Binary, Compass, Hash, Brain, Search, Filter, Grid, Flag, FileText
+  Edit3, Cpu, Database, Globe, Binary, Compass, Hash, Brain, Search, Filter, Grid, Flag, FileText, Sparkles
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { discussionCountFor, useAppStore } from '../store/useAppStore'
@@ -20,10 +20,19 @@ import { compareSubjects } from '../utils/subjects'
 import { buildTopicsMap, getTags, hasTag, subtopicText, topicKey } from '../utils/topics'
 import { useTopicScheme } from '../store/useTopicScheme'
 import TopicSchemeSwitch from '../components/TopicSchemeSwitch'
-import { eeSubjectConfig } from '../utils/eeSubjectConfig'
+import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { clickableProps } from '../utils/a11y'
+
+// Example subjects and topics for the practice hub cards, per branch
+const SUBJECT_EXAMPLES = {
+  CS: ['Algorithms, Operating Systems', 'Sorting, Paging'],
+  EE: ['Electrical Machines, Power Systems', 'Bode Plot, Transformers'],
+  EC: ['Analog Circuits, Communications', 'Op-Amps, Modulation'],
+  ME: ['Thermodynamics, Machine Design', 'Rankine Cycle, Gears'],
+  CE: ['Geotechnical, Structural Analysis', 'Consolidation, Trusses']
+}
 
 export default function PYQPage() {
   const {
@@ -44,13 +53,14 @@ export default function PYQPage() {
     branch,
     setIsPracticeActive,
     practice,
-    recordAttempt
+    recordAttempt,
+    openAiChat
   } = useAppStore()
   const openReportModal = useReportStore((state) => state.openReportModal)
 
   const getSubjectConfig = (subject) => {
-    const eeConfig = eeSubjectConfig(subject)
-    if (eeConfig) return eeConfig
+    const branchConfig = branchSubjectConfig(subject)
+    if (branchConfig) return branchConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':
@@ -719,7 +729,7 @@ export default function PYQPage() {
               </div>
               <div className="space-y-1">
                 <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Subject Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Drill down into core subjects like {branch === 'EE' ? 'Electrical Machines, Power Systems' : 'Algorithms, Operating Systems'}, etc.</p>
+                <p className="text-xs text-slate-500 leading-relaxed">Drill down into core subjects like {SUBJECT_EXAMPLES[branch]?.[0] || SUBJECT_EXAMPLES.CS[0]}, etc.</p>
               </div>
             </div>
 
@@ -736,7 +746,7 @@ export default function PYQPage() {
               </div>
               <div className="space-y-1">
                 <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Topic Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Practice specific topics in a structured hierarchy ({branch === 'EE' ? 'Bode Plot, Transformers' : 'Sorting, Paging'}...).</p>
+                <p className="text-xs text-slate-500 leading-relaxed">Practice specific topics in a structured hierarchy ({SUBJECT_EXAMPLES[branch]?.[1] || SUBJECT_EXAMPLES.CS[1]}...).</p>
               </div>
             </div>
 
@@ -1964,6 +1974,17 @@ export default function PYQPage() {
                   </span>
                 </button>
 
+                {/* Ask AI about this question */}
+                <button
+                  onClick={() => openAiChat(currentQuestion.id, !!selectedAnswers[currentQuestion.id]?.submitted)}
+                  aria-label="Ask AI about this question"
+                  className="group relative h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-primary text-white border border-primary flex items-center justify-center shadow-md hover:bg-primary-hover transition-all active:scale-90"
+                >
+                  <Sparkles size={16} className="sm:size-[18px]" />
+                  <span className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900/95 dark:bg-slate-800/95 text-white text-[10px] font-bold uppercase tracking-wider rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none whitespace-nowrap border border-white/10">
+                    Ask AI
+                  </span>
+                </button>
 
                 {/* Report Question Button */}
                 <button

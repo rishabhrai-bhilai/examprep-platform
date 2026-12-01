@@ -2,7 +2,7 @@
 //
 //   SS   source        01 official GATE paper, 02 other exam, 03 AI-generated (not reviewed),
 //                      04 ExamPrep original (written and independently verified)
-//   EE   exam/paper    CS, IT, DA, EE (GATE Electrical); for other exams IS (ISRO), NI (NIELIT), UN (UGC NET)
+//   EE   exam/paper    CS, IT, DA, EE, EC, ME, CE (GATE branches); other exams IS (ISRO), NI (NIELIT), UN (UGC NET)
 //   PPP  which paper   past papers: 2-digit year + set (261 = 2026 Set 1; 0 when the
 //                      year had one paper, 120 = 2012); originals/AI: batch (M01, A01)
 //   SB   subject       see SUBJECT_CODES
@@ -22,7 +22,7 @@ export const SOURCES = {
   '04': 'ExamPrep original'
 }
 
-export const EXAMS = { CS: 'GATE CS', IT: 'GATE IT', DA: 'GATE DA', EE: 'GATE EE', IS: 'ISRO', NI: 'NIELIT', UN: 'UGC NET' }
+export const EXAMS = { CS: 'GATE CS', IT: 'GATE IT', DA: 'GATE DA', EE: 'GATE EE', EC: 'GATE EC', ME: 'GATE ME', CE: 'GATE CE', IS: 'ISRO', NI: 'NIELIT', UN: 'UGC NET' }
 
 export const SUBJECT_CODES = {
   'General Aptitude': 'GA',
@@ -47,7 +47,36 @@ export const SUBJECT_CODES = {
   'Control Systems': 'CT',
   'Electrical and Electronic Measurements': 'MS',
   'Analog and Digital Electronics': 'AD',
-  'Power Electronics': 'PE'
+  'Power Electronics': 'PE',
+  // GATE EC ('Control Systems' is shared with EE)
+  'Networks, Signals and Systems': 'NS',
+  'Electronic Devices': 'ED',
+  'Analog Circuits': 'AC',
+  'Digital Circuits': 'DC',
+  Communications: 'CM',
+  Electromagnetics: 'EG',
+  // GATE ME
+  'Engineering Mechanics': 'MH',
+  'Strength of Materials': 'SM',
+  'Theory of Machines': 'TM',
+  'Machine Design': 'MD',
+  'Fluid Mechanics': 'FM',
+  'Heat Transfer': 'HT',
+  Thermodynamics: 'TD',
+  'Manufacturing Engineering': 'MF',
+  'Industrial Engineering': 'IE',
+  // GATE CE
+  'Solid Mechanics': 'SO',
+  'Structural Analysis': 'SA',
+  'Concrete Structures': 'RC',
+  'Steel Structures': 'ST',
+  'Construction Materials and Management': 'CX',
+  'Geotechnical Engineering': 'GT',
+  'Fluid Mechanics and Hydraulics': 'FH',
+  'Hydrology and Irrigation': 'HI',
+  'Environmental Engineering': 'EV',
+  'Transportation Engineering': 'TR',
+  'Geomatics Engineering': 'GM'
 }
 const SUBJECT_BY_CODE = Object.fromEntries(Object.entries(SUBJECT_CODES).map(([name, code]) => [code, name]))
 

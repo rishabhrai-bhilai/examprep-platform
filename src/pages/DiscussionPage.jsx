@@ -16,7 +16,7 @@ import RichTextEditor from '../components/RichTextEditor'
 import FormattedContent from '../components/FormattedContent'
 import FilterDropdown from '../components/FilterDropdown'
 import { compareSubjects } from '../utils/subjects'
-import { eeSubjectConfig } from '../utils/eeSubjectConfig'
+import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { getTags, hasTopicName } from '../utils/topics'
 import { matchesQuestionRef, parseQuestionCode, EXAMS } from '../../shared/questionCodes.js'
 import { clickableProps } from '../utils/a11y'
@@ -188,7 +188,7 @@ export const getQuestionExam = (q) => {
   if (q.code) {
     const parsed = parseQuestionCode(q.code)
     if (parsed?.exam) {
-      if (['CS', 'IT', 'DA', 'EE'].includes(parsed.exam)) return 'GATE'
+      if (['CS', 'IT', 'DA', 'EE', 'EC', 'ME', 'CE'].includes(parsed.exam)) return 'GATE'
       if (parsed.exam === 'IS') return 'ISRO'
       if (parsed.exam === 'NI') return 'NIELIT'
       if (parsed.exam === 'UN') return 'UGC NET'
@@ -404,8 +404,8 @@ export default function DiscussionPage() {
 
   // Subject Configurations for Styling
   const getSubjectConfig = (subject) => {
-    const eeConfig = eeSubjectConfig(subject)
-    if (eeConfig) return eeConfig
+    const branchConfig = branchSubjectConfig(subject)
+    if (branchConfig) return branchConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':

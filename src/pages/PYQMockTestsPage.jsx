@@ -30,7 +30,7 @@ import { loadSession, saveSession, clearSession, findPaperAttempt, canStartNewTe
 import { clickableProps } from '../utils/a11y'
 import { hasAnswer } from '../utils/testAnswers'
 import SubmitConfirmModal from '../components/SubmitConfirmModal'
-import { eeSubjectConfig } from '../utils/eeSubjectConfig'
+import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { selectionLabel } from '../utils/exams'
 
 
@@ -151,8 +151,8 @@ export default function PYQMockTestsPage() {
 
   // Subject Configurations for Styling
   const getSubjectConfig = (subject) => {
-    const eeConfig = eeSubjectConfig(subject)
-    if (eeConfig) return eeConfig
+    const branchConfig = branchSubjectConfig(subject)
+    if (branchConfig) return branchConfig
     switch (subject) {
       case 'Algorithms':
       case 'Programming & Data Structures':

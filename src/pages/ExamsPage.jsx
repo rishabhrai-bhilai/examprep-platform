@@ -101,9 +101,12 @@ export default function ExamsPage() {
                 <button
                   key={b.id}
                   type="button"
+                  disabled={b.comingSoon}
                   onClick={() => choose(selectedExam.id, b.id)}
                   className={`text-left rounded-card border p-4 transition-all flex items-center gap-3 ${
-                    current
+                    b.comingSoon
+                      ? 'opacity-60 cursor-not-allowed border-border-light dark:border-border-dark'
+                      : current
                       ? 'border-primary bg-indigo-50/60 dark:bg-indigo-950/30 ring-1 ring-primary'
                       : 'border-border-light dark:border-border-dark hover:border-primary/60 bg-card-light dark:bg-card-dark'
                   }`}
@@ -114,12 +117,14 @@ export default function ExamsPage() {
                   <span className="flex-1 min-w-0">
                     <span className="block font-bold text-text-primary-light dark:text-text-primary-dark">{b.name}</span>
                     <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {s ? `${s.papers} papers · ${s.questions.toLocaleString()} questions` : 'Questions coming soon'}
+                      {b.comingSoon || !s ? 'Questions coming soon' : `${s.papers} papers · ${s.questions.toLocaleString()} questions`}
                     </span>
                   </span>
-                  {current
-                    ? <span className="text-[10px] font-bold uppercase text-primary shrink-0">Current</span>
-                    : <ChevronRight size={18} className="text-slate-400 shrink-0" />}
+                  {b.comingSoon
+                    ? <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-slate-500/10 text-slate-500 shrink-0"><Clock size={10} /> Soon</span>
+                    : current
+                      ? <span className="text-[10px] font-bold uppercase text-primary shrink-0">Current</span>
+                      : <ChevronRight size={18} className="text-slate-400 shrink-0" />}
                 </button>
               )
             })}

@@ -5,12 +5,14 @@ import Sidebar from '../components/Sidebar'
 import BottomNav from '../components/BottomNav'
 import { useAppStore } from '../store/useAppStore'
 import { PageLoader } from '../components/QuestionsGate'
+import { Sparkles } from 'lucide-react'
+import AskAiPanel from '../components/AskAiPanel'
 
 // <main> is the one scrolling area for every page in here. Full-height pages
 // (PYQ practice, Notes, Discussions) use h-full and scroll inside themselves.
 export default function DashboardLayout() {
   const { pathname } = useLocation()
-  const { isPracticeActive } = useAppStore()
+  const { isPracticeActive, aiChat, openAiChat } = useAppStore()
   const mainRef = useRef(null)
 
   // A new page starts at the top instead of where the last one was scrolled to
@@ -33,6 +35,18 @@ export default function DashboardLayout() {
         </main>
       </div>
       <BottomNav />
+      {/* Ask AI: practice pages open it with the current question; elsewhere this button opens a general chat */}
+      {!isPracticeActive && !aiChat.open && (
+        <button
+          onClick={() => openAiChat()}
+          title="Ask AI"
+          aria-label="Ask AI"
+          className="fixed z-40 right-4 bottom-20 md:bottom-6 h-12 pl-3.5 pr-4 rounded-full bg-primary hover:bg-primary-hover text-white shadow-lg flex items-center gap-2 text-sm font-bold transition-transform active:scale-95"
+        >
+          <Sparkles size={18} /> <span className="hidden sm:inline">Ask AI</span>
+        </button>
+      )}
+      <AskAiPanel />
     </div>
   )
 }

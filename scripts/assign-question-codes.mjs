@@ -19,8 +19,11 @@ const write = (file, list, eol) => fs.writeFileSync(file, JSON.stringify(list, n
 const withCode = (q, code) => { const { id, code: _old, ...rest } = q; return { id, code, ...rest } }
 
 // Past papers: GATE CS in questions.json, other branches in their own file
-// (questions_ee.json), so the app only downloads the branch being studied
-const PYQ_FILES = ['src/data/questions.json', 'src/data/questions_ee.json']
+// (questions_ee.json, questions_ec.json, ...), so the app only downloads the
+// branch being studied
+const PYQ_FILES = ['questions', 'questions_ee', 'questions_ec', 'questions_me', 'questions_ce']
+  .map(name => `src/data/${name}.json`)
+  .filter(file => fs.existsSync(file))
 const pyqFiles = PYQ_FILES.map(file => ({ file, ...read(file) }))
 const pyq = { list: pyqFiles.flatMap(f => f.list) }
 // Each branch is its own exam code (CS, EE); questions without `branch` are CS
