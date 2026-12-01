@@ -1,6 +1,9 @@
 import CHAPTER_LIST from '../data/topics.json'
 import GO_TOPIC_LIST from '../data/goTopics.json'
 import EE_TOPIC_LIST from '../data/topics_ee.json'
+import EC_TOPIC_LIST from '../data/topics_ec.json'
+import ME_TOPIC_LIST from '../data/topics_me.json'
+import CE_TOPIC_LIST from '../data/topics_ce.json'
 import { currentTopicScheme } from '../store/useTopicScheme'
 
 // Two ways to group questions, chosen by the user (see store/useTopicScheme):
@@ -11,10 +14,11 @@ import { currentTopicScheme } from '../store/useTopicScheme'
 // Every helper takes the scheme as an optional last argument and otherwise uses
 // the user's current choice.
 
-// GATE EE has one topic list (src/data/topics_ee.json, built by
-// scripts/build-topics-ee.mjs) whichever scheme is chosen; its questions keep
-// those topics in `tags` and have no `topicTags`.
-const TOPICS_BY_BRANCH = { EE: EE_TOPIC_LIST }
+// The other GATE branches have one topic list each (src/data/topics_<branch>.json,
+// built by scripts/build-topics-ee.mjs and scripts/build-topics-branches.mjs)
+// whichever scheme is chosen; their questions keep those topics in `tags` and
+// have no `topicTags`.
+const TOPICS_BY_BRANCH = { EE: EE_TOPIC_LIST, EC: EC_TOPIC_LIST, ME: ME_TOPIC_LIST, CE: CE_TOPIC_LIST }
 
 // [{ subject, topics: [name] }] for a scheme and branch
 export const topicList = (scheme = currentTopicScheme(), branch = 'CS') =>

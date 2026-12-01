@@ -45,6 +45,7 @@ import { canTakeTest, centreSeat } from './services/access.js'
 import { registerSeriesRoutes } from './routes/series.js'
 import { registerAdminRoutes } from './routes/admin.js'
 import { registerCoachingRoutes } from './coaching/routes.js'
+import { registerChatRoutes } from './routes/chat.js'
 
 // Load environment variables from server/.env, whichever folder the server is started from
 dotenv.config({ path: fileURLToPath(new URL('.env', import.meta.url)) })
@@ -1100,9 +1101,9 @@ app.get('/api/analytics/peers', requireAuth, (req, res) => {
 // wrong, so a hard question never breaks it.
 // Each branch has its own daily problem (questions without `branch` are GATE CS);
 // the app sends the branch the user is studying
-const potdIdsByBranch = {
-  CS: potdCandidates(questions.filter(q => (q.branch || 'CS') === 'CS')),
-  EE: potdCandidates(questions.filter(q => q.branch === 'EE'))
+const potdIdsByBranch = {}
+for (const branch of new Set(questions.map(q => q.branch || 'CS'))) {
+  potdIdsByBranch[branch] = potdCandidates(questions.filter(q => (q.branch || 'CS') === branch))
 }
 const potdIdsFor = (branch) => potdIdsByBranch[String(branch || '').toUpperCase()] || potdIdsByBranch.CS
 
@@ -1340,6 +1341,12 @@ app.delete('/api/me/institute', requireAuth, (req, res) => {
 
 // --- TEST SERIES AND THE ADMIN APP'S API ---
 registerSeriesRoutes(app, { mockTests, originalQuestions: publicOriginals, optionalUser, isAdminEmail })
+// "Ask AI" doubt solver (Gemini API, free tier); needs GEMINI_API_KEY
+registerChatRoutes(app, {
+  questions,
+  requireAuth,
+  limiter: limiter(10 * 60 * 1000, 30, 'You have asked a lot of questions. Please wait a few minutes.', userOrIpKey)
+})
 registerAdminRoutes(app, { mockTests, refreshPracticeStats, questionSubjects, testTitle, questionById })
 // Coaching centres build GATE CS tests, so they get the CS past papers
 registerCoachingRoutes(app, { questions: questions.filter(q => (q.branch || 'CS') === 'CS'), testTitle })
