@@ -12,7 +12,6 @@ import { discussionCountFor, useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { topicList, getTags, hasTag } from '../utils/topics'
 import { useTopicScheme } from '../store/useTopicScheme'
-import TopicSchemeSwitch from '../components/TopicSchemeSwitch'
 import { SUBJECTS, compareSubjects } from '../utils/subjects'
 import QuestionText from '../components/QuestionText'
 import QuestionImage from '../components/QuestionImage'
@@ -424,7 +423,6 @@ export default function BookletPage() {
 
             {/* Right: Grouping switch, Metadata Badges & Search */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-              <TopicSchemeSwitch />
               <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                   <span className="text-primary font-bold">{subjectsHierarchy.length}</span> Subjects

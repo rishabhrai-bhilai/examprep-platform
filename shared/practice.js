@@ -6,9 +6,11 @@
 //   totalTimeSec,                                   // time over all attempts
 //   solvedAt                                        // first correct answer, or null
 // } }
-// days: { 'YYYY-MM-DD': { attempts, correct, timeSec } } in the user's own
+// days: { 'YYYY-MM-DD': { attempts, correct, timeSec, byBranch } } in the user's own
 // calendar (the browser's time zone when the answer was given), used for the
-// streak and practice time.
+// streak and practice time. byBranch splits the day by GATE branch
+// ({ EE: { attempts, correct, timeSec } }); days from before it existed have
+// none, and practiceForBranch counts what isn't split as CS.
 //
 // Counts only grow, and merging takes the larger value field by field, so
 // syncing the same data twice (or in either direction) never double counts.
@@ -19,6 +21,22 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const clampSec = (v) => Math.max(0, Math.min(MAX_QUESTION_SECONDS, Math.round(num(v))))
+
+// A question's GATE branch from its id (see the import scripts): EE ids are
+// 3YYYYSSNN, EC 4.., ME 5.., CE 6..; everything below (GATE CS past papers and
+// the original mock questions) is CS
+const BRANCH_BY_ID_DIGIT = { 3: 'EE', 4: 'EC', 5: 'ME', 6: 'CE' }
+export const BRANCHES = ['CS', 'EE', 'EC', 'ME', 'CE']
+export const branchOfQuestionId = (id) => {
+  const n = Number(id)
+  return n >= 300000000 && n < 700000000 ? BRANCH_BY_ID_DIGIT[Math.floor(n / 100000000)] : 'CS'
+}
+const emptyCount = () => ({ attempts: 0, correct: 0, timeSec: 0 })
+const maxCount = (a = {}, b = {}) => ({
+  attempts: Math.max(num(a.attempts), num(b.attempts)),
+  correct: Math.max(num(a.correct), num(b.correct)),
+  timeSec: Math.max(num(a.timeSec), num(b.timeSec))
+})
 
 // 'YYYY-MM-DD' for a moment in a time zone (the runtime's own zone if none given)
 export const dayKey = (time = Date.now(), timeZone) => {
@@ -54,7 +72,9 @@ export const addAttempt = ({ attempts = {}, days = {} }, { questionId, correct, 
     solvedAt: prev?.solvedAt || (correct ? answeredAt : null)
   }
   const day = dayKey(answeredAt)
-  const prevDay = days[day] || { attempts: 0, correct: 0, timeSec: 0 }
+  const prevDay = days[day] || emptyCount()
+  const branch = branchOfQuestionId(questionId)
+  const prevBranch = prevDay.byBranch?.[branch] || emptyCount()
   return {
     attempts: { ...attempts, [id]: rec },
     days: {
@@ -62,7 +82,15 @@ export const addAttempt = ({ attempts = {}, days = {} }, { questionId, correct, 
       [day]: {
         attempts: prevDay.attempts + 1,
         correct: prevDay.correct + (correct ? 1 : 0),
-        timeSec: prevDay.timeSec + sec
+        timeSec: prevDay.timeSec + sec,
+        byBranch: {
+          ...(prevDay.byBranch || {}),
+          [branch]: {
+            attempts: prevBranch.attempts + 1,
+            correct: prevBranch.correct + (correct ? 1 : 0),
+            timeSec: prevBranch.timeSec + sec
+          }
+        }
       }
     }
   }
@@ -89,13 +117,15 @@ export const mergePractice = (a = {}, b = {}) => {
   const days = { ...(a.days || {}) }
   Object.entries(b.days || {}).forEach(([day, v]) => {
     const cur = days[day]
-    days[day] = cur
-      ? {
-          attempts: Math.max(num(cur.attempts), num(v.attempts)),
-          correct: Math.max(num(cur.correct), num(v.correct)),
-          timeSec: Math.max(num(cur.timeSec), num(v.timeSec))
-        }
-      : v
+    if (!cur) { days[day] = v; return }
+    const merged = maxCount(cur, v)
+    if (cur.byBranch || v.byBranch) {
+      merged.byBranch = {}
+      new Set([...Object.keys(cur.byBranch || {}), ...Object.keys(v.byBranch || {})]).forEach(b => {
+        merged.byBranch[b] = maxCount(cur.byBranch?.[b], v.byBranch?.[b])
+      })
+    }
+    days[day] = merged
   })
   return { attempts, days }
 }
@@ -127,14 +157,56 @@ export const sanitizePractice = ({ attempts, days } = {}, isKnownQuestion = () =
       if (!DAY_RE.test(day) || !v || typeof v !== 'object') return
       const n = Math.max(0, Math.floor(num(v.attempts)))
       if (n === 0) return
-      cleanDays[day] = {
-        attempts: n,
-        correct: Math.max(0, Math.min(n, Math.floor(num(v.correct)))),
-        timeSec: Math.max(0, Math.min(n * MAX_QUESTION_SECONDS, Math.round(num(v.timeSec))))
+      const cleanCount = (c, cap) => {
+        const k = Math.max(0, Math.min(cap, Math.floor(num(c.attempts))))
+        return {
+          attempts: k,
+          correct: Math.max(0, Math.min(k, Math.floor(num(c.correct)))),
+          timeSec: Math.max(0, Math.min(k * MAX_QUESTION_SECONDS, Math.round(num(c.timeSec))))
+        }
+      }
+      cleanDays[day] = cleanCount(v, n)
+      if (v.byBranch && typeof v.byBranch === 'object') {
+        const byBranch = {}
+        BRANCHES.forEach(b => {
+          const c = v.byBranch[b]
+          if (c && typeof c === 'object' && num(c.attempts) > 0) byBranch[b] = cleanCount(c, n)
+        })
+        if (Object.keys(byBranch).length) cleanDays[day].byBranch = byBranch
       }
     })
   }
   return { attempts: cleanAttempts, days: cleanDays }
+}
+
+// The branch of a finished test from the test history: from its question ids
+// (or a PYQ paper id like pyq-ee-2025-s1). Original mock tests are GATE CS.
+export const testBranch = (test) => {
+  const first = Array.isArray(test?.questions) ? test.questions.find(q => q !== null && q !== undefined) : null
+  if (first !== null && first !== undefined) return branchOfQuestionId(typeof first === 'object' ? first.id : first)
+  const m = /^pyq-([a-z]{2})-\d{4}/.exec(String(test?.paperId || ''))
+  return m ? m[1].toUpperCase() : 'CS'
+}
+
+// One branch's share of the practice records: its questions' attempts, and each
+// day's answers in that branch. Answers a day doesn't split by branch (given
+// before byBranch existed, when the app was GATE CS only) count as CS.
+export const practiceForBranch = ({ attempts = {}, days = {} } = {}, branch = 'CS') => {
+  const branchAttempts = {}
+  Object.entries(attempts).forEach(([id, rec]) => { if (branchOfQuestionId(id) === branch) branchAttempts[id] = rec })
+  const branchDays = {}
+  Object.entries(days).forEach(([day, v]) => {
+    let count
+    if (branch === 'CS') {
+      const others = BRANCHES.filter(b => b !== 'CS').map(b => v.byBranch?.[b] || emptyCount())
+      const rest = (field) => Math.max(0, num(v[field]) - others.reduce((sum, c) => sum + num(c[field]), 0))
+      count = { attempts: rest('attempts'), correct: rest('correct'), timeSec: rest('timeSec') }
+    } else {
+      count = v.byBranch?.[branch] || emptyCount()
+    }
+    if (count.attempts > 0) branchDays[day] = count
+  })
+  return { attempts: branchAttempts, days: branchDays }
 }
 
 // Consecutive active days ending today, or ending yesterday (today isn't over yet)

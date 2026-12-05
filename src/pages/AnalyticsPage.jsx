@@ -10,6 +10,7 @@ import { selectionLabel } from '../utils/exams'
 import { LoginToCompare } from '../components/GlobalComparison'
 import { fetchPeerAnalytics, fetchMockComparison, isSignedIn } from '../utils/engagementApi'
 import { readHistory, countUncounted, buildPersonal, buildPyqCoverage, buildHeatmap, buildHistoryRows } from '../utils/analyticsData'
+import { practiceForBranch, testBranch } from '../../shared/practice.js'
 import { useOriginalQuestionsState, fetchTestAnswers, hasRevealedAnswer } from '../utils/originalQuestions'
 import { ordinal } from '../utils/gateScore'
 
@@ -97,14 +98,16 @@ export default function AnalyticsPage() {
   }
 
   const isAuthenticated = useAuthStore(s => s.isAuthenticated)
-  const { questions, practice, exam, branch } = useAppStore()
+  const { questions, practice: allPractice, exam, branch } = useAppStore()
+  // Personal analytics are per branch, like the dashboard
+  const practice = useMemo(() => practiceForBranch(allPractice, branch), [allPractice, branch])
   // Questions written for the mock tests come from the server without answers;
   // a test's answers are fetched only for tests this student has submitted
   const { list: originalQuestions } = useOriginalQuestionsState(isAuthenticated)
   const questionsById = useMemo(() => new Map([...(questions || []), ...originalQuestions].map(q => [q.id, q])), [questions, originalQuestions])
 
   // Finished tests in this browser (the account's history when signed in)
-  const mockHistory = useMemo(() => readHistory('mock'), [])
+  const mockHistory = useMemo(() => readHistory('mock').filter(h => testBranch(h) === branch), [branch])
   useEffect(() => {
     if (!isAuthenticated || !originalQuestions.length) return
     const byId = new Map(originalQuestions.map(q => [q.id, q]))
@@ -113,7 +116,7 @@ export default function AnalyticsPage() {
       .map(h => h.testId))]
     needed.forEach(testId => fetchTestAnswers(testId).catch(() => {}))
   }, [isAuthenticated, originalQuestions, mockHistory])
-  const pyqHistory = useMemo(() => readHistory('pyq'), [])
+  const pyqHistory = useMemo(() => readHistory('pyq').filter(h => testBranch(h) === branch), [branch])
   // Open on the kind of test the student has actually taken
   useEffect(() => {
     if (!mockHistory.length && pyqHistory.length) setActiveSpace('pyq')

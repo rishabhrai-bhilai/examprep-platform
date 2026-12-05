@@ -10,7 +10,7 @@ const useBranchLabel = () => useAppStore(s => selectionLabel(s.exam, s.branch).r
 import { questionPreview } from '../utils/questionPreview'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import { ProblemOfTheDayCard, DiscussionStatsCard, AnalyticsLinkCard } from '../components/EngagementCards'
-import { dayKey } from '../../shared/practice.js'
+import { dayKey, practiceForBranch, testBranch } from '../../shared/practice.js'
 import { parseSet, pyqPaperId, pyqExamName } from '../../shared/pyqPapers.js'
 import { findPaperAttempt } from '../utils/testSession'
 import { practiceSummary, subjectProgress, topicProgress, weakestTopics, recentActivity, formatDuration, timeAgo } from '../utils/practiceStats'
@@ -18,7 +18,8 @@ import { gateCountdown } from '../utils/gateExamDate'
 
 
 // Every card below is drawn from the signed-in user's own data: practice
-// records (useAppStore().practice) and finished tests (local test history).
+// records (useAppStore().practice) and finished tests (local test history),
+// for the branch being studied only, so each GATE branch has its own dashboard.
 
 // Questions a day the daily goal asks for
 const DAILY_TARGET = 30
@@ -525,7 +526,9 @@ function ComprehensiveTestHistoryCard({ tests }) {
 
 export default function DashboardPage() {
   const { user, isAuthenticated } = useAuthStore()
-  const { bookmarks, questions, practice, branch } = useAppStore()
+  const { bookmarks, questions, practice: allPractice, branch } = useAppStore()
+  // This branch's attempts and daily answers (see shared/practice.js)
+  const practice = useMemo(() => practiceForBranch(allPractice, branch), [allPractice, branch])
 
   const summary = useMemo(() => practiceSummary(practice), [practice])
   const subjects = useMemo(() => subjectProgress(practice, questions), [practice, questions])
@@ -535,13 +538,13 @@ export default function DashboardPage() {
     const read = (key) => {
       try {
         const list = JSON.parse(localStorage.getItem(key) || '[]')
-        return Array.isArray(list) ? list.filter(h => h && h.counted !== false) : []
+        return Array.isArray(list) ? list.filter(h => h && h.counted !== false && testBranch(h) === branch) : []
       } catch (e) {
         return []
       }
     }
     return { mock: read('gate_mock_history'), pyq: read('gate_pyq_mock_history') }
-  }, [practice])
+  }, [practice, branch])
   const activity = useMemo(
     () => recentActivity(practice, questions, [...testHistory.mock, ...testHistory.pyq]),
     [practice, questions, testHistory]
@@ -646,9 +649,10 @@ export default function DashboardPage() {
   }
 
   const { solved, attempted, accuracy, practiceSec, totalAnswers, totalCorrect } = summary
-  // The server's streak also counts Problem of the Day and discussion days
-  const streak = Math.max(summary.streak, user?.streak || 0)
-  const longestStreak = Math.max(summary.longestStreak, user?.longestStreak || 0)
+  // This branch's own streak (the account-wide one, which also counts Problem of
+  // the Day and discussion days, stays on the profile and badges)
+  const streak = summary.streak
+  const longestStreak = summary.longestStreak
   const hasPractice = attempted > 0
   const answeredToday = practice.days[dayKey()]?.attempts || 0
   // Someone with no practice and no tests yet is here for the first time

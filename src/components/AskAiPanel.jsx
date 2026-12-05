@@ -11,7 +11,7 @@ import QuestionText from './QuestionText'
 const conversations = new Map() // key: question id or 'general' -> [{ role, content }]
 
 const STARTERS = {
-  question: ['Give me a hint', 'Explain the concept behind this', 'Why is the answer correct?'],
+  question: ['Explain the question', 'Give me a hint', 'Explain the concept behind this', 'Why is the answer correct?'],
   general: ['Make me a 4-week study plan', 'Which topics carry the most marks?', 'Explain a concept I find hard']
 }
 
