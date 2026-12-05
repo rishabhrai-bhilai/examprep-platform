@@ -353,6 +353,17 @@ export default function DiscussionPage() {
   
   // Discussion solution writing & reply state
   const [isWritingSolution, setIsWritingSolution] = useState(false)
+
+  // Escape closes the full-window discussion (not while the scratchpad is open
+  // on top of it, or while a solution is being written, so a draft isn't lost)
+  useEffect(() => {
+    if (!selectedQuestion) return
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !scratchpadOpenQuestionId && !isWritingSolution) setSelectedQuestion(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedQuestion, scratchpadOpenQuestionId, isWritingSolution])
   const [solutionDraft, setSolutionDraft] = useState('')
   const [replyDrafts, setReplyDrafts] = useState({}) // { [solutionId]: string }
   const [activeReplyBox, setActiveReplyBox] = useState(null) // solutionId or replyId
@@ -908,8 +919,9 @@ export default function DiscussionPage() {
         </div>
       ) : (
         
-        // 2. DETAILED SPLIT-PANE DISCUSSIONS VIEW
-        <div className="flex-1 w-full h-full flex flex-col md:flex-row overflow-hidden font-sans">
+        // 2. DETAILED SPLIT-PANE DISCUSSIONS VIEW: opens over the whole window, like
+        // the scratchpad, so the discussion gets as much room as the drawing board
+        <div role="dialog" aria-modal="true" aria-label="Discussion" className="fixed inset-0 z-[90] w-full h-full flex flex-col md:flex-row overflow-hidden font-sans bg-slate-50 dark:bg-slate-950">
           
           {/* Mobile view tabs */}
           {!isWritingSolution && (
@@ -939,7 +951,7 @@ export default function DiscussionPage() {
 
           {/* LEFT PANEL: QUESTION VIEW */}
           <div 
-            className={`w-full md:w-[460px] lg:w-[500px] shrink-0 border-r border-border-light dark:border-border-dark flex flex-col bg-card-light dark:bg-card-dark h-full relative ${
+            className={`w-full md:w-[360px] lg:w-[390px] shrink-0 border-r border-border-light dark:border-border-dark flex flex-col bg-card-light dark:bg-card-dark h-full relative ${
               isWritingSolution ? 'hidden' : (mobileTab === 'question' ? 'flex' : 'hidden md:flex')
             }`}
           >

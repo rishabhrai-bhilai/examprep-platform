@@ -14,7 +14,6 @@ import AnswerProvenance from '../components/AnswerProvenance'
 import QuestionIdBadge from '../components/QuestionIdBadge'
 import { getTags } from '../utils/topics'
 import { useTopicScheme } from '../store/useTopicScheme'
-import TopicSchemeSwitch from '../components/TopicSchemeSwitch'
 import { formatAnswer, formatResponse, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { isValidAttempt, MIN_VALID_SECONDS } from '../../shared/testAnalytics.js'
@@ -48,15 +47,13 @@ const MOCK_CATEGORIES = [
     id: 'orig-sec',
     title: 'Original Sectional Mocks',
     badge: 'Original • 45 Mins',
-    description: 'Subject-focused mock exams with fresh questions. 15 questions in 45 minutes.',
+    description: 'Original sectionals: 15 fresh questions per subject in 45 minutes.',
     match: (t, scheme) => t.id.startsWith('orig-sectional-') && Boolean(t.classic) === (scheme === 'topics'),
-    classicDescription: 'Original sectionals: 15 fresh questions per subject in 45 minutes.',
-    classicMeta: '6 Subject Mocks • 45 Mins • Classic Set',
     icon: Layers,
     colorClass: 'text-sky-500 bg-sky-500/10 dark:bg-sky-500/20 border-sky-500/20',
     hoverBorder: 'hover:border-sky-500/60 dark:hover:border-sky-500/60',
     tagColor: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
-    meta: '12 Subject Mocks • 45 Mins • Targeted Practice'
+    meta: '6 Subject Mocks • 45 Mins • Targeted Practice'
   },
   {
     id: 'pyq-full',
@@ -74,15 +71,13 @@ const MOCK_CATEGORIES = [
     id: 'pyq-sec',
     title: 'PYQ Sectional Mocks',
     badge: 'Past Papers • 45 Mins',
-    description: 'Targeted past GATE questions curated by individual subject with chapter weightage.',
+    description: 'PYQ sectionals: past GATE questions picked by subject.',
     match: (t, scheme) => (scheme === 'topics' ? t.id.startsWith('sectional-') : t.id.startsWith('pyq-sectional-')),
-    classicDescription: 'PYQ sectionals: past GATE questions picked by subject.',
-    classicMeta: '24 Subject Mocks • 45 Mins • Classic Set',
     icon: Brain,
     colorClass: 'text-teal-500 bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/20',
     hoverBorder: 'hover:border-teal-500/60 dark:hover:border-teal-500/60',
     tagColor: 'text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20',
-    meta: '24 Subject Mocks • 45 Mins • Chapter-wise'
+    meta: '24 Subject Mocks • 45 Mins • Subject-wise'
   },
   {
     id: 'quick',
@@ -920,10 +915,6 @@ export default function MockTestsPage() {
                 Evaluate your exam readiness with timed mock tests under authentic GATE conditions.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-semibold text-slate-500">Sectional mocks:</span>
-              <TopicSchemeSwitch />
-            </div>
           </div>
 
           {/* 6 Category Boxes Grid */}
@@ -966,7 +957,7 @@ export default function MockTestsPage() {
                         <ChevronRight size={15} className="text-slate-400 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-1" />
                       </div>
                       <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                        {topicScheme === 'topics' && cat.classicDescription ? cat.classicDescription : cat.description}
+                        {cat.description}
                       </p>
                     </div>
                   </div>
@@ -1018,12 +1009,11 @@ export default function MockTestsPage() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
-              {topicScheme === 'topics' && selectedCategory.classicDescription ? selectedCategory.classicDescription : selectedCategory.description}
+              {selectedCategory.description}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-          {selectedCategory.classicDescription && <TopicSchemeSwitch />}
           <button
             onClick={() => setSelectedCategoryId(null)}
             className="px-4 py-2 rounded-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors self-start sm:self-auto cursor-pointer"
