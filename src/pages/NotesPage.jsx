@@ -8,6 +8,7 @@ import {
 import { useAppStore } from '../store/useAppStore'
 import QuestionImage from '../components/QuestionImage'
 import QuestionText from '../components/QuestionText'
+import { questionPreview } from '../utils/questionPreview'
 import AnswerProvenance from '../components/AnswerProvenance'
 import ScratchpadDrawer from '../components/ScratchpadDrawer'
 import FilterDropdown from '../components/FilterDropdown'
@@ -482,9 +483,9 @@ export default function NotesPage() {
                     const sheetsCount = (note.sheets && note.sheets.length) || (note.strokes ? 1 : 0)
                     const attsCount = (note.attachments && note.attachments.length) || (note.type === 'pdf' ? 1 : 0)
                     
-                    // Extract first 30-40 characters of actual question text
-                    const rawQuestion = (q.question || '').trim()
-                    const previewText = rawQuestion.length > 38 ? `${rawQuestion.slice(0, 38)}...` : rawQuestion
+                    // First 38 characters of the question as plain text (maths as symbols, no $ signs)
+                    const plainQuestion = questionPreview(q.question || '')
+                    const previewText = plainQuestion.length > 38 ? `${plainQuestion.slice(0, 38)}...` : plainQuestion
 
                     return (
                       <div
@@ -717,7 +718,7 @@ export default function NotesPage() {
                             }`}>
                               {isCorrect ? <Check size={12} strokeWidth={3} /> : String.fromCharCode(65 + idx)}
                             </span>
-                            <span className="flex-1 mt-0.5">{opt}</span>
+                            <span className="flex-1 min-w-0 break-words mt-0.5"><QuestionText text={opt} inline /></span>
                           </div>
                         )
                       })}
