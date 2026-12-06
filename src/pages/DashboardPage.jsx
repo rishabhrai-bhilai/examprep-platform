@@ -13,6 +13,7 @@ import { ProblemOfTheDayCard, DiscussionStatsCard, AnalyticsLinkCard } from '../
 import { dayKey, practiceForBranch, testBranch } from '../../shared/practice.js'
 import { parseSet, pyqPaperId, pyqExamName } from '../../shared/pyqPapers.js'
 import { findPaperAttempt } from '../utils/testSession'
+import ResultCounts from '../components/ResultCounts'
 import { practiceSummary, subjectProgress, topicProgress, weakestTopics, recentActivity, formatDuration, timeAgo } from '../utils/practiceStats'
 import { gateCountdown } from '../utils/gateExamDate'
 
@@ -466,6 +467,7 @@ function ComprehensiveTestHistoryCard({ tests }) {
                 <th className="pb-3 px-3">Date</th>
                 <th className="pb-3 px-3">Score</th>
                 <th className="pb-3 px-3">Accuracy</th>
+                <th className="pb-3 px-3" title="Correct ✓ · Wrong ✗ · Unattempted –">Correct · Wrong · Unattempted</th>
                 <th className="pb-3 px-3">Time Taken</th>
                 <th className="pb-3 pl-3 text-right">Action</th>
               </tr>
@@ -493,6 +495,7 @@ function ComprehensiveTestHistoryCard({ tests }) {
                     </div>
                   </td>
                   <td className="py-3.5 px-3 font-bold text-emerald-500 whitespace-nowrap">{t.accuracy}</td>
+                  <td className="py-3.5 px-3"><ResultCounts correct={t.correct} incorrect={t.incorrect} unattempted={t.unattempted} /></td>
                   <td className="py-3.5 px-3 text-slate-500 whitespace-nowrap">{t.time}</td>
                   <td className="py-3.5 pl-3 text-right whitespace-nowrap">
                     <Link
@@ -563,6 +566,9 @@ export default function DashboardPage() {
       maxScore: Number(h.maxScore) || 0,
       accuracy: h.percentage !== undefined && h.percentage !== null ? `${h.percentage}%` : '—',
       time: h.timeTakenFormatted || '—',
+      correct: h.correct,
+      incorrect: h.incorrect,
+      unattempted: h.unanswered,
       link: h.link
     })), [testHistory])
   // Full year papers, oldest first, with the user's attempt if taken (one attempt each)

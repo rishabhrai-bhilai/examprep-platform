@@ -29,6 +29,7 @@ import { loadSession, saveSession, clearSession, findPaperAttempt, canStartNewTe
 import { clickableProps } from '../utils/a11y'
 import { hasAnswer } from '../utils/testAnswers'
 import SubmitConfirmModal from '../components/SubmitConfirmModal'
+import TestReviewMode from '../components/TestReviewMode'
 import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { selectionLabel } from '../utils/exams'
 
@@ -144,6 +145,9 @@ export default function PYQMockTestsPage() {
   // Report State variables
   const [reportData, setReportData] = useState(null)
   const [activeReportTab, setActiveReportTab] = useState('overview')
+  const [reviewOpen, setReviewOpen] = useState(false) // the exam-style review of a finished test
+  // The review belongs to the report on screen: leaving the report closes it
+  useEffect(() => { if (view !== 'report') setReviewOpen(false) }, [view])
   // { status: 'guest' | 'loading' | 'ready' | 'error' | 'uncounted' | 'not-year', comparison?, message? }
   const [comparisonState, setComparisonState] = useState({ status: 'loading' })
   const [questionFilter, setQuestionFilter] = useState('all')
@@ -2662,6 +2666,15 @@ export default function PYQMockTestsPage() {
 
     return (
       <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 bg-bg-light dark:bg-bg-dark print:bg-white print:p-0 print:text-black">
+        {reviewOpen && (
+          <TestReviewMode
+            title={reportData.testTitle || reportData.displayName}
+            questions={activeTestQuestions}
+            answers={reportData.answers || answers}
+            timeSpent={reportData.timeSpentMap || timeSpent}
+            onClose={() => setReviewOpen(false)}
+          />
+        )}
         {/* Print Title */}
         <div className="hidden print:block text-center space-y-2 pb-6 border-b border-slate-200">
           <h1 className="text-2xl font-bold">{selectionLabel(exam, branch).replace(" · ", " ")} PYQ Mock Exam Report</h1>
@@ -2686,6 +2699,14 @@ export default function PYQMockTestsPage() {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => setReviewOpen(true)}
+              className="flex-1 sm:flex-initial px-4 py-2 border border-primary/40 bg-primary/10 text-primary rounded-btn text-xs font-bold hover:bg-primary/15 transition-colors flex items-center justify-center gap-1.5 active:scale-95"
+            >
+              <BookOpen size={14} />
+              <span>Review Test</span>
+            </button>
+
             <button
               onClick={handlePrint}
               className="flex-1 sm:flex-initial px-4 py-2 border border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-700 dark:text-slate-350 rounded-btn text-xs font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-1.5 active:scale-95"
@@ -2754,6 +2775,20 @@ export default function PYQMockTestsPage() {
         {activeReportTab === 'overview' && (
           <div className="space-y-6 animate-fade-in">
             <ResultSummary report={reportData} comparisonState={comparisonState} durationMinutes={Math.round((reportData.totalDuration || 0) / 60) || undefined} />
+            {/* Reopen the test question by question, as it was taken */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-primary/25 bg-primary/5 no-print">
+              <div>
+                <p className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">Review the test as you took it</p>
+                <p className="text-xs text-slate-500 mt-0.5">Go through every question with a palette marking correct, incorrect and unattempted, and the explanation under each one.</p>
+              </div>
+              <button
+                onClick={() => setReviewOpen(true)}
+                className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-btn shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0"
+              >
+                <BookOpen size={14} />
+                <span>Review Test</span>
+              </button>
+            </div>
 
             {/* Trend Graph & Recommendations */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -3184,7 +3219,12 @@ export default function PYQMockTestsPage() {
             )}
 
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 no-print">
-              <h3 className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark">Detailed Question Explanations</h3>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h3 className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark">Detailed Question Explanations</h3>
+                <button onClick={() => setReviewOpen(true)} className="px-3 py-1.5 rounded-btn text-xs font-bold bg-primary text-white hover:bg-primary-hover flex items-center gap-1.5">
+                  <BookOpen size={13} /> Open exam view
+                </button>
+              </div>
               
               <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 {[

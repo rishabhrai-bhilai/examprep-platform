@@ -16,6 +16,7 @@ import { BadgeGrid } from '../components/Badges'
 import { practiceSummary, formatDuration, subjectProgress } from '../utils/practiceStats'
 import { ageFromDob, dobInputRange, dobProblem } from '../../shared/profile.js'
 import { gateCountdown } from '../utils/gateExamDate'
+import ResultCounts from '../components/ResultCounts'
 
 const PHONE_RE = /^\+?[0-9][0-9\s-]{6,15}$/
 
@@ -948,12 +949,17 @@ export default function ProfilePage() {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-6 self-end sm:self-auto">
+                          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 self-end sm:self-auto">
                             <div className="text-right">
                               <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider block leading-none">Score</span>
                               <span className="text-sm font-black text-slate-800 dark:text-slate-100 leading-none mt-1 inline-block">
                                 {item.score} / {item.maxScore}
                               </span>
+                            </div>
+
+                            <div className="text-right">
+                              <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider block leading-none">Correct · Wrong · Unattempted</span>
+                              <ResultCounts className="text-xs mt-1" correct={item.correct} incorrect={item.incorrect} unattempted={item.unanswered} />
                             </div>
 
                             <div className="text-right">
