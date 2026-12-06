@@ -11,6 +11,7 @@ import { LoginToCompare } from '../components/GlobalComparison'
 import { fetchPeerAnalytics, fetchMockComparison, isSignedIn } from '../utils/engagementApi'
 import { readHistory, countUncounted, buildPersonal, buildPyqCoverage, buildHeatmap, buildHistoryRows } from '../utils/analyticsData'
 import { practiceForBranch, testBranch } from '../../shared/practice.js'
+import ResultCounts from '../components/ResultCounts'
 import { useOriginalQuestionsState, fetchTestAnswers, hasRevealedAnswer } from '../utils/originalQuestions'
 import { ordinal } from '../utils/gateScore'
 
@@ -910,7 +911,7 @@ export default function AnalyticsPage() {
 
         {/* Table View */}
         <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full text-left text-xs min-w-[640px]">
+          <table className="w-full text-left text-xs min-w-[760px]">
             <thead>
               <tr className="border-b border-border-light dark:border-border-dark text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <th className="py-3 px-3">Test Name</th>
@@ -942,13 +943,14 @@ export default function AnalyticsPage() {
                 >
                   Accuracy {sortField === 'accuracy' && (sortAsc ? '↑' : '↓')}
                 </th>
+                <th className="py-3 px-3" title="Correct ✓ · Wrong ✗ · Unattempted –">Correct · Wrong · Unattempted</th>
                 <th className="py-3 px-3">Time Taken</th>
                 <th className="py-3 px-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-light/60 dark:divide-border-dark/60 font-medium">
               {filteredHistory.length === 0 && (
-                <tr><td colSpan={7} className="py-8 text-center text-xs text-slate-400">No tests here yet.</td></tr>
+                <tr><td colSpan={8} className="py-8 text-center text-xs text-slate-400">No tests here yet.</td></tr>
               )}
               {filteredHistory.map((t) => (
                 <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors">
@@ -978,6 +980,7 @@ export default function AnalyticsPage() {
                   <td className="py-3 px-3 font-extrabold text-emerald-500 font-mono">
                     {t.accuracy}%
                   </td>
+                  <td className="py-3 px-3"><ResultCounts correct={t.correct} incorrect={t.wrong} unattempted={t.skipped} /></td>
                   <td className="py-3 px-3 text-slate-400 font-mono">
                     {t.timeTaken}
                   </td>
