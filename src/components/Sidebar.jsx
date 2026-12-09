@@ -1,12 +1,15 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown } from 'lucide-react'
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown, LogOut, LogIn } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
+import { useAuthStore } from '../store/useAuthStore'
 import { findBranch } from '../utils/exams'
 
 export default function Sidebar() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { isAuthenticated, logout } = useAuthStore()
   const { 
     sidebarOpen, 
     setSidebarOpen, 
@@ -115,7 +118,7 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed md:sticky top-16 md:top-16 left-0 z-50 h-[calc(100dvh-4rem)] flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 overflow-visible ${
+        className={`fixed md:sticky top-0 md:top-16 left-0 z-50 h-dvh md:h-[calc(100dvh-4rem)] flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 overflow-visible ${
           isCollapsed ? 'md:w-20' : 'md:w-64'
         } ${
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-none md:transform-none'
@@ -216,6 +219,29 @@ export default function Sidebar() {
             )
           })}
         </nav>
+
+        {/* Phones: sign out (or in) from the menu; desktop has it in the header */}
+        <div className="md:hidden p-3 border-t border-border-light dark:border-border-dark">
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => { setSidebarOpen(false); logout(); navigate('/login') }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-btn text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+            >
+              <LogOut size={20} />
+              <span>Log Out</span>
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              onClick={() => setSidebarOpen(false)}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-btn text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              <LogIn size={20} />
+              <span>Sign In</span>
+            </Link>
+          )}
+        </div>
 
         </aside>
 
