@@ -1,4 +1,4 @@
-// Demo students: 60 simulated GATE students (their real activity from two ExamPrep
+// Demo students: 60 simulated GATE students (their real activity from two Pareekshaa
 // user studies, in server/demo/study-students.json) imported as ordinary students
 // with new random identities, spread over the past weeks. They count everywhere a
 // real student does. Each record carries demo: true so the admin app can tag them

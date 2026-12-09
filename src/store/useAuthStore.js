@@ -27,7 +27,7 @@ export const useAuthStore = create((set, get) => ({
   authPrompt: {
     isOpen: false,
     title: 'Register / Login to access this feature',
-    message: 'Join ExamPrep to unlock voting, replying to discussions, and syncing your notes and bookmarks across devices.',
+    message: 'Join Pareekshaa to unlock voting, replying to discussions, and syncing your notes and bookmarks across devices.',
     actionContext: 'restricted_action'
   },
 

@@ -3,7 +3,7 @@ import { estimateGateScore, ordinal } from '../utils/gateScore'
 
 // Top of a test's result page. Every number here is real: the student's own
 // score, and a standing only when the server has compared the attempt with
-// other ExamPrep students who took the same paper.
+// other Pareekshaa students who took the same paper.
 export default function ResultSummary({ report, comparisonState, durationMinutes }) {
   const standing = comparisonState?.status === 'ready' ? comparisonState.comparison : null
   const counted = report.counted !== false
@@ -12,8 +12,8 @@ export default function ResultSummary({ report, comparisonState, durationMinutes
   let standingNote
   if (standing) {
     standingNote = standing.participants > 1
-      ? `Rank ${standing.rank} of ${standing.participants} ExamPrep students who took this paper. Average ${fmt(standing.averageScore)}, highest ${fmt(standing.highestScore)}.`
-      : 'You are the first ExamPrep student to take this paper, so there is no one to compare with yet.'
+      ? `Rank ${standing.rank} of ${standing.participants} Pareekshaa students who took this paper. Average ${fmt(standing.averageScore)}, highest ${fmt(standing.highestScore)}.`
+      : 'You are the first Pareekshaa student to take this paper, so there is no one to compare with yet.'
   } else if (!counted) {
     standingNote = "This attempt doesn't count toward rankings, so it isn't compared with other students."
   } else if (comparisonState?.status === 'not-year') {

@@ -65,7 +65,7 @@ export default function TestDetail() {
           <Link to={`/c/${cid}/tests`} className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-primary"><ArrowLeft size={12} /> Tests</Link>
           <PageTitle
             title={<span className="flex flex-wrap items-center gap-2">{t.title} <StatusPill status={t.status} /></span>}
-            subtitle={`${fmtDateTime(t.scheduledAt)}${t.durationMin ? ` · ${t.durationMin} min` : ''} · ${t.kind === 'platform' ? 'ExamPrep platform test' : t.batches.join(', ') || 'All batches'}${t.kind !== 'platform' ? ` · ${t.negativeMarking ? 'negative marking on' : 'no negative marking'}` : ''}`}
+            subtitle={`${fmtDateTime(t.scheduledAt)}${t.durationMin ? ` · ${t.durationMin} min` : ''} · ${t.kind === 'platform' ? 'Pareekshaa platform test' : t.batches.join(', ') || 'All batches'}${t.kind !== 'platform' ? ` · ${t.negativeMarking ? 'negative marking on' : 'no negative marking'}` : ''}`}
             right={<>
               {t.kind !== 'platform' && <button onClick={() => setEditing(e => !e)} className="inline-flex items-center gap-1 text-xs font-bold text-primary"><Pencil size={13} /> {editing ? 'Close editor' : 'Edit or reschedule'}</button>}
               {d.results.length > 0 && <ExportButtons onXlsx={exportXlsx} />}

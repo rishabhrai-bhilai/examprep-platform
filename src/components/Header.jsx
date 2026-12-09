@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, BookOpen, User, LogIn, LogOut } from 'lucide-react'
+import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import HeaderSearch from './HeaderSearch'
+import BrandLogo from './BrandLogo'
 
 export default function Header() {
   const navigate = useNavigate()
@@ -36,7 +37,7 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft transition-colors duration-200">
+    <header className="sticky top-0 z-40 flex items-center justify-between gap-2 h-16 px-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft transition-colors duration-200">
       {/* Left side: Logo & Mobile Toggle */}
       <div className="flex items-center gap-3">
         <button
@@ -48,8 +49,7 @@ export default function Header() {
         </button>
 
         <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight text-text-primary-light dark:text-text-primary-dark">
-          <BookOpen className="text-primary" size={24} />
-          <span>Exam<span className="text-primary">Prep</span></span>
+          <BrandLogo size={30} textClass="text-base sm:text-lg" />
         </Link>
       </div>
 

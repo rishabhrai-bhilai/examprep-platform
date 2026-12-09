@@ -112,7 +112,7 @@ export default function OnboardingModal() {
           {/* Header */}
           <div className="text-center space-y-2 pt-1">
             <h3 id="onboarding-title" className="text-lg sm:text-xl font-extrabold text-text-primary-light dark:text-text-primary-dark tracking-tight">
-              Welcome to ExamPrep! 👋
+              Welcome to Pareekshaa! 👋
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed px-2">
               Tell us a little about yourself to personalise your prep.

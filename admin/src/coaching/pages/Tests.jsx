@@ -144,7 +144,7 @@ export default function Tests() {
       <PageTitle title="Mock tests" subtitle="Create tests from the question bank, schedule them for batches; results are evaluated automatically"
         right={!creating && <button className={btnPrimary} onClick={() => setCreating(true)}><Plus size={13} /> New test</button>} />
       {creating && <Panel title="New test"><TestEditor onDone={(t) => navigate(`/c/${cid}/tests/${t.id}`)} onCancel={() => setCreating(false)} /></Panel>}
-      {!info.centre.demo && <p className="text-[11px] text-slate-500">Platform mock tests your students take on ExamPrep appear here with real results. Tests you create here are saved and scheduled; taking them on the student site is the next step to wire up.</p>}
+      {!info.centre.demo && <p className="text-[11px] text-slate-500">Platform mock tests your students take on Pareekshaa appear here with real results. Tests you create here are saved and scheduled; taking them on the student site is the next step to wire up.</p>}
       <Load state={state}>{(d) => {
         const rows = d.tests.filter(t => (!filter || t.status === filter) && (!batchId || !t.batchIds.length || t.batchIds.includes(batchId)))
         return (
@@ -162,7 +162,7 @@ export default function Tests() {
                 <tbody className="divide-y divide-border-light dark:divide-border-dark">
                   {rows.map(t => (
                     <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className={`${td} pl-5`}><Link to={`/c/${cid}/tests/${t.id}`} className="font-bold text-slate-900 dark:text-slate-100 hover:text-primary">{t.title}</Link>{t.kind === 'platform' && <div className="text-[10px] text-slate-400">ExamPrep platform test</div>}</td>
+                      <td className={`${td} pl-5`}><Link to={`/c/${cid}/tests/${t.id}`} className="font-bold text-slate-900 dark:text-slate-100 hover:text-primary">{t.title}</Link>{t.kind === 'platform' && <div className="text-[10px] text-slate-400">Pareekshaa platform test</div>}</td>
                       <td className={td}><StatusPill status={t.status} /></td>
                       <td className={`${td} text-slate-500 whitespace-nowrap`}>{fmtDateTime(t.scheduledAt)}{t.durationMin ? ` · ${t.durationMin}m` : ''}</td>
                       <td className={`${td} text-slate-500 max-w-[12rem] truncate`}>{t.kind === 'platform' ? '–' : t.batches.join(', ') || 'All'}</td>

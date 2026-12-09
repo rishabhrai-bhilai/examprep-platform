@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { BookOpen, Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import GoogleSignInButton from '../components/GoogleSignInButton'
+import BrandLogo from '../components/BrandLogo'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -42,8 +43,7 @@ export default function LoginPage() {
         {/* Brand */}
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-2 font-bold text-xl tracking-tight text-text-primary-light dark:text-text-primary-dark">
-            <BookOpen className="text-primary" size={28} />
-            <span>Exam<span className="text-primary">Prep</span></span>
+            <BrandLogo size={34} />
           </Link>
           <h2 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">Sign in to your account</h2>
           <p className="text-xs text-slate-500">Welcome back! Sign in below to access your cloud-synced study session.</p>
@@ -61,11 +61,12 @@ export default function LoginPage() {
         <div className="space-y-3">
           <GoogleSignInButton text="Sign in with Google" />
           
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-slate-200 dark:border-slate-800 w-full"></div>
-            <span className="bg-card-light dark:bg-card-dark px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider relative">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
+            <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               or continue with email
             </span>
+            <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
           </div>
         </div>
 
@@ -127,7 +128,7 @@ export default function LoginPage() {
         </form>
 
         <div className="text-center pt-4 border-t border-slate-100 dark:border-slate-800/40 text-xs text-slate-500">
-          New to ExamPrep?{' '}
+          New to Pareekshaa?{' '}
           <Link to="/signup" className="text-primary font-semibold hover:underline">
             Create an account
           </Link>
