@@ -13,7 +13,6 @@ import QuestionText from '../components/QuestionText'
 import AnswerProvenance from '../components/AnswerProvenance'
 import QuestionIdBadge from '../components/QuestionIdBadge'
 import { getTags } from '../utils/topics'
-import { useTopicScheme } from '../store/useTopicScheme'
 import { formatAnswer, formatResponse, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { isValidAttempt, MIN_VALID_SECONDS } from '../../shared/testAnalytics.js'
@@ -224,7 +223,9 @@ export default function MockTestsPage() {
   }
 
   // Book chapters or classic topics: picks which sectional papers are listed
-  const topicScheme = useTopicScheme(s => s.scheme)
+  // Sectional mocks always use the classic topic sets here, whatever grouping
+  // the student picked for practice
+  const topicScheme = 'topics'
 
   // Topics a classic paper covers, most common first ("Trees (3) · Hashing (2)"),
   // shown where chapter-based papers list their chapters

@@ -109,7 +109,7 @@ export default function Header() {
 
             <button
               onClick={handleLogout}
-              className="p-2 rounded-btn text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+              className="hidden md:inline-flex p-2 rounded-btn text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
               title="Log Out"
             >
               <LogOut size={16} />

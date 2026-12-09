@@ -19,6 +19,7 @@ import { isSignedIn, submitProblemOfTheDay } from '../utils/engagementApi'
 import { compareSubjects } from '../utils/subjects'
 import { buildTopicsMap, getTags, hasTag, subtopicText, topicKey } from '../utils/topics'
 import { useTopicScheme } from '../store/useTopicScheme'
+import TopicSchemeSwitch from '../components/TopicSchemeSwitch'
 import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
@@ -1056,6 +1057,7 @@ export default function PYQPage() {
             </div>
             
             <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <TopicSchemeSwitch />
               {selectedTopics.length > 0 && (
                 <button
                   onClick={() => {
@@ -1257,6 +1259,7 @@ export default function PYQPage() {
                   <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">1. Select Topics</h3>
                   <p className="text-xs text-slate-550">Click on any subject to expand and select its {topicScheme === 'topics' ? 'topics' : 'chapters'}.</p>
                 </div>
+                <TopicSchemeSwitch />
               </div>
               
               <div className="space-y-3 pt-2">
