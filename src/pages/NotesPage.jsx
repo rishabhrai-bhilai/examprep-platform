@@ -15,6 +15,7 @@ import FilterDropdown from '../components/FilterDropdown'
 import { compareSubjects } from '../utils/subjects'
 import { getTags, hasTopicName } from '../utils/topics'
 import { matchesQuestionRef } from '../../shared/questionCodes.js'
+import { displayQuestionCode } from '../../shared/questionCodes.js'
 
 // The PDF libraries (~1 MB) load the first time something is exported or drawn
 const pdfExport = () => import('../utils/notesPdfExport')
@@ -498,7 +499,7 @@ export default function NotesPage() {
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="font-extrabold text-xs text-primary bg-indigo-500/10 px-2 py-0.5 rounded">
-                                {q.code || `Q#${q.id}`}
+                                {displayQuestionCode(q)}
                               </span>
                               <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-primary text-white shadow-xs">
                                 {q.year}

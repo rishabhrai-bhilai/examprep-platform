@@ -15,6 +15,7 @@ import FormattedContent from './FormattedContent'
 import RichTextEditor from './RichTextEditor'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import QuestionIdBadge from './QuestionIdBadge'
+import { displayQuestionCode } from '../../shared/questionCodes.js'
 
 // Recursive component for rendering multi-level threaded replies
 function ThreadedReplyNode({
@@ -321,7 +322,7 @@ export default function DiscussionDrawer({
               <X size={14} />
               <span>Close discussion</span>
             </button>
-            <span className="text-xs font-extrabold text-slate-450 uppercase tracking-wider">Question {currentQuestion.code || `#${currentQuestion.id}`}</span>
+            <span className="text-xs font-extrabold text-slate-450 uppercase tracking-wider">Question {displayQuestionCode(currentQuestion)}</span>
           </div>
 
           {/* Question Contents Scrollable */}

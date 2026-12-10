@@ -3,6 +3,7 @@ import { Sparkles, X, Send, Square, RotateCcw, Link2Off } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import QuestionText from './QuestionText'
+import { displayQuestionCode } from '../../shared/questionCodes.js'
 
 // "Ask AI": a side panel chat with the doubt solver (POST /api/chat, Gemini API).
 // Opened from a practice question (the model then sees that question, its answer and
@@ -146,7 +147,7 @@ export default function AskAiPanel() {
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">About this question</p>
               <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                {question.code || `#${question.id}`} · {question.subject}
+                {displayQuestionCode(question)} · {question.subject}
               </p>
             </div>
             <button onClick={detachAiQuestion} title="Ask without this question" aria-label="Ask without this question" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 mt-0.5">

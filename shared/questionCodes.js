@@ -131,11 +131,28 @@ export function describeQuestionCode(code) {
   return `${where} · ${p.subject} · ${p.marks}-mark ${p.type} · ${p.year ? 'Q' : '#'}${p.serial}`
 }
 
+// The short code people see: "CS-25-1-Q24" (branch, 2-digit year, set, question
+// number), "CS-19-Q24" for a year with one paper, "CS-M01-24" for an original
+// question (batch and number). It is built only from parts that never change, so
+// it stays the same if a question is re-tagged with another subject or type.
+// Sources other than past papers (01) and originals (04) keep their source in front.
+export function shortQuestionCode(code) {
+  const p = parseQuestionCode(code)
+  if (!p) return ''
+  const prefix = p.source === '01' || p.source === '04' ? '' : `${p.source}-`
+  if (p.year) return `${prefix}${p.exam}-${String(p.year % 100).padStart(2, '0')}${p.set ? `-${p.set}` : ''}-Q${p.serial}`
+  return `${prefix}${p.exam}-${p.batch}-${p.serial}`
+}
+
+// What to show for a question: its short code, or "#<id>" if it has no code
+export const displayQuestionCode = (q) => (q?.code ? shortQuestionCode(q.code) || q.code : `#${q?.id ?? ''}`)
+
 // Letters and digits only, so "01cs261os2n047" or "01-CS-261-OS-2N-047" both match
 const squash = (s) => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '')
 
 // Does what someone typed refer to this question? Accepts the numeric id, the full
-// code, or the unique part of the code without subject and marks/type (01-CS-261-047)
+// code, the unique part of the code without subject and marks/type (01-CS-261-047),
+// or the short code (CS-25-1-Q24, with or without the Q)
 export function matchesQuestionRef(q, input) {
   const raw = String(input || '').trim().replace(/^#/, '')
   if (!raw || !q) return false
@@ -144,7 +161,9 @@ export function matchesQuestionRef(q, input) {
   const typed = squash(raw)
   if (typed === squash(q.code)) return true
   const p = q.code.split('-')
-  return typed === squash(`${p[0]}${p[1]}${p[2]}${p[5]}`)
+  if (typed === squash(`${p[0]}${p[1]}${p[2]}${p[5]}`)) return true
+  const short = squash(shortQuestionCode(q.code))
+  return !!short && (typed === short || typed === short.replace(/Q(?=\d+$)/, ''))
 }
 
 export const findQuestionByRef = (list, input) => (list || []).find(q => matchesQuestionRef(q, input)) || null
