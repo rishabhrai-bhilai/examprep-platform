@@ -16,7 +16,7 @@ import { useOriginalQuestionsState, fetchTestAnswers, hasRevealedAnswer } from '
 import { ordinal } from '../utils/gateScore'
 
 // Analytics for students: their own tests and practice (Personal), and how they
-// compare with everyone else on ExamPrep (Global). Every number is real; sections
+// compare with everyone else on Pareekshaa (Global). Every number is real; sections
 // without enough data say so instead of showing placeholders.
 
 const SUBJECT_ICONS = {
@@ -198,7 +198,7 @@ export default function AnalyticsPage() {
             <span>Exam Analytics</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Your own performance in mock tests and PYQ papers, and how you compare with everyone on ExamPrep.
+            Your own performance in mock tests and PYQ papers, and how you compare with everyone on Pareekshaa.
           </p>
         </div>
 
@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="p-5 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 dark:bg-indigo-950/20 shadow-soft space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">Standing on ExamPrep</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">Standing on Pareekshaa</span>
               <div className="text-2xl font-black text-primary truncate">
                 {ranked ? `Rank #${peers.cohort.userRank}` : peerState.status === 'loading' ? '…' : '—'}
               </div>
@@ -1047,7 +1047,7 @@ export default function AnalyticsPage() {
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-indigo-200/80 max-w-lg leading-relaxed">
-                  Your average is ahead of <strong>{(global.cohort.totalParticipants - global.cohort.userRank).toLocaleString()}</strong> of {global.cohort.totalParticipants.toLocaleString()} students on ExamPrep in {activeSpace === 'mock' ? 'mock tests' : 'PYQ year papers'}.
+                  Your average is ahead of <strong>{(global.cohort.totalParticipants - global.cohort.userRank).toLocaleString()}</strong> of {global.cohort.totalParticipants.toLocaleString()} students on Pareekshaa in {activeSpace === 'mock' ? 'mock tests' : 'PYQ year papers'}.
                 </p>
               </div>
 
@@ -1674,7 +1674,7 @@ export default function AnalyticsPage() {
                 <span className="text-xl font-black text-primary">{selectedReviewTest.score} / {selectedReviewTest.maxScore}</span>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-border-light dark:border-border-dark text-center">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">Rank on ExamPrep</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Rank on Pareekshaa</span>
                 <span className="text-xl font-black text-amber-500">{reviewRank ? `#${reviewRank.rank} of ${reviewRank.participants}` : '—'}</span>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-border-light dark:border-border-dark text-center">

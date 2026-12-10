@@ -8,6 +8,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import { markBadgesSeen } from '../utils/engagementApi'
 import useDialog from '../hooks/useDialog'
+import { MARK_SHAPES, MARK_COLORS } from './BrandLogo'
 
 // How each badge group looks: an icon for the app, an emoji for the share card
 const GROUPS = {
@@ -19,8 +20,10 @@ const GROUPS = {
 
 const earnedDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
-// A square PNG of the badge with ExamPrep branding, for sharing or saving
+// A square PNG of the badge with Pareekshaa branding, for sharing or saving
 export async function drawShareCard(badge, userName, earnedAt) {
+  // Canvas text only uses a web font once it has loaded
+  try { await Promise.all(['700 60px Poppins', '500 34px Hind', '600 32px Hind'].map(f => document.fonts.load(f))) } catch { /* fall back to system fonts */ }
   const size = 1080
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -34,12 +37,31 @@ export async function drawShareCard(badge, userName, earnedAt) {
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, size, size)
 
+  // Brand lockup: the Pareekshaa mark (on-dark colours) and wordmark
+  ctx.font = '700 60px Poppins, Hind, system-ui, sans-serif'
+  const word = 'Pareekshaa'
+  const markSize = 84
+  const gap = 18
+  const lockup = markSize + gap + ctx.measureText(word).width
+  const left = (size - lockup) / 2
+  ctx.save()
+  ctx.translate(left, 72)
+  ctx.scale(markSize / 120, markSize / 120)
+  ctx.translate(-6, -1)
+  const colors = MARK_COLORS.dark
+  for (const key of ['stem', 'band', 'tip', 'lead', 'bowl']) {
+    ctx.fillStyle = colors[key]
+    ctx.fill(new Path2D(MARK_SHAPES[key]))
+  }
+  ctx.strokeStyle = colors.lines
+  ctx.lineWidth = 5
+  ctx.lineCap = 'round'
+  ctx.stroke(new Path2D(MARK_SHAPES.lines))
+  ctx.restore()
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillText(word, left + markSize + gap, 136)
   ctx.textAlign = 'center'
-  ctx.font = '800 56px Inter, system-ui, sans-serif'
-  ctx.fillStyle = '#F8FAFC'
-  ctx.fillText('Exam', size / 2 - 62, 140)
-  ctx.fillStyle = '#818CF8'
-  ctx.fillText('Prep', size / 2 + 78, 140)
 
   const ring = ctx.createLinearGradient(size / 2 - 200, 260, size / 2 + 200, 660)
   ring.addColorStop(0, c1)
@@ -54,13 +76,13 @@ export async function drawShareCard(badge, userName, earnedAt) {
   ctx.textBaseline = 'alphabetic'
 
   ctx.fillStyle = '#F8FAFC'
-  ctx.font = '800 64px Inter, system-ui, sans-serif'
+  ctx.font = '700 64px Poppins, Hind, system-ui, sans-serif'
   ctx.fillText(badge.name, size / 2, 790)
   ctx.fillStyle = '#94A3B8'
-  ctx.font = '500 34px Inter, system-ui, sans-serif'
+  ctx.font = '500 34px Hind, system-ui, sans-serif'
   ctx.fillText(badge.description, size / 2, 850)
   ctx.fillStyle = '#CBD5E1'
-  ctx.font = '600 32px Inter, system-ui, sans-serif'
+  ctx.font = '600 32px Hind, system-ui, sans-serif'
   ctx.fillText(`${userName} · ${earnedDate(earnedAt)}`, size / 2, 960)
 
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
@@ -69,7 +91,7 @@ export async function drawShareCard(badge, userName, earnedAt) {
 export async function shareBadge(badge, userName, earnedAt) {
   const blob = await drawShareCard(badge, userName, earnedAt)
   const file = new File([blob], `examprep-${badge.id}.png`, { type: 'image/png' })
-  const text = `I earned the "${badge.name}" badge on ExamPrep!`
+  const text = `I earned the "${badge.name}" badge on Pareekshaa!`
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: badge.name, text })
@@ -119,7 +141,7 @@ export function BadgeGrid() {
               )}
               {at && (
                 <button
-                  onClick={() => shareBadge(badge, user.name || 'ExamPrep student', at)}
+                  onClick={() => shareBadge(badge, user.name || 'Pareekshaa student', at)}
                   className="mt-1 text-[10px] font-bold text-primary hover:underline inline-flex items-center gap-1"
                 >
                   <Share2 size={11} /> Share
@@ -235,7 +257,7 @@ export function BadgeUnlockModal() {
               {queue.length > 1 ? 'Next badge' : 'Close'}
             </button>
             <button
-              onClick={() => shareBadge(badge, user.name || 'ExamPrep student', earnedAt)}
+              onClick={() => shareBadge(badge, user.name || 'Pareekshaa student', earnedAt)}
               className="flex-1 py-2 rounded-btn bg-primary hover:bg-primary-hover text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
             >
               <Share2 size={15} /> Share

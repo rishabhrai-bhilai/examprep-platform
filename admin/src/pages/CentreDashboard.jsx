@@ -122,7 +122,7 @@ function StudentDetail({ student, onRemove }) {
           <dt className="text-slate-500">Email</dt><dd className="text-slate-800 dark:text-slate-200 break-all">{student.email}</dd>
           <dt className="text-slate-500">Target year</dt><dd className="text-slate-800 dark:text-slate-200">{student.targetYear || '–'}</dd>
           <dt className="text-slate-500">Joined centre</dt><dd className="text-slate-800 dark:text-slate-200">{fmtDate(student.joinedAt)}</dd>
-          <dt className="text-slate-500">On ExamPrep since</dt><dd className="text-slate-800 dark:text-slate-200">{fmtDate(student.signedUpAt)}</dd>
+          <dt className="text-slate-500">On Pareekshaa since</dt><dd className="text-slate-800 dark:text-slate-200">{fmtDate(student.signedUpAt)}</dd>
           <dt className="text-slate-500">Practice time</dt><dd className="text-slate-800 dark:text-slate-200">{formatDuration(student.practiceSec)}</dd>
           <dt className="text-slate-500">Active days</dt><dd className="text-slate-800 dark:text-slate-200">{student.activeDays}</dd>
           <dt className="text-slate-500">Longest streak</dt><dd className="text-slate-800 dark:text-slate-200">{student.longestStreak} days</dd>

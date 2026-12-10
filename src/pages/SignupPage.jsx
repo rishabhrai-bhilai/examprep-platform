@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { BookOpen, Lock, Mail, User, AlertCircle, CheckCircle, Eye, EyeOff, KeyRound } from 'lucide-react'
+import { Lock, Mail, User, AlertCircle, CheckCircle, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import TurnstileWidget from '../components/TurnstileWidget'
+import BrandLogo from '../components/BrandLogo'
 
 const RESEND_SECONDS = 60
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/
@@ -161,8 +162,7 @@ export default function SignupPage() {
         {/* Brand */}
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-2 font-bold text-xl tracking-tight text-text-primary-light dark:text-text-primary-dark">
-            <BookOpen className="text-primary" size={28} />
-            <span>Exam<span className="text-primary">Prep</span></span>
+            <BrandLogo size={34} />
           </Link>
           {step === 'details' ? (
             <>
@@ -201,11 +201,12 @@ export default function SignupPage() {
             <div className="space-y-3">
               <GoogleSignInButton text="Sign up with Google" />
 
-              <div className="relative flex items-center justify-center">
-                <div className="border-t border-slate-200 dark:border-slate-800 w-full"></div>
-                <span className="bg-card-light dark:bg-card-dark px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider relative">
+              <div className="flex items-center gap-3">
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   or sign up with email
                 </span>
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
               </div>
             </div>
 

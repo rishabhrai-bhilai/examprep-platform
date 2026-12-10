@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, Mail, Lock, AlertCircle, CheckCircle, ArrowLeft, Eye, EyeOff, KeyRound } from 'lucide-react'
+import { Mail, Lock, AlertCircle, CheckCircle, ArrowLeft, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import TurnstileWidget from '../components/TurnstileWidget'
+import BrandLogo from '../components/BrandLogo'
 
 const RESEND_SECONDS = 60
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/
@@ -165,8 +166,7 @@ export default function ForgotPasswordPage() {
         {/* Brand */}
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-2 font-bold text-xl tracking-tight text-text-primary-light dark:text-text-primary-dark">
-            <BookOpen className="text-primary" size={28} />
-            <span>Exam<span className="text-primary">Prep</span></span>
+            <BrandLogo size={34} />
           </Link>
           <h2 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">Reset password</h2>
           {step === 'email' ? (

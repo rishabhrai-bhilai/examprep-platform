@@ -115,7 +115,7 @@ function pdfDoc(title, subtitle, demo) {
   const footer = () => {
     doc.setFontSize(8)
     doc.setTextColor(120)
-    doc.text(safe(`ExamPrep coaching report${demo ? ' - DEMO DATA' : ''} - generated ${fmtDate(Date.now())}`), M, H - 20)
+    doc.text(safe(`Pareekshaa coaching report${demo ? ' - DEMO DATA' : ''} - generated ${fmtDate(Date.now())}`), M, H - 20)
     doc.text(`Page ${doc.getNumberOfPages()}`, W - M, H - 20, { align: 'right' })
   }
   const ensure = (need) => {

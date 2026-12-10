@@ -1,7 +1,7 @@
 // Readable question codes: SS-EE-PPP-SB-MT-NNN, e.g. 01-CS-261-OS-2N-047
 //
 //   SS   source        01 official GATE paper, 02 other exam, 03 AI-generated (not reviewed),
-//                      04 ExamPrep original (written and independently verified)
+//                      04 Pareekshaa original (written and independently verified)
 //   EE   exam/paper    CS, IT, DA, EE, EC, ME, CE (GATE branches); other exams IS (ISRO), NI (NIELIT), UN (UGC NET)
 //   PPP  which paper   past papers: 2-digit year + set (261 = 2026 Set 1; 0 when the
 //                      year had one paper, 120 = 2012); originals/AI: batch (M01, A01)
@@ -19,7 +19,7 @@ export const SOURCES = {
   '01': 'Official GATE paper',
   '02': 'Other exam',
   '03': 'AI-generated',
-  '04': 'ExamPrep original'
+  '04': 'Pareekshaa original'
 }
 
 export const EXAMS = { CS: 'GATE CS', IT: 'GATE IT', DA: 'GATE DA', EE: 'GATE EE', EC: 'GATE EC', ME: 'GATE ME', CE: 'GATE CE', IS: 'ISRO', NI: 'NIELIT', UN: 'UGC NET' }

@@ -116,7 +116,7 @@ export default function JoinInstituteCard() {
           )}
         </div>
         {!(membership.series?.length > 0) && (
-          <p className="text-xs text-slate-500">Your centre hasn&apos;t added a test series on ExamPrep yet. When it does, the tests appear under Mock Tests.</p>
+          <p className="text-xs text-slate-500">Your centre hasn&apos;t added a test series on Pareekshaa yet. When it does, the tests appear under Mock Tests.</p>
         )}
         {membership.series?.length > 0 && (
           <p className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-1.5">
@@ -135,7 +135,7 @@ export default function JoinInstituteCard() {
 
   return (
     <div className={shell} id="coaching-centre">
-      {header('Studying with a coaching centre on ExamPrep? Enter the code they gave you: they can follow your progress, and any test series they run on ExamPrep unlocks for you.')}
+      {header('Studying with a coaching centre on Pareekshaa? Enter the code they gave you: they can follow your progress, and any test series they run on Pareekshaa unlocks for you.')}
 
       {!found ? (
         <form onSubmit={checkCode} className="flex flex-col sm:flex-row gap-2">

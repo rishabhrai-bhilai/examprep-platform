@@ -491,7 +491,7 @@ export const exportQuestionNotePdf = async (question, note) => {
 /**
  * EXPORT 2: Export Multiple or All Question Notes as a Unified PDF Document
  */
-export const exportBulkNotesPdf = async (questionsList = [], questionNotesMap = {}, documentTitle = 'GATE-ExamPrep-All-Notes.pdf') => {
+export const exportBulkNotesPdf = async (questionsList = [], questionNotesMap = {}, documentTitle = 'GATE-Pareekshaa-All-Notes.pdf') => {
   if (questionsList.length === 0) return
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })

@@ -107,7 +107,7 @@ export default function CentresPage() {
                 <td className={`${td} text-slate-500`}>{fmtDate(c.createdAt)}</td>
                 <td className={`${td} text-right whitespace-nowrap pr-6`}>
                   {confirmDelete === c.id ? (
-                    <Confirm text="Delete this centre? Students stay on ExamPrep." label="Delete for good" onConfirm={() => remove(c.id)} onCancel={() => setConfirmDelete(null)} />
+                    <Confirm text="Delete this centre? Students stay on Pareekshaa." label="Delete for good" onConfirm={() => remove(c.id)} onCancel={() => setConfirmDelete(null)} />
                   ) : (
                     <span className="inline-flex items-center gap-3">
                       {isSiteAdmin && <button onClick={() => setConfirmDelete(c.id)} className="text-slate-400 hover:text-rose-600" aria-label={`Delete ${c.name}`}><Trash2 size={14} /></button>}

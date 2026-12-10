@@ -18,9 +18,9 @@ export const canSendEmail = () => isConfigured() || process.env.NODE_ENV !== 'pr
 function sender() {
   const from = (process.env.MAIL_FROM || '').trim()
   const named = from.match(/^(.*?)\s*<([^>]+@[^>]+)>$/)
-  if (named) return { name: named[1].trim() || 'ExamPrep', email: named[2].trim() }
-  if (from.includes('@')) return { name: 'ExamPrep', email: from }
-  return process.env.SMTP_USER ? { name: 'ExamPrep', email: process.env.SMTP_USER } : null
+  if (named) return { name: named[1].trim() || 'Pareekshaa', email: named[2].trim() }
+  if (from.includes('@')) return { name: 'Pareekshaa', email: from }
+  return process.env.SMTP_USER ? { name: 'Pareekshaa', email: process.env.SMTP_USER } : null
 }
 
 // `to` is one address or a list; `replyTo` is optional
@@ -84,8 +84,8 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
 }
 
 const PURPOSE_TEXT = {
-  signup: { subject: 'Verify your ExamPrep email', line: 'Use this code to finish creating your ExamPrep account:' },
-  reset: { subject: 'Reset your ExamPrep password', line: 'Use this code to reset your ExamPrep password:' }
+  signup: { subject: 'Verify your Pareekshaa email', line: 'Use this code to finish creating your Pareekshaa account:' },
+  reset: { subject: 'Reset your Pareekshaa password', line: 'Use this code to reset your Pareekshaa password:' }
 }
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -151,5 +151,5 @@ export function sendReportMail(to, report, { question = null, link = null } = {}
       <p style="color:#64748b;font-size:12px">Reply to this email to answer the reporter.</p>
     </div>`
 
-  return sendMail({ to, subject: `[ExamPrep report] ${label}${question ? ` · Q${question.id}` : ''}`, text, html, replyTo: report.userEmail })
+  return sendMail({ to, subject: `[Pareekshaa report] ${label}${question ? ` · Q${question.id}` : ''}`, text, html, replyTo: report.userEmail })
 }

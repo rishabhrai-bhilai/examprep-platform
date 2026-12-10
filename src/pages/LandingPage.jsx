@@ -1,7 +1,8 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
-import { ArrowRight, BookOpen, Calculator, MessageSquare, ShieldCheck, Flame, Users, Play, Award } from 'lucide-react'
+import { ArrowRight, Calculator, MessageSquare, ShieldCheck, Flame, Users, Play, Award } from 'lucide-react'
+import BrandLogo from '../components/BrandLogo'
 
 export default function LandingPage() {
   // Signed-in visitors get a way back into the app instead of Login / Sign up
@@ -44,10 +45,9 @@ export default function LandingPage() {
     <div className="bg-bg-light dark:bg-bg-dark text-slate-800 dark:text-slate-100 min-h-dvh transition-colors duration-200">
       
       {/* Navigation Header for Landing Page */}
-      <nav className="h-16 px-6 md:px-12 border-b border-border-light dark:border-border-dark flex items-center justify-between sticky top-0 bg-card-light/95 dark:bg-card-dark/95 backdrop-blur-md z-40">
+      <nav className="h-16 px-6 md:px-12 gap-3 border-b border-border-light dark:border-border-dark flex items-center justify-between sticky top-0 bg-card-light/95 dark:bg-card-dark/95 backdrop-blur-md z-40">
         <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight">
-          <BookOpen className="text-primary" size={24} />
-          <span>Exam<span className="text-primary">Prep</span></span>
+          <BrandLogo size={30} />
         </Link>
         
         <div className="flex items-center gap-4">
@@ -119,7 +119,7 @@ export default function LandingPage() {
       <section className="py-24 px-6 md:px-12 max-w-7xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h2 className="text-2xl md:text-3xl font-extrabold text-text-primary-light dark:text-text-primary-dark">
-            Why ExamPrep Stands Out
+            Why Pareekshaa Stands Out
           </h2>
           <p className="text-sm text-slate-500 mt-3">
             Traditional platforms are cluttered and slow. We redesigned the learning experience to be content-first and fully mobile-friendly.
@@ -170,15 +170,10 @@ export default function LandingPage() {
       {/* Landing Footer */}
       <footer className="border-t border-border-light dark:border-border-dark py-12 px-6 md:px-12 bg-card-light dark:bg-card-dark">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-2">
-            <BookOpen className="text-primary" size={20} />
-            <span className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark">
-              Exam<span className="text-primary">Prep</span> Platform
-            </span>
-          </div>
+          <BrandLogo size={24} textClass="text-base" />
           
           <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} ExamPrep. Designed for premium distraction-free learning.
+            © {new Date().getFullYear()} Pareekshaa. Designed for premium distraction-free learning.
           </p>
         </div>
       </footer>
