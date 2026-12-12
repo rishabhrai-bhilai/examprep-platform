@@ -117,8 +117,11 @@ export default function Sidebar() {
         />
       )}
 
+      {/* Phones: a full-height drawer. Wider screens: a plain column that fills the
+          row under the header (it used to be sticky 64px down, which left a gap at
+          the top whenever that row got scrolled) */}
       <aside
-        className={`fixed md:sticky top-0 md:top-16 left-0 z-50 h-dvh md:h-[calc(100dvh-4rem)] flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 overflow-visible ${
+        className={`fixed md:relative top-0 left-0 z-50 h-dvh md:h-full flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 overflow-visible ${
           isCollapsed ? 'md:w-20' : 'md:w-64'
         } ${
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-none md:transform-none'

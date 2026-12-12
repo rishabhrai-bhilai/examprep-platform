@@ -1072,7 +1072,9 @@ app.get('/api/mock-tests/:testId/comparison', requireAuth, (req, res) => {
 app.get('/api/analytics/peers', requireAuth, (req, res) => {
   try {
     const space = req.query.space === 'pyq' ? 'pyq' : 'mock'
-    const attempts = mockAttemptDb.getAll().filter(a => a.attemptNo === 1 && (isPyqPaperId(a.testId) ? 'pyq' : 'mock') === space)
+    // Year papers and the Global PYQ papers (gpyq-*) are the PYQ side
+    const isPyqTest = (id) => isPyqPaperId(id) || String(id).startsWith('gpyq-')
+    const attempts = mockAttemptDb.getAll().filter(a => a.attemptNo === 1 && (isPyqTest(a.testId) ? 'pyq' : 'mock') === space)
     const users = new Map(userDb.getAll().map(u => [u.id, { name: u.name, streak: u.streak || 0 }]))
     // Mock tests mix original questions and past-paper ones; PYQ means the past papers
     const questionsById = space === 'pyq'
