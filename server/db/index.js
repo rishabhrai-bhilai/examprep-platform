@@ -25,7 +25,8 @@ const FILES = {
   potd: path.join(DATA_DIR, 'potd.json'),
   institutes: path.join(DATA_DIR, 'institutes.json'),
   testSeries: path.join(DATA_DIR, 'test_series.json'),
-  coaching: path.join(DATA_DIR, 'coaching.json')
+  coaching: path.join(DATA_DIR, 'coaching.json'),
+  questionVotes: path.join(DATA_DIR, 'question_votes.json')
 }
 
 // How each file is shaped, for MongoDB: a list of records with ids, or an object by key
@@ -33,7 +34,7 @@ const FILE_KINDS = {
   users: 'array', reports: 'array', mockAttempts: 'array', institutes: 'array',
   testSeries: 'array',
   bookmarks: 'object', notes: 'object', testRecords: 'object', discussions: 'object', attempts: 'object', potd: 'object',
-  coaching: 'object'
+  coaching: 'object', questionVotes: 'object'
 }
 
 // With MONGODB_URI set, data lives in MongoDB (Render's disk is wiped on every
@@ -378,6 +379,33 @@ export const potdDb = {
     if (days[dateKey]) return { entry: structuredClone(days[dateKey]), isNew: false }
     putRecord('potd', userId, { ...days, [dateKey]: entry })
     return { entry, isNew: true }
+  }
+}
+
+// --- QUESTION VOTES ---
+// { [questionId]: { up: [userId], down: [userId] } }: one vote per user per question
+const VOTE_KINDS = ['up', 'down']
+export const questionVoteDb = {
+  // { [questionId]: { up, down } } counts for every voted question
+  counts: () => Object.fromEntries(Object.entries(peek('questionVotes'))
+    .map(([qid, v]) => [qid, { up: (v.up || []).length, down: (v.down || []).length }])),
+  // { [questionId]: 'up' | 'down' } for one user
+  userVotes: (userId) => {
+    const mine = {}
+    Object.entries(peek('questionVotes')).forEach(([qid, v]) => {
+      VOTE_KINDS.forEach(kind => { if ((v[kind] || []).includes(userId)) mine[qid] = kind })
+    })
+    return mine
+  },
+  // Sets (or with vote null, clears) a user's vote; returns the question's counts
+  set: (questionId, userId, vote) => {
+    const key = String(questionId)
+    const rec = rawRecord('questionVotes', key) || {}
+    const next = { up: (rec.up || []).filter(id => id !== userId), down: (rec.down || []).filter(id => id !== userId) }
+    if (VOTE_KINDS.includes(vote)) next[vote].push(userId)
+    if (next.up.length || next.down.length) putRecord('questionVotes', key, next)
+    else if (rec.up || rec.down) deleteRecord('questionVotes', key)
+    return { up: next.up.length, down: next.down.length }
   }
 }
 

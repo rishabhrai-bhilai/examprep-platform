@@ -40,7 +40,7 @@ export default function PYQPage() {
     setActiveQuestionIndex,
     bookmarks,
     toggleBookmark,
-    votes,
+    votes, questionVoteCounts,
     upvoteQuestion,
     downvoteQuestion,
     activeDiscussionQuestionId,
@@ -1904,7 +1904,7 @@ export default function PYQPage() {
                     </span>
                   </button>
                   <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-1">
-                    {(Number(currentQuestion?.likes) || 0) + (votes[currentQuestion?.id] === 'up' ? 1 : 0)}
+                    {(questionVoteCounts[currentQuestion?.id]?.up || 0)}
                   </span>
                 </div>
 

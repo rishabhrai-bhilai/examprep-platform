@@ -1,3 +1,5 @@
+import { branchOfQuestionId } from '../../shared/practice.js'
+import { useLocation } from 'react-router-dom'
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import QuestionIdBadge from '../components/QuestionIdBadge'
 import { 
@@ -209,11 +211,12 @@ export const getQuestionExam = (q) => {
 const FEED_BATCH = 30
 
 export default function DiscussionPage() {
+  const location = useLocation()
   const { 
     questions, 
     bookmarks, 
     toggleBookmark, 
-    votes, 
+    votes, questionVoteCounts, 
     upvoteQuestion, 
     downvoteQuestion,    scratchpadOpenQuestionId,
     setScratchpadOpenQuestionId,
@@ -389,10 +392,14 @@ export default function DiscussionPage() {
         const found = (allQuestions || questions).find(q => String(q.id) === String(targetId))
         if (found) {
           setSelectedQuestion(found)
+        } else {
+          // Its branch's questions aren't loaded yet: load them, and this runs again
+          const branch = branchOfQuestionId(targetId)
+          if (!useAppStore.getState().loadedBranches.includes(branch)) useAppStore.getState().fetchQuestions(branch)
         }
       }
     }
-  }, [questions, allQuestions, activeDiscussionQuestionId])
+  }, [questions, allQuestions, activeDiscussionQuestionId, location.key])
 
   // A question's posts load when it's opened
   const selectedQuestionId = selectedQuestion?.id
@@ -570,8 +577,8 @@ export default function DiscussionPage() {
     })
     .sort((a, b) => {
       if (activeFilter === 'trending') {
-        const aScore = (a.likes || 0) + (discussionCountFor(discussionCounts, a.id).posts * 10)
-        const bScore = (b.likes || 0) + (discussionCountFor(discussionCounts, b.id).posts * 10)
+        const aScore = (questionVoteCounts[a.id]?.up || 0) + (discussionCountFor(discussionCounts, a.id).posts * 10)
+        const bScore = (questionVoteCounts[b.id]?.up || 0) + (discussionCountFor(discussionCounts, b.id).posts * 10)
         return bScore - aScore
       }
       return a.id - b.id // Default sort by ID
@@ -887,7 +894,7 @@ export default function DiscussionPage() {
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-900/60 flex items-center gap-4 text-xs font-bold text-slate-450 dark:text-slate-500">
                       <span className="flex items-center gap-1 hover:text-slate-655 transition-colors">
                         <ThumbsUp size={13} className="fill-none text-slate-400" />
-                        <span>{(Number(q?.likes) || 0) + (votes[q?.id] === 'up' ? 1 : 0)} Upvotes</span>
+                        <span>{(questionVoteCounts[q?.id]?.up || 0)} Upvotes</span>
                       </span>
                       <span>•</span>
                       <span className="flex items-center gap-1 hover:text-slate-655 transition-colors">
@@ -1127,7 +1134,7 @@ export default function DiscussionPage() {
                   </span>
                 </button>
                 <span className={`text-[9px] font-bold mt-0.5 transition-colors ${votes[selectedQuestion.id] === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'}`}>
-                  {(Number(selectedQuestion?.likes) || 0) + (votes[selectedQuestion.id] === 'up' ? 1 : 0)}
+                  {(questionVoteCounts[selectedQuestion?.id]?.up || 0)}
                 </span>
               </div>
 
