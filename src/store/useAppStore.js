@@ -355,6 +355,7 @@ export const useAppStore = create((set, get) => ({
   bookmarkFolders: getInitialBookmarkFolders(),
   bookmarkSelectorQuestionId: null,
   votes: JSON.parse(localStorage.getItem('votes') || '{}'),
+  questionVoteCounts: {},
   discussions: getDummyDiscussions(),
   discussionCounts: getInitialDiscussionCounts(),
   discussionLoading: {},
@@ -596,45 +597,65 @@ export const useAppStore = create((set, get) => ({
   },
 
   // --- QUESTION VOTES (GATED FOR LOGGED-IN USERS) ---
-  upvoteQuestion: (questionId) => {
-    const { isAuthenticated, openAuthPrompt } = useAuthStore.getState()
-    if (!isAuthenticated) {
-      openAuthPrompt('upvote questions', 'Please register or log in to upvote questions and highlight quality study material.')
-      return
-    }
-
-    const currentVotes = { ...get().votes }
-    const currentVote = currentVotes[questionId]
-
-    if (currentVote === 'up') {
-      currentVotes[questionId] = null
-    } else {
-      currentVotes[questionId] = 'up'
-    }
-
-    set({ votes: currentVotes })
-    localStorage.setItem('votes', JSON.stringify(currentVotes))
+  // Votes are kept on the server and shared: questionVoteCounts holds everyone's
+  // { up, down } per question, votes the signed-in student's own 'up' | 'down'.
+  fetchQuestionVotes: async () => {
+    try {
+      const token = localStorage.getItem('auth_token')
+      const res = await fetch('/api/question-votes', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      if (!res.ok) return
+      const { counts = {}, mine = {} } = await res.json()
+      // Votes made before they were saved on the server lived only in this
+      // browser: send those once, then the server's list is the truth
+      const local = token ? get().votes || {} : {}
+      const pending = Object.entries(local).filter(([qid, v]) => (v === 'up' || v === 'down') && !mine[qid])
+      set({ questionVoteCounts: counts, votes: token ? { ...mine } : {} })
+      localStorage.setItem('votes', JSON.stringify(token ? mine : {}))
+      for (const [qid, v] of pending) get().voteQuestion(Number(qid), v, { force: true })
+    } catch { /* offline: keep what is shown */ }
   },
 
-  downvoteQuestion: (questionId) => {
+  // 'up' or 'down'; voting the same way again takes the vote back
+  voteQuestion: (questionId, kind, { force = false } = {}) => {
     const { isAuthenticated, openAuthPrompt } = useAuthStore.getState()
     if (!isAuthenticated) {
-      openAuthPrompt('downvote questions', 'Please register or log in to downvote questions.')
+      openAuthPrompt(kind === 'up' ? 'upvote questions' : 'downvote questions',
+        kind === 'up' ? 'Please register or log in to upvote questions and highlight quality study material.' : 'Please register or log in to downvote questions.')
       return
     }
-
-    const currentVotes = { ...get().votes }
-    const currentVote = currentVotes[questionId]
-
-    if (currentVote === 'down') {
-      currentVotes[questionId] = null
-    } else {
-      currentVotes[questionId] = 'down'
-    }
-
-    set({ votes: currentVotes })
-    localStorage.setItem('votes', JSON.stringify(currentVotes))
+    const id = String(questionId)
+    const previous = get().votes[id] || null
+    const next = force ? kind : previous === kind ? null : kind
+    // Show it straight away; the server's counts replace this when it answers
+    const counts = { up: 0, down: 0, ...(get().questionVoteCounts[id] || {}) }
+    if (previous) counts[previous] = Math.max(0, counts[previous] - 1)
+    if (next) counts[next] += 1
+    const votes = { ...get().votes, [id]: next }
+    if (!next) delete votes[id]
+    set({ votes, questionVoteCounts: { ...get().questionVoteCounts, [id]: counts } })
+    localStorage.setItem('votes', JSON.stringify(votes))
+    const token = localStorage.getItem('auth_token')
+    fetch(`/api/questions/${encodeURIComponent(id)}/vote`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ vote: next })
+    })
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then(({ up, down }) => set({ questionVoteCounts: { ...get().questionVoteCounts, [id]: { up, down } } }))
+      .catch(() => {
+        // Not saved: put the button and count back as they were
+        const back = { ...get().votes }
+        if (previous) back[id] = previous
+        else delete back[id]
+        const c = { up: 0, down: 0, ...(get().questionVoteCounts[id] || {}) }
+        if (next) c[next] = Math.max(0, c[next] - 1)
+        if (previous) c[previous] += 1
+        set({ votes: back, questionVoteCounts: { ...get().questionVoteCounts, [id]: c } })
+        localStorage.setItem('votes', JSON.stringify(back))
+      })
   },
+  upvoteQuestion: (questionId) => get().voteQuestion(questionId, 'up'),
+  downvoteQuestion: (questionId) => get().voteQuestion(questionId, 'down'),
 
   setActiveQuestionIndex: (index) => set({ activeQuestionIndex: index }),
   setCalculatorOpen: (isOpen) => set({ calculatorOpen: isOpen }),
@@ -648,8 +669,10 @@ export const useAppStore = create((set, get) => ({
     localStorage.setItem('sidebarCollapsed', JSON.stringify(nextCollapsed))
   },
 
-  fetchQuestions: async () => {
-    const branch = get().branch
+  // Loads the selected branch's questions, or (given one) another branch's too,
+  // e.g. when someone pastes a question code from another branch
+  fetchQuestions: async (otherBranch) => {
+    const branch = typeof otherBranch === 'string' ? otherBranch : get().branch
     if (get().loadedBranches.includes(branch)) return
     set({ loadingQuestions: true, questionsError: null })
     try {
@@ -1087,4 +1110,9 @@ useAuthStore.subscribe((state, prev) => {
     localStorage.setItem(DATA_OWNER_KEY, GUEST)
     useAppStore.setState(emptyUserData())
   }
+  // Votes are per account: reload them whenever someone signs in or out
+  if (state.isAuthenticated !== prev.isAuthenticated || state.token !== prev.token) {
+    setTimeout(() => useAppStore.getState().fetchQuestionVotes(), 0)
+  }
 })
+useAppStore.getState().fetchQuestionVotes()

@@ -48,7 +48,7 @@ export default function ScratchpadDrawer({
     theme,
     bookmarks,
     toggleBookmark,
-    votes,
+    votes, questionVoteCounts,
     upvoteQuestion,
     downvoteQuestion,
     setActiveDiscussionQuestionId,
@@ -1841,7 +1841,7 @@ export default function ScratchpadDrawer({
                 title="Upvote Question"
               >
                 <ThumbsUp size={13} className={votes[currentQuestion.id] === 'up' ? 'fill-white' : ''} />
-                <span className="text-[11px]">{(Number(currentQuestion?.likes) || 0) + (votes[currentQuestion.id] === 'up' ? 1 : 0)}</span>
+                <span className="text-[11px]">{(questionVoteCounts[currentQuestion?.id]?.up || 0)}</span>
               </button>
 
               <button

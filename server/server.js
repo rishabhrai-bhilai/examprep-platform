@@ -10,7 +10,7 @@ import fs from 'fs'
 import rateLimit from 'express-rate-limit'
 
 // Database and Auth Services
-import { userDb, bookmarkDb, noteDb, testRecordDb, discussionDb, reportDb, attemptDb, mockAttemptDb, potdDb, instituteDb, seriesDb, coachingDb, initStorage, flushStorage, storageHealth } from './db/index.js'
+import { userDb, bookmarkDb, noteDb, testRecordDb, discussionDb, reportDb, attemptDb, mockAttemptDb, potdDb, instituteDb, seriesDb, coachingDb, questionVoteDb, initStorage, flushStorage, storageHealth } from './db/index.js'
 import { mergePractice, sanitizePractice, practiceSummary, dayKey, currentStreak, longestStreak } from '../shared/practice.js'
 import { findMockTest, mockTests } from '../shared/mockTests.js'
 import { isPyqPaperId, pyqPaperQuestions, pyqPaperMinutes, pyqPaperTitle } from '../shared/pyqPapers.js'
@@ -896,6 +896,29 @@ app.delete('/api/discussions/:questionId/posts/:postId', requireAuth, (req, res)
     res.status(200).json({ success: true })
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete the comment.' })
+  }
+})
+
+// Question up/down votes, shared by every student: everyone's counts, and the
+// signed-in student's own votes so the buttons show them on any device
+app.get('/api/question-votes', (req, res) => {
+  const user = optionalUser(req)
+  res.set('Cache-Control', 'private, no-store')
+  res.status(200).json({ counts: questionVoteDb.counts(), mine: user ? questionVoteDb.userVotes(user.id) : {} })
+})
+
+// One vote per student per question: 'up', 'down', or null to take it back
+app.put('/api/questions/:id/vote', requireAuth, postLimiter, (req, res) => {
+  const qid = parseInt(req.params.id, 10)
+  if (!Number.isInteger(qid) || !questionIds.has(qid)) return res.status(404).json({ error: 'That question could not be found.' })
+  const vote = req.body?.vote ?? null
+  if (![null, 'up', 'down'].includes(vote)) return res.status(400).json({ error: 'A vote is "up", "down" or null.' })
+  try {
+    const counts = questionVoteDb.set(qid, req.user.id, vote)
+    res.status(200).json({ ...counts, vote })
+  } catch (err) {
+    console.error('Question vote error:', err)
+    res.status(500).json({ error: 'Failed to save your vote.' })
   }
 })
 

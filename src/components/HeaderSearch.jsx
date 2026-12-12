@@ -4,6 +4,8 @@ import { Search, FileText, Layers, Compass } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { getTags } from '../utils/topics'
 import { questionPreview } from '../utils/questionPreview'
+import { matchesQuestionRef, displayQuestionCode } from '../../shared/questionCodes.js'
+import { BRANCHES, branchOfQuestionId } from '../../shared/practice.js'
 
 // Pages people look for by name ("mock", "study plan", "bookmarks")
 const PAGES = [
@@ -29,6 +31,8 @@ export default function HeaderSearch() {
   const navigate = useNavigate()
   const location = useLocation()
   const questions = useAppStore(s => s.questions)
+  const allQuestions = useAppStore(s => s.allQuestions)
+  const setActiveDiscussionQuestionId = useAppStore(s => s.setActiveDiscussionQuestionId)
   const fetchQuestions = useAppStore(s => s.fetchQuestions)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -85,21 +89,46 @@ export default function HeaderSearch() {
         kind: 'topic', key: `t:${t.subject}::${t.topic}`, label: t.topic, sub: `${t.subject} · ${t.count} question${t.count === 1 ? '' : 's'}`,
         run: () => navigate('/pyq', { state: { startTopic: { subject: t.subject, topic: t.topic } } })
       }))
+    // A question opens on its discussion page, where its solutions and doubts are
+    const openQuestion = (q) => {
+      setActiveDiscussionQuestionId?.(q.id)
+      navigate(`/discussion?questionId=${encodeURIComponent(q.id)}`)
+    }
+    const questionResult = (q) => {
+      const text = questionPreview(q.question)
+      return {
+        kind: 'question', key: `q:${q.id}`, label: text.length > 90 ? `${text.slice(0, 90)}…` : text,
+        sub: `${displayQuestionCode(q)} · GATE ${q.year || ''} · ${q.subject || ''}`,
+        run: () => openQuestion(q)
+      }
+    }
+    // A pasted question code (CS-25-1-Q24, the full code, or #id) finds that
+    // question in any branch, ahead of everything else
+    const raw = query.trim()
+    if (!raw.includes(' ') && /\d/.test(raw)) {
+      const exact = (allQuestions?.length ? allQuestions : questions).filter(q => matchesQuestionRef(q, raw)).slice(0, MAX.questions)
+      if (exact.length) return exact.map(questionResult)
+    }
     const qs = []
     for (const q of questions) {
       if (qs.length >= MAX.questions) break
       const text = questionPreview(q.question)
-      if (matchesAll(norm(`${text} ${q.subject} ${q.topic} ${q.year}`), terms)) {
-        qs.push({
-          kind: 'question', key: `q:${q.id}`, label: text.length > 90 ? `${text.slice(0, 90)}…` : text, sub: `GATE ${q.year || ''} · ${q.subject || ''}`,
-          run: () => navigate('/pyq', { state: { startReels: true, questionId: q.id } })
-        })
-      }
+      if (matchesAll(norm(`${text} ${q.subject} ${q.topic} ${q.year} ${displayQuestionCode(q)}`), terms)) qs.push(questionResult(q))
     }
     return [...pages, ...topics, ...qs]
-  }, [query, topicIndex, questions, navigate])
+  }, [query, topicIndex, questions, allQuestions, navigate, setActiveDiscussionQuestionId])
 
   useEffect(() => { setActive(0) }, [query])
+
+  // A code or id from another branch: load that branch's questions so it is found
+  const loadedBranches = useAppStore(s => s.loadedBranches)
+  useEffect(() => {
+    const raw = query.trim().toUpperCase().replace(/^#/, '')
+    if (!raw || raw.includes(' ') || !/\d/.test(raw)) return
+    const parts = raw.split(/[^A-Z0-9]+/)
+    const branch = /^\d+$/.test(raw) ? branchOfQuestionId(raw) : parts.find(p => BRANCHES.includes(p))
+    if (branch && !loadedBranches.includes(branch)) fetchQuestions(branch)
+  }, [query, loadedBranches, fetchQuestions])
 
   const choose = (r) => { r.run(); setOpen(false); setQuery('') }
 
@@ -144,7 +173,7 @@ export default function HeaderSearch() {
         >
           {results.length === 0 ? (
             <p className="px-4 py-3 text-xs text-slate-500">
-              {questions.length ? `No matches for "${query.trim()}". Try a topic like "deadlock" or "BCNF".` : 'Loading questions…'}
+              {questions.length ? `No matches for "${query.trim()}". Try a topic like "deadlock", or paste a question code like CS-25-1-Q24.` : 'Loading questions…'}
             </p>
           ) : results.map((r, i) => {
             const Icon = icons[r.kind]
