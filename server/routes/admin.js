@@ -253,7 +253,8 @@ export function registerAdminRoutes(app, { mockTests, refreshPracticeStats, ques
         activeStudents: holders[s.id] || 0,
         centres: centres.filter(c => (c.seriesIds || []).includes(s.id)).map(c => c.name)
       })),
-      tests: mockTests.map(t => ({ id: t.id, title: t.title, subject: t.subject, totalQuestions: t.totalQuestions, durationMinutes: t.durationMinutes, difficulty: t.difficulty }))
+      // Global PYQ papers are free for everyone, so they aren't offered for series
+      tests: mockTests.filter(t => !t.globalCategory).map(t => ({ id: t.id, title: t.title, subject: t.subject, totalQuestions: t.totalQuestions, durationMinutes: t.durationMinutes, difficulty: t.difficulty }))
     })
   })
 

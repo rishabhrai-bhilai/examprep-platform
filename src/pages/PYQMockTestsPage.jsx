@@ -31,6 +31,7 @@ import { clickableProps } from '../utils/a11y'
 import { hasAnswer } from '../utils/testAnswers'
 import SubmitConfirmModal from '../components/SubmitConfirmModal'
 import TestReviewMode from '../components/TestReviewMode'
+import GlobalPyqPapers, { ModeSwitch, CATEGORIES as RANKED_CATEGORIES } from '../components/GlobalPyqPapers'
 import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { selectionLabel } from '../utils/exams'
 
@@ -122,6 +123,16 @@ export default function PYQMockTestsPage() {
   const [activeTestModeInfo, setActiveTestModeInfo] = useState('')
   // Set for full year papers, the only PYQ tests compared with other students
   const [activePaperId, setActivePaperId] = useState(null)
+  // Minutes allowed for the running test when it has a fixed time (Ranked papers);
+  // null means the usual rule (3 hours for a year paper, 1.5 min a question otherwise)
+  const [activeDurationMin, setActiveDurationMin] = useState(null)
+  const testMinutes = (count) => activeDurationMin ?? pyqPaperMinutes(count, !!activePaperId)
+  // The hub's two kinds of test: Ranked (fixed papers, compared with everyone) or
+  // Build Your Own (generated each time); remembered in this browser
+  const [mockMode, setMockModeState] = useState(() => {
+    try { return localStorage.getItem('pyq_mock_mode') === 'custom' ? 'custom' : 'ranked' } catch { return 'ranked' }
+  })
+  const setMockMode = (m) => { setMockModeState(m); try { localStorage.setItem('pyq_mock_mode', m) } catch { /* private mode */ } }
   const userStreak = useAuthStore(s => s.user?.streak || 0)
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState({}) // { questionId: selectedIndex (MCQ) or [indices] (MSQ) or string (NAT) }
@@ -403,6 +414,7 @@ export default function PYQMockTestsPage() {
     setActiveTestTitle(saved.title)
     setActiveTestModeInfo(saved.modeInfo || '')
     setActivePaperId(saved.paperId || null)
+    setActiveDurationMin(saved.durationMinutes ?? null)
     setActiveSessionId(saved.testId)
     setAnswers(saved.answers || {})
     setFlags(saved.flags || {})
@@ -426,14 +438,15 @@ export default function PYQMockTestsPage() {
       modeInfo: activeTestModeInfo,
       fixed: Boolean(activePaperId),
       paperId: activePaperId,
+      durationMinutes: activeDurationMin,
       questionIds: activeTestQuestions.map(q => q.id),
       answers, flags, visited, timeLeft, timeSpent, answerTimes, currentQuestionIndex
     })
-  }, [view, activeSessionId, activeTestQuestions, activeTestTitle, activeTestModeInfo, activePaperId, answers, flags, visited, timeLeft, timeSpent, answerTimes, currentQuestionIndex])
+  }, [view, activeSessionId, activeTestQuestions, activeTestTitle, activeTestModeInfo, activePaperId, activeDurationMin, answers, flags, visited, timeLeft, timeSpent, answerTimes, currentQuestionIndex])
 
   // paperId is set for a full year paper, which can be taken once; topic,
   // subject, random and custom sets are drawn fresh each time
-  const startMockTestSession = (questionsList, title, modeInfo, paperId = null) => {
+  const startMockTestSession = (questionsList, title, modeInfo, paperId = null, { durationMinutes = null, keepOrder = false } = {}) => {
     if (questionsList.length === 0) {
       alert("No questions found matching your selections!")
       return
@@ -443,14 +456,17 @@ export default function PYQMockTestsPage() {
 
     // A full year paper keeps the real paper's order (General Aptitude first);
     // other sets are shuffled
-    const shuffled = paperId
-      ? [...questionsList].sort((a, b) => (a.questionNumber || 0) - (b.questionNumber || 0))
-      : [...questionsList].sort(() => Math.random() - 0.5)
+    const shuffled = keepOrder
+      ? [...questionsList]
+      : paperId
+        ? [...questionsList].sort((a, b) => (a.questionNumber || 0) - (b.questionNumber || 0))
+        : [...questionsList].sort(() => Math.random() - 0.5)
 
     setActiveTestQuestions(shuffled)
     setActiveTestTitle(title)
     setActiveTestModeInfo(modeInfo)
     setActivePaperId(paperId)
+    setActiveDurationMin(durationMinutes)
     setActiveSessionId(sessionId)
     setAnswers({})
     setFlags({})
@@ -461,7 +477,7 @@ export default function PYQMockTestsPage() {
     setVisited(initialVisited)
     setCurrentQuestionIndex(0)
     
-    const totalDurationSeconds = pyqPaperMinutes(shuffled.length, !!paperId) * 60
+    const totalDurationSeconds = (durationMinutes ?? pyqPaperMinutes(shuffled.length, !!paperId)) * 60
     setTimeLeft(totalDurationSeconds)
     setView('testing')
     enterFullscreen()
@@ -515,6 +531,20 @@ export default function PYQMockTestsPage() {
     const saved = loadSession()
     if (saved && saved.page === 'pyq' && saved.testId === paperId) return resumeTest(saved)
     startMockTestSession(filtered, title, modeInfo, paperId)
+  }
+
+  // A Ranked paper: fixed questions, order and time, the same for everyone and
+  // compared with everyone; one attempt (a taken one opens its analysis)
+  const handleStartRankedPaper = (test, attempt) => {
+    if (attempt) return handleOpenAttemptReport(attempt)
+    const saved = loadSession()
+    if (saved && saved.page === 'pyq' && saved.testId === test.id) return resumeTest(saved)
+    const byId = new Map(questions.map(q => [q.id, q]))
+    const qs = test.questions.map(id => byId.get(id)).filter(Boolean)
+    if (qs.length !== test.questions.length) return alert('This paper is not available right now.')
+    const category = RANKED_CATEGORIES.find(c => c.id === (test.globalCategory || (test.id.startsWith('full-') ? 'full' : 'subject')))
+    startMockTestSession(qs, `PYQ Ranked: ${test.title}`, `${category?.title || 'Ranked paper'} • same paper for everyone`, test.id,
+      { durationMinutes: test.durationMinutes, keepOrder: true })
   }
 
   // "Start Paper" on the dashboard or analytics opens that paper straight away
@@ -720,7 +750,7 @@ export default function PYQMockTestsPage() {
     const timeSpentPerQuestionCount = { correct: 0, incorrect: 0, unanswered: 0 }
     
     let panicZoneErrors = 0
-    const totalDurationSeconds = pyqPaperMinutes(activeTestQuestions.length, !!activePaperId) * 60
+    const totalDurationSeconds = testMinutes(activeTestQuestions.length) * 60
     const panicThreshold = totalDurationSeconds * 0.15
 
     activeTestQuestions.forEach(q => {
@@ -957,14 +987,29 @@ export default function PYQMockTestsPage() {
         {/* Hub Main */}
         {subView === 'hub' && (
           <div className="p-6 md:p-10 max-w-5xl mx-auto space-y-8">
-            <div>
-              <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
-                <Clock className="text-primary" size={32} />
-                <span>PYQ Mock Exams</span>
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">Pick a mock type to launch a timed, realistic exam experience.</p>
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
+                  <Clock className="text-primary" size={32} />
+                  <span>PYQ Mock Exams</span>
+                </h1>
+                <p className="text-sm text-slate-500 mt-1">
+                  {mockMode === 'ranked'
+                    ? 'Fixed papers that are the same for everyone, so you can see where you stand.'
+                    : 'Build a test your way from past papers. A fresh set each time.'}
+                </p>
+              </div>
+              <ModeSwitch mode={mockMode} onChange={setMockMode} />
             </div>
 
+            {mockMode === 'ranked' ? (
+              <div className="space-y-6">
+                <GlobalPyqPapers branch={branch} questions={questions} session={session} onStart={handleStartRankedPaper} />
+                <button type="button" onClick={() => setSubView('history')} className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1.5">
+                  <BarChart2 size={14} /> Your test history and analysis
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
               {/* Year-wise card */}
@@ -1069,6 +1114,7 @@ export default function PYQMockTestsPage() {
               </div>
 
             </div>
+            )}
           </div>
         )}
 
@@ -2207,7 +2253,7 @@ export default function PYQMockTestsPage() {
             <h2 className="font-bold text-sm md:text-base text-text-primary-light dark:text-text-primary-dark truncate max-w-xs md:max-w-md">
               {activeTestTitle}
             </h2>
-            <p className="text-[10px] text-slate-400">Time allowed: {pyqPaperMinutes(activeTestQuestions.length, !!activePaperId)} min | Subject: {activeQuestion?.subject}</p>
+            <p className="text-[10px] text-slate-400">Time allowed: {testMinutes(activeTestQuestions.length)} min | Subject: {activeQuestion?.subject}</p>
           </div>
 
           <div className="flex items-center gap-3">

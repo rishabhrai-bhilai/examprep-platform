@@ -1,6 +1,8 @@
 // The mock test catalogue. Shared so the server can score attempts itself.
 // questions: question ids from the PYQ bank, in order.
-export const mockTests = [
+import { pyqGlobalTests } from './pyqGlobalTests.js'
+
+const catalogue = [
   {
     id: "test-1",
     title: "GATE Computer Science - Mini Mock Test",
@@ -114,4 +116,16 @@ export const mockTests = [
   {"id":"orig-sectional-computer-organization-and-architecture","title":"Computer Organization & Architecture Original Sectional Mock","subject":"Computer Organization & Architecture","durationMinutes":45,"totalQuestions":15,"difficulty":"Medium","chapters":[{"name":"Computer Arithmetic","count":2},{"name":"Memory Organization","count":4},{"name":"Secondary Memories","count":1},{"name":"CPU Organization","count":3},{"name":"Pipeline Organization","count":2},{"name":"Control Unit Design","count":1},{"name":"IO Organization","count":2}],"questions":[9000361,9000362,9000363,9000364,9000365,9000366,9000367,9000368,9000369,9000370,9000371,9000372,9000373,9000374,9000375]}
 ];
 
+// Every test the server can score: the catalogue above plus the Global PYQ papers
+// (fixed past-paper tests on the PYQ Mock Tests page, see shared/pyqGlobalTests.js)
+export const mockTests = [...catalogue, ...pyqGlobalTests]
+
 export const findMockTest = (id) => mockTests.find((t) => t.id === id) || null
+
+// Global PYQ papers by category for a branch: the generated ones, plus GATE CS's
+// existing full-length (full-*) and chapter-weighted subject (pyq-sectional-*) PYQ mocks
+export const GLOBAL_CATEGORIES = ['full', 'subject', 'topic', 'pair', 'aptitude']
+export const globalCategoryOf = (t) =>
+  t.globalCategory || (t.id.startsWith('full-') ? 'full' : t.id.startsWith('pyq-sectional-') ? 'subject' : null)
+export const globalPyqTests = (branch = 'CS') =>
+  mockTests.filter(t => globalCategoryOf(t) && (t.branch || 'CS') === branch)
