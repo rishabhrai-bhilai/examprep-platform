@@ -53,7 +53,7 @@ const MOCK_CATEGORIES = [
     colorClass: 'text-emerald-500 bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500/20',
     hoverBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-500/60',
     tagColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    meta: '4 Full Papers • 180 Mins • Easy to Hard Mix'
+    meta: '10 Full Papers • 180 Mins • Easy to Hard Mix'
   },
   {
     id: 'orig-sec',

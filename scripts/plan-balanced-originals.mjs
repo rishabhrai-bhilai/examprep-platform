@@ -6,11 +6,14 @@
 // inside a subject, chapters share its questions in proportion to their pages in
 // the book, and every chapter gets at least one question across the four papers.
 //
-//   node scripts/plan-balanced-originals.mjs > blueprint.json
+//   node scripts/plan-balanced-originals.mjs [first] [count] > blueprint.json
 
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 
-const PAPERS = 4
+// Which papers to plan: node plan-balanced-originals.mjs [first] [count]
+// (1 4 = Mocks 1-4; 5 6 = Mocks 5-10). Chapter coverage holds within each set.
+const FIRST = Number(process.argv[2] || 1)
+const PAPERS = Number(process.argv[3] || 4)
 const GA = 'General Aptitude'
 // per paper: [difficulty, marks, count]
 const CELLS = {
@@ -70,7 +73,7 @@ const plan = []
 for (const section of ['ga', 'tech']) {
   const papers = deal(section)
   papers.forEach((slots, p) => {
-    const rand = rng(`balanced-${section}-${p}`)
+    const rand = rng(`balanced-${section}-${FIRST - 1 + p}`)
     const cells = shuffle(CELLS[section].flatMap(([difficulty, marks, n]) => Array.from({ length: n }, () => ({ difficulty, marks }))), rand)
     // types per marks
     const typePool = {}
@@ -78,7 +81,7 @@ for (const section of ['ga', 'tech']) {
     const s = shuffle(slots, rand)
     s.forEach((slot, i) => {
       const cell = cells[i]
-      plan.push({ paper: p + 1, section, ...slot, difficulty: cell.difficulty, marks: cell.marks, type: typePool[cell.marks].pop() })
+      plan.push({ paper: FIRST + p, section, ...slot, difficulty: cell.difficulty, marks: cell.marks, type: typePool[cell.marks].pop() })
     })
   })
 }
