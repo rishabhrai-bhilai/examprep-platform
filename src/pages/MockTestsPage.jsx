@@ -44,6 +44,18 @@ const MOCK_CATEGORIES = [
     meta: '3 Full Papers • 180 Mins • Comprehensive'
   },
   {
+    id: 'orig-balanced',
+    title: 'Original Balanced Mocks',
+    badge: 'Original • 60/30/10',
+    description: 'Fresh questions covering every chapter of the book, 60% easy, 30% medium and 10% hard. 65 questions, 3 hours.',
+    match: t => t.id.startsWith('orig-balanced-'),
+    icon: Target,
+    colorClass: 'text-emerald-500 bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500/20',
+    hoverBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-500/60',
+    tagColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    meta: '4 Full Papers • 180 Mins • Easy to Hard Mix'
+  },
+  {
     id: 'orig-sec',
     title: 'Original Sectional Mocks',
     badge: 'Original • 45 Mins',
