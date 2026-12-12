@@ -83,7 +83,7 @@ export default function Sidebar() {
     { name: 'Scratchpad Notes', path: '/notes', icon: NotebookPen, badge: notesCount },
     { name: 'Free Resources', path: '/resources', icon: Library },
     { name: 'Discussion Forum', path: '/discussion', icon: MessageSquare },
-    { name: 'Report an Issue', path: '/report', icon: Flag },
+    { name: 'Report an Issue', path: '/report', icon: Flag, phoneOnly: true }, // in the header from tablet size up
     { name: 'Profile', path: '/profile', icon: User },
   ]
 
@@ -193,7 +193,7 @@ export default function Sidebar() {
                 aria-label={item.badge > 0 ? `${item.name} (${item.badge})` : item.name}
                 title={isCollapsed ? `${item.name}${item.badge !== undefined && item.badge > 0 ? ` (${item.badge})` : ''}` : undefined}
                 className={({ isActive }) =>
-                  `group relative flex items-center gap-3 px-4 py-3 rounded-btn text-sm font-medium transition-all ${
+                  `${item.phoneOnly ? 'md:hidden ' : ''}group relative flex items-center gap-3 px-4 py-3 rounded-btn text-sm font-medium transition-all ${
                     isCollapsed ? 'md:justify-center md:px-0' : ''
                   } ${
                     isActive
