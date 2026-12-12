@@ -1,9 +1,15 @@
 import React from 'react'
 import { Library, Download, ExternalLink, FileText, CheckCircle2 } from 'lucide-react'
 import { RESOURCES } from '../data/resources'
+import { useAppStore } from '../store/useAppStore'
+import { findBranch } from '../utils/exams'
 
 // Free PDFs (strategy guides, formula sheets, ...) anyone can read or download.
+// The student's own branch comes first.
 export default function ResourcesPage() {
+  const { exam, branch } = useAppStore()
+  const branchName = findBranch(exam, branch)?.short || branch
+  const resources = [...RESOURCES].sort((a, b) => (a.branch === branch ? 0 : 1) - (b.branch === branch ? 0 : 1))
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6 bg-bg-light dark:bg-bg-dark font-sans">
       <div className="border-b border-slate-100 dark:border-slate-800/40 pb-4">
@@ -12,12 +18,12 @@ export default function ResourcesPage() {
           <span>Free Resources</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Guides and PDFs for GATE CSE preparation. Free to read and download.
+          Guides and PDFs for GATE preparation{RESOURCES.some(r => r.branch === branch) ? `, ${branchName} first` : ''}. Free to read and download.
         </p>
       </div>
 
       <div className="space-y-6">
-        {RESOURCES.map(r => (
+        {resources.map(r => (
           <article
             key={r.id}
             className="rounded-card border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft overflow-hidden flex flex-col md:flex-row"

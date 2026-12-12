@@ -1,20 +1,79 @@
-// Builds the GATE CSE 2027 PYQ Playbook (public/resources/) as HTML from the
-// question bank. Every number and chart is computed from src/data/questions.json;
-// the study notes are in content.mjs and the design in style.css.
+// Builds the GATE 2027 PYQ Playbooks (public/resources/) as HTML from the
+// question bank: GATE CSE from src/data/questions.json (notes in content.mjs,
+// chapters from shared/syllabusChapters.js) and GATE EE from
+// src/data/questions_ee.json (chapters and notes in content-ee.mjs). Every number
+// and chart is computed from the questions; the design is in style.css.
 //
-//   node scripts/playbook/build.mjs [out.html]
+//   node scripts/playbook/build.mjs [--branch CS|EE] [out.html]
 //
 // Then print the HTML to PDF with headless Chrome or Edge (A4, no margins):
 //   chrome --headless=new --no-pdf-header-footer --virtual-time-budget=15000 //     --print-to-pdf=public/resources/GATE-CSE-2027-PYQ-Playbook.pdf file:///<abs path>/playbook.html
+// (GATE-EE-2027-PYQ-Playbook.pdf for --branch EE)
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath, pathToFileURL } from 'url'
-import { SUBJECT_NOTES, CHECKLIST } from './content.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const outFile = process.argv[2] || 'playbook.html'
-const Q = JSON.parse(fs.readFileSync(path.join(repo, 'src/data/questions.json'), 'utf8'))
-const { SYLLABUS_CHAPTERS } = await import(pathToFileURL(path.join(repo, 'shared/syllabusChapters.js')).href)
+const args = process.argv.slice(2)
+const branchAt = args.indexOf('--branch')
+const BRANCH = (branchAt >= 0 ? args.splice(branchAt, 2)[1] : 'CS').toUpperCase()
+const outFile = args[0] || 'playbook.html'
+
+// What differs between the branch playbooks
+const BRANCHES = {
+  CS: async () => {
+    const { SYLLABUS_CHAPTERS } = await import(pathToFileURL(path.join(repo, 'shared/syllabusChapters.js')).href)
+    return {
+      ...(await import('./content.mjs')),
+      questions: 'src/data/questions.json',
+      title: 'GATE CSE 2027', paper: 'GATE CS', brand: 'ExamPrep',
+      // CS questions are tagged with the book chapter itself
+      chapters: Object.fromEntries(Object.entries(SYLLABUS_CHAPTERS).map(([s, chs]) => [s, chs.map(c => ({ name: c.name, topics: [c.name] }))])),
+      // finer topics: the GATE Overflow tags
+      fineTopics: (q) => q.topicTags || [],
+      retired: 'Software Engineering & Web Technologies',
+      colors: {
+        'Engineering Mathematics': '#7c3aed', 'Discrete Mathematics': '#c026d3',
+        'Computer Organization & Architecture': '#2563eb', 'Programming & Data Structures': '#0891b2',
+        Algorithms: '#ea580c', 'Computer Networks': '#16a34a', Databases: '#ca8a04',
+        'Operating Systems': '#dc2626', 'Theory of Computation': '#db2777', 'Compiler Design': '#4f46e5',
+        'Digital Logic': '#78716c', 'Software Engineering & Web Technologies': '#94a3b8', 'General Aptitude': '#0d9488'
+      },
+      scopeNote: 'Marks are counted by each question\'s main subject in the ExamPrep question bank. Software engineering and web technology questions (asked only up to 2016) are shown separately and are not part of any average.',
+      chapterSource: 'Chapters follow the ExamPrep book-chapter map used across the site.',
+      dataset: 'each tagged with its subject, its book chapter(s) and finer GATE Overflow topics in the ExamPrep question bank',
+      chapterRule: 'use the book-chapter tags',
+      excluded: 'Papers from 2007-2009 (a different format: no aptitude section and 150 marks in 2007-08). Software engineering and web technology questions, last asked in 2016, appear in Section 02 but are left out of every average.'
+    }
+  },
+  EE: async () => ({
+    ...(await import('./content-ee.mjs')),
+    questions: 'src/data/questions_ee.json',
+    title: 'GATE EE 2027', paper: 'GATE EE', brand: 'Pareekshaa',
+    chapters: (await import('./content-ee.mjs')).CHAPTERS,
+    // EE tags are already fine topics; chapters group them
+    fineTopics: (q) => q.tags || [],
+    retired: null,
+    colors: {
+      'Electrical Machines': '#2563eb', 'Power Systems': '#dc2626', 'Electric Circuits': '#0891b2',
+      'Analog and Digital Electronics': '#ea580c', 'Power Electronics': '#c026d3', 'Control Systems': '#16a34a',
+      'Signals and Systems': '#db2777', 'Engineering Mathematics': '#7c3aed',
+      'Electrical and Electronic Measurements': '#ca8a04', 'Electromagnetic Fields': '#4f46e5',
+      'General Aptitude': '#0d9488'
+    },
+    scopeNote: 'Marks are counted by each question\'s main subject in the Pareekshaa question bank. Chapters group the topic tags of each question, so a question can count in more than one chapter.',
+    chapterSource: 'Chapters group the topic tags of the Pareekshaa EE question bank into book-style chapters.',
+    dataset: 'each tagged with its subject and its topics in the Pareekshaa question bank, and the topics grouped into chapters',
+    chapterRule: 'group the topic tags into chapters',
+    excluded: 'Papers from 2007-2009 (a different format: 150 marks in 2007-08, and 60 questions without the present aptitude section in 2009).'
+  })
+}
+if (!BRANCHES[BRANCH]) throw new Error(`No playbook for branch ${BRANCH}; use ${Object.keys(BRANCHES).join(' or ')}`)
+const CFG = await BRANCHES[BRANCH]()
+const { SUBJECT_NOTES, CHECKLIST } = CFG
+const Q = JSON.parse(fs.readFileSync(path.join(repo, CFG.questions), 'utf8'))
+const BRAND = CFG.brand
+const RUNNING = `${CFG.title} · PYQ Playbook`
 
 // ---------- papers ----------
 const parseSet = (s) => (typeof s === 'string' ? Number((s.match(/\d+/) || [1])[0]) : Number(s) || 1)
@@ -44,15 +103,13 @@ const ERAS = [
 ]
 
 // ---------- subjects ----------
-const COLORS = {
-  'Engineering Mathematics': '#7c3aed', 'Discrete Mathematics': '#c026d3',
-  'Computer Organization & Architecture': '#2563eb', 'Programming & Data Structures': '#0891b2',
-  Algorithms: '#ea580c', 'Computer Networks': '#16a34a', Databases: '#ca8a04',
-  'Operating Systems': '#dc2626', 'Theory of Computation': '#db2777', 'Compiler Design': '#4f46e5',
-  'Digital Logic': '#78716c', 'Software Engineering & Web Technologies': '#94a3b8', 'General Aptitude': '#0d9488'
-}
+const COLORS = CFG.colors
 const TECH = Object.keys(SUBJECT_NOTES).filter(s => s !== 'General Aptitude')
-const SE = 'Software Engineering & Web Technologies'
+const SE = CFG.retired // a subject no longer in the syllabus, shown apart (or null)
+const FIRST = PAPERS[0].year; const LAST = PAPERS[N - 1].year
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+const words = (n) => WORDS[n] || String(n)
+const firstYearOf = (type) => Math.min(...PAPERS.filter(p => p.qs.some(q => q.type === type)).map(p => p.year))
 const marksIn = (p, subject) => p.qs.filter(q => q.subject === subject).reduce((s, q) => s + (Number(q.marks) || 0), 0)
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0)
 const sd = (a) => { const m = avg(a); return Math.sqrt(avg(a.map(x => (x - m) ** 2))) }
@@ -61,7 +118,7 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const stats = {}
-;[...TECH, SE, 'General Aptitude'].forEach(s => {
+;[...TECH, ...(SE ? [SE] : []), 'General Aptitude'].forEach(s => {
   const series = PAPERS.map(p => marksIn(p, s))
   const recent = avg(RECENT.map(p => marksIn(p, s)))
   const all = avg(series)
@@ -84,21 +141,21 @@ const tierClass = (t) => `tier tier${t}`
 const totalRecent = TECH.reduce((s, x) => s + stats[x].recent, 0)
 
 // ---------- chapters ----------
-const chaptersOf = (s) => (SYLLABUS_CHAPTERS[s] || []).map(c => c.name)
-const chapterCount = (p, s, ch) => p.qs.filter(q => (q.tags || []).some(t => t.subject === s && t.topic === ch)).length
+const chaptersOf = (s) => CFG.chapters[s] || []
+const chapterCount = (p, s, ch) => p.qs.filter(q => (q.tags || []).some(t => t.subject === s && ch.topics.includes(t.topic))).length
 const chapterRows = (s) => chaptersOf(s).map(ch => {
   const modern = MODERN.map(p => chapterCount(p, s, ch))
   const early = PAPERS.filter(p => p.year < 2018).map(p => chapterCount(p, s, ch))
   return {
-    name: ch, modern, appeared: modern.filter(x => x > 0).length,
+    name: ch.name, modern, appeared: modern.filter(x => x > 0).length,
     totalModern: modern.reduce((a, b) => a + b, 0), totalEarly: early.reduce((a, b) => a + b, 0),
     earlyAppeared: early.filter(x => x > 0).length
   }
 })
-// Finer topics (GATE Overflow tags) asked since 2018
+// Finer topics asked since 2018
 const topTopics = (s, n = 8) => {
   const m = new Map()
-  MODERN.forEach(p => p.qs.forEach(q => (q.topicTags || []).forEach(t => {
+  MODERN.forEach(p => p.qs.forEach(q => CFG.fineTopics(q).forEach(t => {
     if (t.subject !== s) return
     const e = m.get(t.topic) || { topic: t.topic, n: 0, papers: new Set() }
     e.n++; e.papers.add(p.key); m.set(t.topic, e)
@@ -153,7 +210,7 @@ function barChart(s, w = 640, h = 170) {
 function rankingChart(w = 640, h = 236) {
   const pad = { l: 120, r: 40, t: 8, b: 22 }
   const iw = w - pad.l - pad.r; const rh = (h - pad.t - pad.b) / ranked.length
-  const top = 16
+  const top = Math.max(16, Math.ceil(Math.max(...ranked.map(s => Math.max(stats[s].recent, stats[s].all))) / 4) * 4)
   const x = (v) => pad.l + (v / top) * iw
   let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, sans-serif">`
   for (let g = 0; g <= top; g += 4) svg += `<line x1="${x(g)}" x2="${x(g)}" y1="${pad.t}" y2="${h - pad.b}" stroke="#e2e8f0"/><text x="${x(g)}" y="${h - 6}" font-size="9" text-anchor="middle" fill="#64748b">${g}</text>`
@@ -173,7 +230,7 @@ function rangeChart(w = 640) {
   const rows = [...TECH].sort((a, b) => stats[b].sd - stats[a].sd)
   const rh = 26; const h = rows.length * rh + 26
   const pad = { l: 120, r: 16 }
-  const top = 24; const x = (v) => pad.l + (v / top) * (w - pad.l - pad.r)
+  const top = Math.max(24, Math.ceil(Math.max(...rows.map(s => stats[s].max)) / 4) * 4); const x = (v) => pad.l + (v / top) * (w - pad.l - pad.r)
   let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, sans-serif">`
   for (let g = 0; g <= top; g += 4) svg += `<line x1="${x(g)}" x2="${x(g)}" y1="4" y2="${h - 20}" stroke="#eef2f7"/><text x="${x(g)}" y="${h - 6}" font-size="9" text-anchor="middle" fill="#64748b">${g}</text>`
   rows.forEach((s, i) => {
@@ -214,9 +271,9 @@ let pageNo = 0
 const page = (section, body, cls = '') => {
   pageNo++
   return `<section class="page ${cls}">
-  <header class="run"><span>GATE CSE 2027 · PYQ Playbook</span><span>${esc(section)}</span></header>
+  <header class="run"><span>${RUNNING}</span><span>${esc(section)}</span></header>
   <div class="body">${body}</div>
-  <footer class="run"><span>ExamPrep</span><span>${String(pageNo).padStart(2, '0')}</span></footer>
+  <footer class="run"><span>${BRAND}</span><span>${String(pageNo).padStart(2, '0')}</span></footer>
 </section>`
 }
 
@@ -225,17 +282,17 @@ const pages = []
 // ---------- cover ----------
 pageNo++
 pages.push(`<section class="page cover">
-  <div class="cover-top"><span>EXAMPREP</span><span>Edition 2027.1</span></div>
+  <div class="cover-top"><span>${BRAND.toUpperCase()}</span><span>Edition 2027.1</span></div>
   <div class="cover-main">
-    <div class="kicker">GATE CSE 2027</div>
+    <div class="kicker">${CFG.title}</div>
     <h1>The PYQ<br>Playbook</h1>
-    <p class="lede">Every official GATE CS paper from 2010 to 2026, broken down by subject and chapter: where the marks have been, how steady each subject is, and what to study first.</p>
+    <p class="lede">Every official ${CFG.paper} paper from ${FIRST} to ${LAST}, broken down by subject and chapter: where the marks have been, how steady each subject is, and what to study first.</p>
   </div>
   <div class="cover-stats">
-    <div><b>${N}</b><span>papers analysed<br>2010-2026</span></div>
+    <div><b>${N}</b><span>papers analysed<br>${FIRST}-${LAST}</span></div>
     <div><b>${PAPERS.reduce((s, p) => s + p.qs.length, 0).toLocaleString('en-IN')}</b><span>questions<br>classified</span></div>
     <div><b>${TECH.length}</b><span>technical subjects<br>+ General Aptitude</span></div>
-    <div><b>${Object.values(SYLLABUS_CHAPTERS).reduce((s, c) => s + c.length, 0) - (SYLLABUS_CHAPTERS[SE]?.length || 0)}</b><span>chapters tracked<br>paper by paper</span></div>
+    <div><b>${Object.entries(CFG.chapters).filter(([s]) => s !== SE).reduce((n, [, c]) => n + c.length, 0)}</b><span>chapters tracked<br>paper by paper</span></div>
   </div>
   <div class="cover-rank">
     <div class="cr-title">Subjects by recent average <span>(2024-26 papers, marks out of 85, plus 15 for aptitude)</span></div>
@@ -270,13 +327,13 @@ pages.push(page('How to use this playbook', `
   <div><span class="tier tier3">Tier 3 · Steady</span><p>Fewer marks, but rarely skipped. Not optional.</p></div>
   <div><span class="pill">Recent avg</span><p>Average marks in the ${RECENT.length} papers of 2024-2026, the best guide to 2027.</p></div>
 </div>
-<div class="note"><b>Scope.</b> Marks are counted by each question's main subject in the ExamPrep question bank. Software engineering and web technology questions (asked only up to 2016) are shown separately and are not part of any average.</div>
+<div class="note"><b>Scope.</b> ${CFG.scopeNote}</div>
 `))
 
 // ---------- 01 ranking ----------
 pages.push(page('01 · Where the marks are', `
 <h2 class="h"><span class="num">01</span>Where the marks are</h2>
-<p class="intro">Subjects ranked by their <b>recent average</b>: marks per paper over the six papers of 2024-2026. The diamond marks the ${N}-paper average. Technical marks total 85 per paper.</p>
+<p class="intro">Subjects ranked by their <b>recent average</b>: marks per paper over the ${words(RECENT.length)} papers of 2024-2026. The diamond marks the ${N}-paper average. Technical marks total 85 per paper.</p>
 <table class="data">
   <thead><tr><th>#</th><th>Subject</th><th class="r">Recent avg<br><small>2024-26</small></th><th class="r">Share<br><small>of 85</small></th><th class="r">${N}-paper<br><small>avg</small></th><th>Priority</th></tr></thead>
   <tbody>
@@ -307,12 +364,12 @@ const heatTable = (papers, title) => {
   return h + '</tbody></table>'
 }
 pages.push(page('02 · Marks per paper', `
-<h2 class="h"><span class="num">02</span>Marks per paper, 2010-2026</h2>
+<h2 class="h"><span class="num">02</span>Marks per paper, ${FIRST}-${LAST}</h2>
 <p class="intro">Each cell is a subject's marks in one paper. Shading is relative to that subject's own range, so a dark cell is a big year <i>for that subject</i>.</p>
 ${heatTable(PAPERS.filter(p => p.year <= 2017), '2010-2017')}
 <div style="height:7mm"></div>
 ${heatTable(MODERN, '2018-2026')}
-<div class="note"><b>Why some early totals include Software Engineering.</b> Until 2016 a few questions per paper covered software engineering and web technologies. They are shown in their own row and left out of every subject average, because they are no longer in the syllabus.</div>
+${SE ? `<div class="note"><b>Why some early totals include Software Engineering.</b> Until 2016 a few questions per paper covered software engineering and web technologies. They are shown in their own row and left out of every subject average, because they are no longer in the syllabus.</div>` : ''}
 `))
 
 // ---------- 03 trends ----------
@@ -377,7 +434,7 @@ pages.push(page('04 · Paper format', `
   </div>
 </div>
 <div class="chartbox"><div class="ct">Question types in each paper, 2014-2026 <span class="lg"><i class="k" style="background:#cbd5e1"></i>MCQ <i class="k" style="background:#f59e0b"></i>MSQ <i class="k" style="background:#4f46e5"></i>NAT</span></div>${typeMixChart()}</div>
-<div class="note"><b>Practical rule.</b> MSQs arrived in 2021 and NATs in 2014; together they are now ${Math.round(avg(typeMix.filter(m => m.p.year >= 2024).map(m => m.MSQ + m.NAT)))} of 65 questions with no penalty. Answer all of them. Guess on an MCQ only after removing an option.</div>
+<div class="note"><b>Practical rule.</b> MSQs arrived in ${firstYearOf('MSQ')} and NATs in ${firstYearOf('NAT')}; together they are now ${Math.round(avg(typeMix.filter(m => m.p.year >= 2024).map(m => m.MSQ + m.NAT)))} of 65 questions with no penalty. Answer all of them. Guess on an MCQ only after removing an option.</div>
 `))
 
 // ---------- 05 subject sheets ----------
@@ -431,18 +488,22 @@ sheetOrder.forEach((s, idx) => {
 // ---------- 06 reliability ----------
 const allChapters = []
 ;[...TECH, 'General Aptitude'].forEach(s => chapterRows(s).forEach(r => allChapters.push({ ...r, subject: s })))
+// Bands by how many of the M modern papers asked a chapter (for M = 13: 13, 11-12, 7-10, 4-6, 0-3)
+const M = MODERN.length
+const cut = { almost: M - 2, frequent: Math.round(M * 7 / 13), occasional: Math.round(M * 4 / 13) }
+const range = (a, b) => (a === b ? `${a}/${M}` : `${a}-${b}/${M}`)
 const bands = [
-  { min: MODERN.length, max: MODERN.length, title: `${MODERN.length}/${MODERN.length}`, sub: 'Every paper', note: 'Never skipped since 2018. As close to guaranteed as GATE gets.' },
-  { min: 11, max: MODERN.length - 1, title: `11-12/${MODERN.length}`, sub: 'Almost always', note: 'Missing from at most two papers.' },
-  { min: 7, max: 10, title: `7-10/${MODERN.length}`, sub: 'Frequent', note: 'In most papers, but skipped now and then.' },
-  { min: 4, max: 6, title: `4-6/${MODERN.length}`, sub: 'Occasional', note: 'Roughly one paper in three.' },
-  { min: 0, max: 3, title: `0-3/${MODERN.length}`, sub: 'Rare', note: 'Low yield. Learn them after everything else.' }
+  { min: M, max: M, title: `${M}/${M}`, sub: 'Every paper', note: 'Never skipped since 2018. As close to guaranteed as GATE gets.' },
+  { min: cut.almost, max: M - 1, title: range(cut.almost, M - 1), sub: 'Almost always', note: `Missing from at most ${words(M - cut.almost)} papers.` },
+  { min: cut.frequent, max: cut.almost - 1, title: range(cut.frequent, cut.almost - 1), sub: 'Frequent', note: 'In most papers, but skipped now and then.' },
+  { min: cut.occasional, max: cut.frequent - 1, title: range(cut.occasional, cut.frequent - 1), sub: 'Occasional', note: 'Roughly one paper in three.' },
+  { min: 0, max: cut.occasional - 1, title: range(0, cut.occasional - 1), sub: 'Rare', note: 'Low yield. Learn them after everything else.' }
 ]
 pages.push(page('06 · Chapter reliability', `
 <h2 class="h"><span class="num">06</span>How reliable is each chapter?</h2>
 <p class="intro">Every chapter in the playbook, grouped by how many of the last ${MODERN.length} papers (2018-2026) asked at least one question from it. The number on each chip is that count. <b>${allChapters.filter(c => c.appeared === MODERN.length).length} chapters</b> appeared in every one of them.</p>
 ${bands.map(b => { const list = allChapters.filter(c => c.appeared >= b.min && c.appeared <= b.max).sort((x, y) => y.appeared - x.appeared || y.totalModern - x.totalModern); return `<div class="band"><div class="band-l"><b>${b.title}</b><span>${b.sub}</span><small>${list.length} chapters</small></div><div class="band-r"><p>${b.note}</p><div class="chiplist">${list.map(c => `<span class="chip" style="border-color:${COLORS[c.subject]}"><i style="background:${COLORS[c.subject]}"></i>${esc(c.name)} <b>${c.appeared}</b></span>`).join('') || '<span class="muted small">None</span>'}</div></div></div>` }).join('')}
-<div class="note"><b>How to read this.</b> Chapters follow the ExamPrep book-chapter map used across the site. A chapter can be "every paper" with only one question each time, so pair this page with the chapter grids in Section 05 to see how many questions it brings.</div>
+<div class="note"><b>How to read this.</b> ${CFG.chapterSource} A chapter can be "every paper" with only one question each time, so pair this page with the chapter grids in Section 05 to see how many questions it brings.</div>
 `))
 
 // ---------- 07 checklist ----------
@@ -456,22 +517,22 @@ pages.push(page('07 · Exam-day checklist', `
 // ---------- 08 about ----------
 pages.push(page('08 · About the data', `
 <h2 class="h"><span class="num">08</span>About the data</h2>
-<div class="card plain block"><h4>Dataset</h4><p>${N} official GATE CS papers: ${PAPERS.map(p => p.label).join(', ')}. ${PAPERS.reduce((s, p) => s + p.qs.length, 0).toLocaleString('en-IN')} questions, each tagged with its subject, its book chapter(s) and finer GATE Overflow topics in the ExamPrep question bank. Every paper totals 100 marks.</p></div>
+<div class="card plain block"><h4>Dataset</h4><p>${N} official ${CFG.paper} papers: ${PAPERS.map(p => p.label).join(', ')}. ${PAPERS.reduce((s, p) => s + p.qs.length, 0).toLocaleString('en-IN')} questions, ${CFG.dataset}. Every paper totals 100 marks.</p></div>
 <div class="card plain block"><h4>How the numbers are computed</h4><ul>
   <li><b>Marks</b> for a subject are the marks of the questions whose main subject it is.</li>
   <li><b>Recent average</b> is the mean over the ${RECENT.length} papers of 2024-2026 (${RECENT.map(p => p.label).join(', ')}).</li>
   <li><b>Eras:</b> 2010-17 (${ERAS[0].papers.length} papers), 2018-23 (${ERAS[1].papers.length}), 2024-26 (${ERAS[2].papers.length}).</li>
   <li><b>Standard deviation</b> is taken over all ${N} papers.</li>
   <li><b>Tiers:</b> the top 3 subjects by recent average are Tier 1, the next 4 Tier 2, the rest Tier 3.</li>
-  <li><b>Chapter counts</b> use the book-chapter tags. A question tagged with two chapters counts in both.</li>
+  <li><b>Chapter counts</b> ${CFG.chapterRule}. A question tagged with two chapters counts in both.</li>
 </ul></div>
-<div class="card plain block"><h4>What is excluded</h4><p>Papers from 2007-2009 (a different format: no aptitude section and 150 marks in 2007-08). Software engineering and web technology questions, last asked in 2016, appear in Section 02 but are left out of every average.</p></div>
+<div class="card plain block"><h4>What is excluded</h4><p>${CFG.excluded}</p></div>
 <div class="card plain block"><h4>Keep it current</h4><p>The playbook is generated from the question bank. When the 2027 papers are added, rebuild it and every number, chart and ranking updates.</p></div>
-<div class="note"><b>Disclaimer.</b> An independent study aid from ExamPrep, based on the official GATE CS question papers. Not affiliated with or endorsed by GATE or the organising institutes. Past patterns are a guide, not a guarantee.</div>
+<div class="note"><b>Disclaimer.</b> An independent study aid from ${BRAND}, based on the official ${CFG.paper} question papers. Not affiliated with or endorsed by GATE or the organising institutes. Past patterns are a guide, not a guarantee.</div>
 `))
 
 const css = fs.readFileSync(new URL('./style.css', import.meta.url), 'utf8')
-fs.writeFileSync(outFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GATE CSE 2027 PYQ Playbook · ExamPrep</title>
+fs.writeFileSync(outFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${CFG.title} PYQ Playbook · ${BRAND}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>${css}</style></head><body>${pages.join('\n')}</body></html>`)
 console.log('pages:', pageNo, 'papers:', N, 'ranked:', ranked.map(s => SUBJECT_NOTES[s].short + ' ' + f2(stats[s].recent)).join(', '))
