@@ -8,7 +8,12 @@ import { buildQuestionCode, pastPaperPart } from '../shared/questionCodes.js'
 // Original questions, in the batches they were written in
 const ORIGINAL_BATCHES = [
   { paper: 'M01', from: 9000001, to: 9000285 }, // full-length and first sectional mocks
-  { paper: 'M02', from: 9000286, to: 9000999 } // chapter-based sectionals
+  { paper: 'M02', from: 9000286, to: 9000396 }, // chapter-based sectionals
+  // Original Balanced Mocks 1-4 (60/30/10 easy/medium/hard), one batch per paper
+  { paper: 'M03', from: 9000397, to: 9000461 },
+  { paper: 'M04', from: 9000462, to: 9000526 },
+  { paper: 'M05', from: 9000527, to: 9000591 },
+  { paper: 'M06', from: 9000592, to: 9000999 }
 ]
 
 const read = (file) => {
