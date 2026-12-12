@@ -14,6 +14,7 @@ import FormattedContent from './FormattedContent'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import { parseInk, buildInkToken, renderInkOverlay } from '../utils/ink'
 import useDialog from '../hooks/useDialog'
+import { displayQuestionCode } from '../../shared/questionCodes.js'
 
 // Math symbols for GATE
 const mathSymbols = [
@@ -91,7 +92,7 @@ export default function ScratchpadDrawer({
   // Copy Question ID State
   const [copiedQuestionId, setCopiedQuestionId] = useState(false)
   const handleCopyQuestionId = () => {
-    const qid = currentQuestion?.code || `#${currentQuestion?.id || ''}`
+    const qid = displayQuestionCode(currentQuestion)
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(qid)
     }
@@ -1592,7 +1593,7 @@ export default function ScratchpadDrawer({
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Question ID:</span>
                 <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 select-all truncate text-xs">
-                  {currentQuestion.code || `#${currentQuestion.id}`}
+                  {displayQuestionCode(currentQuestion)}
                 </span>
               </div>
               <button

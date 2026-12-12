@@ -5,7 +5,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import QuestionText from './QuestionText'
 import { useSeriesStore } from '../store/useSeriesStore'
-import { findQuestionByRef, describeQuestionCode } from '../../shared/questionCodes.js'
+import { findQuestionByRef, describeQuestionCode, displayQuestionCode } from '../../shared/questionCodes.js'
 
 const MIN_LENGTH = 10
 const MAX_LENGTH = 2000
@@ -26,7 +26,7 @@ const PLACEHOLDERS = {
 
 const formatQuestionLabel = (q) => {
   const where = q.code ? describeQuestionCode(q.code) : `GATE ${q.year} ${q.paper || ''} · Q${q.questionNumber} · ${q.subject}`.replace(/\s+·/g, ' ·')
-  return q.code ? `${q.code} · ${where}` : where
+  return q.code ? `${displayQuestionCode(q)} · ${where}` : where
 }
 
 export default function ReportIssueForm({ initialQuestionId = null, initialCategory, onSubmitted, compact = false }) {
@@ -47,7 +47,7 @@ export default function ReportIssueForm({ initialQuestionId = null, initialCateg
   const fetchOriginals = useSeriesStore(s => s.fetchOriginals)
   useEffect(() => { if (!originalQuestions) fetchOriginals().catch(() => {}) }, [originalQuestions, fetchOriginals])
   const trimmedId = questionIdInput.trim()
-  // A code (01-CS-261-OS-2N-047, or just 01-CS-261-047) or the numeric id, from
+  // A code (short CS-26-1-Q47, full 01-CS-261-OS-2N-047, or 01-CS-261-047) or the numeric id, from
   // past papers or the original mock questions
   const resolvedQuestion = trimmedId
     ? findQuestionByRef(questions, trimmedId) || findQuestionByRef(originalQuestions || [], trimmedId)
@@ -167,7 +167,7 @@ export default function ReportIssueForm({ initialQuestionId = null, initialCateg
               spellCheck={false}
               value={questionIdInput}
               onChange={(e) => setQuestionIdInput(e.target.value)}
-              placeholder="e.g. 01-CS-261-OS-2N-047"
+              placeholder="e.g. CS-26-1-Q47"
               className="w-full h-10 px-3 rounded-input bg-white dark:bg-slate-900 border border-border-light dark:border-border-dark text-sm text-text-primary-light dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
             />
             <p className="text-[11px] text-slate-400">

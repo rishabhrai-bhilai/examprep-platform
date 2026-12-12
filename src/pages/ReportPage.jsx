@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import ReportIssueForm from '../components/ReportIssueForm'
 import { useSeriesStore } from '../store/useSeriesStore'
-import { describeQuestionCode } from '../../shared/questionCodes.js'
+import { describeQuestionCode, displayQuestionCode } from '../../shared/questionCodes.js'
 
 const CATEGORY_META = {
   question: { label: 'Question', className: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
@@ -161,7 +161,7 @@ export default function ReportPage() {
     const q = (questions || []).find(item => String(item.id) === String(id)) ||
       (originalQuestions || []).find(item => String(item.id) === String(id))
     if (!q) return `Question #${id}`
-    if (q.code) return `${q.code} · ${describeQuestionCode(q.code)}`
+    if (q.code) return `${displayQuestionCode(q)} · ${describeQuestionCode(q.code)}`
     return `GATE ${q.year} ${q.paper || ''} · Q${q.questionNumber} · ${q.subject}`.replace(/\s+·/g, ' ·')
   }
 
