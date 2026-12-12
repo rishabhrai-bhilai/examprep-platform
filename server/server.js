@@ -17,7 +17,7 @@ import { isPyqPaperId, pyqPaperQuestions, pyqPaperMinutes, pyqPaperTitle } from 
 import { peerAnalytics } from './services/analytics.js'
 import { scoreAnswers, compareAttempt, isValidAttempt, MIN_VALID_SECONDS } from '../shared/testAnalytics.js'
 import { BADGES, findBadge, potdCandidates, problemOfTheDay } from '../shared/engagement.js'
-import { requiredBadgeFor } from '../shared/avatars.js'
+import { requiredBadgeFor, dicebearUrl } from '../shared/avatars.js'
 import { isAnswerCorrect } from '../shared/answers.js'
 import { dobProblem } from '../shared/profile.js'
 import {
@@ -64,6 +64,11 @@ app.set('trust proxy', 1)
 
 // Helper to sanitize user object sent over API (strip passwordHash and salt)
 // (`rank` is left over from older accounts and was never a real ranking)
+// Everyone starts with one of the app's own avatars. Google's picture is kept as
+// googleAvatar for the "Use Google photo" button: for an account with no photo
+// Google sends a plain letter image, which looked like a broken avatar.
+const starterAvatar = (name) => dicebearUrl('adventurer', String(name || '').trim() || 'Aspirant')
+
 const sanitizeUser = (user) => {
   if (!user) return null
   const { passwordHash, salt, rank, ...safeUser } = user
@@ -502,19 +507,18 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
       user = userDb.create({
         name: googleUser.name || googleUser.email.split('@')[0],
         email: googleUser.email.toLowerCase(),
-        ...(googleUser.avatar ? { avatar: googleUser.avatar } : {}),
+        avatar: starterAvatar(googleUser.name || googleUser.email.split('@')[0]),
         googleAvatar: googleUser.avatar || null,
         googleId: googleUser.sub || null,
-        avatarSource: 'google',
+        avatarSource: 'starter',
         provider: 'google',
         emailVerified: true,
         profileCompleted: false
       })
     } else {
-      // Keep the Google photo on file, but don't replace an avatar the user picked
+      // Keep the Google photo on file for the picker; the avatar is the user's choice
       const updates = { googleAvatar: googleUser.avatar || null, emailVerified: true }
       if (googleUser.sub && !user.googleId) updates.googleId = googleUser.sub
-      if (googleUser.avatar && user.avatarSource !== 'custom') updates.avatar = googleUser.avatar
       user = userDb.update(user.id, updates)
     }
 
@@ -856,7 +860,8 @@ app.get('/api/discussions/:questionId', (req, res) => {
   try {
     const qid = knownQuestion(req, res)
     if (!qid) return
-    res.status(200).json(publicDiscussions({ [qid]: discussionDb.getQuestion(qid) })[qid] || [])
+    res.set('Cache-Control', 'private, no-store')
+    res.status(200).json(publicDiscussions({ [qid]: discussionDb.getQuestion(qid) }, optionalUser(req)?.id)[qid] || [])
   } catch (err) {
     res.status(500).json({ error: 'Failed to retrieve discussions.' })
   }
@@ -931,8 +936,8 @@ app.put('/api/discussions/:questionId/posts/:postId/vote', requireAuth, postLimi
     const result = votePost(all, qid, req.params.postId, req.user.id, vote)
     if (result.error) return res.status(result.status).json({ error: result.error })
     saveDiscussion(qid, all[qid])
-    const { upvotes, downvotes } = publicPost(result.post)
-    res.status(200).json({ upvotes, downvotes })
+    const { upvotes, downvotes, myVote } = publicPost(result.post, req.user.id)
+    res.status(200).json({ upvotes, downvotes, myVote })
   } catch (err) {
     res.status(500).json({ error: 'Failed to save your vote.' })
   }
@@ -1455,6 +1460,19 @@ try {
 } catch (err) {
   console.error('Could not start storage:', err.message)
   process.exit(1)
+}
+// Accounts made with Google before starter avatars were given their Google
+// picture (a letter image when they have no photo). Unless they picked an
+// avatar themselves, give them the starter avatar; "Use Google photo" brings it back.
+{
+  let moved = 0
+  for (const u of userDb.getAll()) {
+    if (u.avatarSource === 'google') {
+      userDb.update(u.id, { avatar: starterAvatar(u.name), avatarSource: 'starter' })
+      moved++
+    }
+  }
+  if (moved) console.log(`Gave ${moved} Google account(s) a starter avatar.`)
 }
 server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server is running in ${NODE_ENV} mode on port ${PORT}`)

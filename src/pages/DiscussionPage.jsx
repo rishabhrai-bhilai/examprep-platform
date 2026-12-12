@@ -869,7 +869,7 @@ export default function DiscussionPage() {
                         </span>
                       </div>
                       
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 [&>*]:whitespace-nowrap [&>*]:shrink-0">
                         {q.year && (
                           <span className="text-[9px] font-extrabold text-indigo-500 bg-indigo-500/10 px-2 py-0.5 rounded uppercase border border-indigo-500/10">
                             PYQ {q.year}{q.set ? ` • Set ${q.set}` : ''}
@@ -891,15 +891,15 @@ export default function DiscussionPage() {
                     </div>
 
                     {/* Bottom Row: Stats Counters */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-900/60 flex items-center gap-4 text-xs font-bold text-slate-450 dark:text-slate-500">
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-900/60 flex items-center gap-4 text-xs font-bold text-slate-450 dark:text-slate-500 whitespace-nowrap">
                       <span className="flex items-center gap-1 hover:text-slate-655 transition-colors">
                         <ThumbsUp size={13} className="fill-none text-slate-400" />
-                        <span>{(questionVoteCounts[q?.id]?.up || 0)} Upvotes</span>
+                        <span>{(questionVoteCounts[q?.id]?.up || 0)} {(questionVoteCounts[q?.id]?.up || 0) === 1 ? 'Upvote' : 'Upvotes'}</span>
                       </span>
                       <span>•</span>
                       <span className="flex items-center gap-1 hover:text-slate-655 transition-colors">
                         <MessageSquare size={13} className="fill-none text-slate-400" />
-                        <span>{commentCount} Comments</span>
+                        <span>{commentCount} {commentCount === 1 ? 'Comment' : 'Comments'}</span>
                       </span>
                       
                       <span className="ml-auto text-[10px] font-extrabold text-primary opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all flex items-center gap-0.5">

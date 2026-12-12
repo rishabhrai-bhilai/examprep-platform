@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown } from 'lucide-react'
+import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Smartphone, X } from 'lucide-react'
+import { installMode, onInstallChange, promptInstall } from '../utils/installApp'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import HeaderSearch from './HeaderSearch'
@@ -12,6 +13,14 @@ export default function Header() {
   const { user, isAuthenticated, logout } = useAuthStore()
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [installHow, setInstallHow] = useState(installMode)
+  const [showIosSteps, setShowIosSteps] = useState(false)
+  useEffect(() => onInstallChange(() => setInstallHow(installMode())), [])
+  const installApp = async () => {
+    setMenuOpen(false)
+    if (installHow === 'prompt') await promptInstall()
+    else if (installHow === 'ios') setShowIosSteps(true)
+  }
   const menuRef = useRef(null)
   const location = useLocation()
   // iPhones can't put a page in full screen, so the button is left out there
@@ -54,9 +63,9 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex items-center justify-between gap-2 h-16 px-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft transition-colors duration-200">
+    <header className="sticky top-0 z-40 flex items-center justify-between gap-2 h-16 px-3 sm:px-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft transition-colors duration-200">
       {/* Left side: Logo & Mobile Toggle */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           onClick={toggleSidebar}
           className="p-2 rounded-btn hover:bg-slate-100 dark:hover:bg-slate-800 text-text-secondary-light dark:text-text-secondary-dark md:hidden focus:outline-none"
@@ -76,7 +85,7 @@ export default function Header() {
       </div>
 
       {/* Right side: Tools, Theme, Fullscreen, Auth */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
         {/* Report an Issue: here on tablets and laptops; on phones it stays in the menu */}
         <Link
           to="/report"
@@ -124,11 +133,11 @@ export default function Header() {
           </button>
         )}
 
-        <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
+        <div className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
 
         {/* User Auth Section */}
         {isAuthenticated && user ? (
-          <div className="relative" ref={menuRef}>
+          <div className="relative shrink-0" ref={menuRef}>
             <button
               onClick={() => setMenuOpen(o => !o)}
               className={`flex items-center gap-1 p-1 rounded-full border transition-all ${
@@ -142,7 +151,7 @@ export default function Header() {
               <img
                 src={user.avatar || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(user.name)}`}
                 alt=""
-                className="w-7 h-7 rounded-full border border-primary/30 object-cover bg-slate-100 dark:bg-slate-800"
+                className="w-7 h-7 shrink-0 rounded-full border border-primary/30 object-cover bg-slate-100 dark:bg-slate-800"
               />
               <ChevronDown size={14} className={`hidden sm:block mr-0.5 text-slate-400 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -160,6 +169,15 @@ export default function Header() {
                 >
                   <User size={16} /> Profile &amp; Settings
                 </Link>
+                {installHow && (
+                  <button
+                    onClick={installApp}
+                    role="menuitem"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Smartphone size={16} /> Install app
+                  </button>
+                )}
                 <button
                   onClick={handleLogout}
                   role="menuitem"
@@ -180,6 +198,22 @@ export default function Header() {
           </Link>
         )}
       </div>
+      {/* iPhone / iPad: Safari can't install from a button, so show the steps */}
+      {showIosSteps && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 p-4" onClick={() => setShowIosSteps(false)}>
+          <div role="dialog" aria-label="Install Pareekshaa" className="w-full max-w-sm rounded-card bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-bold text-text-primary-light dark:text-text-primary-dark">Install Pareekshaa</h2>
+              <button onClick={() => setShowIosSteps(false)} className="p-1 rounded text-slate-400 hover:text-slate-600" aria-label="Close"><X size={18} /></button>
+            </div>
+            <ol className="list-decimal pl-5 space-y-2 text-sm text-text-secondary-light dark:text-text-secondary-dark">
+              <li>Tap the <b>Share</b> button in Safari's toolbar.</li>
+              <li>Choose <b>Add to Home Screen</b>.</li>
+              <li>Tap <b>Add</b>. Pareekshaa then opens from its own icon, like an app.</li>
+            </ol>
+          </div>
+        </div>
+      )}
     </header>
   )
 }
