@@ -203,29 +203,29 @@ export default function AnalyticsPage() {
         </div>
 
         {/* BIFURCATION SWITCHER (Personal vs Global) */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0 self-start md:self-auto shadow-xs border border-border-light dark:border-border-dark">
+        <div className="flex w-full sm:w-auto items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0 self-start md:self-auto shadow-xs border border-border-light dark:border-border-dark">
           <button
             onClick={() => setActiveBifurcation('personal')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeBifurcation === 'personal'
                 ? 'bg-card-light dark:bg-card-dark text-primary shadow-sm font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Target size={15} className={activeBifurcation === 'personal' ? 'text-primary' : 'text-slate-400'} />
-            <span>Personal Analytics</span>
+            <span className="sm:hidden">Personal</span><span className="hidden sm:inline">Personal Analytics</span>
           </button>
 
           <button
             onClick={() => setActiveBifurcation('global')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeBifurcation === 'global'
                 ? 'bg-card-light dark:bg-card-dark text-primary shadow-sm font-extrabold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Globe size={15} className={activeBifurcation === 'global' ? 'text-primary' : 'text-slate-400'} />
-            <span>Global Peer Comparison</span>
+            <span className="sm:hidden">Peer Comparison</span><span className="hidden sm:inline">Global Peer Comparison</span>
           </button>
         </div>
       </div>
@@ -234,31 +234,31 @@ export default function AnalyticsPage() {
       <div className="flex items-center gap-2 border-b border-border-light dark:border-border-dark pb-2">
         <button
           onClick={() => setActiveSpace('mock')}
-          className={`px-5 py-2.5 rounded-xl text-xs font-extrabold tracking-wide uppercase transition-all flex items-center gap-2 border cursor-pointer ${
+          className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-5 py-2.5 rounded-xl text-xs font-extrabold tracking-wide uppercase transition-all flex items-center gap-2 border cursor-pointer ${
             activeSpace === 'mock'
               ? 'bg-primary text-white border-primary shadow-md shadow-indigo-500/10'
               : 'bg-card-light dark:bg-card-dark text-slate-600 dark:text-slate-400 border-border-light dark:border-border-dark hover:border-primary/40'
           }`}
         >
           <BookOpen size={15} />
-          <span>Mock Tests Analytics</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeSpace === 'mock' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
-            {mockHistory.length} {mockHistory.length === 1 ? 'Test' : 'Tests'}
+          <span className="sm:hidden">Mock Tests</span><span className="hidden sm:inline">Mock Tests Analytics</span>
+          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'mock' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+            {mockHistory.length}<span className="hidden sm:inline"> {mockHistory.length === 1 ? 'Test' : 'Tests'}</span>
           </span>
         </button>
 
         <button
           onClick={() => setActiveSpace('pyq')}
-          className={`px-5 py-2.5 rounded-xl text-xs font-extrabold tracking-wide uppercase transition-all flex items-center gap-2 border cursor-pointer ${
+          className={`flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-5 py-2.5 rounded-xl text-xs font-extrabold tracking-wide uppercase transition-all flex items-center gap-2 border cursor-pointer ${
             activeSpace === 'pyq'
               ? 'bg-primary text-white border-primary shadow-md shadow-indigo-500/10'
               : 'bg-card-light dark:bg-card-dark text-slate-600 dark:text-slate-400 border-border-light dark:border-border-dark hover:border-primary/40'
           }`}
         >
           <FileText size={15} />
-          <span>PYQ Mock Tests Analytics</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeSpace === 'pyq' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
-            {pyqHistory.length} {pyqHistory.length === 1 ? 'Paper' : 'Papers'}
+          <span className="sm:hidden">PYQ Mocks</span><span className="hidden sm:inline">PYQ Mock Tests Analytics</span>
+          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'pyq' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+            {pyqHistory.length}<span className="hidden sm:inline"> {pyqHistory.length === 1 ? 'Paper' : 'Papers'}</span>
           </span>
         </button>
       </div>

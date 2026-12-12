@@ -32,22 +32,24 @@ export const findPost = (list, postId) => {
   return found
 }
 
-// Upvote / downvote counts instead of who voted
-const toPublic = (post) => {
+// Upvote / downvote counts instead of who voted, plus (for a signed-in reader)
+// myVote: their own 'up' | 'down' | null, so the buttons show it on any device
+const toPublic = (post, userId = null) => {
   const { voters, ...rest } = post
   const votes = Object.values(voters || {})
   return {
     ...rest,
     upvotes: votes.filter(v => v === 'up').length,
     downvotes: votes.filter(v => v === 'down').length,
-    replies: (post.replies || []).map(toPublic)
+    ...(userId ? { myVote: voters?.[userId] || null } : {}),
+    replies: (post.replies || []).map(r => toPublic(r, userId))
   }
 }
 
-export const publicDiscussions = (all) => {
+export const publicDiscussions = (all, userId = null) => {
   const out = {}
   Object.entries(all || {}).forEach(([qid, list]) => {
-    if (Array.isArray(list) && list.length) out[qid] = list.map(toPublic)
+    if (Array.isArray(list) && list.length) out[qid] = list.map(p => toPublic(p, userId))
   })
   return out
 }

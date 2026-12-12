@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { dummyDiscussions } from '../utils/dummyData'
 import { useAuthStore } from './useAuthStore'
 import { addAttempt, mergePractice, sanitizePractice } from '../../shared/practice.js'
 import { timeAgo } from '../utils/practiceStats'
@@ -97,9 +96,9 @@ const countPosts = (list) => ({
 })
 export const discussionCountFor = (counts, questionId) => (counts && counts[questionId]) || NO_POSTS
 
-// Example posts plus the server's counts
+// The server's post counts per question
 const addServerCounts = (serverCounts) => {
-  const counts = Object.fromEntries(Object.entries(getDummyDiscussions()).map(([qId, list]) => [qId, countPosts(list)]))
+  const counts = {}
   Object.entries(serverCounts || {}).forEach(([qId, c]) => {
     const base = counts[qId] || NO_POSTS
     counts[qId] = { posts: base.posts + (c?.posts || 0), replies: base.replies + (c?.replies || 0) }
@@ -181,20 +180,6 @@ const emptyUserData = () => ({
 })
 
 // Example posts shipped with the app (never stored on the server)
-const getDummyDiscussions = () => {
-  const normalized = {}
-  Object.keys(dummyDiscussions).forEach((qId) => {
-    normalized[qId] = (dummyDiscussions[qId] || []).map((sol) => ({
-      ...sol,
-      upvotes: sol.upvotes !== undefined ? sol.upvotes : (sol.likes || 0),
-      downvotes: sol.downvotes || 0,
-      createdAt: sol.createdAt || '2 hours ago',
-      replies: (sol.replies || []).map((rep) => ({ ...rep, createdAt: rep.createdAt || '1 hour ago' }))
-    }))
-  })
-  return normalized
-}
-
 // Server posts carry a timestamp; the UI shows createdAt
 const withCreatedAt = (post) => ({
   ...post,
@@ -356,7 +341,7 @@ export const useAppStore = create((set, get) => ({
   bookmarkSelectorQuestionId: null,
   votes: JSON.parse(localStorage.getItem('votes') || '{}'),
   questionVoteCounts: {},
-  discussions: getDummyDiscussions(),
+  discussions: {},
   discussionCounts: getInitialDiscussionCounts(),
   discussionLoading: {},
   solutionVotes: getInitialSolutionVotes(),
@@ -747,7 +732,9 @@ export const useAppStore = create((set, get) => ({
       delete rest[qId]
       set({ discussionLoading: rest })
     }
-    const request = fetch(`/api/discussions/${encodeURIComponent(qId)}`)
+    // Signed in, the server also says how this user voted on each post
+    const token = localStorage.getItem('auth_token')
+    const request = fetch(`/api/discussions/${encodeURIComponent(qId)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((serverList) => {
         const fromServer = (Array.isArray(serverList) ? serverList : []).map(withCreatedAt)
@@ -756,9 +743,21 @@ export const useAppStore = create((set, get) => ({
         const mine = get().myCommentIds || []
         const pending = (get().discussions[qId] || []).filter(p =>
           !serverIds.has(String(p.id)) && mine.includes(p.id) && Date.now() - (p.timestamp || 0) < 60000)
-        const list = [...(getDummyDiscussions()[qId] || []), ...fromServer, ...pending]
+        const list = [...fromServer, ...pending]
         loadedDiscussions.add(qId)
+        // The server's record of this user's votes wins over what this browser remembers
+        const solutionVotes = { ...get().solutionVotes }
+        if (token) {
+          const note = (posts) => posts.forEach(p => {
+            if (p.myVote) solutionVotes[String(p.id)] = p.myVote
+            else delete solutionVotes[String(p.id)]
+            note(p.replies || [])
+          })
+          note(fromServer)
+          try { localStorage.setItem('solutionVotes', JSON.stringify(solutionVotes)) } catch { /* full */ }
+        }
         set({
+          solutionVotes,
           discussions: { ...get().discussions, [qId]: list },
           discussionCounts: withListCount(get().discussionCounts, qId, list)
         })
@@ -1037,6 +1036,10 @@ export const useAppStore = create((set, get) => ({
   },
 
   // --- SOLUTION VOTES (GATED FOR LOGGED-IN USERS) ---
+  // The Booklet's solution buttons call these
+  upvoteSolution: (questionId, solutionId) => get().voteSolution(questionId, solutionId, 'up'),
+  downvoteSolution: (questionId, solutionId) => get().voteSolution(questionId, solutionId, 'down'),
+
   voteSolution: (questionId, solutionId, voteType) => {
     const { isAuthenticated, openAuthPrompt } = useAuthStore.getState()
     if (!isAuthenticated) {

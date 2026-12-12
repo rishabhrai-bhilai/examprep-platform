@@ -36,7 +36,7 @@ export default function QuestionIdBadge({ question, id, code, className = '' }) 
       type="button"
       onClick={handleCopy}
       title={title}
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-500 hover:text-primary hover:border-primary/50 transition-colors ${className}`}
+      className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-500 hover:text-primary hover:border-primary/50 transition-colors ${className}`}
     >
       <span>{short || `ID ${qId}`}</span>
       {copied ? <Check size={10} className="text-success" /> : <Copy size={10} />}
