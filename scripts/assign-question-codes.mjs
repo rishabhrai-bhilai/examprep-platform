@@ -13,7 +13,14 @@ const ORIGINAL_BATCHES = [
   { paper: 'M03', from: 9000397, to: 9000461 },
   { paper: 'M04', from: 9000462, to: 9000526 },
   { paper: 'M05', from: 9000527, to: 9000591 },
-  { paper: 'M06', from: 9000592, to: 9000999 }
+  { paper: 'M06', from: 9000592, to: 9000656 },
+  // Original Balanced Mocks 5-10, one batch per paper
+  { paper: 'M07', from: 9000657, to: 9000721 },
+  { paper: 'M08', from: 9000722, to: 9000786 },
+  { paper: 'M09', from: 9000787, to: 9000851 },
+  { paper: 'M10', from: 9000852, to: 9000916 },
+  { paper: 'M11', from: 9000917, to: 9000981 },
+  { paper: 'M12', from: 9000982, to: 9009999 }
 ]
 
 const read = (file) => {
