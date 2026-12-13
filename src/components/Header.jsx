@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Smartphone, X } from 'lucide-react'
+import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Smartphone, Download, X } from 'lucide-react'
 import { installMode, onInstallChange, promptInstall } from '../utils/installApp'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -133,11 +133,24 @@ export default function Header() {
           </button>
         )}
 
-        <div className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
+        <div className="hidden md:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
+
+        {/* Phones: an install button takes the avatar's place (the profile is in the bottom bar) */}
+        {installHow && (
+          <button
+            onClick={installApp}
+            className="md:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15 transition-colors"
+            title="Install the app"
+            aria-label="Install the app"
+          >
+            <Download size={16} />
+            <span>App</span>
+          </button>
+        )}
 
         {/* User Auth Section */}
         {isAuthenticated && user ? (
-          <div className="relative shrink-0" ref={menuRef}>
+          <div className="relative shrink-0 hidden md:block" ref={menuRef}>
             <button
               onClick={() => setMenuOpen(o => !o)}
               className={`flex items-center gap-1 p-1 rounded-full border transition-all ${
