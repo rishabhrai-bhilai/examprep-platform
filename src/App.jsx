@@ -88,7 +88,7 @@ function App() {
           <Route path="/pyq" element={withQuestions(<PYQPage />)} />
           <Route path="/pyq-mock" element={withQuestions(<PYQMockTestsPage />)} />
           <Route path="/mock-tests" element={<BranchOnly what="Original mock tests"><QuestionsGate originals><MockTestsPage /></QuestionsGate></BranchOnly>} />
-          <Route path="/booklet" element={<BranchOnly what="PYQ booklets">{withQuestions(<BookletPage />)}</BranchOnly>} />
+          <Route path="/booklet" element={<BranchOnly what="PYQ booklets" showPlaybook>{withQuestions(<BookletPage />)}</BranchOnly>} />
           <Route path="/analytics" element={withQuestions(<AnalyticsPage />)} />
           {/* The analytics design was previewed here; it is now the Analytics page */}
           <Route path="/analytics-prototype" element={<Navigate to="/analytics" replace />} />
