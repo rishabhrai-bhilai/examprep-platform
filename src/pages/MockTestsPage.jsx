@@ -30,6 +30,15 @@ import ResultSummary from '../components/ResultSummary'
 // categories show the chapter-based papers, or the classic ones (built before
 // the chapter-based rebuild) when the user picks "Classic topics"; match gets
 // the user's choice as its second argument.
+// Categories with many tests per subject list them under subject headings, in
+// the order the subjects first appear in the catalogue
+const groupTests = (tests, bySubject) => {
+  if (!bySubject) return [{ subject: null, tests }]
+  const groups = new Map()
+  tests.forEach(t => { const k = t.subject || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t) })
+  return [...groups].map(([subject, list]) => ({ subject, tests: list }))
+}
+
 const MOCK_CATEGORIES = [
   {
     id: 'orig-full',
@@ -59,13 +68,29 @@ const MOCK_CATEGORIES = [
     id: 'orig-sec',
     title: 'Original Sectional Mocks',
     badge: 'Original • 45 Mins',
-    description: 'Original sectionals: 15 fresh questions per subject in 45 minutes.',
-    match: (t, scheme) => t.id.startsWith('orig-sectional-') && Boolean(t.classic) === (scheme === 'topics'),
+    description: 'Original sectionals: 15 fresh questions per subject in 45 minutes, in sets that keep growing.',
+    // Set 1 comes in a classic and a chapter version (one per scheme); the numbered
+    // practice sets (…-2, …-3) are shown in both schemes, like topic and quick tests
+    match: (t, scheme) => t.id.startsWith('orig-sectional-') && (/-\d+$/.test(t.id) || Boolean(t.classic) === (scheme === 'topics')),
     icon: Layers,
     colorClass: 'text-sky-500 bg-sky-500/10 dark:bg-sky-500/20 border-sky-500/20',
     hoverBorder: 'hover:border-sky-500/60 dark:hover:border-sky-500/60',
     tagColor: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
-    meta: '6 Subject Mocks • 45 Mins • Targeted Practice'
+    meta: 'Subject Mocks • 45 Mins • Targeted Practice',
+    groupBySubject: true
+  },
+  {
+    id: 'orig-topic',
+    title: 'Original Topic Tests',
+    badge: 'Original • 25 Mins',
+    description: 'One chapter at a time: 10 fresh questions in 25 minutes, with step-by-step solutions and diagrams.',
+    match: t => t.id.startsWith('orig-topic-'),
+    icon: BookOpen,
+    colorClass: 'text-rose-500 bg-rose-500/10 dark:bg-rose-500/20 border-rose-500/20',
+    hoverBorder: 'hover:border-rose-500/60 dark:hover:border-rose-500/60',
+    tagColor: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    meta: 'Chapter Tests • 25 Mins • Concept Check',
+    groupBySubject: true
   },
   {
     id: 'pyq-full',
@@ -95,8 +120,8 @@ const MOCK_CATEGORIES = [
     id: 'quick',
     title: 'Quick Practice Tests',
     badge: 'Warm-Up • 10-20 Mins',
-    description: 'Short 3 to 6 question timed drills for rapid warm-ups, speed checks, and calibration.',
-    match: t => t.id.startsWith('test-'),
+    description: 'Short timed drills: 10 fresh questions mixing 10 subjects in 20 minutes, plus 3 to 6 question past-paper warm-ups.',
+    match: t => t.id.startsWith('test-') || t.id.startsWith('orig-quick-'),
     icon: Zap,
     colorClass: 'text-amber-500 bg-amber-500/10 dark:bg-amber-500/20 border-amber-500/20',
     hoverBorder: 'hover:border-amber-500/60 dark:hover:border-amber-500/60',
@@ -1094,8 +1119,17 @@ export default function MockTestsPage() {
             </button>
           </div>
         ) : (
+          <div className="space-y-8">
+          {groupTests(filteredTests, selectedCategory.groupBySubject).map(group => (
+          <section key={group.subject || 'all'} className="space-y-3">
+            {group.subject && (
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-200">
+                {group.subject}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">{group.tests.length}</span>
+              </h2>
+            )}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredTests.map((test) => (
+            {group.tests.map((test) => (
               <div
                 key={test.id}
                 className="p-5 flex flex-col justify-between rounded-card border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft hover:shadow-md hover:border-primary/40 dark:hover:border-primary/40 transition-all space-y-4 group"
@@ -1178,6 +1212,9 @@ export default function MockTestsPage() {
                 </div>
               </div>
             ))}
+          </div>
+          </section>
+          ))}
           </div>
         )}
       </div>

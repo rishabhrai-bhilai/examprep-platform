@@ -457,6 +457,31 @@ function renderTable(lines, tableIdx) {
   )
 }
 
+// A ```svg block in a question or explanation is drawn as a diagram. It is shown
+// through <img> from a data URL, so the browser never runs scripts or loads
+// anything from inside it (discussions use this renderer too). An optional
+// first line "<!-- caption: ... -->" is shown under the figure.
+const isSvgDiagram = (code) => /^\s*(<!--[\s\S]*?-->\s*)?<svg[\s>][\s\S]*<\/svg>\s*$/.test(code)
+
+function SvgDiagram({ code }) {
+  const caption = code.match(/^\s*<!--\s*caption:\s*([\s\S]*?)-->/)?.[1]?.trim()
+  const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(code.trim())}`
+  // Drawn at the width it was designed for (its viewBox), and narrower on small screens
+  const width = Number(code.match(/viewBox=['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)/)?.[1]) || undefined
+  return (
+    <figure className="my-3 flex flex-col items-center gap-1.5">
+      <img
+        src={src}
+        alt={caption || 'Diagram'}
+        loading="lazy"
+        style={{ width: width ? `${width + 16}px` : undefined }}
+        className="max-w-full h-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2 shadow-xs"
+      />
+      {caption && <figcaption className="text-xs text-text-secondary-light dark:text-text-secondary-dark text-center">{caption}</figcaption>}
+    </figure>
+  )
+}
+
 export default function QuestionText({ text, className = '', inline = false }) {
   if (!text) return null
 
@@ -564,6 +589,10 @@ export default function QuestionText({ text, className = '', inline = false }) {
   return (
     <div className={`question-text-content space-y-2 ${className}`}>
       {blocks.map((block, idx) => {
+        if (block.type === 'code' && block.language.toLowerCase() === 'svg' && isSvgDiagram(block.code)) {
+          return <SvgDiagram key={idx} code={block.code} />
+        }
+
         if (block.type === 'code') {
           return (
             <div key={idx} className="my-3 rounded-xl border border-slate-750 bg-slate-900 text-slate-100 text-xs font-mono shadow-sm overflow-hidden">
@@ -623,6 +652,20 @@ export default function QuestionText({ text, className = '', inline = false }) {
           return (
             <div key={idx} role="heading" aria-level={Math.min(6, heading[1].length + 2)} className="font-bold text-text-primary-light dark:text-text-primary-dark pt-1">
               {renderInline(heading[2], `h-${idx}`)}
+            </div>
+          )
+        }
+
+        // Markdown list items: "- point" / "* point" and "1. step" (indent nests them)
+        const item = block.line.match(/^(\s*)(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/)
+        if (item) {
+          const depth = Math.min(3, Math.floor(item[1].replace(/\t/g, '  ').length / 2))
+          return (
+            <div key={idx} className="flex gap-2 leading-relaxed" style={{ paddingLeft: `${depth * 1.1}rem` }}>
+              {item[3]
+                ? <span className="shrink-0 min-w-[1.25rem] font-semibold text-primary tabular-nums">{item[3]}.</span>
+                : <span className="shrink-0 w-3 text-primary font-bold select-none" aria-hidden="true">•</span>}
+              <div className="min-w-0 flex-1">{renderInline(item[4], `li-${idx}`)}</div>
             </div>
           )
         }

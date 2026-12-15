@@ -20,7 +20,9 @@ const ORIGINAL_BATCHES = [
   { paper: 'M09', from: 9000787, to: 9000851 },
   { paper: 'M10', from: 9000852, to: 9000916 },
   { paper: 'M11', from: 9000917, to: 9000981 },
-  { paper: 'M12', from: 9000982, to: 9009999 }
+  { paper: 'M12', from: 9000982, to: 9001046 },
+  // Practice tests (topic, subject and quick mixed), one batch per round
+  { paper: 'P01', from: 9001047, to: 9009999 }
 ]
 
 const read = (file) => {
