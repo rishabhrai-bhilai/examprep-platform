@@ -8,6 +8,8 @@ export default function ResultSummary({ report, comparisonState, durationMinutes
   const standing = comparisonState?.status === 'ready' ? comparisonState.comparison : null
   const counted = report.counted !== false
   const gate = estimateGateScore(report.score, report.maxScore)
+  const attempted = (Number(report.correct) || 0) + (Number(report.incorrect) || 0)
+  const totalQs = report.questionsCount || attempted + (Number(report.unanswered) || 0)
 
   let standingNote
   if (standing) {
@@ -45,12 +47,27 @@ export default function ResultSummary({ report, comparisonState, durationMinutes
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 sm:gap-6 bg-white/10 p-4 sm:p-5 rounded-2xl border border-white/10 shrink-0 text-center">
-            <Mini label="Correct" value={report.correct} tone="text-emerald-300" />
-            <Mini label="Incorrect" value={report.incorrect} tone="text-rose-300" />
-            <Mini label="Skipped" value={report.unanswered} tone="text-indigo-200" />
+          <div className="bg-white/10 p-4 sm:p-5 rounded-2xl border border-white/10 shrink-0 text-center space-y-2">
+            <span className="text-[10px] uppercase font-bold text-indigo-300 block">
+              Attempted {attempted} / {totalQs}
+            </span>
+            <div className="grid grid-cols-3 gap-4 sm:gap-6">
+              <Mini label="Correct" value={report.correct} tone="text-emerald-300" />
+              <Mini label="Incorrect" value={report.incorrect} tone="text-rose-300" />
+              <Mini label="Skipped" value={report.unanswered} tone="text-indigo-200" />
+            </div>
           </div>
         </div>
+
+        {/* Standing among everyone's first attempts at this paper */}
+        {standing && standing.participants > 1 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-5">
+            <Standing label="Rank" value={`${standing.rank}`} suffix={`/ ${standing.participants}`} />
+            <Standing label="Percentile" value={fmt(standing.percentile)} />
+            <Standing label="Average score" value={fmt(standing.averageScore)} suffix={`/ ${report.maxScore}`} />
+            <Standing label="Best score" value={fmt(standing.highestScore)} suffix={`/ ${report.maxScore}`} />
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -78,6 +95,16 @@ function Mini({ label, value, tone }) {
     <div>
       <span className="text-[10px] uppercase font-bold text-indigo-300 block">{label}</span>
       <span className={`text-xl sm:text-2xl font-black ${tone}`}>{value}</span>
+    </div>
+  )
+}
+
+function Standing({ label, value, suffix }) {
+  return (
+    <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2">
+      <span className="text-[10px] uppercase font-bold text-indigo-300 block">{label}</span>
+      <span className="text-lg font-black tabular-nums">{value}</span>
+      {suffix && <span className="text-[11px] font-bold text-indigo-200/80 ml-1">{suffix}</span>}
     </div>
   )
 }

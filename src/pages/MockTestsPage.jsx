@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { BookOpen, Clock, Calculator, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ArrowLeft, Flag, HelpCircle, Send, Award, RefreshCw, TrendingUp, Target, BarChart2, Zap, AlertTriangle, FileText, Brain, RotateCcw, Grid, X, Users, Sparkles, Layers, Search, Filter, Lock } from 'lucide-react'
+import { BookOpen, Clock, Calculator, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ArrowLeft, Flag, HelpCircle, Send, Award, RefreshCw, TrendingUp, Target, BarChart2, Zap, AlertTriangle, FileText, Brain, RotateCcw, X, Users, Sparkles, Layers, Search, Filter, Lock } from 'lucide-react'
 import { dummyMockTests } from '../utils/dummyData'
 import { useOriginalQuestions, revealAnswers, withRevealedAnswer, hasRevealedAnswer, fetchTestAnswers } from '../utils/originalQuestions'
 import { useNavigate } from 'react-router-dom'
@@ -23,8 +23,25 @@ import { loadSession, saveSession, clearSession, findMockAttempt, canStartNewTes
 import { clickableProps } from '../utils/a11y'
 import { answerType, hasAnswer, skillBreakdown } from '../utils/testAnswers'
 import SubmitConfirmModal from '../components/SubmitConfirmModal'
+import { Pause, Info, LayoutGrid } from 'lucide-react'
+import QuestionPalette from '../components/test/QuestionPalette'
+import QuestionMetaRow from '../components/test/QuestionMetaRow'
+import SectionTabs from '../components/test/SectionTabs'
+import PauseModal from '../components/test/PauseModal'
+import TestInstructions from '../components/test/TestInstructions'
+import ReportQuestionSheet from '../components/test/ReportQuestionSheet'
+import TestHeaderMenu from '../components/test/TestHeaderMenu'
+import MobileActionBar from '../components/test/MobileActionBar'
+import { buildSections } from '../components/test/testUtils'
 import TestReviewMode from '../components/TestReviewMode'
 import ResultSummary from '../components/ResultSummary'
+import { reportInsights } from '../../shared/testAnalytics.js'
+import SectionSummary from '../components/result/SectionSummary'
+import StrengthsWeaknesses from '../components/result/StrengthsWeaknesses'
+import CompareBars from '../components/result/CompareBars'
+import MarksVsRank from '../components/result/MarksVsRank'
+import CrowdAccuracy from '../components/result/CrowdAccuracy'
+import { AccuracyInsights, TimeInsights } from '../components/result/InsightCards'
 
 // The list page groups tests by kind (see shared/mockTests.js). Sectional
 // categories show the chapter-based papers, or the classic ones (built before
@@ -181,6 +198,25 @@ export default function MockTestsPage() {
   const [answerTimes, setAnswerTimes] = useState({}) // { questionId: timeLeftWhenAnswered }
   const [showMobilePalette, setShowMobilePalette] = useState(false)
   const timerRef = useRef(null)
+  // Pause stops the clock and hides the questions; the instructions and the
+  // in-test report sheet open over the test (the clock keeps running)
+  const [paused, setPaused] = useState(false)
+  const [showInstructions, setShowInstructions] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  useEffect(() => {
+    if (view === 'testing') return
+    setPaused(false)
+    setShowInstructions(false)
+    setReportOpen(false)
+    setShowMobilePalette(false)
+  }, [view])
+  // Escape closes the phone palette drawer
+  useEffect(() => {
+    if (!showMobilePalette) return
+    const onKey = (e) => { if (e.key === 'Escape') setShowMobilePalette(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [showMobilePalette])
 
   const handleClearResponse = (questionId) => {
     setAnswers(prev => {
@@ -303,7 +339,7 @@ export default function MockTestsPage() {
 
   // Setup countdown timer
   useEffect(() => {
-    if (view === 'testing' && timeLeft > 0) {
+    if (view === 'testing' && timeLeft > 0 && !paused) {
       timerRef.current = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
@@ -328,7 +364,7 @@ export default function MockTestsPage() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [view, timeLeft, timerKick])
+  }, [view, timeLeft, timerKick, paused])
 
   const enterFullscreen = () => {
     if (document.documentElement.requestFullscreen) {
@@ -370,6 +406,7 @@ export default function MockTestsPage() {
 
     setCurrentQuestionIndex(0)
     setTimeLeft(test.durationMinutes * 60)
+    setPaused(false)
     setView('testing')
     enterFullscreen()
   }
@@ -391,6 +428,7 @@ export default function MockTestsPage() {
     setCurrentQuestionIndex(Math.min(saved.currentQuestionIndex || 0, saved.questionIds.length - 1))
     // A test saved with no time left is submitted as soon as it opens
     setTimeLeft(Math.max(1, saved.timeLeft || 0))
+    setPaused(false)
     setView('testing')
     enterFullscreen()
   }
@@ -433,6 +471,27 @@ export default function MockTestsPage() {
 
   const toggleFlag = (questionId) => {
     setFlags((prev) => ({ ...prev, [questionId]: !prev[questionId] }))
+  }
+
+  // Save & exit from the pause dialog: the session is saved on every change
+  // (see the effect above), so leaving keeps it and the list offers to resume
+  const handleSaveAndExit = () => {
+    if (activeTest) {
+      saveSession({
+        page: 'mock',
+        testId: activeTest.id,
+        title: activeTest.title,
+        fixed: true,
+        questionIds: (activeTest.questions || []).map(item => (typeof item === 'object' && item !== null ? item.id : item)),
+        durationMinutes: activeTest.durationMinutes,
+        answers, flags, visited, timeLeft, timeSpent, answerTimes, currentQuestionIndex
+      })
+    }
+    if (timerRef.current) clearInterval(timerRef.current)
+    setPaused(false)
+    setCalculatorOpen(false)
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    setView('list')
   }
 
   // Reels navigation states & gestures
@@ -489,7 +548,7 @@ export default function MockTestsPage() {
 
   // Keyboard navigation
   useEffect(() => {
-    if (view !== 'testing') return
+    if (view !== 'testing' || paused || reportOpen || showInstructions) return
 
     const handleKeyDown = (e) => {
       if (e.key === 'ArrowDown') {
@@ -507,7 +566,7 @@ export default function MockTestsPage() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentQuestionIndex, cooldown, view, testQuestions])
+  }, [currentQuestionIndex, cooldown, view, testQuestions, paused, reportOpen, showInstructions])
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60)
@@ -740,7 +799,12 @@ export default function MockTestsPage() {
       timeSpentMap: timeSpent, // save raw time per question
       // so the analysis can be reopened later with every response
       answers,
-      questions: scoredQuestions.map(q => q.id)
+      questions: scoredQuestions.map(q => q.id),
+      // in-test signals: marked-for-review map, the time left when each answer
+      // was last changed, and how many questions were marked
+      flags,
+      answerTimes,
+      markedCount: scoredQuestions.filter(q => flags[q.id]).length
     }
 
     setReportData(data)
@@ -1223,54 +1287,110 @@ export default function MockTestsPage() {
 
   // 2. Fullscreen Timed Testing View
   if (view === 'testing') {
+    const sections = buildSections(testQuestions)
+    const answeredCount = testQuestions.filter(q => hasAnswer(answers[q.id])).length
+    const markedCount = testQuestions.filter(q => flags[q.id]).length
+    const isLastQuestion = currentQuestionIndex === testQuestions.length - 1
+    const jumpTo = (idx) => { navigateQuestion(idx); setShowMobilePalette(false) }
+    // Mark & Next: mark the question for review, then move on
+    const markAndNext = () => {
+      if (!activeQuestion) return
+      setFlags(prev => ({ ...prev, [activeQuestion.id]: true }))
+      goToNextQuestion()
+    }
+    const openInstructions = () => setShowInstructions(true)
+
     return (
       <div className="fixed inset-0 z-50 bg-bg-light dark:bg-bg-dark text-slate-800 dark:text-slate-100 flex flex-col">
         {/* Header */}
-        <header className="h-16 px-6 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark flex items-center justify-between shadow-sm">
-          <div>
-            <h2 className="font-bold text-sm md:text-base text-text-primary-light dark:text-text-primary-dark truncate max-w-xs md:max-w-md">
+        <header className="h-14 md:h-16 px-3 md:px-6 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark flex items-center justify-between gap-2 shadow-sm shrink-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-bold text-sm md:text-base text-text-primary-light dark:text-text-primary-dark truncate md:max-w-md">
               {activeTest.title}
             </h2>
-            <p className="text-[10px] text-slate-400">Section: {activeQuestion?.subject}</p>
+            <p className="text-[10px] text-slate-400 truncate">Section: {activeQuestion?.subject}</p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Scientific Calculator Toggle Button */}
+          <div className="flex items-center gap-1 md:gap-3 shrink-0">
+            {/* Scientific Calculator Toggle Button (desktop; on phones it is in the ⋮ menu) */}
             <button
               onClick={() => setCalculatorOpen(!calculatorOpen)}
-              className={`p-2 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+              className={`hidden md:inline-flex p-2 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
                 calculatorOpen ? 'text-primary bg-indigo-50 dark:bg-indigo-950/40' : 'text-slate-600 dark:text-slate-400'
               }`}
               title="Scientific Calculator"
+              aria-label="Scientific calculator"
+              aria-pressed={calculatorOpen}
             >
               <Calculator size={18} />
             </button>
+            <button
+              onClick={openInstructions}
+              className="hidden md:inline-flex p-2 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title="Instructions"
+              aria-label="View instructions"
+            >
+              <Info size={18} />
+            </button>
 
             {/* Timer display */}
-            <div role="timer" aria-label={`Time left ${formatTime(timeLeft)}`} className={`flex items-center gap-2 px-3 py-1.5 rounded-btn border font-mono text-sm font-bold ${timeLeft <= 600 ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400" : "bg-slate-500/10 border-slate-500/20 text-slate-700 dark:text-slate-200"}`}>
-              <Clock size={16} />
+            <div role="timer" aria-label={`Time left ${formatTime(timeLeft)}`} className={`flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 rounded-btn border font-mono text-xs md:text-sm font-bold ${timeLeft <= 600 ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400" : "bg-slate-500/10 border-slate-500/20 text-slate-700 dark:text-slate-200"}`}>
+              <Clock size={15} />
               <span>{formatTime(timeLeft)}</span>
             </div>
 
             <button
+              onClick={() => setPaused(true)}
+              disabled={submitting || paused}
+              className="p-2 rounded-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              title="Pause test"
+              aria-label="Pause test"
+            >
+              <Pause size={18} />
+            </button>
+
+            {/* Phones: palette and the ⋮ menu */}
+            <button
+              onClick={() => setShowMobilePalette(true)}
+              disabled={paused}
+              className="md:hidden p-2 rounded-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              aria-label="Question palette"
+              title="Question palette"
+            >
+              <LayoutGrid size={18} />
+            </button>
+            <TestHeaderMenu
+              className="md:hidden"
+              items={[
+                { label: calculatorOpen ? 'Hide calculator' : 'Calculator', icon: Calculator, onClick: () => setCalculatorOpen(!calculatorOpen), active: calculatorOpen },
+                { label: 'View instructions', icon: Info, onClick: openInstructions }
+              ]}
+            />
+
+            <button
               onClick={() => setConfirmSubmit(true)}
               disabled={submitting}
-              className="px-4 py-2 bg-success text-white text-xs font-bold rounded-btn hover:bg-success/90 flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-wait"
+              className="px-3 md:px-4 py-2 bg-success text-white text-xs font-bold rounded-btn hover:bg-success/90 flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-wait"
             >
               <Send size={12} />
-              <span>{submitting ? 'Submitting…' : 'Submit Test'}</span>
+              <span className="hidden sm:inline">{submitting ? 'Submitting…' : 'Submit Test'}</span>
+              <span className="sm:hidden">{submitting ? '…' : 'Submit'}</span>
             </button>
             <SubmitConfirmModal
               open={confirmSubmit}
               total={testQuestions.length}
-              answered={testQuestions.filter(q => hasAnswer(answers[q.id])).length}
-              flagged={testQuestions.filter(q => flags[q.id]).length}
+              answered={answeredCount}
+              flagged={markedCount}
+              timeLeft={timeLeft}
               oneAttempt
               onCancel={() => setConfirmSubmit(false)}
               onConfirm={() => { setConfirmSubmit(false); handleSubmitTest() }}
             />
           </div>
         </header>
+
+        {/* Section tabs (only when the paper has General Aptitude and technical questions) */}
+        <SectionTabs sections={sections} questions={testQuestions} answers={answers} currentIndex={currentQuestionIndex} onJump={(idx) => navigateQuestion(idx)} />
 
         {/* Content Pane */}
         <div className="flex-1 flex min-h-0 relative flex-col md:flex-row">
@@ -1280,6 +1400,13 @@ export default function MockTestsPage() {
             
             {/* Questions Sliding Container (Reel effect) */}
             <div className="flex-1 relative rounded-card overflow-hidden">
+              {paused ? (
+                <div className="absolute inset-0 bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-card shadow-soft flex flex-col items-center justify-center gap-2 p-6 text-center">
+                  <Pause size={28} className="text-primary" />
+                  <p className="font-bold text-slate-800 dark:text-slate-100">Test paused</p>
+                  <p className="text-xs text-slate-500">The questions are hidden while the clock is stopped.</p>
+                </div>
+              ) : (
               <AnimatePresence initial={false} custom={direction} mode="wait">
                 <motion.div
                   key={activeQuestion?.id}
@@ -1297,13 +1424,16 @@ export default function MockTestsPage() {
                     onTouchEnd={handleTouchEnd}
                     className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 md:p-8 space-y-4 custom-scrollbar"
                   >
-                    {/* Question Header */}
-                    <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800/40 pb-3">
-                      <span className="font-bold text-primary">Question {currentQuestionIndex + 1} of {testQuestions.length}</span>
-                      <span className="font-semibold uppercase tracking-wider px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded">
-                        {activeQuestion?.difficulty}
-                      </span>
-                    </div>
+                    {/* Question meta: number, time on it, marks, report, mark for review */}
+                    <QuestionMetaRow
+                      question={activeQuestion}
+                      number={currentQuestionIndex + 1}
+                      total={testQuestions.length}
+                      seconds={timeSpent[activeQuestion?.id] || 0}
+                      flagged={!!flags[activeQuestion?.id]}
+                      onToggleFlag={() => toggleFlag(activeQuestion?.id)}
+                      onReport={() => setReportOpen(true)}
+                    />
                     
                     {/* Question Text */}
                     <div className="text-sm md:text-base font-medium text-text-primary-light dark:text-text-primary-dark leading-relaxed">
@@ -1372,241 +1502,146 @@ export default function MockTestsPage() {
                   </div>
                 </motion.div>
               </AnimatePresence>
+              )}
             </div>
 
-            {/* Bottom Actions Row */}
-            <div className="flex justify-between items-center mt-3 sm:mt-4 shrink-0 w-full">
-              {/* Left Side: Desktop Previous/Next OR Mobile Clear Response */}
-              <div className="flex items-center gap-2">
-                {/* Previous / Next buttons: hidden on mobile, visible on desktop */}
-                <div className="hidden md:flex gap-2">
-                  <button
-                    onClick={goToPrevQuestion}
-                    disabled={currentQuestionIndex === 0}
-                    className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-700 dark:text-slate-300 rounded-btn text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-900 disabled:opacity-40 transition-colors"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    onClick={goToNextQuestion}
-                    disabled={currentQuestionIndex === testQuestions.length - 1}
-                    className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-700 dark:text-slate-300 rounded-btn text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-900 disabled:opacity-40 transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-
-                {/* Clear Response on Mobile: Anchored to the far-left so it never overlaps the center floating Question Grid button */}
-                {(
-                  <button
-                    onClick={() => handleClearResponse(activeQuestion.id)}
-                    disabled={!hasAnswer(answers[activeQuestion?.id])}
-                    className="md:hidden disabled:opacity-40 disabled:pointer-events-none px-2.5 sm:px-3 py-2 rounded-btn text-xs font-semibold border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors flex items-center gap-1.5"
-                  >
-                    <RotateCcw size={14} />
-                    <span className="hidden sm:inline">Clear Response</span>
-                    <span className="sm:hidden">Clear</span>
-                  </button>
-                )}
+            {/* Bottom Actions Row (desktop): Previous / Next, Clear Response, Mark & Next */}
+            <div className="hidden md:flex justify-between items-center mt-4 shrink-0 w-full">
+              <div className="flex gap-2">
+                <button
+                  onClick={goToPrevQuestion}
+                  disabled={currentQuestionIndex === 0 || paused}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-700 dark:text-slate-300 rounded-btn text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-900 disabled:opacity-40 transition-colors"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={goToNextQuestion}
+                  disabled={isLastQuestion || paused}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-700 dark:text-slate-300 rounded-btn text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-900 disabled:opacity-40 transition-colors"
+                >
+                  Next
+                </button>
               </div>
 
-              {/* Right Side: Desktop Clear Response + Flag Question, or Mobile Flag Question */}
               <div className="flex items-center gap-2 ml-auto">
-                {/* Clear Response on Desktop */}
-                {(
-                  <button
-                    onClick={() => handleClearResponse(activeQuestion.id)}
-                    disabled={!hasAnswer(answers[activeQuestion?.id])}
-                    className="hidden md:flex disabled:opacity-40 disabled:pointer-events-none px-3 py-2 rounded-btn text-xs font-semibold border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors items-center gap-1.5"
-                  >
-                    <RotateCcw size={14} />
-                    <span>Clear Response</span>
-                  </button>
-                )}
-
-                {/* Flag Question button (anchored to the far-right on mobile) */}
                 <button
-                  onClick={() => toggleFlag(activeQuestion?.id)}
-                  className={`px-3 sm:px-4 py-2 rounded-btn text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
-                    flags[activeQuestion?.id]
-                      ? 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-500'
-                      : 'border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900'
-                  }`}
+                  onClick={() => handleClearResponse(activeQuestion.id)}
+                  disabled={paused || !hasAnswer(answers[activeQuestion?.id])}
+                  className="flex disabled:opacity-40 disabled:pointer-events-none px-3 py-2 rounded-btn text-xs font-semibold border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors items-center gap-1.5"
                 >
-                  <Flag size={14} className={flags[activeQuestion?.id] ? 'fill-amber-500' : ''} />
-                  <span className="hidden sm:inline">{flags[activeQuestion?.id] ? 'Flagged' : 'Flag Question'}</span>
-                  <span className="sm:hidden">{flags[activeQuestion?.id] ? 'Flagged' : 'Flag'}</span>
+                  <RotateCcw size={14} />
+                  <span>Clear Response</span>
+                </button>
+                <button
+                  onClick={markAndNext}
+                  disabled={paused}
+                  className="px-4 py-2 rounded-btn text-xs font-semibold border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                >
+                  <Flag size={14} />
+                  <span>{isLastQuestion ? 'Mark for review' : 'Mark & Next'}</span>
                 </button>
               </div>
             </div>
 
+            {/* Bottom Actions Row (phones): Mark & Next, Clear, Save & Next */}
+            {!paused && (
+              <MobileActionBar
+                onPrev={goToPrevQuestion}
+                canPrev={currentQuestionIndex > 0}
+                onMarkNext={markAndNext}
+                onClear={() => handleClearResponse(activeQuestion.id)}
+                canClear={hasAnswer(answers[activeQuestion?.id])}
+                onSaveNext={goToNextQuestion}
+                onReview={() => setShowMobilePalette(true)}
+                isLast={isLastQuestion}
+              />
+            )}
+
           </div>
 
-          {/* Right Panel: Navigator Drawer (Desktop Only) */}
-          <div className="hidden md:flex w-64 border-l border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 flex-col min-h-0 h-full overflow-hidden">
-            <div className="flex-1 flex flex-col min-h-0">
-              <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-3 shrink-0">Questions Grid</h3>
-              
-              {/* Grid buttons */}
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1 custom-scrollbar">
-                <div className="grid grid-cols-5 gap-2 p-1">
-                  {testQuestions.map((q, idx) => {
-                    const isCurrent = idx === currentQuestionIndex
-                    const isFlagged = flags[q.id]
-                    const hasAnswered = hasAnswer(answers[q.id])
-                    const hasVisited = visited[q.id]
-
-                    let btnClass = 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 outline-none focus:outline-none'
-                    if (hasAnswered && isFlagged) {
-                      btnClass = 'bg-violet-500 text-white border-violet-600 outline-none focus:outline-none'
-                    } else if (hasAnswered) {
-                      btnClass = 'bg-emerald-500 text-white border-emerald-600 outline-none focus:outline-none'
-                    } else if (isFlagged) {
-                      btnClass = 'bg-amber-500 text-white border-amber-600 outline-none focus:outline-none'
-                    } else if (hasVisited) {
-                      btnClass = 'bg-rose-500 text-white border-rose-600 outline-none focus:outline-none'
-                    }
-
-                    if (isCurrent) {
-                      btnClass += ' ring-2 ring-primary font-bold'
-                    }
-
-                    return (
-                      <button
-                        key={q.id}
-                        onClick={() => navigateQuestion(idx)}
-                        className={`h-9 w-9 rounded-btn flex items-center justify-center text-xs font-semibold border transition-all ${btnClass}`}
-                      >
-                        {idx + 1}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+          {/* Right Panel: Question palette (Desktop Only) */}
+          <div className="hidden md:flex w-72 border-l border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 flex-col min-h-0 h-full overflow-hidden">
+            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-3 shrink-0">Question palette</h3>
+            <div className="flex-1 min-h-0">
+              {paused ? (
+                <p className="text-xs text-slate-500">Paused.</p>
+              ) : (
+                <QuestionPalette
+                  questions={testQuestions}
+                  sections={sections}
+                  answers={answers}
+                  flags={flags}
+                  visited={visited}
+                  currentIndex={currentQuestionIndex}
+                  onJump={(idx) => navigateQuestion(idx)}
+                  onShowInstructions={openInstructions}
+                />
+              )}
             </div>
-
-            {/* Status Legend */}
-            <div className="border-t border-slate-100 dark:border-slate-800/40 pt-3 mt-3 space-y-2 text-[10px] font-semibold text-slate-500 shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded bg-emerald-500 shrink-0"></span>
-                <span>Answered</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded bg-amber-500 shrink-0"></span>
-                <span>Flagged</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded bg-violet-500 shrink-0"></span>
-                <span>Answered &amp; flagged</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded bg-rose-500 shrink-0"></span>
-                <span>Visited but unanswered</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0"></span>
-                <span>Not Visited</span>
-              </div>
-            </div>
-
           </div>
 
           {/* Mobile Question Palette Drawer */}
-          {showMobilePalette && (
-            <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex justify-center items-end md:hidden">
-              <div className="w-full max-w-lg max-h-[80vh] h-[70vh] bg-card-light dark:bg-card-dark p-5 flex flex-col justify-between overflow-hidden animate-slide-up border-t border-border-light dark:border-border-dark shadow-2xl rounded-t-2xl">
-                <div className="flex-1 flex flex-col min-h-0 mb-3">
-                  <div className="flex justify-between items-center pb-3 border-b border-border-light dark:border-border-dark mb-3 shrink-0">
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-200">Questions Palette</h3>
-                    <button
-                      onClick={() => setShowMobilePalette(false)}
-                      className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="flex-1 min-h-0 overflow-y-auto pr-1 custom-scrollbar">
-                    <div className="grid grid-cols-6 gap-2 p-1">
-                      {testQuestions.map((q, idx) => {
-                        const isCurrent = idx === currentQuestionIndex
-                        const isFlagged = flags[q.id]
-                        const hasAnswered = hasAnswer(answers[q.id])
-                        const hasVisited = visited[q.id]
-
-                        let btnClass = 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                        if (hasAnswered && isFlagged) {
-                          btnClass = 'bg-violet-500 text-white border-violet-600'
-                        } else if (hasAnswered) {
-                          btnClass = 'bg-emerald-500 text-white border-emerald-600'
-                        } else if (isFlagged) {
-                          btnClass = 'bg-amber-500 text-white border-amber-600'
-                        } else if (hasVisited) {
-                          btnClass = 'bg-rose-500 text-white border-rose-600'
-                        }
-
-                        if (isCurrent) {
-                          btnClass += ' ring-2 ring-primary font-bold'
-                        }
-
-                        return (
-                          <button
-                            key={q.id}
-                            onClick={() => {
-                              setCurrentQuestionIndex(idx)
-                              setShowMobilePalette(false)
-                            }}
-                            className={`h-9 w-full rounded-btn flex items-center justify-center text-xs font-semibold border transition-all ${btnClass}`}
-                          >
-                            {idx + 1}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
+          {showMobilePalette && !paused && (
+            <div
+              className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex justify-center items-end md:hidden"
+              onMouseDown={(e) => { if (e.target === e.currentTarget) setShowMobilePalette(false) }}
+            >
+              <div role="dialog" aria-modal="true" aria-labelledby="mobile-palette-title" className="w-full max-w-lg h-[80vh] bg-card-light dark:bg-card-dark p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col overflow-hidden border-t border-border-light dark:border-border-dark shadow-2xl rounded-t-2xl">
+                <div className="flex justify-between items-center pb-3 border-b border-border-light dark:border-border-dark mb-3 shrink-0">
+                  <h3 id="mobile-palette-title" className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-200">Question palette</h3>
+                  <button
+                    onClick={() => setShowMobilePalette(false)}
+                    className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+                    aria-label="Close palette"
+                    autoFocus
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
-
-                <div>
-                  <div className="border-t border-slate-100 dark:border-slate-800/40 pt-3 px-2 grid grid-cols-2 gap-y-2 gap-x-4 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-emerald-500 shrink-0"></span>
-                      <span>Answered</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-amber-500 shrink-0"></span>
-                      <span>Flagged</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-violet-500 shrink-0"></span>
-                      <span>Answered &amp; flagged</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-rose-500 shrink-0"></span>
-                      <span>Visited but unanswered</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0"></span>
-                      <span>Not Visited</span>
-                    </div>
-                  </div>
-
-                  {/* Clearance space reserved for floating button */}
-                  <div className="h-16 w-full shrink-0" />
+                <div className="flex-1 min-h-0">
+                  <QuestionPalette
+                    questions={testQuestions}
+                    sections={sections}
+                    answers={answers}
+                    flags={flags}
+                    visited={visited}
+                    currentIndex={currentQuestionIndex}
+                    onJump={jumpTo}
+                    onShowInstructions={openInstructions}
+                    columns={6}
+                  />
                 </div>
               </div>
             </div>
           )}
 
-          {/* Single Bottom-Center Floating Question Grid Toggle Button (Icon Only) */}
-          <button
-            onClick={() => setShowMobilePalette(prev => !prev)}
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 h-12 w-12 rounded-full bg-primary hover:bg-primary-hover text-white shadow-2xl flex items-center justify-center border border-white/20 active:scale-95 transition-all md:hidden"
-            title={showMobilePalette ? 'Close Palette' : 'Question Palette'}
-          >
-            {showMobilePalette ? <X size={22} /> : <Grid size={22} />}
-          </button>
-
         </div>
+
+        <PauseModal
+          open={paused}
+          timeLeft={timeLeft}
+          attempted={answeredCount}
+          unattempted={testQuestions.length - answeredCount}
+          marked={markedCount}
+          onResume={() => setPaused(false)}
+          onExit={handleSaveAndExit}
+        />
+        <TestInstructions
+          open={showInstructions}
+          onClose={() => setShowInstructions(false)}
+          title={activeTest.title}
+          durationMinutes={activeTest.durationMinutes}
+          questions={testQuestions}
+          oneAttempt
+        />
+        <ReportQuestionSheet
+          open={reportOpen}
+          question={activeQuestion}
+          number={currentQuestionIndex + 1}
+          testTitle={activeTest.title}
+          onClose={() => setReportOpen(false)}
+        />
       </div>
     )
   }
@@ -1677,14 +1712,33 @@ export default function MockTestsPage() {
       window.print()
     }
 
+    // Per-test analysis (shared/testAnalytics.js reportInsights) and the
+    // comparison with other students, when the server has one
+    const reviewQuestions = testQuestions.map(withRevealedAnswer)
+    const insights = reportInsights({
+      questions: reviewQuestions,
+      answers: reportData.answers || answers,
+      timeSpent: reportData.timeSpentMap || timeSpent,
+      durationSec: (Number(activeTest?.durationMinutes) || 0) * 60,
+      timeTaken: reportData.timeTaken,
+      flags: reportData.flags && typeof reportData.flags === 'object' ? reportData.flags : null
+    })
+    const comparison = comparisonState.status === 'ready' ? comparisonState.comparison : null
+    const crowd = comparison?.questionStats || null
+    const hasPeers = !!(comparison?.you && comparison.participants > 1)
+    // Opens the exam-style review at a question (reviewOpen holds { start })
+    const openReviewAt = (idx) => setReviewOpen({ start: idx })
+
     return (
       <div className="p-4 md:p-8 pb-16 md:pb-20 max-w-6xl mx-auto space-y-8 bg-bg-light dark:bg-bg-dark print:bg-white print:p-0 print:text-black">
         {reviewOpen && (
           <TestReviewMode
             title={activeTest.title}
-            questions={testQuestions.map(withRevealedAnswer)}
+            questions={reviewQuestions}
             answers={reportData.answers || answers}
             timeSpent={reportData.timeSpentMap || timeSpent}
+            crowd={crowd}
+            startIndex={reviewOpen?.start || 0}
             onClose={() => setReviewOpen(false)}
           />
         )}
@@ -1799,6 +1853,25 @@ export default function MockTestsPage() {
                 <span>Review Test</span>
               </button>
             </div>
+
+            {/* Sections, strengths and weaknesses */}
+            {insights.rows.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <SectionSummary rows={insights.rows} totalTime={insights.totalTime} sections={comparison?.participants > 1 ? comparison.sections : null} averageScore={comparison?.participants > 1 ? comparison.averageScore : null} />
+                <StrengthsWeaknesses rows={insights.rows} onOpenQuestion={openReviewAt} />
+              </div>
+            )}
+
+            {/* You vs topper vs average, and marks vs rank */}
+            {hasPeers && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <CompareBars comparison={comparison} />
+                <MarksVsRank comparison={comparison} />
+              </div>
+            )}
+
+            {/* Difficulty, careless errors, ceiling, MSQ and NAT patterns */}
+            <AccuracyInsights insights={insights} onOpenQuestion={openReviewAt} />
 
             {/* Progress Chart and AI recommendations Row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -2064,7 +2137,10 @@ export default function MockTestsPage() {
         {/* --- TAB 3: TIME MANAGEMENT --- */}
         {activeReportTab === 'time' && (
           <div className="space-y-6">
-            
+
+            {/* Budget per mark, time on wrong answers, rushed vs overthought, flags */}
+            <TimeInsights insights={insights} onOpenQuestion={openReviewAt} />
+
             {/* Speed stats row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               
@@ -2202,7 +2278,18 @@ export default function MockTestsPage() {
             {comparisonState.status === 'loading' && <p className="text-sm text-slate-500 py-8 text-center">Comparing with other students...</p>}
             {comparisonState.status === 'error' && <p className="text-sm text-error py-8 text-center">Could not load the comparison: {comparisonState.message}</p>}
             {comparisonState.status === 'uncounted' && <p className="text-sm text-slate-500 py-8 text-center">This attempt isn't counted, so there's no comparison for it.</p>}
-            {comparisonState.status === 'ready' && comparisonState.comparison && <GlobalComparison comparison={comparisonState.comparison} />}
+            {comparisonState.status === 'ready' && !comparisonState.comparison && <p className="text-sm text-slate-500 py-8 text-center">There's no comparison for this attempt yet.</p>}
+            {comparisonState.status === 'ready' && comparisonState.comparison && (
+              <div className="space-y-6">
+                {hasPeers && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    <CompareBars comparison={comparison} />
+                    <MarksVsRank comparison={comparison} />
+                  </div>
+                )}
+                <GlobalComparison comparison={comparisonState.comparison} />
+              </div>
+            )}
           </div>
         )}
 
@@ -2299,8 +2386,8 @@ export default function MockTestsPage() {
                       className="p-6 rounded-card border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft space-y-4"
                     >
                       {/* Card Header Row */}
-                      <div className="flex justify-between items-center text-xs pb-3 border-b border-slate-100 dark:border-slate-800/40">
-                        <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap justify-between items-center gap-2 text-xs pb-3 border-b border-slate-100 dark:border-slate-800/40">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                           <span className="font-bold text-slate-500">Question {idx + 1}</span>
                           <QuestionIdBadge question={q} />
                           <span className="font-bold text-primary px-2 py-0.5 bg-primary/10 rounded">{q.subject}</span>
@@ -2316,6 +2403,9 @@ export default function MockTestsPage() {
                         }`}>
                           {isCorrect ? 'Correct' : isUnanswered ? 'Unattempted' : 'Incorrect'}
                         </span>
+                        {crowd?.[q.id] && (
+                          <CrowdAccuracy className="w-full" stat={crowd[q.id]} outcome={isCorrect ? 'c' : isUnanswered ? 'u' : 'w'} />
+                        )}
                       </div>
 
                       {/* Question Text */}

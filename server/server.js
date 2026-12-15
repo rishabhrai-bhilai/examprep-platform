@@ -1063,7 +1063,9 @@ app.post('/api/mock-tests/:testId/attempts', requireAuth, postLimiter, (req, res
       correct: result.correct,
       incorrect: result.incorrect,
       unanswered: result.unanswered,
-      subjects: result.subjects
+      subjects: result.subjects,
+      // Per-question 'c' / 'w' / 'u', for crowd accuracy in the solutions review
+      outcomes: result.outcomes
     })
     res.status(201).json({
       counted: true,
