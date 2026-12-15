@@ -6,6 +6,7 @@ import QuestionIdBadge from './QuestionIdBadge'
 import AnswerProvenance from './AnswerProvenance'
 import { formatAnswer, formatResponse, isAnswerCorrect, isAcceptedOption } from '../utils/answers'
 import { answerType, hasAnswer } from '../utils/testAnswers'
+import CrowdAccuracy from './result/CrowdAccuracy'
 
 // A finished test reopened the way it was taken: one question at a time with a
 // question palette on the side, coloured by result, and the student's answer,
@@ -14,6 +15,7 @@ import { answerType, hasAnswer } from '../utils/testAnswers'
 // questions: the test's questions (with answers and explanations), in order
 // answers:   { [questionId]: response } as given in the test
 // timeSpent: { [questionId]: seconds } (optional)
+// crowd:     { [questionId]: { attempts, correctPct } } other students' accuracy (optional)
 
 // 'correct' | 'incorrect' | 'unattempted'
 export const reviewStatus = (q, response) => {
@@ -39,7 +41,7 @@ const formatSecs = (s) => {
   return n >= 60 ? `${Math.floor(n / 60)}m ${n % 60}s` : `${n}s`
 }
 
-export default function TestReviewMode({ title, questions = [], answers = {}, timeSpent = {}, startIndex = 0, onClose }) {
+export default function TestReviewMode({ title, questions = [], answers = {}, timeSpent = {}, crowd = null, startIndex = 0, onClose }) {
   const items = useMemo(
     () => questions.map((q, idx) => ({ q, idx, response: answers[q.id], status: reviewStatus(q, answers[q.id]) })),
     [questions, answers]
@@ -170,6 +172,8 @@ export default function TestReviewMode({ title, questions = [], answers = {}, ti
                   <span className="inline-flex items-center gap-1 text-slate-500"><Clock size={12} /> {formatSecs(timeSpent[q.id])}</span>
                 )}
               </div>
+
+              <CrowdAccuracy stat={crowd?.[q.id]} outcome={{ correct: 'c', incorrect: 'w', unattempted: 'u' }[status]} />
 
               <div className="text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100">
                 <QuestionText text={q.question} />
