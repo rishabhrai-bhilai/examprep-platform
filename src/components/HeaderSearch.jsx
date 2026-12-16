@@ -10,17 +10,17 @@ import { BRANCHES, branchOfQuestionId } from '../../shared/practice.js'
 // Pages people look for by name ("mock", "study plan", "bookmarks")
 const PAGES = [
   { label: 'Mock Tests', to: '/mock-tests', words: 'mock test full length sectional exam series' },
-  { label: 'PYQ Mock Tests (year papers)', to: '/pyq-mock', words: 'pyq mock year paper previous gate 2026 2025 timed' },
-  { label: 'Practice PYQs', to: '/pyq', words: 'practice pyq questions topic subject problem of the day' },
+  { label: 'PYQ Papers', to: '/pyq-mock', words: 'pyq mock year paper previous gate 2026 2025 timed' },
+  { label: 'PYQ Practice', to: '/pyq', words: 'practice pyq questions topic subject problem of the day' },
   { label: 'PYQ Booklet', to: '/booklet', words: 'booklet chapter book read solutions' },
   { label: 'Analytics', to: '/analytics', words: 'analytics score rank performance progress report study plan' },
   { label: 'Dashboard', to: '/dashboard', words: 'dashboard home countdown study plan streak' },
   { label: 'Bookmarks', to: '/bookmarks', words: 'bookmark saved folder revision' },
-  { label: 'Scratchpad Notes', to: '/notes', words: 'notes scratchpad formula' },
-  { label: 'Free Resources', to: '/resources', words: 'resources playbook pdf free download' },
-  { label: 'Discussion Forum', to: '/discussion', words: 'discussion forum doubt community peers' },
+  { label: 'Notes', to: '/notes', words: 'notes scratchpad formula' },
+  { label: 'Resources', to: '/resources', words: 'resources playbook pdf free download' },
+  { label: 'Discuss', to: '/discussion', words: 'discussion forum doubt community peers' },
   { label: 'Profile & Settings', to: '/profile', words: 'profile settings account goal target year coaching centre' },
-  { label: 'Report an Issue', to: '/report', words: 'report issue bug feedback' }
+  { label: 'Report Issue', to: '/report', words: 'report issue bug feedback' }
 ]
 
 const MAX = { pages: 3, topics: 5, questions: 5 }

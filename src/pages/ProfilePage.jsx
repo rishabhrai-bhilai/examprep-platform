@@ -17,6 +17,7 @@ import { practiceSummary, formatDuration, subjectProgress } from '../utils/pract
 import { ageFromDob, dobInputRange, dobProblem } from '../../shared/profile.js'
 import { gateCountdown } from '../utils/gateExamDate'
 import ResultCounts from '../components/ResultCounts'
+import { attemptTitle } from '../../shared/mockTests.js'
 
 const PHONE_RE = /^\+?[0-9][0-9\s-]{6,15}$/
 
@@ -940,7 +941,7 @@ export default function ProfilePage() {
                               )}
                             </div>
                             <h4 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100">
-                              {item.testTitle}
+                              {attemptTitle(item)}
                             </h4>
                             {item.modeInfo && (
                               <p className="text-[10px] font-bold text-slate-400 uppercase">

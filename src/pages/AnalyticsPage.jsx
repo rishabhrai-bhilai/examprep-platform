@@ -14,6 +14,8 @@ import { practiceForBranch, testBranch } from '../../shared/practice.js'
 import ResultCounts from '../components/ResultCounts'
 import { useOriginalQuestionsState, fetchTestAnswers, hasRevealedAnswer } from '../utils/originalQuestions'
 import { ordinal } from '../utils/gateScore'
+import { buildChapterModel, buildProgress } from '../utils/progressInsights'
+import NextMarksSection from '../components/analytics/NextMarksSection'
 
 // Analytics for students: their own tests and practice (Personal), and how they
 // compare with everyone else on Pareekshaa (Global). Every number is real; sections
@@ -184,6 +186,16 @@ export default function AnalyticsPage() {
   }, [historyRows, historyFilter, sortField, sortAsc, showAllHistory])
   const historyTotal = historyRows.filter(h => historyFilter === 'all' || h.type === historyFilter).length
 
+  // Where the next marks are: chapters, GATE weightage, revision and test habits,
+  // from every counted test and the practice record
+  const chapterModel = useMemo(() => buildChapterModel(questions || [], branch), [questions, branch])
+  const bankIds = useMemo(() => new Set((questions || []).map(q => q.id)), [questions])
+  const progress = useMemo(() => buildProgress({
+    mockHistory, pyqHistory, spaceHistory, practice, model: chapterModel, questionsById, bankIds
+  }), [mockHistory, pyqHistory, spaceHistory, practice, chapterModel, questionsById, bankIds])
+  const hasAnyData = mockHistory.length + pyqHistory.length > 0 || Object.keys(practice?.attempts || {}).length > 0
+  const spaceLabel = activeSpace === 'mock' ? 'mock tests' : 'PYQ tests'
+
   // Questions answered per day over the last 26 weeks
   const heatmapData = useMemo(() => buildHeatmap(practice?.days || {}), [practice])
 
@@ -195,10 +207,10 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
             <BarChart2 className="text-primary" size={28} />
-            <span>Exam Analytics</span>
+            <span>Analytics</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Your own performance in mock tests and PYQ papers, and how you compare with everyone on Pareekshaa.
+            Your mock and PYQ results, and how you compare with others.
           </p>
         </div>
 
@@ -241,7 +253,7 @@ export default function AnalyticsPage() {
           }`}
         >
           <BookOpen size={15} />
-          <span className="sm:hidden">Mock Tests</span><span className="hidden sm:inline">Mock Tests Analytics</span>
+          <span>Mock Tests</span>
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'mock' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
             {mockHistory.length}<span className="hidden sm:inline"> {mockHistory.length === 1 ? 'Test' : 'Tests'}</span>
           </span>
@@ -256,7 +268,7 @@ export default function AnalyticsPage() {
           }`}
         >
           <FileText size={15} />
-          <span className="sm:hidden">PYQ Mocks</span><span className="hidden sm:inline">PYQ Mock Tests Analytics</span>
+          <span>PYQ Papers</span>
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'pyq' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
             {pyqHistory.length}<span className="hidden sm:inline"> {pyqHistory.length === 1 ? 'Paper' : 'Papers'}</span>
           </span>
@@ -278,7 +290,9 @@ export default function AnalyticsPage() {
                 : 'Finish a PYQ paper or a custom PYQ test to see your scores, subject breakdown, pacing and weakest topics here.') + (countUncounted(activeSpace) ? ` You have ${countUncounted(activeSpace)} attempt${countUncounted(activeSpace) === 1 ? '' : 's'} submitted in under a minute, which don't count toward analytics.` : '')}
               action={<Link to={activeSpace === 'mock' ? '/mock-tests' : '/pyq-mock'} className="inline-block mt-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover">{activeSpace === 'mock' ? 'Take a mock test' : 'Take a PYQ test'}</Link>}
             />
-          ) : (<>
+          ) : null}
+          {!personal && hasAnyData && <NextMarksSection progress={progress} spaceLabel={spaceLabel} />}
+          {personal && (<>
           {/* Top Score & Projection Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             
@@ -327,6 +341,8 @@ export default function AnalyticsPage() {
             </div>
 
           </div>
+
+          <NextMarksSection progress={progress} spaceLabel={spaceLabel} />
 
           {/* Row 2: Score Progression SVG Chart & Question Type Split */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -724,7 +740,7 @@ export default function AnalyticsPage() {
           <div className="pb-2 border-b border-border-light/60 dark:border-border-dark/60">
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
               <Calendar size={18} className="text-primary" />
-              <span>Official PYQ Paper Coverage</span>
+              <span>PYQ Paper Coverage</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {coverageDone} of {coverage.length} full {selectionLabel(exam, branch).replace(' · ', ' ')} papers taken ({coveragePct}%).
