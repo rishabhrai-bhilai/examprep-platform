@@ -7,8 +7,9 @@ import { forgetSeriesOptions } from '../components/SeatsAndSeries'
 const label = 'space-y-1 block'
 const labelText = 'text-[11px] font-bold text-slate-500'
 // Kinds of mock test, from their ids (shared/mockTests.js)
-const kindOf = (id) => (id.startsWith('orig-full') ? 'Original full-length' : id.startsWith('orig-') ? 'Original sectional'
-  : id.startsWith('full-') ? 'PYQ full-length' : id.includes('sectional') ? 'PYQ sectional' : 'Mini tests')
+const kindOf = (id) => (id.startsWith('orig-full') || id.startsWith('orig-balanced') ? 'Full mocks'
+  : id.startsWith('orig-topic') ? 'Topic tests' : id.startsWith('orig-quick') ? 'Quick tests' : id.startsWith('orig-') ? 'Sectional mocks'
+  : id.startsWith('full-') ? 'PYQ mocks' : id.includes('sectional') ? 'PYQ sectionals' : 'Quick tests')
 
 function TestPicker({ tests, value, onChange }) {
   const [q, setQ] = useState('')

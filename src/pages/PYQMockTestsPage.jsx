@@ -1035,11 +1035,11 @@ export default function PYQMockTestsPage() {
               <div>
                 <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
                   <Clock className="text-primary" size={32} />
-                  <span>PYQ Mock Exams</span>
+                  <span>PYQ Papers</span>
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
                   {mockMode === 'ranked'
-                    ? 'Fixed papers that are the same for everyone, so you can see where you stand.'
+                    ? 'Same paper for everyone, so you see where you stand.'
                     : 'Build a test your way from past papers. A fresh set each time.'}
                 </p>
               </div>
@@ -1050,7 +1050,7 @@ export default function PYQMockTestsPage() {
               <div className="space-y-6">
                 <GlobalPyqPapers branch={branch} questions={questions} session={session} onStart={handleStartRankedPaper} />
                 <button type="button" onClick={() => setSubView('history')} className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1.5">
-                  <BarChart2 size={14} /> Your test history and analysis
+                  <BarChart2 size={14} /> Your attempts
                 </button>
               </div>
             ) : (
@@ -1138,8 +1138,8 @@ export default function PYQMockTestsPage() {
                   <Settings2 size={24} />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Set Own Mock Paper</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">Customize a mock paper exactly by selecting chapters, weight marks, types, and question bounds.</p>
+                  <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Custom Paper</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">Pick chapters, marks, question types and count.</p>
                 </div>
               </div>
 
@@ -1818,7 +1818,7 @@ export default function PYQMockTestsPage() {
           <div className="p-6 md:p-10 max-w-4xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border-light dark:border-border-dark">
               <div>
-                <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Set Own Mock Paper</h2>
+                <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Custom Paper</h2>
                 <p className="text-sm text-slate-500 mt-1 font-medium">Design your exam mock paper step-by-step.</p>
               </div>
               <div className="flex items-center gap-3 shrink-0">

@@ -16,6 +16,7 @@ import { findPaperAttempt } from '../utils/testSession'
 import ResultCounts from '../components/ResultCounts'
 import { practiceSummary, subjectProgress, topicProgress, weakestTopics, recentActivity, formatDuration, timeAgo } from '../utils/practiceStats'
 import { gateCountdown } from '../utils/gateExamDate'
+import { attemptTitle } from '../../shared/mockTests.js'
 
 
 // Every card below is drawn from the signed-in user's own data: practice
@@ -195,7 +196,7 @@ function DailyStudyGoalCard({ answeredToday, avgSec }) {
             to="/pyq"
             className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-95 text-center"
           >
-            <span>Practice PYQs</span>
+            <span>PYQ Practice</span>
             <Play size={12} className="fill-white" />
           </Link>
         </div>
@@ -559,7 +560,7 @@ export default function DashboardPage() {
     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
     .map(h => ({
       key: `${h.type}-${h.timestamp}-${h.testTitle}`,
-      name: h.testTitle || h.displayName || 'Test',
+      name: attemptTitle(h) || 'Test',
       type: h.type,
       date: h.date || (h.timestamp ? new Date(h.timestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'),
       score: Number(h.score) || 0,

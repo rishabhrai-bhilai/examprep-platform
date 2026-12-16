@@ -252,6 +252,9 @@ const authLimiter = limiter(15 * 60 * 1000, 20, 'Too many sign-in attempts. Plea
 const emailLimiter = limiter(60 * 60 * 1000, 8, 'Too many code requests. Please try again in an hour.')
 const reportLimiter = limiter(60 * 60 * 1000, 10, 'You have sent a lot of reports. Please try again in an hour.', userOrIpKey)
 const postLimiter = limiter(10 * 60 * 1000, 30, 'You are posting very fast. Please wait a few minutes.', userOrIpKey)
+// Votes are cheap and students toggle them, so they get their own, larger bucket
+// (sharing postLimiter's 30 made votes silently undo themselves after a few clicks)
+const voteLimiter = limiter(10 * 60 * 1000, 300, 'You are voting very fast. Please wait a minute.', userOrIpKey)
 
 // Parse JSON request bodies: 1 MB normally, 10 MB only for routes that carry
 // images (scratchpad notes and discussion posts)
@@ -913,7 +916,7 @@ app.get('/api/question-votes', (req, res) => {
 })
 
 // One vote per student per question: 'up', 'down', or null to take it back
-app.put('/api/questions/:id/vote', requireAuth, postLimiter, (req, res) => {
+app.put('/api/questions/:id/vote', requireAuth, voteLimiter, (req, res) => {
   const qid = parseInt(req.params.id, 10)
   if (!Number.isInteger(qid) || !questionIds.has(qid)) return res.status(404).json({ error: 'That question could not be found.' })
   const vote = req.body?.vote ?? null
@@ -927,7 +930,7 @@ app.put('/api/questions/:id/vote', requireAuth, postLimiter, (req, res) => {
   }
 })
 
-app.put('/api/discussions/:questionId/posts/:postId/vote', requireAuth, postLimiter, (req, res) => {
+app.put('/api/discussions/:questionId/posts/:postId/vote', requireAuth, voteLimiter, (req, res) => {
   try {
     const qid = knownQuestion(req, res)
     if (!qid) return

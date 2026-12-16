@@ -1097,7 +1097,26 @@ export const useAppStore = create((set, get) => ({
         latest[qId][idx] = { ...latest[qId][idx], upvotes, downvotes }
         set({ discussions: latest })
       })
-      .catch(() => {}) // example posts aren't on the server; the local count stays
+      .catch(() => {
+        // Not saved: put the button and counts back as they were, so what is
+        // shown matches the server (before, a failed vote looked saved until reload)
+        const votesBack = { ...get().solutionVotes }
+        if (previousVote) votesBack[sId] = previousVote
+        else delete votesBack[sId]
+        const latest = { ...get().discussions }
+        const idx = (latest[qId] || []).findIndex(item => String(item.id) === sId)
+        if (idx !== -1) {
+          const sol = { ...latest[qId][idx] }
+          if (nextVote === 'up') sol.upvotes = Math.max(0, (sol.upvotes || 0) - 1)
+          if (nextVote === 'down') sol.downvotes = Math.max(0, (sol.downvotes || 0) - 1)
+          if (previousVote === 'up') sol.upvotes = (sol.upvotes || 0) + 1
+          if (previousVote === 'down') sol.downvotes = (sol.downvotes || 0) + 1
+          latest[qId] = [...latest[qId]]
+          latest[qId][idx] = sol
+        }
+        set({ solutionVotes: votesBack, discussions: latest })
+        try { localStorage.setItem('solutionVotes', JSON.stringify(votesBack)) } catch { /* full */ }
+      })
   },
 }))
 

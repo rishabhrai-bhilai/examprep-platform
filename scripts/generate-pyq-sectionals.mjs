@@ -71,7 +71,7 @@ for (let round = 1; round <= ROUNDS; round++) {
 
     papers.push({
       id: `pyq-sectional-${slug(subject)}-${round}`,
-      title: `${subject} PYQ Sectional Mock ${round}`,
+      title: `${subject} PYQ Sectional ${round}`,
       subject,
       durationMinutes: 45,
       totalQuestions: picked.length,

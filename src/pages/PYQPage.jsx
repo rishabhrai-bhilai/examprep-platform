@@ -696,8 +696,8 @@ export default function PYQPage() {
       {view === 'hub' && (
         <div className="flex-1 min-h-0 p-6 md:p-10 overflow-y-auto no-scrollbar max-w-5xl mx-auto space-y-8">
           <div>
-            <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Practice PYQs</h1>
-            <p className="text-sm text-slate-500 mt-1">Select your preferred study workflow to begin practicing.</p>
+            <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">PYQ Practice</h1>
+            <p className="text-sm text-slate-500 mt-1">Pick how you want to practise.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -711,8 +711,8 @@ export default function PYQPage() {
                 <Calendar size={24} />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Year Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Filter questions by exam years (2026, 2025, 2024...) and sets.</p>
+                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Year-wise</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">Questions by year and set.</p>
               </div>
             </div>
 
@@ -728,8 +728,8 @@ export default function PYQPage() {
                 <BookOpen size={24} />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Subject Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Drill down into core subjects like {SUBJECT_EXAMPLES[branch]?.[0] || SUBJECT_EXAMPLES.CS[0]}, etc.</p>
+                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Subject-wise</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">One subject at a time, like {SUBJECT_EXAMPLES[branch]?.[0] || SUBJECT_EXAMPLES.CS[0]}.</p>
               </div>
             </div>
 
@@ -745,8 +745,8 @@ export default function PYQPage() {
                 <Layers size={24} />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Practice Topic Wise</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Practice specific topics in a structured hierarchy ({SUBJECT_EXAMPLES[branch]?.[1] || SUBJECT_EXAMPLES.CS[1]}...).</p>
+                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Topic-wise</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">One topic at a time, like {SUBJECT_EXAMPLES[branch]?.[1] || SUBJECT_EXAMPLES.CS[1]}.</p>
               </div>
             </div>
 
@@ -765,8 +765,8 @@ export default function PYQPage() {
                 <Shuffle size={24} />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Random Question Mode</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Launch a randomized mixed sequence of questions across all categories.</p>
+                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Random</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">A random mix from every subject.</p>
               </div>
             </div>
 
@@ -784,8 +784,8 @@ export default function PYQPage() {
                 <Settings2 size={24} />
               </div>
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Set Own Mock Paper</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">Create a custom study set by choosing specific subjects, topics, question types, and weight marks.</p>
+                <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Custom Paper</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">Pick subjects, topics, question types and marks.</p>
               </div>
             </div>
 
@@ -805,7 +805,7 @@ export default function PYQPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Practice Year Wise</h2>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Year-wise</h2>
                     <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                       {yearPapers.length} Papers Available
                     </span>
@@ -972,7 +972,7 @@ export default function PYQPage() {
         <div className="flex-1 min-h-0 p-4 md:p-8 max-w-6xl mx-auto space-y-6 overflow-y-auto no-scrollbar bg-bg-light dark:bg-bg-dark">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Practice Subject Wise</h2>
+              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Subject-wise</h2>
               <p className="text-sm text-slate-500 mt-1 font-medium">Select one or more core subjects to start practicing.</p>
             </div>
             
@@ -1052,7 +1052,7 @@ export default function PYQPage() {
         <div className="flex-1 min-h-0 p-4 md:p-8 max-w-6xl mx-auto space-y-6 overflow-y-auto no-scrollbar bg-bg-light dark:bg-bg-dark">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Practice Topic Wise</h2>
+              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Topic-wise</h2>
               <p className="text-sm text-slate-500 mt-1 font-medium">Select one or more topics to customize your practice.</p>
             </div>
             
@@ -1234,7 +1234,7 @@ export default function PYQPage() {
         <div className="flex-1 min-h-0 p-6 md:p-10 overflow-y-auto no-scrollbar max-w-4xl mx-auto space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border-light dark:border-border-dark">
             <div>
-              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Set Own Mock Paper</h2>
+              <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Custom Paper</h2>
               <p className="text-sm text-slate-500 mt-1 font-medium">Configure your custom practice set step-by-step.</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
