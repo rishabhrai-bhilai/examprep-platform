@@ -8,6 +8,7 @@ import { isAnswerCorrect } from '../../shared/answers.js'
 import { isAnswered } from '../../shared/testAnalytics.js'
 import { parseSet, pyqPaperId, pyqExamName } from '../../shared/pyqPapers.js'
 import { dayKey } from '../../shared/practice.js'
+import { attemptTitle } from '../../shared/mockTests.js'
 
 export const HISTORY_KEYS = { mock: 'gate_mock_history', pyq: 'gate_pyq_mock_history' }
 
@@ -177,7 +178,7 @@ export function buildPersonal(history, questionsById) {
 
   const progression = history.slice(-10).map((h, i, arr) => {
     const d = h.timestamp ? new Date(h.timestamp) : null
-    return { test: `T${history.length - arr.length + i + 1}`, title: h.testTitle || 'Test', score: round1(pct(h.score, h.maxScore)), date: d ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : '' }
+    return { test: `T${history.length - arr.length + i + 1}`, title: attemptTitle(h) || 'Test', score: round1(pct(h.score, h.maxScore)), date: d ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : '' }
   })
 
   const scatter = Object.entries(subjects)
@@ -334,7 +335,7 @@ export function buildHistoryRows(mockHistory, pyqHistory) {
     return {
       id: `${type}-${h.timestamp}-${h.testId || h.paperId || ''}`,
       testId: type === 'PYQ' ? (h.paperId || null) : h.testId,
-      title: h.testTitle || h.displayName || 'Test',
+      title: attemptTitle(h) || 'Test',
       type,
       date: h.date || (d ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : '—'),
       timestamp: h.timestamp || 0,

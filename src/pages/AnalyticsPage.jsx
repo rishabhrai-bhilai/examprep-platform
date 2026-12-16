@@ -207,10 +207,10 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
             <BarChart2 className="text-primary" size={28} />
-            <span>Exam Analytics</span>
+            <span>Analytics</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Your own performance in mock tests and PYQ papers, and how you compare with everyone on Pareekshaa.
+            Your mock and PYQ results, and how you compare with others.
           </p>
         </div>
 
@@ -253,7 +253,7 @@ export default function AnalyticsPage() {
           }`}
         >
           <BookOpen size={15} />
-          <span className="sm:hidden">Mock Tests</span><span className="hidden sm:inline">Mock Tests Analytics</span>
+          <span>Mock Tests</span>
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'mock' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
             {mockHistory.length}<span className="hidden sm:inline"> {mockHistory.length === 1 ? 'Test' : 'Tests'}</span>
           </span>
@@ -268,7 +268,7 @@ export default function AnalyticsPage() {
           }`}
         >
           <FileText size={15} />
-          <span className="sm:hidden">PYQ Mocks</span><span className="hidden sm:inline">PYQ Mock Tests Analytics</span>
+          <span>PYQ Papers</span>
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeSpace === 'pyq' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
             {pyqHistory.length}<span className="hidden sm:inline"> {pyqHistory.length === 1 ? 'Paper' : 'Papers'}</span>
           </span>
@@ -740,7 +740,7 @@ export default function AnalyticsPage() {
           <div className="pb-2 border-b border-border-light/60 dark:border-border-dark/60">
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
               <Calendar size={18} className="text-primary" />
-              <span>Official PYQ Paper Coverage</span>
+              <span>PYQ Paper Coverage</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {coverageDone} of {coverage.length} full {selectionLabel(exam, branch).replace(' · ', ' ')} papers taken ({coveragePct}%).

@@ -36,8 +36,8 @@ export default function BranchOnly({ branches = ['CS'], what, showPlaybook = fal
           </a>
         )}
         <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
-          <Link to="/pyq" className="px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-hover rounded-btn transition-colors">Practice PYQs</Link>
-          <Link to="/pyq-mock" className="px-4 py-2 text-sm font-bold rounded-btn border border-border-light dark:border-border-dark hover:border-primary/60 transition-colors">PYQ Mock Tests</Link>
+          <Link to="/pyq" className="px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-hover rounded-btn transition-colors">PYQ Practice</Link>
+          <Link to="/pyq-mock" className="px-4 py-2 text-sm font-bold rounded-btn border border-border-light dark:border-border-dark hover:border-primary/60 transition-colors">PYQ Papers</Link>
           <Link to="/exams" className="px-4 py-2 text-sm font-bold rounded-btn border border-border-light dark:border-border-dark hover:border-primary/60 transition-colors">Change branch</Link>
         </div>
       </div>

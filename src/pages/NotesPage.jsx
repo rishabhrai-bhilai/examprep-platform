@@ -451,7 +451,7 @@ export default function NotesPage() {
                   <div className="space-y-1.5">
                     <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">No Scratchpad Notes Yet</h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Draft notes, write equations, or attach reference diagrams while practicing questions in <strong>Practice PYQs</strong> or exploring the <strong>Discussion Forum</strong>. All your notes will appear here.
+                      Draft notes, write equations, or attach reference diagrams while practicing questions in <strong>PYQ Practice</strong> or exploring the <strong>Discuss</strong>. All your notes will appear here.
                     </p>
                   </div>
                   <a

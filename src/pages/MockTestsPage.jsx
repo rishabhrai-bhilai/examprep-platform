@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BookOpen, Clock, Calculator, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ArrowLeft, Flag, HelpCircle, Send, Award, RefreshCw, TrendingUp, Target, BarChart2, Zap, AlertTriangle, FileText, Brain, RotateCcw, X, Users, Sparkles, Layers, Search, Filter, Lock } from 'lucide-react'
 import { dummyMockTests } from '../utils/dummyData'
+import { attemptTitle } from '../../shared/mockTests.js'
 import { useOriginalQuestions, revealAnswers, withRevealedAnswer, hasRevealedAnswer, fetchTestAnswers } from '../utils/originalQuestions'
 import { useNavigate } from 'react-router-dom'
 import { useSeriesStore } from '../store/useSeriesStore'
@@ -59,33 +60,22 @@ const groupTests = (tests, bySubject) => {
 const MOCK_CATEGORIES = [
   {
     id: 'orig-full',
-    title: 'Original Full-Length Mocks',
-    badge: 'Original • 100 Marks',
-    description: 'Fresh unseen questions modeled on official GATE CS pattern. 65 questions, 3 hours.',
-    match: t => t.id.startsWith('orig-full-'),
+    title: 'Full Mocks',
+    badge: '100 Marks • 3 hrs',
+    description: '65 questions on the full syllabus, in the GATE CS pattern.',
+    // Balanced papers (Mock 1-10) first, then the harder ones (Mock 11-13)
+    match: t => t.id.startsWith('orig-balanced-') || t.id.startsWith('orig-full-'),
+    order: t => Number(t.title.replace(/\D/g, '')),
     icon: Sparkles,
     colorClass: 'text-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20 border-indigo-500/20',
     hoverBorder: 'hover:border-indigo-500/60 dark:hover:border-indigo-500/60',
-    tagColor: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
-    meta: '3 Full Papers • 180 Mins • Comprehensive'
-  },
-  {
-    id: 'orig-balanced',
-    title: 'Original Balanced Mocks',
-    badge: 'Original • 60/30/10',
-    description: 'Fresh questions covering every chapter of the book, 60% easy, 30% medium and 10% hard. 65 questions, 3 hours.',
-    match: t => t.id.startsWith('orig-balanced-'),
-    icon: Target,
-    colorClass: 'text-emerald-500 bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500/20',
-    hoverBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-500/60',
-    tagColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    meta: '10 Full Papers • 180 Mins • Easy to Hard Mix'
+    tagColor: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20'
   },
   {
     id: 'orig-sec',
-    title: 'Original Sectional Mocks',
-    badge: 'Original • 45 Mins',
-    description: 'Original sectionals: 15 fresh questions per subject in 45 minutes, in sets that keep growing.',
+    title: 'Sectional Mocks',
+    badge: '15 Qs • 45 min',
+    description: 'One subject, 15 questions, 45 minutes.',
     // Set 1 comes in a classic and a chapter version (one per scheme); the numbered
     // practice sets (…-2, …-3) are shown in both schemes, like topic and quick tests
     match: (t, scheme) => t.id.startsWith('orig-sectional-') && (/-\d+$/.test(t.id) || Boolean(t.classic) === (scheme === 'topics')),
@@ -93,69 +83,63 @@ const MOCK_CATEGORIES = [
     colorClass: 'text-sky-500 bg-sky-500/10 dark:bg-sky-500/20 border-sky-500/20',
     hoverBorder: 'hover:border-sky-500/60 dark:hover:border-sky-500/60',
     tagColor: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
-    meta: 'Subject Mocks • 45 Mins • Targeted Practice',
     groupBySubject: true
   },
   {
     id: 'orig-topic',
-    title: 'Original Topic Tests',
-    badge: 'Original • 25 Mins',
-    description: 'One chapter at a time: 10 fresh questions in 25 minutes, with step-by-step solutions and diagrams.',
+    title: 'Topic Tests',
+    badge: '10 Qs • 25 min',
+    description: 'One chapter, 10 questions, 25 minutes.',
     match: t => t.id.startsWith('orig-topic-'),
     icon: BookOpen,
     colorClass: 'text-rose-500 bg-rose-500/10 dark:bg-rose-500/20 border-rose-500/20',
     hoverBorder: 'hover:border-rose-500/60 dark:hover:border-rose-500/60',
     tagColor: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
-    meta: 'Chapter Tests • 25 Mins • Concept Check',
     groupBySubject: true
   },
   {
     id: 'pyq-full',
-    title: 'PYQ Full-Length Mocks',
-    badge: 'Past Papers • 100 Marks',
-    description: 'Complete 3-hour GATE CS simulations compiled from past papers without repetition.',
+    title: 'PYQ Mocks',
+    badge: 'PYQ • 3 hrs',
+    description: 'Full papers built from past GATE questions, no repeats.',
     match: t => t.id.startsWith('full-'),
     icon: FileText,
     colorClass: 'text-purple-500 bg-purple-500/10 dark:bg-purple-500/20 border-purple-500/20',
     hoverBorder: 'hover:border-purple-500/60 dark:hover:border-purple-500/60',
-    tagColor: 'text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20',
-    meta: '8 Full Papers • 180 Mins • Real Exam Timing'
+    tagColor: 'text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20'
   },
   {
     id: 'pyq-sec',
-    title: 'PYQ Sectional Mocks',
-    badge: 'Past Papers • 45 Mins',
-    description: 'PYQ sectionals: past GATE questions picked by subject.',
+    title: 'PYQ Sectionals',
+    badge: 'PYQ • 45 min',
+    description: 'Past GATE questions, one subject at a time.',
     match: (t, scheme) => (scheme === 'topics' ? t.id.startsWith('sectional-') : t.id.startsWith('pyq-sectional-')),
     icon: Brain,
     colorClass: 'text-teal-500 bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/20',
     hoverBorder: 'hover:border-teal-500/60 dark:hover:border-teal-500/60',
-    tagColor: 'text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20',
-    meta: '24 Subject Mocks • 45 Mins • Subject-wise'
+    tagColor: 'text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20'
   },
   {
     id: 'quick',
-    title: 'Quick Practice Tests',
-    badge: 'Warm-Up • 10-20 Mins',
-    description: 'Short timed drills: 10 fresh questions mixing 10 subjects in 20 minutes, plus 3 to 6 question past-paper warm-ups.',
+    title: 'Quick Tests',
+    badge: '10–20 min',
+    description: 'Short timed drills to warm up.',
     match: t => t.id.startsWith('test-') || t.id.startsWith('orig-quick-'),
     icon: Zap,
     colorClass: 'text-amber-500 bg-amber-500/10 dark:bg-amber-500/20 border-amber-500/20',
     hoverBorder: 'hover:border-amber-500/60 dark:hover:border-amber-500/60',
-    tagColor: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
-    meta: '3 Quick Tests • 10-20 Mins • Rapid Drills'
+    tagColor: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20'
   },
   {
     id: 'history',
-    title: 'Test Analytics & History',
-    badge: 'Reports & Solutions',
-    description: 'Review past mock scorecards, detailed solutions, pacing diagnostics, and ranks.',
+    title: 'Your Attempts',
+    badge: 'Reports',
+    description: 'Scores, solutions and analysis of your past tests.',
     isHistory: true,
     icon: BarChart2,
     colorClass: 'text-emerald-500 bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500/20',
     hoverBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-500/60',
-    tagColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    meta: 'View Reports & Solutions →'
+    tagColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
   }
 ]
 
@@ -276,7 +260,7 @@ export default function MockTestsPage() {
       }
     }
     setReportData(attempt)
-    setActiveTest({ id: attempt.testId, title: attempt.testTitle, durationMinutes: paper?.durationMinutes, questions: testQs })
+    setActiveTest({ id: attempt.testId, title: attemptTitle(attempt), durationMinutes: paper?.durationMinutes, questions: testQs })
     setAnswers(attempt.answers || {})
     setTimeSpent(attempt.timeSpentMap || {})
     // A counted attempt at a fixed test has a comparison with everyone's first attempts
@@ -880,11 +864,11 @@ export default function MockTestsPage() {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-hover mb-2 cursor-pointer transition-colors"
             >
               <ArrowLeft size={16} />
-              <span>Back to Mock Categories</span>
+              <span>Back</span>
             </button>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                Mock Test Analytics & History
+                Your Attempts
               </h1>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 {mockHistoryAttempts.length} Attempts Recorded
@@ -898,30 +882,30 @@ export default function MockTestsPage() {
             onClick={() => { setView('list'); setSelectedCategoryId(null); }}
             className="px-4 py-2 rounded-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors self-start sm:self-auto cursor-pointer"
           >
-            Take New Mock Test
+            Take a Mock
           </button>
         </div>
 
         {/* Quick summary KPI metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="p-5 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark text-center shadow-soft">
-            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Total Mocks Attempted</span>
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Attempted</span>
             <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 mt-1 block">{mockHistoryAttempts.length}</span>
             <span className="text-[11px] text-slate-400 mt-0.5 block">{totalQuestionsSolved} Total Questions</span>
           </div>
           <div className="p-5 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark text-center shadow-soft">
-            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Highest Score Achieved</span>
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Best Score</span>
             <span className="text-2xl sm:text-3xl font-black text-emerald-500 mt-1 block">
               {highestScore.toFixed(1)} <span className="text-xs text-slate-400 font-normal">/ 100</span>
             </span>
-            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">Top Performance</span>
+            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 block">Best so far</span>
           </div>
           <div className="p-5 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark text-center shadow-soft">
-            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Average Accuracy</span>
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Avg Accuracy</span>
             <span className="text-2xl sm:text-3xl font-black text-amber-500 mt-1 block">
               {avgAccuracy}%
             </span>
-            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 block">Across all attempts</span>
+            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 block">All attempts</span>
           </div>
         </div>
 
@@ -929,9 +913,9 @@ export default function MockTestsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between pb-1">
             <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Attempt History ({mockHistoryAttempts.length})
+              History ({mockHistoryAttempts.length})
             </h2>
-            <span className="text-xs text-slate-400">Click any attempt to inspect question solutions</span>
+            <span className="text-xs text-slate-400">Tap an attempt for solutions</span>
           </div>
 
           {mockHistoryAttempts.map((attempt) => (
@@ -942,10 +926,10 @@ export default function MockTestsPage() {
               <div className="space-y-2.5 flex-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                    Mock Exam
+                    Mock
                   </span>
                   <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors">
-                    {attempt.testTitle}
+                    {attemptTitle(attempt)}
                   </h3>
                   <span className="text-xs text-slate-400">
                     • {attempt.date}
@@ -985,7 +969,7 @@ export default function MockTestsPage() {
                   onClick={() => handleOpenMockReport(attempt)}
                   className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"
                 >
-                  <span>View Detailed Report</span>
+                  <span>View Report</span>
                   <ChevronRight size={14} />
                 </button>
               </div>
@@ -1008,22 +992,22 @@ export default function MockTestsPage() {
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">
-                  Exam Simulation Hub
+                  GATE CS
                 </span>
                 <span className="text-[11px] sm:text-xs text-slate-400 font-medium">
-                  • 50+ Full-Length & Sectional Papers
+                  • 50+ papers
                 </span>
               </div>
               <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
                 Mock Tests
               </h1>
               <p className="text-xs sm:text-[13px] text-slate-500 max-w-2xl mt-0.5 leading-normal">
-                Evaluate your exam readiness with timed mock tests under authentic GATE conditions.
+                Timed tests in the real GATE format.
               </p>
             </div>
           </div>
 
-          {/* 6 Category Boxes Grid */}
+          {/* Category boxes */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-4">
             {MOCK_CATEGORIES.map((cat) => {
               const Icon = cat.icon
@@ -1069,7 +1053,7 @@ export default function MockTestsPage() {
                   </div>
 
                   <div className="pt-2.5 mt-2.5 border-t border-border-light/60 dark:border-border-dark/60 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                    <span>{cat.isHistory ? `${testCount} attempts logged` : `${testCount} papers available`}</span>
+                    <span>{cat.isHistory ? `${testCount} attempts` : `${testCount} papers`}</span>
                     <span className="text-primary font-bold group-hover:underline flex items-center gap-0.5">Explore <ChevronRight size={13} /></span>
                   </div>
                 </div>
@@ -1083,6 +1067,7 @@ export default function MockTestsPage() {
     // Otherwise, show Selected Category Papers List View
     const selectedCategory = MOCK_CATEGORIES.find(c => c.id === selectedCategoryId) || MOCK_CATEGORIES[0]
     const categoryTests = dummyMockTests.filter(t => !t.retired && selectedCategory.match(t, topicScheme))
+    if (selectedCategory.order) categoryTests.sort((a, b) => selectedCategory.order(a) - selectedCategory.order(b))
     
     // Filter tests by search query & difficulty
     const filteredTests = categoryTests.filter(t => {
@@ -1104,14 +1089,14 @@ export default function MockTestsPage() {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-hover mb-2 cursor-pointer transition-colors"
             >
               <ArrowLeft size={16} />
-              <span>Back to Mock Categories</span>
+              <span>Back</span>
             </button>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
                 {selectedCategory.title}
               </h1>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                {categoryTests.length} Papers Available
+                {categoryTests.length} papers
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
@@ -1124,7 +1109,7 @@ export default function MockTestsPage() {
             onClick={() => setSelectedCategoryId(null)}
             className="px-4 py-2 rounded-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors self-start sm:self-auto cursor-pointer"
           >
-            All Categories
+            All mocks
           </button>
           </div>
         </div>
@@ -1203,13 +1188,11 @@ export default function MockTestsPage() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-primary px-2 py-0.5 bg-primary/10 rounded-md">
                       {test.subject}
                     </span>
-                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                      selectedCategory.id.startsWith('orig')
-                        ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
-                        : 'text-slate-500 bg-slate-500/10'
-                    }`}>
-                      {selectedCategory.badge.split(' • ')[0]}
-                    </span>
+                    {selectedCategory.id.startsWith('pyq') && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md text-slate-500 bg-slate-500/10">
+                        PYQ
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors leading-snug">
@@ -2497,7 +2480,7 @@ export default function MockTestsPage() {
             onClick={() => setView('list')}
             className="px-6 py-2.5 font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-btn hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors active:scale-95"
           >
-            Back to Mock List
+            Back
           </button>
         </div>
 

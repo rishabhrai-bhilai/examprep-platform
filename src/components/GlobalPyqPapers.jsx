@@ -9,11 +9,11 @@ import { clickableProps } from '../utils/a11y'
 // compared with everyone who took the same paper. Each can be taken once.
 
 export const CATEGORIES = [
-  { id: 'full', title: 'Full-Length Papers', blurb: 'A complete GATE-style paper: 65 questions, 100 marks, 3 hours.', icon: FileText, tone: 'text-indigo-500 bg-indigo-500/10' },
-  { id: 'subject', title: 'Subject-wise Papers', blurb: 'One subject at a time: 15 questions in 45 minutes.', icon: BookOpen, tone: 'text-emerald-500 bg-emerald-500/10' },
-  { id: 'topic', title: 'Topic-wise Papers (Book chapters)', blurb: "One chapter of the book: 10 questions in 25 minutes.", icon: Layers, tone: 'text-sky-500 bg-sky-500/10' },
-  { id: 'pair', title: 'Subject Pair Papers', blurb: 'Two related subjects together: 20 questions in 60 minutes.', icon: Shuffle, tone: 'text-amber-500 bg-amber-500/10' },
-  { id: 'aptitude', title: 'Aptitude Papers', blurb: 'General Aptitude in the GATE pattern: 10 questions in 20 minutes.', icon: Brain, tone: 'text-rose-500 bg-rose-500/10' }
+  { id: 'full', title: 'Full Papers', blurb: '65 questions, 100 marks, 3 hours.', icon: FileText, tone: 'text-indigo-500 bg-indigo-500/10' },
+  { id: 'subject', title: 'Subject Papers', blurb: 'One subject, 15 questions, 45 minutes.', icon: BookOpen, tone: 'text-emerald-500 bg-emerald-500/10' },
+  { id: 'topic', title: 'Topic Papers', blurb: 'One chapter, 10 questions, 25 minutes.', icon: Layers, tone: 'text-sky-500 bg-sky-500/10' },
+  { id: 'pair', title: 'Subject Pairs', blurb: 'Two related subjects, 20 questions, 60 minutes.', icon: Shuffle, tone: 'text-amber-500 bg-amber-500/10' },
+  { id: 'aptitude', title: 'Aptitude Papers', blurb: 'General Aptitude, 10 questions, 20 minutes.', icon: Brain, tone: 'text-rose-500 bg-rose-500/10' }
 ]
 
 const titleFor = (test) => `PYQ Ranked: ${test.title}`
@@ -108,7 +108,7 @@ export default function GlobalPyqPapers({ branch, questions, session, onStart })
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-xl font-extrabold text-slate-800 dark:text-slate-100">{meta.title}</h2>
-          <p className="text-xs text-slate-500 mt-0.5">{meta.blurb} Same questions for everyone, one attempt each.</p>
+          <p className="text-xs text-slate-500 mt-0.5">{meta.blurb} Same for everyone, one attempt each.</p>
         </div>
         <button type="button" onClick={() => setCategory(null)} className="h-9 px-3 rounded-btn border border-border-light dark:border-border-dark text-xs font-bold inline-flex items-center gap-1.5 hover:border-primary/60">
           <ArrowLeft size={14} /> All ranked papers

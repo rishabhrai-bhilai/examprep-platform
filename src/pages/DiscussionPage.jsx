@@ -670,9 +670,9 @@ export default function DiscussionPage() {
                 <div className="h-10 w-10 rounded-xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-primary shrink-0">
                   <MessageSquare size={22} className="text-primary" />
                 </div>
-                <span>Discussion Forums</span>
+                <span>Discuss</span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Ask questions, share explanations, and discuss concepts with peers.</p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Ask doubts and share solutions.</p>
             </div>
 
             {/* Dropdown Filters */}
@@ -1293,7 +1293,7 @@ export default function DiscussionPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Solutions ranked by net peer upvotes. Write down formulas and detailed proofs.
+                    Ranked by votes.
                   </p>
                 </div>
 

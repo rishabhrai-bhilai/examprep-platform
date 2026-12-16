@@ -3,6 +3,7 @@
 import { practiceSummary } from '../../shared/practice.js'
 import { compareSubjects } from './subjects'
 import { getTags } from './topics'
+import { attemptTitle } from '../../shared/mockTests.js'
 
 export { practiceSummary }
 
@@ -66,7 +67,7 @@ export const recentActivity = (practice, questions, mockHistory = [], limit = 6)
     .map(m => ({
       kind: 'mock',
       time: Number(m.timestamp),
-      title: `Finished ${m.displayName || m.testTitle || 'a mock test'}`,
+      title: `Finished ${attemptTitle(m) || 'a mock test'}`,
       detail: `Score ${m.score}/${m.maxScore} • ${m.correct}/${m.questionsCount} correct`
     }))
   return [...answers, ...mocks].sort((a, b) => b.time - a.time).slice(0, limit)
