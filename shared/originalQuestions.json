@@ -46151,5 +46151,581 @@
     "explanation": "**Idea.** A derivation from $S$ should be allowed to continue exactly as a derivation of $G_1$ or exactly as one of $G_2$.\n\n**Steps.**\n1. With $S \\to S_1 \\mid S_2$, a derivation first picks one of the grammars and then uses only its productions (the non-terminal sets are disjoint, so the two cannot interfere). The result is $L_1 \\cup L_2$.\n\n**Why the other options are wrong.**\n- **(A)** $S \\to S_1 S_2$ gives the concatenation $L_1 L_2$.\n- **(C)** $S \\to S S_1 \\mid \\varepsilon$ gives $L_1^*$ (in fact $S_2$ is never used).\n- **(D)** $S \\to S_1 S_2 \\mid S_2 S_1$ gives $L_1 L_2 \\cup L_2 L_1$.\n\n**Trap to avoid.** The disjointness of the non-terminals matters: if $G_1$ and $G_2$ shared a non-terminal, rules from one grammar could be used inside a derivation of the other.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001617,
+    "code": "04-CS-P02-OS-2N-071",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Preemptive Priority Scheduling",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Preemptive Priority Scheduling"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Five processes are scheduled with **preemptive priority** scheduling on one CPU. A **smaller** number means a **higher** priority; a newly arrived process preempts the running one only if its priority is strictly higher. Context-switch time is zero.\n\n| Process | Arrival (ms) | Burst (ms) | Priority |\n|---|---|---|---|\n| P1 | 0 | 7 | 3 |\n| P2 | 2 | 4 | 1 |\n| P3 | 3 | 6 | 4 |\n| P4 | 5 | 3 | 2 |\n| P5 | 9 | 2 | 0 |\n\nWhat is the **average turnaround time** (in ms)?",
+    "answer": "9",
+    "explanation": "**Idea.** At every arrival, compare the newcomer's priority with the running process; otherwise run the highest-priority ready process to completion.\n\n**Steps.**\n1. 0–2: only P1 is ready; it runs.\n2. At 2, P2 (priority 1) preempts P1 (priority 3). P3 (4) arrives at 3 and P4 (2) at 5; neither beats P2. P2 runs 2–6 and finishes.\n3. At 6 the ready processes are P1 (3), P3 (4), P4 (2): P4 runs 6–9 and finishes.\n4. At 9, P5 (priority 0) arrives and runs 9–11.\n5. Then P1 (5 ms left) runs 11–16, and finally P3 runs 16–22.\n\n| Process | Completion | Turnaround (completion − arrival) |\n|---|---|---|\n| P1 | 16 | 16 |\n| P2 | 6 | 4 |\n| P3 | 22 | 19 |\n| P4 | 9 | 4 |\n| P5 | 11 | 2 |\n\nAverage $= (16 + 4 + 19 + 4 + 2)/5 = 45/5 = 9$.\n\n**Trap to avoid.** P4 arrives at 5 while P2 is running; P4's priority 2 is **lower** than P2's 1, so it waits even though it beats P1.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001618,
+    "code": "04-CS-P02-OS-1S-072",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Valid Process State Transitions",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Valid Process State Transitions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "In the usual five-state process model (New, Ready, Running, Blocked/Waiting, Terminated), which of the following transitions can occur **directly**?",
+    "options": [
+      "Running → Ready",
+      "Blocked → Running",
+      "Running → Blocked",
+      "Ready → Blocked"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Only the scheduler moves a process onto the CPU, and it picks from the Ready queue. A blocked process must first become ready.\n\n**Steps.**\n1. **(A) Possible.** Running → Ready happens on a timer interrupt (time slice over) or a preemption by a higher-priority process.\n2. **(B) Not possible.** When a blocked process's event occurs (e.g. its I/O finishes) it moves to **Ready**; it can be dispatched only later.\n3. **(C) Possible.** Running → Blocked happens when the process requests I/O or waits on a semaphore.\n4. **(D) Not possible.** A Ready process is not executing, so it cannot issue the request that would block it.\n\n| Transition | Cause |\n|---|---|\n| Ready → Running | dispatch |\n| Running → Ready | time slice over, preemption |\n| Running → Blocked | I/O request, wait on an event |\n| Blocked → Ready | the event occurs |\n\n**Trap to avoid.** \"Blocked → Running\" looks efficient but would bypass the scheduler; the process goes through Ready.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001619,
+    "code": "04-CS-P02-OS-2N-073",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Counting Processes Created by fork()",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Counting Processes Created by fork()"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the following C program. Assume every `fork()` succeeds.\n\n```c\n#include <stdio.h>\n#include <unistd.h>\nint main(void) {\n    for (int i = 0; i < 3; i++) {\n        if (fork() == 0)\n            fork();\n    }\n    printf(\"x\\n\");\n    return 0;\n}\n```\n\nHow many times is `x` printed?",
+    "answer": "27",
+    "explanation": "**Idea.** Track how many processes exist after each loop iteration. Every process that exists at the start of an iteration executes that iteration's code.\n\n**Steps.**\n1. In one iteration, a process $P$ calls `fork()`. The parent gets a non-zero value and skips the `if` body. The child gets 0 and calls `fork()` again, producing a grandchild. So $P$ turns into **3** processes: $P$, its child and its grandchild.\n2. Each of those 3 continues the loop with the same value of `i`, so every process triples in every iteration.\n3. Processes after iterations 0, 1, 2: $1 \\to 3 \\to 9 \\to 27$.\n4. Each of the 27 processes prints `x` once after the loop.\n\n**Trap to avoid.** The grandchild created inside the `if` does not skip the rest of the loop; it continues to the next value of `i` just like the others.\n\nAnswer: **27**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001620,
+    "code": "04-CS-P02-OS-1M-074",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Process Control Block",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Process Control Block"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following is **not** normally stored in a process's Process Control Block (PCB)?",
+    "options": [
+      "Saved program counter and CPU registers",
+      "Process state and scheduling priority",
+      "A pointer to the process's page table",
+      "The contents of the process's user stack"
+    ],
+    "answer": 3,
+    "explanation": "**Idea.** The PCB holds what the operating system needs to manage, stop and resume **this** process.\n\n**Steps.**\n1. **(A)** The saved program counter and registers are needed to resume the process after a context switch: stored.\n2. **(B)** Scheduling information (state, priority, queue pointers) is stored.\n3. **(C)** Memory-management information for this process (e.g. a pointer to its page table) is stored.\n4. **(D)** The **contents** of the process's stack are in its own memory (its address space), not in the PCB; the PCB only keeps the saved stack pointer.\n\n**Trap to avoid.** The PCB holds *pointers to* and *summaries of* a process's resources, not the resources themselves.\n\nAnswer: **(D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001621,
+    "code": "04-CS-P02-OS-2M-075",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "HRRN Scheduling Order",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "HRRN Scheduling Order"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Five processes are scheduled with **non-preemptive Highest Response Ratio Next (HRRN)**. When the CPU becomes free, the ready process with the largest\n\n$$\\text{response ratio} = \\frac{\\text{waiting time so far} + \\text{burst}}{\\text{burst}}$$\n\nis chosen (ties go to the earlier arrival).\n\n| Process | Arrival (ms) | Burst (ms) |\n|---|---|---|\n| A | 0 | 6 |\n| B | 1 | 8 |\n| C | 2 | 3 |\n| D | 4 | 5 |\n| E | 6 | 2 |\n\nIn which order do the processes **complete**?",
+    "options": [
+      "A, B, C, D, E",
+      "A, C, D, E, B",
+      "A, C, E, D, B",
+      "A, E, C, D, B"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Recompute every waiting process's ratio each time the CPU becomes free; long waiting raises a ratio, and short bursts start with high ratios.\n\n**Steps.**\n1. $t = 0$: only A is ready. A runs 0–6.\n2. $t = 6$: waiting times B 5, C 4, D 2, E 0.\n\n| Process | Ratio at 6 |\n|---|---|\n| B | (5 + 8)/8 = 1.63 |\n| C | (4 + 3)/3 = 2.33 |\n| D | (2 + 5)/5 = 1.40 |\n| E | (0 + 2)/2 = 1.00 |\n\nC runs 6–9.\n3. $t = 9$: B (8 + 8)/8 = 2.00, D (5 + 5)/5 = 2.00, E (3 + 2)/2 = **2.50**. E runs 9–11.\n4. $t = 11$: B (10 + 8)/8 = 2.25, D (7 + 5)/5 = **2.40**. D runs 11–16.\n5. B runs 16–24.\n\nOrder: A, C, E, D, B.\n\n**Why the other options are wrong.**\n- **(A)** is FCFS order.\n- **(B)** picks D over E at $t = 9$, but E's ratio 2.5 is larger.\n- **(D)** runs E before C at $t = 6$, but E has only just arrived (ratio 1.00) while C's ratio is 2.33.\n\n**Trap to avoid.** Ratios change with time; a ratio computed at $t = 6$ is stale at $t = 9$.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001622,
+    "code": "04-CS-P02-OS-2S-076",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "What Threads Share",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "What Threads Share"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Several threads belong to the same process. Which of the following are **shared** by all of these threads (rather than kept separately for each thread)?",
+    "options": [
+      "Heap memory allocated with `malloc`",
+      "The stack",
+      "Global variables",
+      "The program counter"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Threads of one process share the address space and process-wide resources, but each thread has its own **execution context**.\n\n**Steps.**\n1. **(A) Shared.** Memory allocated with `malloc` lives in the process's heap, visible to every thread.\n2. **(B) Separate.** Each thread has its own stack for its function calls and local variables.\n3. **(C) Shared.** Global variables are in the process's data segment.\n4. **(D) Separate.** Each thread executes its own instruction stream, so it has its own program counter (saved in its own thread control block).\n\n| Item | Shared? |\n|---|---|\n| Heap, globals, code | shared |\n| Open files, signal handlers | shared |\n| Stack, registers, PC | per thread |\n\n**Trap to avoid.** A thread *can* read another thread's stack through a pointer (it is the same address space), but each thread still **has** its own stack.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001623,
+    "code": "04-CS-P02-OS-2M-077",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "FCFS with Arrival Times",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "FCFS with Arrival Times"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Five processes are scheduled **First-Come, First-Served** on one CPU (times in ms; no context-switch overhead):\n\n| Process | Arrival | Burst |\n|---|---|---|\n| P1 | 0 | 5 |\n| P2 | 1 | 3 |\n| P3 | 2 | 8 |\n| P4 | 10 | 2 |\n| P5 | 20 | 4 |\n\nWhat is the **average waiting time**?",
+    "options": [
+      "2.4",
+      "3.2",
+      "3.6",
+      "7.6"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Run the processes in arrival order. Waiting time = start time − arrival time (no preemption), and the CPU may sit idle if nobody has arrived.\n\n**Steps.**\n\n| Process | Start | Finish | Waiting |\n|---|---|---|---|\n| P1 | 0 | 5 | 0 |\n| P2 | 5 | 8 | 4 |\n| P3 | 8 | 16 | 6 |\n| P4 | 16 | 18 | 6 |\n| P5 | 20 | 24 | 0 |\n\nThe CPU is idle from 18 to 20. Average $= (0 + 4 + 6 + 6 + 0)/5 = 16/5 = 3.2$ ms.\n\n**Why the other options are wrong.**\n- **(A)** 2.4 uses a waiting time of 2 for P4 (forgetting P3 runs until 16).\n- **(C)** 3.6 gives P5 a wait of 2, starting it at 18 before it arrives.\n- **(D)** 7.6 is the average **turnaround** time ($(5 + 7 + 14 + 8 + 4)/5$), not the waiting time.\n\n**Trap to avoid.** A process cannot start before it arrives; idle time is not waiting time.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001624,
+    "code": "04-CS-P02-OS-2M-078",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "CPU Efficiency Under Round Robin",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "CPU Efficiency Under Round Robin"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A Round Robin scheduler uses a time quantum of 10 ms, and every context switch takes 2 ms. All processes are CPU-bound and their bursts are much longer than the quantum, so every quantum is used in full and is followed by a context switch. What fraction of the CPU's time is spent doing useful work?",
+    "options": [
+      "80.0%",
+      "83.3%",
+      "16.7%",
+      "90.9%"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The schedule repeats a fixed cycle: one full quantum of useful work, then one context switch.\n\n**Steps.**\n1. Each cycle lasts $10 + 2 = 12$ ms, of which 10 ms is useful.\n2. Efficiency $= 10/12 = 5/6 \\approx 83.3\\%$.\n\n**Why the other options are wrong.**\n- **(A)** 80% uses $1 - 2/10$, i.e. measures the overhead against the quantum instead of against the whole cycle.\n- **(C)** 16.7% is the fraction **wasted** on switching.\n- **(D)** 90.9% would need a 1 ms switch ($10/11$).\n\n**Trap to avoid.** With a very small quantum the overhead dominates: a 2 ms quantum here would give only 50% efficiency.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001625,
+    "code": "04-CS-P02-OS-1N-079",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "SRTF Waiting Time of One Process",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "SRTF Waiting Time of One Process"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Five processes are scheduled with **preemptive Shortest Remaining Time First** (ties go to the earlier arrival; no context-switch overhead):\n\n| Process | Arrival (ms) | Burst (ms) |\n|---|---|---|\n| P1 | 0 | 9 |\n| P2 | 1 | 4 |\n| P3 | 2 | 9 |\n| P4 | 3 | 5 |\n| P5 | 6 | 2 |\n\nWhat is the **waiting time of P1** (in ms)?",
+    "answer": "11",
+    "explanation": "**Idea.** Re-decide at every arrival and completion, choosing the smallest remaining time.\n\n**Steps.**\n1. 0–1: P1 runs (8 left). At 1, P2 (4) preempts it.\n2. P2 runs 1–5. At 2 and 3, P3 (9) and P4 (5) arrive but are not shorter than P2's remaining time. P2 finishes at 5.\n3. At 5: P1 8, P3 9, P4 5. P4 runs from 5. At 6, P5 (2) arrives; P4 has 4 left, so P5 preempts.\n4. P5 runs 6–8; P4 runs 8–12; P1 runs 12–20; P3 runs 20–29.\n5. P1's waiting time = completion − arrival − burst $= 20 - 0 - 9 = 11$.\n\n**Trap to avoid.** P1 ran for 1 ms at the start; waiting time counts only the time it spent ready but not running ($1$ to $12$), which is 11 ms.\n\nAnswer: **11**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001626,
+    "code": "04-CS-P02-OS-1M-080",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Long-, Medium- and Short-Term Schedulers",
+    "chapter": "Process Management I (processes, threads, scheduling)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Long-, Medium- and Short-Term Schedulers"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which scheduler mainly controls the **degree of multiprogramming** (how many processes are in memory competing for the CPU)?",
+    "options": [
+      "Short-term (CPU) scheduler",
+      "Long-term (job) scheduler",
+      "Medium-term scheduler",
+      "Dispatcher"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The schedulers differ in how often they run and what they decide.\n\n**Steps.**\n1. The **long-term** (job) scheduler decides which new jobs are admitted into memory, so it sets how many processes compete for the CPU.\n2. The **short-term** (CPU) scheduler picks which ready process runs next; it runs very often (milliseconds).\n3. The **medium-term** scheduler swaps processes out and in to *adjust* the load temporarily.\n4. The dispatcher only performs the context switch chosen by the short-term scheduler.\n\n**Why the other options are wrong.** (A) and (D) act on processes already admitted; (C) adjusts the mix temporarily but admission is the long-term scheduler's job.\n\n**Trap to avoid.** The medium-term scheduler can *reduce* multiprogramming by swapping, but the standard answer for \"controls the degree of multiprogramming\" is the long-term scheduler.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001627,
+    "code": "04-CS-P02-OS-1M-081",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Strict Alternation with a Turn Variable",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Strict Alternation with a Turn Variable"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Two processes $P_0$ and $P_1$ share `int turn = 0;` and use this code (for $P_i$, with $j = 1 - i$):\n\n```c\nwhile (true) {\n    while (turn != i) ;      /* busy wait */\n    critical_section();\n    turn = j;\n    remainder_section();\n}\n```\n\nWhich statement is correct?",
+    "options": [
+      "It guarantees mutual exclusion and progress.",
+      "It guarantees mutual exclusion but not progress.",
+      "It guarantees progress but not mutual exclusion.",
+      "It guarantees mutual exclusion and progress, but a process can be overtaken by the other any number of times."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** `turn` hands the critical section to the other process after every use, whether the other process wants it or not.\n\n**Steps.**\n1. **Mutual exclusion holds.** $P_i$ enters only when `turn == i`, and `turn` has one value at a time.\n2. **Progress fails.** Suppose $P_0$ leaves the critical section (setting `turn = 1`) and then wants to enter again, while $P_1$ stays in its long remainder section. $P_0$ spins on `turn != 0` until $P_1$ enters and leaves, which may never happen. A process outside its critical section is blocking the other.\n3. Bounded waiting does hold (each process waits for at most one turn of the other), but that does not rescue progress.\n\n**Why the other options are wrong.**\n- **(A)** Progress is violated, as shown.\n- **(C)** Mutual exclusion is guaranteed.\n- **(D)** The two processes strictly alternate, so neither can be overtaken more than once; there is no starvation of a process that keeps asking while the other keeps using it.\n\n**Trap to avoid.** Strict alternation is the classic example of \"safe but not live\": it is correct only if both processes enter equally often.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001628,
+    "code": "04-CS-P02-OS-1S-082",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Test-and-Set Spinlocks",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Test-and-Set Spinlocks"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A lock is implemented with an atomic `test_and_set(&lock)`, which sets `lock` to 1 and returns its **old** value:\n\n```c\nvoid acquire(void) { while (test_and_set(&lock) == 1) ; }\nvoid release(void) { lock = 0; }\n```\n\n`lock` starts at 0. Which of the following statements is/are TRUE?",
+    "options": [
+      "At most one process can be in the critical section protected by this lock at any time.",
+      "Every process that calls `acquire` enters within a bounded number of other entries (bounded waiting).",
+      "A waiting process consumes CPU time while it waits.",
+      "On a uniprocessor with preemptive scheduling, this lock always deadlocks."
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Atomicity guarantees that exactly one caller sees the old value 0; nothing records who has been waiting longest.\n\n**Steps.**\n1. **(A) True.** If `lock` is 0, the first `test_and_set` to execute returns 0 and sets it to 1; every other concurrent call returns 1. So only one process enters.\n2. **(B) False.** When the lock is released, whichever waiting process happens to execute `test_and_set` next wins. A particular process can lose every time, so waiting is not bounded.\n3. **(C) True.** A waiting process loops on `test_and_set`, using CPU time while it waits (busy waiting).\n4. **(D) False.** On a uniprocessor with preemptive scheduling, a waiting process spins until its time slice ends, then the holder runs and releases the lock. It wastes time but does not deadlock.\n\n**Trap to avoid.** \"Atomic\" gives mutual exclusion, not fairness; bounded waiting needs extra state such as a ticket counter or a waiting array.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001629,
+    "code": "04-CS-P02-OS-1N-083",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Bounded-Buffer Semaphore Values",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Bounded-Buffer Semaphore Values"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A bounded buffer with 10 slots uses the standard semaphores `empty` (initially 10), `full` (initially 0) and `mutex` (initially 1). So far the producer has completed **14** insertions and the consumer has completed **9** removals, and neither is inside its code at the moment. What is the current value of `empty`?",
+    "answer": "5",
+    "explanation": "**Idea.** Each completed insertion does `wait(empty)` (−1) and each completed removal does `signal(empty)` (+1).\n\n**Steps.**\n1. `empty` $= 10 - 14 + 9 = 5$.\n2. Check: the buffer holds $14 - 9 = 5$ items, so `full` $= 5$ and `empty` $= 10 - 5 = 5$.\n\n**Trap to avoid.** 14 insertions into 10 slots is fine because removals freed slots in between; only the **difference** matters.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001630,
+    "code": "04-CS-P02-OS-2M-084",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Sleeping Barber Problem",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Sleeping Barber Problem"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A barbershop has **one** barber chair and **3** waiting chairs. A haircut takes exactly 5 minutes, and the barber serves waiting customers in arrival order without a break. A customer who arrives when all 3 waiting chairs are occupied leaves immediately (a customer whose haircut ends at the same moment has already left the barber chair, and the first waiting customer has already moved into it). Customers arrive at minutes\n\n0, 1, 2, 3, 4, 6, 7, 8, 12\n\nand the barber is idle at minute 0. How many customers are turned away, and when does the last haircut end?",
+    "options": [
+      "2 turned away; last haircut ends at 35",
+      "3 turned away; last haircut ends at 30",
+      "3 turned away; last haircut ends at 35",
+      "4 turned away; last haircut ends at 25"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Simulate the queue: at each arrival, check whether the barber is free, otherwise whether a waiting chair is free.\n\n**Steps.**\n\n| Minute | Event | In chair | Waiting |\n|---|---|---|---|\n| 0 | C0 arrives, starts | C0 (0–5) | — |\n| 1, 2, 3 | C1, C2, C3 wait | C0 | C1, C2, C3 |\n| 4 | C4: all chairs full, **leaves** | C0 | C1, C2, C3 |\n| 5 | C1 starts | C1 (5–10) | C2, C3 |\n| 6 | C6 waits | C1 | C2, C3, C6 |\n| 7 | C7 **leaves** | C1 | full |\n| 8 | C8 **leaves** | C1 | full |\n| 10 | C2 starts | C2 (10–15) | C3, C6 |\n| 12 | C12 waits | C2 | C3, C6, C12 |\n| 15, 20, 25 | C3, C6, C12 start | | |\n\nThe last haircut (C12) runs 25–30. Three customers (arriving at 4, 7 and 8) are turned away.\n\n**Why the other options are wrong.**\n- **(A)** lets the customer at 4 wait, as if there were 4 waiting chairs.\n- **(C)** keeps one more customer, which would push the last haircut to 35.\n- **(D)** turns away the customer at 12 too, although a chair is free then.\n\n**Trap to avoid.** The customer in the barber chair does not occupy a waiting chair; count the waiting room separately.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001631,
+    "code": "04-CS-P02-OS-1M-085",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Busy Waiting vs Blocking",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Busy Waiting vs Blocking"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "On a **multiprocessor**, a critical section is very short (a few instructions). Why may a spinlock (busy waiting) be preferred to a blocking semaphore here?",
+    "options": [
+      "Spinning briefly costs less than the two context switches needed to block and later wake the thread.",
+      "Spinning uses less CPU time than blocking.",
+      "A spinlock guarantees bounded waiting, unlike a semaphore.",
+      "Spinlocks are preferred on uniprocessors for exactly the same reason."
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Blocking puts the waiting thread to sleep and later wakes it up; each of these costs a context switch.\n\n**Steps.**\n1. With a very short critical section on another CPU, the lock will be released almost at once.\n2. Spinning for those few instructions is cheaper than two context switches (sleep, then wake up and reschedule).\n\n**Why the other options are wrong.**\n- **(B)** Spinning uses **more** CPU while waiting, not less.\n- **(C)** A spinlock does not provide bounded waiting by itself.\n- **(D)** On a uniprocessor spinning is the worse choice: the holder cannot run while the waiter spins.\n\n**Trap to avoid.** Busy waiting is not always wasteful; it is a good trade-off when the expected wait is shorter than a context switch.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001632,
+    "code": "04-CS-P02-OS-2M-086",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Order of wait() Calls in Producer-Consumer",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Order of wait() Calls in Producer-Consumer"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A bounded buffer uses semaphores `mutex = 1`, `empty = N`, `full = 0`. The consumer is written correctly, but the producer does its two waits in the wrong order:\n\n```c\n/* producer */                 /* consumer */\nwhile (true) {                 while (true) {\n    item = produce();              wait(full);\n    wait(mutex);                   wait(mutex);\n    wait(empty);                   item = remove();\n    insert(item);                  signal(mutex);\n    signal(mutex);                 signal(empty);\n    signal(full);                  consume(item);\n}                              }\n```\n\nWhat can go wrong?",
+    "options": [
+      "Two producers can insert into the same slot.",
+      "Deadlock when the buffer is full.",
+      "Deadlock when the buffer is empty.",
+      "Nothing; the order of the two wait calls does not matter."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Never block on a condition while holding the lock that the other side needs to change that condition.\n\n**Steps.**\n1. Suppose the buffer is **full** (`empty = 0`). The producer does `wait(mutex)` (succeeds), then `wait(empty)` and blocks **while holding `mutex`**.\n2. The consumer does `wait(full)` (succeeds), then `wait(mutex)` and blocks, because the producer holds it.\n3. Each waits for the other: the producer needs the consumer's `signal(empty)`, and the consumer needs the producer's `signal(mutex)`. **Deadlock.**\n\n**Why the other options are wrong.**\n- **(A)** `mutex` still serialises access to the buffer, so items are not lost or duplicated.\n- **(C)** When the buffer is empty, the consumer blocks on `full` **before** taking `mutex`, so the producer can still enter.\n- **(D)** The deadlock is real, as shown.\n\n**Trap to avoid.** The order of the two `wait`s matters; the order of the two `signal`s does not.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001633,
+    "code": "04-CS-P02-OS-2S-087",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Compare-and-Swap Loops",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Compare-and-Swap Loops"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "`CAS(&x, old, new)` atomically does: if `x == old` then set `x = new` and return true, else return false. A shared `int x` must be incremented by several threads at once. Which of the following functions increment `x` correctly (every call adds exactly 1, with no lost updates)?",
+    "options": [
+      "`void inc(void) { int v; do { v = x; } while (!CAS(&x, v, v + 1)); }`",
+      "`void inc(void) { int v = x; CAS(&x, v, v + 1); }`",
+      "`void inc(void) { int v = x; while (!CAS(&x, v, v + 1)) v = x; }`",
+      "`void inc(void) { int v; do { v = x; } while (x != v); x = v + 1; }`"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** A correct CAS loop reads the current value, computes the new one, and retries whenever another thread changed `x` in between.\n\n**Steps.**\n1. **(A) Correct.** If `x` changed after `v` was read, the CAS fails and the loop re-reads; when it succeeds, `x` went from `v` to `v + 1` atomically.\n2. **(B) Wrong.** It never retries: if another thread changes `x` between the read and the CAS, the CAS fails and this increment is **lost**.\n3. **(C) Correct.** The same loop as (A), written differently: after a failed CAS it re-reads `x` and tries again.\n4. **(D) Wrong.** `x = v + 1` is a plain store, not atomic with the read; two threads can both read the same `v` and both store `v + 1`.\n\n**Trap to avoid.** A CAS whose return value is ignored is not a synchronisation; failure must lead to a retry.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001634,
+    "code": "04-CS-P02-OS-2N-088",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Distinct Results of Unsynchronised Updates",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Distinct Results of Unsynchronised Updates"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Shared `int x = 0`. Three threads run concurrently, without any synchronisation:\n\n- T1: `x = x + 1;`\n- T2: `x = x * 2;`\n- T3: `x = x + 3;`\n\nEach statement is executed as two atomic steps: **read** `x` into a private register and compute the new value, then **write** that value to `x`. The steps of different threads may interleave in any way. How many **different** final values of `x` are possible?",
+    "answer": "9",
+    "explanation": "**Idea.** The final value is written by the thread whose write comes **last**. That thread's result depends only on the value of `x` it **read**, which can be 0 or the result of any combination of earlier writes.\n\n**Steps.**\n1. Values a thread can read: 0 (read before any write), or the value left by earlier completed updates. Enumerating the useful orders:\n\n| Final value | One way to get it |\n|---|---|\n| 0 | all read 0; T2 writes last ($0 \\times 2$) |\n| 1 | all read 0; T1 writes last |\n| 2 | T1 completes, then T2 ($1 \\times 2$), T3's write lost |\n| 3 | all read 0; T3 writes last |\n| 4 | T1 then T3 ($1 + 3$); T2 read 0 and wrote earlier |\n| 5 | T1, T2, T3 in sequence: $(0 + 1) \\times 2 + 3$ |\n| 6 | T3 then T2 ($3 \\times 2$), T1 lost |\n| 7 | T3, T2, T1 in sequence: $0 + 3$, $\\times 2$, $+ 1$ |\n| 8 | T1, T3, T2 in sequence: $(0 + 1 + 3) \\times 2$ |\n\n2. No value above 8 is possible (8 is the largest serial result), and every value from 0 to 8 occurs, so there are **9** possible final values.\n\n**Trap to avoid.** Do not count only the $3! = 6$ serial orders; lost updates create extra outcomes such as 0, 1, 2, 3 and 6.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001635,
+    "code": "04-CS-P02-OS-2M-089",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Mutex vs Binary Semaphore",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Mutex vs Binary Semaphore"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Which statement correctly distinguishes a **mutex lock** from a **binary semaphore**?",
+    "options": [
+      "A mutex always busy-waits, while a binary semaphore always blocks.",
+      "A mutex must be released by the thread that acquired it; a binary semaphore can be signalled by any thread.",
+      "A binary semaphore can take any non-negative value, unlike a mutex.",
+      "A mutex can be used to signal events between threads, while a binary semaphore cannot."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A mutex has an **owner**: it protects a critical section entered and left by the same thread. A semaphore is just a counter that any thread may signal.\n\n**Steps.**\n1. A mutex may be unlocked only by the thread that locked it; this lets the system detect errors and implement priority inheritance.\n2. A binary semaphore can be signalled by a thread that never waited on it, which is what makes it useful for **signalling** between threads (e.g. \"data is ready\").\n\n**Why the other options are wrong.**\n- **(A)** Both are typically implemented with blocking, and both can be implemented with spinning.\n- **(C)** A binary semaphore takes values 0 and 1, like a lock state.\n- **(D)** A mutex cannot be used for signalling between threads in the way a semaphore can, precisely because of ownership.\n\n**Trap to avoid.** A binary semaphore *can* be used as a lock, but a mutex cannot always replace a semaphore.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001636,
+    "code": "04-CS-P02-OS-2N-090",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Semaphore-Limited Parallelism",
+    "chapter": "Process Management II (synchronization)",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Semaphore-Limited Parallelism"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A lab has 4 identical printers, managed by a counting semaphore `P` initialised to 4. Ten jobs arrive at time 0; each runs `wait(P); print(); signal(P);`, and printing takes exactly 3 minutes. A job blocked on `P` starts printing as soon as a `signal(P)` wakes it. When does the **last** job finish printing (in minutes after time 0)?",
+    "answer": "9",
+    "explanation": "**Idea.** At most 4 jobs print at once, so the jobs go through in \"waves\" of 4.\n\n**Steps.**\n1. 0–3: jobs 1–4 print; jobs 5–10 are blocked.\n2. 3–6: the four `signal`s wake jobs 5–8.\n3. 6–9: jobs 9 and 10 print (two printers stay idle).\n4. Last job finishes at $\\lceil 10/4 \\rceil \\times 3 = 3 \\times 3 = 9$ minutes.\n\n**Trap to avoid.** $10 \\times 3 / 4 = 7.5$ assumes a job can be split across printers; a job occupies one printer for its full 3 minutes.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
