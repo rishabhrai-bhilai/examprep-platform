@@ -51507,10 +51507,10 @@
       "4",
       "3.27",
       "2.5",
-      "7.5"
+      "8"
     ],
     "answer": 1,
-    "explanation": "**Idea.** Binary search on 15 keys is a perfectly balanced search tree with 4 levels; a key at level $d$ (root = level 1) needs $d$ comparisons.\n\n**Steps.**\n1. Level 1: 1 key; level 2: 2 keys; level 3: 4 keys; level 4: 8 keys.\n2. Total comparisons $= 1 \\cdot 1 + 2 \\cdot 2 + 4 \\cdot 3 + 8 \\cdot 4 = 1 + 4 + 12 + 32 = 49$.\n3. Average $= 49/15 \\approx 3.27$.\n\n**Why the other options are wrong.**\n- **(A)** 4 is the **worst** case.\n- **(C)** 2.5 averages the levels 1–4 without weighting by how many keys each has.\n- **(D)** 7.5 is the average for linear search ($(1 + 15)/2 = 8$ would be closer, but neither is binary search).\n\n**Trap to avoid.** Half the keys are on the deepest level, so the average is close to the worst case.\n\nAnswer: **(B)**",
+    "explanation": "**Idea.** Binary search on 15 keys is a perfectly balanced search tree with 4 levels; a key at level $d$ (root = level 1) needs $d$ comparisons.\n\n**Steps.**\n1. Level 1: 1 key; level 2: 2 keys; level 3: 4 keys; level 4: 8 keys.\n2. Total comparisons $= 1 \\cdot 1 + 2 \\cdot 2 + 4 \\cdot 3 + 8 \\cdot 4 = 1 + 4 + 12 + 32 = 49$.\n3. Average $= 49/15 \\approx 3.27$.\n\n**Why the other options are wrong.**\n- **(A)** 4 is the **worst** case.\n- **(C)** 2.5 averages the levels 1–4 without weighting by how many keys each has.\n- **(D)** 8 is the average for **linear** search, $(1 + 15)/2$.\n\n**Trap to avoid.** Half the keys are on the deepest level, so the average is close to the worst case.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
   },
@@ -51646,6 +51646,586 @@
     "question": "Quicksort with the partition below sorts $A = [2, 8, 7, 1, 3, 5, 6, 4]$ (it calls `partition` only on subarrays with at least 2 elements, then recurses on both sides of the pivot).\n\n```c\nint partition(int a[], int lo, int hi) {   /* Lomuto: last element is the pivot */\n    int p = a[hi], i = lo - 1;\n    for (int j = lo; j < hi; j++)\n        if (a[j] <= p) { i++; swap(&a[i], &a[j]); }\n    swap(&a[i + 1], &a[hi]);\n    return i + 1;\n}\n```\n\nHow many comparisons `a[j] <= p` are made in total?",
     "answer": "15",
     "explanation": "**Idea.** Partitioning a subarray of $m$ elements makes exactly $m - 1$ comparisons. Track the subarrays.\n\n**Steps.**\n\n| Subarray (indices) | Pivot | Size | Comparisons | Result |\n|---|---|---|---|---|\n| 0–7 | 4 | 8 | 7 | $[2, 1, 3, 4, 7, 5, 6, 8]$, pivot at 3 |\n| 0–2 | 3 | 3 | 2 | pivot at 2 |\n| 0–1 | 1 | 2 | 1 | $[1, 2]$ |\n| 4–7 | 8 | 4 | 3 | pivot at 7 |\n| 4–6 | 6 | 3 | 2 | $[5, 6, 7]$ |\n\nSingle-element subarrays need no partition. Total $= 7 + 2 + 1 + 3 + 2 = 15$.\n\n**Trap to avoid.** The pivot does not compare with itself; a subarray of size $m$ costs $m - 1$, not $m$.\n\nAnswer: **15**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001807,
+    "code": "04-CS-P02-AL-2N-261",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "DFS Discovery and Finish Times",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "DFS Discovery and Finish Times"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Depth-first search is run on the directed graph below. It starts at A; neighbours are explored in the order listed; when the search from A is finished, it restarts from the alphabetically smallest unvisited vertex. A global clock starts at 0 and is incremented just before every discovery and every finish.\n\n| Vertex | Adjacency list |\n|---|---|\n| A | B, D |\n| B | C, E |\n| C | A |\n| D | E |\n| E | C |\n| F | E, G |\n| G | F |\n\nWhat is the **finish time** of A?",
+    "answer": "10",
+    "explanation": "**Idea.** Recursively visit each undiscovered neighbour in order; a vertex finishes after all its neighbours have been dealt with.\n\n**Steps.**\n\n| Event | Time |\n|---|---|\n| discover A | 1 |\n| discover B | 2 |\n| discover C (its neighbour A is already discovered) | 3 |\n| finish C | 4 |\n| discover E (from B; its neighbour C is done) | 5 |\n| finish E | 6 |\n| finish B | 7 |\n| discover D (from A; its neighbour E is done) | 8 |\n| finish D | 9 |\n| **finish A** | **10** |\n| discover F, discover G, finish G, finish F | 11, 12, 13, 14 |\n\n**Trap to avoid.** E is discovered from B (B's list is C, E), not from D; by the time D is explored, E is already finished, so D finishes immediately.\n\nAnswer: **10**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001808,
+    "code": "04-CS-P02-AL-2S-262",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Properties of BFS and DFS Trees",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Properties of BFS and DFS Trees"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "In an unweighted graph, the BFS tree from $s$ contains a shortest path from $s$ to every reachable vertex.",
+      "In BFS of an undirected graph, every non-tree edge joins two vertices whose levels differ by at most 1.",
+      "DFS of an undirected graph produces no cross edges.",
+      "BFS of a directed graph never produces a back edge."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** BFS explores level by level; DFS goes deep first. That determines which kinds of non-tree edges can appear.\n\n**Steps.**\n1. **(A) True.** BFS reaches each vertex by a path with the fewest edges, so in an unweighted graph the BFS tree gives shortest-path distances from the source.\n2. **(B) True.** If an edge $\\{u, v\\}$ had levels differing by 2 or more, the deeper endpoint would have been discovered from the other one earlier, at a smaller level.\n3. **(C) True.** In an undirected DFS every non-tree edge joins a vertex to one of its ancestors (a back edge); an edge to an unrelated branch would have been explored as a tree edge first.\n4. **(D) False.** A directed graph with a cycle such as $A \\to B \\to A$ has a back edge ($B \\to A$) in BFS as well as DFS.\n\n**Trap to avoid.** \"No cross edges\" is a DFS fact for **undirected** graphs; directed DFS can have cross edges, and BFS on directed graphs can have back edges.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001809,
+    "code": "04-CS-P02-AL-1M-263",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Counting Sort",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Counting Sort"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Counting sort is used on $n$ integers, each in the range $0$ to $k$. What is its running time?",
+    "options": [
+      "$\\Theta(n \\log n)$",
+      "$\\Theta(n + k)$",
+      "$\\Theta(nk)$",
+      "$\\Theta(n)$, whatever $k$ is"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Counting sort counts how many times each value occurs, computes prefix sums of the counts, and places each element directly.\n\n**Steps.** Counting takes $O(n)$, the prefix sums over $k + 1$ counters take $O(k)$, and placing the elements takes $O(n)$: total $\\Theta(n + k)$.\n\n**Why the other options are wrong.**\n- **(A)** $\\Theta(n \\log n)$ is the comparison-sort bound; counting sort makes no comparisons.\n- **(C)** $\\Theta(nk)$ would scan all values for every element.\n- **(D)** It always depends on $k$: with $k = n^2$ it is no longer linear in $n$.\n\n**Trap to avoid.** Counting sort is linear only when $k = O(n)$.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001810,
+    "code": "04-CS-P02-AL-1N-264",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Insertion Sort and Inversions",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Insertion Sort and Inversions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Insertion sort is applied to the array $[6, 2, 9, 4, 7, 1, 8, 3]$. Each time an element is moved one place to the right to make room, that counts as one shift. How many shifts are made in total?",
+    "answer": "15",
+    "explanation": "**Idea.** Each shift fixes exactly one **inversion** (a pair $i < j$ with $A[i] > A[j]$), and insertion sort fixes nothing else. So shifts = inversions.\n\n**Steps.** For each element, count the larger elements before it:\n\n| Element | Larger elements before it | Count |\n|---|---|---|\n| 6 | — | 0 |\n| 2 | 6 | 1 |\n| 9 | — | 0 |\n| 4 | 6, 9 | 2 |\n| 7 | 9 | 1 |\n| 1 | 6, 2, 9, 4, 7 | 5 |\n| 8 | 9 | 1 |\n| 3 | 6, 9, 4, 7, 8 | 5 |\n\nTotal $= 0 + 1 + 0 + 2 + 1 + 5 + 1 + 5 = 15$.\n\n**Trap to avoid.** Count shifts, not insertions: inserting 1 moves five elements.\n\nAnswer: **15**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001811,
+    "code": "04-CS-P02-AL-2M-265",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Consequences of Polynomial Reductions",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Consequences of Polynomial Reductions"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "$X$ is a known **NP-complete** problem, $Y$ is a problem in NP, and $Z$ is a problem about which nothing else is known. $X \\le_p Y$ and $Y \\le_p Z$ ($A \\le_p B$ means $A$ reduces to $B$ in polynomial time). Which statement **must** be true?",
+    "options": [
+      "$Z$ is NP-complete.",
+      "$Y$ is NP-complete and $Z$ is NP-hard.",
+      "$Z$ can be solved in polynomial time using an algorithm for $Y$.",
+      "P = NP."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A reduction $A \\le_p B$ shows $B$ is **at least as hard** as $A$. Hardness flows forward along reductions; membership in NP does not.\n\n**Steps.**\n1. $X \\le_p Y$ and $X$ is NP-complete, so every NP problem reduces to $Y$: $Y$ is NP-hard. With $Y \\in$ NP, $Y$ is **NP-complete**.\n2. By transitivity $X \\le_p Z$, so $Z$ is **NP-hard**. But nothing says $Z \\in$ NP, so $Z$ need not be NP-complete (it could even be undecidable).\n3. If $Z$ were in P, then $Y$ (and hence every NP problem) would be in P.\n\n**Why the other options are wrong.**\n- **(A)** $Z$ is NP-hard, but NP-completeness also needs $Z \\in$ NP.\n- **(C)** reverses the direction: $Y \\le_p Z$ says nothing about solving $Z$ with $Y$.\n- **(D)** Nothing here shows P = NP; it only says what would follow if some of these problems were in P.\n\n**Trap to avoid.** \"Reduces to\" points towards the harder problem; do not read $Y \\le_p Z$ as \"$Y$ is harder\".\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001812,
+    "code": "04-CS-P02-AL-1S-266",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Lower Bounds for Simple Problems",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Lower Bounds for Simple Problems"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following lower bounds are correct (in the worst case, for algorithms that only compare elements)?",
+    "options": [
+      "Sorting $n$ elements needs $\\Omega(n \\log n)$ comparisons.",
+      "Finding the maximum of $n$ elements needs at least $n - 1$ comparisons.",
+      "Merging two sorted lists of $n$ elements each needs $2n - 1$ comparisons in the worst case.",
+      "Searching for a key in a sorted array of $n$ elements needs $\\Omega(n)$ comparisons."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** A lower bound must hold for **every** algorithm of the stated kind.\n\n**Steps.**\n1. **(A) Correct.** Any comparison sort must distinguish $n!$ orders; a binary decision tree of height $h$ has at most $2^h$ leaves, so $h \\ge \\log_2 n! = \\Omega(n \\log n)$.\n2. **(B) Correct.** Every element except the maximum must lose at least one comparison, so $n - 1$ comparisons are needed.\n3. **(C) Correct.** If the two lists interleave perfectly, every adjacent pair in the output must be compared, giving $2n - 1$ comparisons.\n4. **(D) Wrong.** Binary search finds a key in a sorted array with $O(\\log n)$ comparisons.\n\n**Trap to avoid.** Lower bounds depend on the model: counting sort beats $\\Omega(n \\log n)$ because it does not compare elements.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001813,
+    "code": "04-CS-P02-AL-2N-267",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Edges in a DFS Forest",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Edges in a DFS Forest"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "An undirected graph has 12 vertices and 3 connected components. DFS is run over the whole graph (restarting in each new component). How many **tree edges** does the resulting DFS forest have?",
+    "answer": "9",
+    "explanation": "**Idea.** DFS builds one spanning tree per component, and a tree on $k$ vertices has $k - 1$ edges.\n\n**Steps.** If the components have $k_1, k_2, k_3$ vertices, the forest has $(k_1 - 1) + (k_2 - 1) + (k_3 - 1) = 12 - 3 = 9$ tree edges.\n\n**Trap to avoid.** The number of graph edges does not matter; only vertices and components do.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001814,
+    "code": "04-CS-P02-AL-2M-268",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Bubble Sort with Early Exit",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Bubble Sort with Early Exit"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Bubble sort makes passes from left to right, swapping adjacent out-of-order elements, and stops after the first pass that makes **no** swap. How many passes does it make on $[2, 3, 4, 5, 1]$?",
+    "options": [
+      "1",
+      "4",
+      "5",
+      "10"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** A small element at the end moves left only **one** position per pass.\n\n**Steps.**\n1. Pass 1: $[2, 3, 4, 1, 5]$ (1 moves one place left).\n2. Pass 2: $[2, 3, 1, 4, 5]$.\n3. Pass 3: $[2, 1, 3, 4, 5]$.\n4. Pass 4: $[1, 2, 3, 4, 5]$.\n5. Pass 5: no swaps, so the algorithm stops.\n\nTotal: **5** passes.\n\n**Why the other options are wrong.**\n- **(A)** 1 would be right for $[5, 1, 2, 3, 4]$, where the large element moves right all the way in one pass.\n- **(B)** 4 forgets the final pass that detects that the array is sorted.\n- **(D)** 10 is $\\binom{5}{2}$, the largest possible number of swaps, not passes.\n\n**Trap to avoid.** Large elements move fast (to the right) in bubble sort; small elements move slowly (to the left).\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001815,
+    "code": "04-CS-P02-AL-2M-269",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Kahn's Algorithm",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Kahn's Algorithm"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Kahn's algorithm finds a topological order of the DAG below by repeatedly removing a vertex with in-degree 0. Whenever several vertices have in-degree 0, it removes the one with the **smallest label**. Edges: 5→2, 5→4, 3→4, 3→1, 2→6, 4→6, 1→7, 6→7.\n\n```svg\n<!-- caption: Directed acyclic graph on 1 to 7 -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 300' width='520' height='300' font-family='Arial, sans-serif'>\n<defs><marker id='arr' viewBox='0 0 10 10' refX='10' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#334155'/></marker></defs>\n<line x1='324' y1='88' x2='216' y2='142' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='329' y1='94' x2='211' y2='246' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='77' y1='207' x2='183' y2='253' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='60' y1='182' x2='60' y2='78' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='216' y1='159' x2='324' y2='221' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='218' y1='256' x2='322' y2='234' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='77' y1='64' x2='453' y2='156' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<line x1='356' y1='221' x2='454' y2='169' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<circle cx='60' cy='60' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='60' y='60' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>1</text>\n<circle cx='200' cy='150' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='200' y='150' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>2</text>\n<circle cx='60' cy='200' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='60' y='200' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>3</text>\n<circle cx='200' cy='260' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='200' y='260' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>4</text>\n<circle cx='340' cy='80' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='340' y='80' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>5</text>\n<circle cx='340' cy='230' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='340' y='230' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>6</text>\n<circle cx='470' cy='160' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='470' y='160' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>7</text>\n</svg>\n```\n\nWhat order does it produce?",
+    "options": [
+      "1, 3, 5, 2, 4, 6, 7",
+      "5, 3, 1, 2, 4, 6, 7",
+      "3, 1, 5, 2, 4, 6, 7",
+      "3, 1, 5, 2, 6, 4, 7"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Keep the set of vertices with in-degree 0; each removal lowers the in-degrees of its successors.\n\n**Steps.**\n\n| Remove | In-degree 0 afterwards |\n|---|---|\n| (start) | {3, 5} |\n| 3 | 4: 2→1, 1: 1→0 → {1, 5} |\n| 1 | 7: 2→1 → {5} |\n| 5 | 2: 0, 4: 0 → {2, 4} |\n| 2 | 6: 2→1 → {4} |\n| 4 | 6: 0 → {6} |\n| 6 | 7: 0 → {7} |\n| 7 | — |\n\nOrder: 3, 1, 5, 2, 4, 6, 7.\n\n**Why the other options are wrong.**\n- **(A)** starts with 1, but 1 has the incoming edge 3→1.\n- **(B)** is a valid topological order but not the smallest-label one (it removes 5 before 3).\n- **(D)** puts 6 before 4, but 4→6 is an edge.\n\n**Trap to avoid.** Smallest-label choice is made **among vertices whose in-degree is currently 0**, not among all remaining vertices.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001816,
+    "code": "04-CS-P02-AL-1M-270",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "BFS with an Adjacency Matrix",
+    "chapter": "Miscellaneous Topics",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "BFS with an Adjacency Matrix"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "BFS is run on a graph with $V$ vertices and $E$ edges stored as an **adjacency matrix**. What is its running time?",
+    "options": [
+      "$\\Theta(V + E)$",
+      "$\\Theta(V^2)$",
+      "$\\Theta(E \\log V)$",
+      "$\\Theta(VE)$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** BFS examines the neighbours of each dequeued vertex. With a matrix, finding the neighbours of one vertex means scanning its whole row.\n\n**Steps.** Each of the $V$ vertices is dequeued once and its row of $V$ entries is scanned: $\\Theta(V^2)$, regardless of $E$.\n\n**Why the other options are wrong.**\n- **(A)** $\\Theta(V + E)$ is the cost with adjacency **lists**.\n- **(C)** $\\Theta(E \\log V)$ is typical of Dijkstra with a binary heap.\n- **(D)** $\\Theta(VE)$ is Bellman–Ford's bound.\n\n**Trap to avoid.** For sparse graphs the matrix makes BFS much slower than necessary, since most entries scanned are 0.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001817,
+    "code": "04-CS-P02-TC-1N-271",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Moves of a Simple Turing Machine",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Moves of a Simple Turing Machine"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A Turing machine has states $q_0$ (start) and $h$ (halt). Its transitions are $\\delta(q_0, 1) = (q_0, 1, R)$ and $\\delta(q_0, \\sqcup) = (h, 1, R)$, where $\\sqcup$ is the blank. It starts on the leftmost symbol of the input $11111$ (five 1s) with blanks elsewhere. How many moves does it make before halting?",
+    "answer": "6",
+    "explanation": "**Idea.** The machine walks right over the 1s, then writes a 1 on the first blank and halts: it computes $n \\mapsto n + 1$ in unary.\n\n**Steps.**\n1. Five moves pass over the five 1s (each $q_0, 1 \\to q_0, 1, R$).\n2. One more move reads the blank, writes 1 and enters $h$.\n3. Total: $5 + 1 = 6$ moves; the tape now holds six 1s.\n\n**Trap to avoid.** The move that reads the blank and halts is still a move.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001818,
+    "code": "04-CS-P02-TC-2M-272",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Language of a Turing Machine",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Language of a Turing Machine"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A Turing machine with start state $q_0$ and accepting state $q_{acc}$ has the transitions below (a missing entry means the machine halts and rejects):\n\n| State | on $a$ | on $b$ | on $X$ | on $Y$ | on $\\sqcup$ (blank) |\n|---|---|---|---|---|---|\n| $q_0$ | $q_1, X, R$ | — | — | $q_3, Y, R$ | — |\n| $q_1$ | $q_1, a, R$ | $q_2, Y, L$ | — | $q_1, Y, R$ | — |\n| $q_2$ | $q_2, a, L$ | — | $q_0, X, R$ | $q_2, Y, L$ | — |\n| $q_3$ | — | — | — | $q_3, Y, R$ | $q_{acc}, \\sqcup, R$ |\n\nWhich language over $\\{a, b\\}$ does it accept?",
+    "options": [
+      "$\\{a^n b^n : n \\ge 0\\}$",
+      "$\\{a^n b^n : n \\ge 1\\}$",
+      "$\\{w : w \\text{ has equally many } a\\text{'s and } b\\text{'s}\\}$",
+      "$a^+ b^+$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Read the loop: $q_0$ marks an $a$ as $X$; $q_1$ runs right to the first unmarked $b$ and marks it $Y$; $q_2$ returns left to the last $X$. When $q_0$ sees $Y$ instead of $a$, $q_3$ checks that only $Y$s remain.\n\n**Steps.**\n1. Each round matches one $a$ with one $b$.\n2. $q_1$ can pass over $a$ and $Y$ only, so every $a$ must come before every $b$; a $b$ before an unmarked $a$ is never reached correctly, and an $a$ after the $b$s leaves $q_3$ stuck on an $a$.\n3. $q_3$ accepts only if, after the last $X$, there are only $Y$s and then a blank: no unmatched $b$ remains. An unmatched $a$ makes $q_1$ hit a blank: reject.\n4. The empty input is rejected ($q_0$ on a blank has no move).\n\nSo the language is $\\{a^n b^n : n \\ge 1\\}$.\n\n**Why the other options are wrong.**\n- **(A)** includes $n = 0$, but the empty string is rejected.\n- **(C)** would accept $abab$; here $q_1$ never skips a $b$ to reach a later one.\n- **(D)** is regular and includes strings such as $aab$, which leave an unmatched $a$.\n\n**Trap to avoid.** Check what happens on the empty input and on unmatched symbols; the missing transitions are rejections.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001819,
+    "code": "04-CS-P02-TC-1S-273",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Enumerators and Recursive Languages",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Enumerators and Recursive Languages"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "A language is recursively enumerable iff some enumerator prints exactly its strings (possibly with repetitions, in any order).",
+      "A language is recursive iff some enumerator prints exactly its strings in increasing length-then-lexicographic order.",
+      "Every finite language is recursive.",
+      "Every subset of a recursively enumerable language is recursively enumerable."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** An enumerator is a Turing machine that prints a list of strings. Recognisable (RE) languages are exactly those that some enumerator lists; listing in order makes membership decidable.\n\n**Steps.**\n1. **(A) True.** Given a recogniser, run it on all strings in dovetailed fashion and print each string it accepts; conversely, a recogniser can run the enumerator and accept when $w$ appears.\n2. **(B) True.** If strings come out in increasing (shortlex) order, to decide $w$ wait until $w$ appears or a longer string appears. Conversely a decider can test strings in order and print the accepted ones.\n3. **(C) True.** A finite language is decided by a machine with the whole list built in.\n4. **(D) False.** $\\Sigma^*$ is RE (even regular), but it contains every language, including non-RE ones such as the complement of the halting problem.\n\n**Trap to avoid.** Subsets do not inherit decidability or recognisability; only specific operations do.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001820,
+    "code": "04-CS-P02-TC-2N-274",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Tracing a Turing Machine",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Tracing a Turing Machine"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "The Turing machine below starts in state $q_0$ on the leftmost symbol of its input, with blanks ($\\sqcup$) elsewhere. A missing entry means halt and reject.\n\n| State | on $a$ | on $b$ | on $X$ | on $Y$ | on $\\sqcup$ (blank) |\n|---|---|---|---|---|---|\n| $q_0$ | $q_1, X, R$ | — | — | $q_3, Y, R$ | — |\n| $q_1$ | $q_1, a, R$ | $q_2, Y, L$ | — | $q_1, Y, R$ | — |\n| $q_2$ | $q_2, a, L$ | — | $q_0, X, R$ | $q_2, Y, L$ | — |\n| $q_3$ | — | — | — | $q_3, Y, R$ | $q_{acc}, \\sqcup, R$ |\n\nHow many moves does it make on the input $aabb$ before it enters $q_{acc}$?",
+    "answer": "13",
+    "explanation": "**Idea.** Simulate move by move, tracking state, head position and tape.\n\n**Steps.** (Positions 0–3 hold the input; the head starts at 0.)\n\n| Move | State, read | Write, move | Tape after |\n|---|---|---|---|\n| 1 | $q_0$, a | X, R → $q_1$ | X a b b |\n| 2 | $q_1$, a | a, R | |\n| 3 | $q_1$, b | Y, L → $q_2$ | X a Y b |\n| 4 | $q_2$, a | a, L | |\n| 5 | $q_2$, X | X, R → $q_0$ | |\n| 6 | $q_0$, a | X, R → $q_1$ | X X Y b |\n| 7 | $q_1$, Y | Y, R | |\n| 8 | $q_1$, b | Y, L → $q_2$ | X X Y Y |\n| 9 | $q_2$, Y | Y, L | |\n| 10 | $q_2$, X | X, R → $q_0$ | |\n| 11 | $q_0$, Y | Y, R → $q_3$ | |\n| 12 | $q_3$, Y | Y, R | |\n| 13 | $q_3$, $\\sqcup$ | $\\sqcup$, R → $q_{acc}$ | |\n\nTotal: **13** moves.\n\n**Trap to avoid.** The return trip in $q_2$ stops **on** the $X$ and moves right; it does not go back to the start of the tape.\n\nAnswer: **13**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001821,
+    "code": "04-CS-P02-TC-2M-275",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Universal Turing Machine",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Universal Turing Machine"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "What does a **universal** Turing machine $U$ do?",
+    "options": [
+      "On input $\\langle M, w \\rangle$ it always halts and says whether $M$ halts on $w$.",
+      "On input $\\langle M, w \\rangle$ it simulates $M$ on $w$ and accepts exactly when $M$ accepts $w$.",
+      "It is a machine with infinitely many states, one for each possible Turing machine.",
+      "It runs any machine $M$ faster than $M$ runs itself."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** $U$ is an interpreter for Turing machines: one fixed machine that can run any other.\n\n**Steps.** On input $\\langle M, w \\rangle$ (an encoding of a machine $M$ and a string $w$), $U$ simulates $M$ on $w$ step by step: it accepts if $M$ accepts, rejects if $M$ rejects, and runs forever if $M$ does.\n\n**Why the other options are wrong.**\n- **(A)** No machine can decide whether $M$ halts on $w$ (the halting problem); $U$ only simulates and may loop.\n- **(C)** A universal machine is a single, ordinary Turing machine with a finite number of states.\n- **(D)** It does not need to be faster; it may be slower than $M$ itself.\n\n**Trap to avoid.** Universality is about **simulation**, not decision; $U$ recognises $A_{TM}$ but does not decide it.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001822,
+    "code": "04-CS-P02-TC-2M-276",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Multitape Turing Machines",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Multitape Turing Machines"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A $k$-tape Turing machine runs in time $t(n) \\ge n$. It is simulated by a single-tape Turing machine using the standard construction (all tapes stored side by side, with marked head positions). What is the running time of the simulation?",
+    "options": [
+      "$O(t(n))$",
+      "$O(t(n)^2)$",
+      "$2^{O(t(n))}$",
+      "It cannot be simulated: multitape machines accept more languages."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** To simulate one step, the single tape must be swept to read all $k$ marked heads and swept again to update them.\n\n**Steps.**\n1. After $t(n)$ steps, the used part of each tape has length $O(t(n))$, so the combined tape has length $O(t(n))$ ($k$ is a constant).\n2. Each simulated step sweeps it a constant number of times: $O(t(n))$ per step.\n3. Over $t(n)$ steps: $O(t(n)^2)$.\n\n**Why the other options are wrong.**\n- **(A)** Same-speed simulation is not known for this construction.\n- **(C)** Exponential slowdown is the cost of simulating **nondeterminism** deterministically, not of extra tapes.\n- **(D)** Multitape machines accept exactly the same languages; they are only faster.\n\n**Trap to avoid.** Extra tapes add speed (at most quadratically), never power.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001823,
+    "code": "04-CS-P02-TC-1M-277",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Why Non-RE Languages Exist",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Why Non-RE Languages Exist"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which argument shows that some languages over $\\{0, 1\\}$ are **not** recursively enumerable?",
+    "options": [
+      "Some languages contain infinitely many strings.",
+      "There are countably many Turing machines but uncountably many languages.",
+      "Every language is either RE or co-RE.",
+      "Turing machines have only finitely many states."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Compare sizes: there are only countably many Turing machines but uncountably many languages.\n\n**Steps.**\n1. Each Turing machine has a finite description, so the set of machines is **countable**.\n2. A language is any subset of the countable set $\\{0, 1\\}^*$, and the set of all such subsets is **uncountable** (Cantor's diagonal argument).\n3. Each machine recognises one language, so some languages are recognised by no machine.\n\n**Why the other options are wrong.**\n- **(A)** Languages are sets of finite strings; infinitely many strings is not the issue ($\\{0,1\\}^*$ itself is RE).\n- **(C)** Some languages are not even co-RE, but that is not what shows that non-RE languages exist.\n- **(D)** The number of states is finite for every machine; that is a property of machines, not a reason.\n\n**Trap to avoid.** The counting argument proves existence without naming a single non-RE language; the complement of the halting problem is a concrete example.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001824,
+    "code": "04-CS-P02-TC-2N-278",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Running a Two-State Turing Machine",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Running a Two-State Turing Machine"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A Turing machine with states A (start), B and the halting state H works on a tape that is initially **all 0s**. Its transitions (new state, symbol written, move) are:\n\n| State | on 0 | on 1 |\n|---|---|---|\n| A (start) | B, 1, R | B, 1, L |\n| B | A, 1, L | H, 1, R |\n\nHow many moves does it make before it halts?",
+    "answer": "6",
+    "explanation": "**Idea.** Simulate carefully, tracking the head position (start at position 0) and the tape.\n\n**Steps.**\n\n| Move | State, read | Action | Head after | Tape (positions −2 … 1) |\n|---|---|---|---|---|\n| 1 | A, 0 | write 1, R → B | 1 | 0 0 **1** 0 |\n| 2 | B, 0 | write 1, L → A | 0 | 0 0 1 1 |\n| 3 | A, 1 | write 1, L → B | −1 | 0 0 1 1 |\n| 4 | B, 0 | write 1, L → A | −2 | 0 1 1 1 |\n| 5 | A, 0 | write 1, R → B | −1 | 1 1 1 1 |\n| 6 | B, 1 | write 1, R → H | 0 | 1 1 1 1 |\n\nIt halts after **6** moves, leaving four 1s on the tape. (This is the 2-state \"busy beaver\" champion.)\n\n**Trap to avoid.** Writing a 1 over a 1 still counts as a move; only the move into H ends the run.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001825,
+    "code": "04-CS-P02-TC-1M-279",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Machines for Each Language Class",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Machines for Each Language Class"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which machine model accepts exactly the **context-sensitive** languages?",
+    "options": [
+      "Deterministic finite automaton",
+      "Nondeterministic pushdown automaton",
+      "Linear bounded automaton",
+      "Turing machine with an unbounded tape"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Each level of the Chomsky hierarchy has its own machine model.\n\n**Steps.**\n\n| Language class | Machine |\n|---|---|\n| Regular | finite automaton |\n| Context-free | (nondeterministic) pushdown automaton |\n| Context-sensitive | linear bounded automaton |\n| Recursively enumerable | Turing machine |\n\nA linear bounded automaton is a nondeterministic Turing machine whose head never leaves the cells holding the input.\n\n**Why the other options are wrong.** (A) gives the regular languages, (B) the context-free ones, (D) all recursively enumerable ones.\n\n**Trap to avoid.** \"Linear\" refers to the tape space used, not to the running time.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001826,
+    "code": "04-CS-P02-TC-2S-280",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Decision Problems for Context-Sensitive Languages",
+    "chapter": "CSL, RS, RES, LBA & TM",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Decision Problems for Context-Sensitive Languages"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For a linear bounded automaton (LBA) $B$, which of the following problems is/are **undecidable**?",
+    "options": [
+      "Does $B$ accept a given string $w$?",
+      "Is $L(B) = \\varnothing$?",
+      "Is $L(B_1) = L(B_2)$ for two LBAs $B_1, B_2$?",
+      "Is $L(B)$ finite?"
+    ],
+    "answer": [
+      1,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** An LBA on a fixed input has only finitely many configurations, so questions about **one input** are decidable. Questions about **all inputs** are not.\n\n**Steps.**\n1. **(A) Decidable.** On input $w$ of length $n$, $B$ has at most $|Q| \\cdot n \\cdot |\\Gamma|^n$ configurations. Simulate for that many steps; if it has not accepted, it is looping, so reject.\n2. **(B) Undecidable.** One can build an LBA that accepts exactly the accepting computation histories of a Turing machine $M$ on $w$; it accepts nothing iff $M$ does not accept $w$.\n3. **(C) Undecidable.** Equivalence is harder than emptiness: emptiness is equivalence with an LBA that accepts nothing.\n4. **(D) Undecidable.** Finiteness is also undecidable for LBAs (by a similar reduction from computation histories).\n\n| Problem for LBAs | Decidable? |\n|---|---|\n| Membership | yes |\n| Emptiness | no |\n| Equivalence | no |\n| Finiteness | no |\n\n**Trap to avoid.** For context-free grammars emptiness **is** decidable; for LBAs it is not.\n\nAnswer: **(B), (C), (D)**",
     "answerSource": "original",
     "explanationSource": "original"
   }
