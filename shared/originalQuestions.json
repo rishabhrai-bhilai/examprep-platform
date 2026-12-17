@@ -44419,5 +44419,871 @@
     "explanation": "**Idea.** The first key in level order is the root; the inorder splits the remaining keys into left and right subtrees. Within a subtree, its root is the key of that subtree that appears **earliest** in the level order.\n\n**Steps.**\n1. Root P. Inorder: left = {S, Q, V, T}, right = {R, W, U, X}.\n2. Left subtree: earliest in level order is Q. Inorder S, **Q**, V, T: left of Q is S, right is {V, T}. Of V and T, T comes first in level order, so T is Q's right child and V (left of T in inorder) is T's left child.\n3. Right subtree: earliest is R. Inorder **R**, W, U, X: R has no left child; right = {W, U, X}. U is earliest, with W on its left and X on its right.\n\n```svg\n<!-- caption: Reconstructed tree -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 476 246' width='476' height='246' font-family='Arial, sans-serif'>\n<line x1='186' y1='154' x2='134' y2='216' stroke='#334155' stroke-width='2'/>\n<line x1='82' y1='92' x2='30' y2='154' stroke='#334155' stroke-width='2'/>\n<line x1='82' y1='92' x2='186' y2='154' stroke='#334155' stroke-width='2'/>\n<line x1='394' y1='154' x2='342' y2='216' stroke='#334155' stroke-width='2'/>\n<line x1='394' y1='154' x2='446' y2='216' stroke='#334155' stroke-width='2'/>\n<line x1='290' y1='92' x2='394' y2='154' stroke='#334155' stroke-width='2'/>\n<line x1='238' y1='30' x2='82' y2='92' stroke='#334155' stroke-width='2'/>\n<line x1='238' y1='30' x2='290' y2='92' stroke='#334155' stroke-width='2'/>\n<circle cx='30' cy='154' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='30' y='154' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>S</text>\n<circle cx='82' cy='92' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='82' y='92' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>Q</text>\n<circle cx='134' cy='216' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='134' y='216' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>V</text>\n<circle cx='186' cy='154' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='186' y='154' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>T</text>\n<circle cx='238' cy='30' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='238' y='30' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>P</text>\n<circle cx='290' cy='92' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='290' y='92' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>R</text>\n<circle cx='342' cy='216' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='342' y='216' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>W</text>\n<circle cx='394' cy='154' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='394' y='154' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>U</text>\n<circle cx='446' cy='216' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='446' y='216' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>X</text>\n</svg>\n```\n\n4. Postorder = post(Q-subtree), post(R-subtree), P = (S, V, T, Q), (W, X, U, R), P.\n\n**Why the other options are wrong.**\n- **(A)** is the preorder traversal.\n- **(B)** puts T before V, making V the right child of T.\n- **(D)** treats R as having W as its left child.\n\n**Trap to avoid.** In a subtree, the root is the first of *its* keys in level order, not the next key in the level-order list overall.\n\nAnswer: **(C)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001557,
+    "code": "04-CS-P02-PD-2N-011",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Counting Set Bits with x & (x - 1)",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Counting Set Bits with x & (x - 1)"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the following C program.\n\n```c\n#include <stdio.h>\nint main(void) {\n    int total = 0;\n    for (unsigned i = 1; i <= 20; i++) {\n        unsigned x = 7 * i;\n        while (x) {\n            x &= x - 1;\n            total++;\n        }\n    }\n    printf(\"%d\", total);\n    return 0;\n}\n```\n\nWhat does the program print?",
+    "answer": "73",
+    "explanation": "**Idea.** `x &= x - 1` clears the **lowest set bit** of `x`. So the inner loop runs once per 1-bit, and `total` is the sum of the number of 1-bits in $7, 14, 21, \\ldots, 140$.\n\n**Steps.**\n1. Multiplying by 2 only shifts bits, so a number and its doubles have the same bit count. Work with the odd multiples and reuse them.\n2. Bit counts:\n\n| $7i$ | Binary | Bits |\n|---|---|---|\n| 7, 14, 28, 56, 112 | 111 shifted | 3 each |\n| 21, 42, 84 | 10101 shifted | 3 each |\n| 35, 70, 140 | 100011 shifted | 3 each |\n| 49, 98 | 110001 shifted | 3 each |\n| 63, 126 | 111111 shifted | 6 each |\n| 77 | 1001101 | 4 |\n| 91 | 1011011 | 5 |\n| 105 | 1101001 | 4 |\n| 119 | 1110111 | 6 |\n| 133 | 10000101 | 3 |\n\n3. Sum: $5 \\cdot 3 + 3 \\cdot 3 + 3 \\cdot 3 + 2 \\cdot 3 + 2 \\cdot 6 + 4 + 5 + 4 + 6 + 3 = 15 + 9 + 9 + 6 + 12 + 22 = 73$.\n\n**Trap to avoid.** The inner loop does not run $\\log_2 x$ times; it runs once per set bit, however far apart the bits are.\n\nAnswer: **73**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001558,
+    "code": "04-CS-P02-PD-2M-012",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Recursive In-Place String Reversal",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Recursive In-Place String Reversal"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the following C program.\n\n```c\n#include <stdio.h>\nvoid r(char *s, int n) {\n    if (n <= 1) return;\n    char t = s[0];\n    s[0] = s[n - 1];\n    s[n - 1] = t;\n    r(s + 1, n - 2);\n}\nint main(void) {\n    char a[] = \"COMPILER\";\n    r(a + 1, 6);\n    printf(\"%s\", a);\n    return 0;\n}\n```\n\nWhat does the program print?",
+    "options": [
+      "CELIPMOR",
+      "RELIPMOC",
+      "COMPILER",
+      "CLIPMOER"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** `r(s, n)` swaps the first and last of the $n$ characters starting at `s`, then recurses on the inner $n - 2$. It therefore **reverses** those $n$ characters in place.\n\n**Steps.**\n1. `a + 1` points at the `O` of `COMPILER`, and $n = 6$ covers `O M P I L E` (indices 1 to 6). `C` (index 0) and `R` (index 7) are untouched.\n2. Swaps: O ↔ E, then M ↔ L, then P ↔ I, then $n = 0$ stops.\n3. Indices 1 to 6 become `E L I P M O`, so the string is `CELIPMOR`.\n\n**Why the other options are wrong.**\n- **(B)** reverses the whole word, including `C` and `R`.\n- **(C)** assumes the swaps are lost; they are made through the pointer into `a`, so they persist.\n- **(D)** reverses only five characters (indices 1 to 5).\n\n**Trap to avoid.** `s + 1` and `n - 2` shrink the window from **both** ends, so the recursion meets in the middle after $n/2$ swaps.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001559,
+    "code": "04-CS-P02-PD-1S-013",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Sequence Points and Undefined Behaviour",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Sequence Points and Undefined Behaviour"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "In a C (C11) program, `int i = 1; int a[5] = {0};` has been executed. Each of the statements below is then considered **on its own**. Which of them has **undefined behaviour**?",
+    "options": [
+      "`i = i++ + 1;`",
+      "`a[i] = i++;`",
+      "`i = (i, i + 1);`",
+      "`if (i++ && i > 1) a[0] = 1;`"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** Modifying a variable twice, or modifying it and also reading it for another purpose, with no sequencing between the two, is undefined. The operators `,`, `&&`, `||` and `?:` sequence their left operand before the right one; `=` and `+` do not sequence their operands.\n\n**Steps.**\n1. **(A) Undefined.** `i++` modifies `i`, and the assignment `i = ...` modifies it again; the two side effects are unsequenced.\n2. **(B) Undefined.** The left side reads `i` to choose the element `a[i]`, while `i++` on the right modifies `i`; these are unsequenced.\n3. **(C) Defined.** In `(i, i + 1)` the comma operator finishes its left operand before evaluating `i + 1`, and the assignment happens after the value of the right side is computed. `i` becomes 2.\n4. **(D) Defined.** `&&` has a sequence point after its left operand, so `i++` is complete before `i > 1` reads `i` (which is then 2).\n\n**Trap to avoid.** \"It compiles and prints something\" does not make it defined. Look for two unsequenced accesses to the same object where at least one is a write.\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001560,
+    "code": "04-CS-P02-PD-2M-014",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Arrays and Scalars as Function Arguments",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Arrays and Scalars as Function Arguments"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the following C program.\n\n```c\n#include <stdio.h>\nvoid upd(int a[], int n, int k) {\n    for (int i = 0; i < n; i++)\n        a[i] += k;\n    k = 100;\n    n = 0;\n}\nint main(void) {\n    int a[4] = {1, 2, 3, 4};\n    int k = 5, len = 4;\n    upd(a, len, k);\n    printf(\"%d %d %d %d\", a[0], a[3], k, len);\n    return 0;\n}\n```\n\nWhat does the program print?",
+    "options": [
+      "1 4 5 4",
+      "6 9 5 4",
+      "6 9 100 4",
+      "6 9 100 0"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** An array argument decays to a pointer to its first element, so `upd` changes `main`'s array. `int` arguments are copied, so changing `k` and `n` inside `upd` has no effect on `main`.\n\n**Steps.**\n1. The loop adds 5 to each element: `a` becomes {6, 7, 8, 9}.\n2. `k = 100` and `n = 0` change only `upd`'s copies.\n3. `main` prints `a[0] = 6`, `a[3] = 9`, `k = 5`, `len = 4`.\n\n**Why the other options are wrong.**\n- **(A)** assumes the array was copied too.\n- **(C)** assumes `k` was passed by reference.\n- **(D)** assumes both `k` and `len` changed.\n\n**Trap to avoid.** `int a[]` in a parameter list is exactly `int *a`; the array itself is never copied.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001561,
+    "code": "04-CS-P02-PD-2M-015",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Bit Shifts and Masks",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Bit Shifts and Masks"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the following C program.\n\n```c\n#include <stdio.h>\nint main(void) {\n    unsigned x = 0xB6;\n    unsigned y = ((x << 3) | (x >> 5)) & 0xFF;\n    printf(\"%X %X\", y, y ^ x);\n    return 0;\n}\n```\n\nWhat does the program print?",
+    "options": [
+      "B0 6",
+      "B5 3",
+      "D6 60",
+      "B6 03"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** For an 8-bit value, `((x << k) | (x >> (8 - k))) & 0xFF` is a **rotate left by $k$**: the bits shifted out on the left come back in on the right, and the mask drops everything above bit 7.\n\n**Steps.**\n1. $x = \\texttt{0xB6} = 1011\\,0110_2$.\n2. `x << 3` $= 101\\,1011\\,0000_2$; masked to 8 bits: $1011\\,0000_2$.\n3. `x >> 5` $= 101_2$ (the top three bits of $x$).\n4. OR: $1011\\,0000 \\mid 0000\\,0101 = 1011\\,0101_2 = \\texttt{0xB5}$. (Check: rotating $1011\\,0110$ left by 3 gives $1\\,0110\\,101 = 1011\\,0101$.)\n5. $y \\oplus x = 1011\\,0101 \\oplus 1011\\,0110 = 0000\\,0011 = \\texttt{0x3}$, printed by `%X` as `3`.\n\n**Why the other options are wrong.**\n- **(A)** ignores the bits that wrap round, giving $1011\\,0000$.\n- **(C)** rotates **right** by 3.\n- **(D)** prints the XOR with leading zero and gets $y$ wrong.\n\n**Trap to avoid.** Without the `& 0xFF`, `x << 3` would keep bits 8 to 10 in the 32-bit `unsigned`; the mask is what makes it an 8-bit rotate.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001562,
+    "code": "04-CS-P02-PD-1M-016",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Arithmetic Operator Precedence",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Arithmetic Operator Precedence"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "What does the C statement `printf(\"%d\", 2 + 3 * 4 % 5 - 6 / 4);` print?",
+    "options": [
+      "2",
+      "3",
+      "13",
+      "2.5"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** `*`, `/` and `%` have higher precedence than `+` and `-`, and operators of equal precedence group left to right. Integer division truncates.\n\n**Steps.**\n1. `3 * 4 % 5` groups as `(3 * 4) % 5 = 12 % 5 = 2`.\n2. `6 / 4 = 1` (integer division).\n3. `2 + 2 - 1 = 3`.\n\n**Why the other options are wrong.**\n- **(A)** rounds `6 / 4` up to 2, giving $2 + 2 - 2$.\n- **(C)** 13 evaluates `4 % 5` before multiplying.\n- **(D)** 2.5 would need floating-point division, and `%d` prints an `int`.\n\n**Trap to avoid.** `*` and `%` have the **same** precedence, so they are applied left to right, not \"multiplication first\".\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001563,
+    "code": "04-CS-P02-PD-1N-017",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Digit Sum Loop",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Digit Sum Loop"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Consider the following C program.\n\n```c\n#include <stdio.h>\nint main(void) {\n    int n = 40729, s = 0;\n    while (n) {\n        s += n % 10;\n        n /= 10;\n    }\n    printf(\"%d\", s);\n    return 0;\n}\n```\n\nWhat does it print?",
+    "answer": "22",
+    "explanation": "**Idea.** `n % 10` is the last digit and `n /= 10` drops it, so the loop adds up the decimal digits.\n\n**Steps.** Digits of 40729: $4 + 0 + 7 + 2 + 9 = 22$. The loop stops when `n` becomes 0.\n\n**Trap to avoid.** The zero digit is still visited (it adds 0); the loop ends only when the whole number is 0, not when a digit is 0.\n\nAnswer: **22**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001564,
+    "code": "04-CS-P02-PD-2N-018",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Two-Argument Recursion",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Two-Argument Recursion"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the following C function.\n\n```c\nint f(int m, int n) {\n    if (m == 0 || n == 0) return 1;\n    return f(m - 1, n) + f(m, n - 1);\n}\n```\n\nWhat is the value of `f(3, 4)`?",
+    "answer": "35",
+    "explanation": "**Idea.** $f(m, n)$ counts lattice paths: each call splits into \"decrease $m$\" or \"decrease $n$\", and a path ends when either reaches 0. The closed form is $f(m, n) = \\binom{m+n}{m}$.\n\n**Steps.**\n1. Table of values (rows $m$, columns $n$), each entry = the one above + the one to the left, borders 1:\n\n| $m \\backslash n$ | 0 | 1 | 2 | 3 | 4 |\n|---|---|---|---|---|---|\n| 0 | 1 | 1 | 1 | 1 | 1 |\n| 1 | 1 | 2 | 3 | 4 | 5 |\n| 2 | 1 | 3 | 6 | 10 | 15 |\n| 3 | 1 | 4 | 10 | 20 | **35** |\n\n2. Check: $\\binom{7}{3} = 35$.\n\n**Trap to avoid.** The base case returns 1 for *either* argument being 0, so the first row and column are all 1, not 0.\n\nAnswer: **35**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001565,
+    "code": "04-CS-P02-PD-2S-019",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Reading Complex Declarations",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Reading Complex Declarations"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Assume `int` is 4 bytes and every pointer is 8 bytes. A C file contains these declarations at file scope:\n\n```c\nint *p[5];\nint (*q)[5];\nint (*r)(int);\nint *s(int);\n```\n\nWhich of the following statements is/are true?",
+    "options": [
+      "`sizeof(p)` is 40.",
+      "`sizeof(q)` is 20.",
+      "`q + 1` points 20 bytes beyond `q`.",
+      "`s` is a pointer to a function that returns `int *`."
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Read declarations from the name outwards: postfix `[]` and `()` bind tighter than prefix `*`; parentheses override that.\n\n**Steps.**\n1. `int *p[5]`: `p[5]` first, so **p is an array of 5 pointers to int**. `sizeof(p)` $= 5 \\times 8 = 40$. **(A) true.**\n2. `int (*q)[5]`: `*q` first, so **q is a pointer to an array of 5 ints**. `sizeof(q)` is the size of a pointer, 8, not 20. **(B) false.**\n3. `q + 1` advances by the size of the pointed-to type, `int[5]`, i.e. $5 \\times 4 = 20$ bytes. **(C) true.**\n4. `int *s(int)`: `s(int)` first, so **s is a function** taking an `int` and returning `int *`. It is not a pointer to a function; that would be `r`, written `int *(*r)(int)` if it returned `int *`. **(D) false.**\n\n| Name | Type |\n|---|---|\n| p | array of 5 `int *` |\n| q | pointer to `int[5]` |\n| r | pointer to function `(int) → int` |\n| s | function `(int) → int *` |\n\n**Trap to avoid.** `sizeof` of a pointer never depends on what it points to; pointer **arithmetic** does.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001566,
+    "code": "04-CS-P02-PD-1M-020",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Return Value of printf",
+    "chapter": "Programming Languages",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Return Value of printf"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "What does the C statement `printf(\"%d\", printf(\"GATE%d\", 26));` print?",
+    "options": [
+      "GATE264",
+      "GATE266",
+      "6GATE26",
+      "GATE26 6"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The argument is evaluated before the outer call, and `printf` **returns the number of characters it printed**.\n\n**Steps.**\n1. The inner call prints `GATE26`, which is 6 characters, and returns 6.\n2. The outer call then prints `6`.\n3. Output: `GATE26` followed by `6`, i.e. `GATE266`.\n\n**Why the other options are wrong.**\n- **(A)** counts only the four letters of `GATE`, not the digits printed by `%d`.\n- **(C)** prints the outer value first; the inner call must finish before the outer one can run.\n- **(D)** adds a space that neither format string contains.\n\n**Trap to avoid.** `printf` does not return 0 or 1 for success; it returns the character count.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001567,
+    "code": "04-CS-P02-AL-2S-021",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Little-o and Little-omega",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Little-o and Little-omega"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE? (All logarithms are base 2, and $n \\ge 2$.)",
+    "options": [
+      "$n \\log n = o(n^{1.01})$",
+      "$2^{n+1} = o(2^n)$",
+      "$\\log(n!) = \\Theta(n \\log n)$",
+      "$n^{1/\\log n} = \\omega(1)$"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** $f = o(g)$ means $f(n)/g(n) \\to 0$; $f = \\omega(g)$ means $f(n)/g(n) \\to \\infty$. A constant ratio gives neither.\n\n**Steps.**\n1. **(A) True.** $\\dfrac{n \\log n}{n^{1.01}} = \\dfrac{\\log n}{n^{0.01}} \\to 0$, since any positive power of $n$ outgrows $\\log n$.\n2. **(B) False.** $2^{n+1} = 2 \\cdot 2^n$, so the ratio is the constant 2. $2^{n+1} = \\Theta(2^n)$, not $o(2^n)$.\n3. **(C) True.** $\\log(n!) = \\sum_{k=1}^{n} \\log k$, which is at most $n \\log n$ and at least $\\frac{n}{2}\\log\\frac{n}{2}$ (the top half of the terms). So it is $\\Theta(n \\log n)$.\n4. **(D) False.** $n^{1/\\log n} = 2^{\\log n \\cdot (1/\\log n)} = 2$, a constant. It is $\\Theta(1)$, not $\\omega(1)$.\n\n| Statement | Ratio as $n \\to \\infty$ | Verdict |\n|---|---|---|\n| (A) | $\\log n / n^{0.01} \\to 0$ | True |\n| (B) | $2$ | False |\n| (C) | between $\\tfrac12$ and 1 eventually | True |\n| (D) | $n^{1/\\log n} = 2$ | False |\n\n**Trap to avoid.** Changing an exponent by an additive constant ($n + 1$ instead of $n$) only multiplies by a constant; changing it by a factor ($2n$) does not.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001568,
+    "code": "04-CS-P02-AL-2M-022",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Recursion Tree with Uneven Splits",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Recursion Tree with Uneven Splits"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the recurrence\n\n$$T(n) = T(n/2) + T(n/3) + T(n/6) + n \\quad \\text{for } n > 1, \\qquad T(1) = 1.$$\n\nWhich of the following is true?",
+    "options": [
+      "$T(n) = \\Theta(n)$",
+      "$T(n) = \\Theta(n \\log n)$",
+      "$T(n) = \\Theta(n^{1.5})$",
+      "$T(n) = \\Theta(n^2)$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Draw the recursion tree. Each node of size $m$ does $m$ work and has children of sizes $m/2$, $m/3$ and $m/6$. Compare the total size of the children with $m$.\n\n**Steps.**\n1. The children's sizes add up to $m\\left(\\tfrac12 + \\tfrac13 + \\tfrac16\\right) = m$. So **every full level of the tree does exactly $n$ work**.\n2. The shortest branch (always taking $n/6$) reaches size 1 after $\\log_6 n$ levels; the longest (always $n/2$) after $\\log_2 n$ levels.\n3. Up to depth $\\log_6 n$ every level is full, giving at least $n \\log_6 n$ work. No level does more than $n$, and there are at most $\\log_2 n + 1$ levels, giving at most $n(\\log_2 n + 1)$.\n4. Both bounds are $\\Theta(n \\log n)$.\n\n**Why the other options are wrong.**\n- **(A)** $\\Theta(n)$ would need the children to shrink to a total fraction **below** 1 of the parent (as in $T(n/2) + T(n/4) + T(n/8)$, where the fractions add to $7/8$).\n- **(C)** and **(D)** would need the fractions to add up to **more** than 1, so that the levels grow.\n\n**Trap to avoid.** You cannot use the Master theorem here (the subproblems have different sizes). The sum of the fractions decides: below 1 gives $\\Theta(n)$, exactly 1 gives $\\Theta(n \\log n)$, above 1 gives a larger power.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001569,
+    "code": "04-CS-P02-AL-2N-023",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Repeated Squaring Loop",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Repeated Squaring Loop"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the following C fragment, run with `n = 70000` (`long` is wide enough for every value involved).\n\n```c\nlong count = 0;\nfor (long i = 2; i <= n; i = i * i)\n    for (long j = 1; j <= i; j++)\n        count++;\n```\n\nWhat is the final value of `count`?",
+    "answer": "65814",
+    "explanation": "**Idea.** The outer loop **squares** `i`, so it visits $2, 4, 16, 256, 65536, \\ldots$, i.e. $2^{2^k}$. For each such `i` the inner loop adds `i` to `count`.\n\n**Steps.**\n1. Values of `i` that satisfy `i <= 70000`: $2, 4, 16, 256, 65536$. The next one, $65536^2$, is far beyond $n$.\n2. `count` $= 2 + 4 + 16 + 256 + 65536 = 65814$.\n\n| Pass | `i` | Inner iterations |\n|---|---|---|\n| 1 | 2 | 2 |\n| 2 | 4 | 4 |\n| 3 | 16 | 16 |\n| 4 | 256 | 256 |\n| 5 | 65536 | 65536 |\n\nThe outer loop runs only $\\Theta(\\log \\log n)$ times, but the total is dominated by its last pass and is $\\Theta(n)$ in the worst case.\n\n**Trap to avoid.** Doubling would visit 2, 4, 8, 16, …; squaring skips 8 and jumps from 16 to 256.\n\nAnswer: **65814**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001570,
+    "code": "04-CS-P02-AL-1M-024",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Linear Recurrence with a Log Term",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Linear Recurrence with a Log Term"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Consider the recurrence $T(n) = T(n - 1) + \\log_2 n$ for $n > 1$, with $T(1) = 0$. Which of the following is true?",
+    "options": [
+      "$\\Theta(\\log n)$",
+      "$\\Theta(n)$",
+      "$\\Theta(n \\log n)$",
+      "$\\Theta(\\log^2 n)$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Unroll it: each step adds $\\log_2$ of the current argument.\n\n**Steps.**\n1. $T(n) = \\log_2 2 + \\log_2 3 + \\cdots + \\log_2 n = \\log_2(n!)$.\n2. $\\log_2(n!) \\le n \\log_2 n$, and the top half of the terms are each at least $\\log_2(n/2)$, so $\\log_2(n!) \\ge \\frac{n}{2}\\log_2\\frac{n}{2}$.\n3. Hence $T(n) = \\Theta(n \\log n)$.\n\n**Why the other options are wrong.**\n- **(A)** $\\Theta(\\log n)$ is a single term, not a sum of $n$ terms.\n- **(B)** $\\Theta(n)$ would hold if each step added a constant.\n- **(D)** $\\Theta(\\log^2 n)$ is the answer to $T(n) = T(n/2) + \\log n$, where the argument halves.\n\n**Trap to avoid.** Subtracting 1 at each step gives $n$ levels; halving gives only $\\log n$ levels. Check which one the recurrence does.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001571,
+    "code": "04-CS-P02-AL-2M-025",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Ordering Growth Rates via Logarithms",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Ordering Growth Rates via Logarithms"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the functions (all logarithms are base 2):\n\n- $f_1(n) = n^{\\log \\log n}$\n- $f_2(n) = (\\log n)^{\\log n}$\n- $f_3(n) = 2^{\\sqrt{\\log n}}$\n- $f_4(n) = n^{2}$\n\nWhich of the following lists them in **non-decreasing** order of asymptotic growth (with $=$ meaning $\\Theta$ of each other)?",
+    "options": [
+      "$f_3 < f_4 < f_1 < f_2$",
+      "$f_4 < f_3 < f_1 = f_2$",
+      "$f_3 < f_4 < f_1 = f_2$",
+      "$f_3 < f_1 = f_2 < f_4$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Compare $\\log f_i(n)$; it is easier to read and it preserves order. (Equal logarithms up to an additive constant mean $\\Theta$-equal functions.)\n\n**Steps.**\n\n| Function | $\\log f(n)$ |\n|---|---|\n| $f_3 = 2^{\\sqrt{\\log n}}$ | $\\sqrt{\\log n}$ |\n| $f_4 = n^2$ | $2 \\log n$ |\n| $f_1 = n^{\\log \\log n}$ | $\\log n \\cdot \\log \\log n$ |\n| $f_2 = (\\log n)^{\\log n}$ | $\\log n \\cdot \\log \\log n$ |\n\n1. $\\sqrt{\\log n} < 2 \\log n$, so $f_3$ grows slowest.\n2. $2 \\log n < \\log n \\cdot \\log\\log n$ once $\\log \\log n > 2$, so $f_4$ comes next.\n3. $f_1$ and $f_2$ have **identical** logarithms, so $f_1 = f_2$ exactly ($a^{\\log b} = b^{\\log a}$).\n\nOrder: $f_3 < f_4 < f_1 = f_2$.\n\n**Why the other options are wrong.**\n- **(A)** puts $f_1$ below $f_2$; they are equal.\n- **(B)** puts $f_4$ first; $2^{\\sqrt{\\log n}}$ is smaller than every polynomial $n^{\\varepsilon}$.\n- **(D)** places $n^2$ above $n^{\\log\\log n}$, but the exponent $\\log \\log n$ eventually exceeds 2.\n\n**Trap to avoid.** $n^{\\log\\log n}$ and $(\\log n)^{\\log n}$ look different but are the same function; swap base and exponent inside the logs to see it.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001572,
+    "code": "04-CS-P02-AL-2N-026",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Solving a Divide-and-Conquer Recurrence Exactly",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Solving a Divide-and-Conquer Recurrence Exactly"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Merge sort on $n$ keys (with $n$ a power of 2) makes, in the worst case, $C(n)$ key comparisons, where\n\n$$C(n) = 2\\,C(n/2) + n - 1 \\quad \\text{for } n > 1, \\qquad C(1) = 0.$$\n\nWhat is $C(64)$?",
+    "answer": "321",
+    "explanation": "**Idea.** Unroll the recurrence level by level, or iterate it from $C(1)$ upward.\n\n**Steps.**\n1. Iterating: $C(2) = 1$, $C(4) = 2 \\cdot 1 + 3 = 5$, $C(8) = 2 \\cdot 5 + 7 = 17$, $C(16) = 2 \\cdot 17 + 15 = 49$, $C(32) = 2 \\cdot 49 + 31 = 129$, $C(64) = 2 \\cdot 129 + 63 = 321$.\n2. Closed form check: at level $k$ of the recursion tree there are $2^k$ merges of size $n/2^k$, each costing $n/2^k - 1$, so the level costs $n - 2^k$. Summing over $k = 0, \\ldots, \\log n - 1$:\n$$C(n) = n \\log n - (n - 1).$$\nFor $n = 64$: $64 \\cdot 6 - 63 = 321$.\n\n**Trap to avoid.** The \"$-1$\" per merge adds up to $n - 1$ in total (one per internal node of the recursion tree); it is not negligible in an exact count.\n\nAnswer: **321**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001573,
+    "code": "04-CS-P02-AL-1N-027",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Loop Dividing by Three",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Loop Dividing by Three"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Consider the following C fragment, run with `n = 1000`.\n\n```c\nint count = 0;\nfor (int i = n; i > 0; i = i / 3)\n    count++;\n```\n\nWhat is the final value of `count`? (`/` is integer division.)",
+    "answer": "7",
+    "explanation": "**Idea.** The loop body runs once for each value of `i`, and `i` is divided by 3 (rounding down) until it reaches 0.\n\n**Steps.** Values of `i`: 1000, 333, 111, 37, 12, 4, 1, then 0 stops the loop. That is **7** iterations ($\\lfloor \\log_3 1000 \\rfloor + 1 = 6 + 1$).\n\n**Trap to avoid.** `i = 1` still runs the body; the loop stops only when `i` becomes 0.\n\nAnswer: **7**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001574,
+    "code": "04-CS-P02-AL-1M-028",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Theta as a Two-Sided Bound",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Theta as a Two-Sided Bound"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "For positive functions $f$ and $g$, which statement is **equivalent** to $f(n) = \\Theta(g(n))$?",
+    "options": [
+      "$f(n) = O(g(n))$",
+      "$f(n) = O(g(n))$ and $g(n) = O(f(n))$",
+      "$f(n) = o(g(n))$",
+      "$f(n) = \\Omega(g(n))$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** $\\Theta$ is a tight bound: $f$ is bounded above **and** below by constant multiples of $g$.\n\n**Steps.** By definition, $f(n) = \\Theta(g(n))$ iff there are constants $c_1, c_2 > 0$ and $n_0$ with $c_1 g(n) \\le f(n) \\le c_2 g(n)$ for $n \\ge n_0$. The upper half is $f = O(g)$ and the lower half is $f = \\Omega(g)$, which is the same as $g = O(f)$.\n\n**Why the other options are wrong.**\n- **(A)** gives only the upper bound.\n- **(C)** $f = o(g)$ rules out $\\Theta$: it says $f$ is eventually smaller than **every** constant multiple of $g$.\n- **(D)** gives only the lower bound.\n\n**Trap to avoid.** $\\Theta$ does not mean \"$f(n)/g(n)$ tends to a limit\"; it only needs the ratio to stay between two positive constants.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001575,
+    "code": "04-CS-P02-AL-1S-029",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Best and Worst Cases of Standard Algorithms",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Best and Worst Cases of Standard Algorithms"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE for inputs of $n$ distinct keys?",
+    "options": [
+      "The best case of insertion sort is $\\Theta(n)$.",
+      "The best case of binary search on a sorted array is $\\Theta(1)$.",
+      "The best case of (top-down) merge sort is $\\Theta(n)$.",
+      "Quicksort that always picks the first element as pivot takes $\\Theta(n^2)$ time on an already sorted array."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** The best case is the input that lets the algorithm stop or skip work earliest.\n\n**Steps.**\n1. **(A) True.** On an already sorted array, insertion sort makes one comparison per element and no shifts: $\\Theta(n)$.\n2. **(B) True.** If the middle element is the key, binary search finishes after one comparison: $\\Theta(1)$.\n3. **(C) False.** Standard merge sort always splits down to single elements and merges every level; each level does $\\Theta(n)$ work and there are $\\log n$ levels, so even the best case is $\\Theta(n \\log n)$.\n4. **(D) True.** With the first element as pivot, a sorted input puts every other key on one side, so the partitions shrink by one each time: $\\Theta(n^2)$.\n\n| Algorithm | Case | Cost |\n|---|---|---|\n| Insertion sort | sorted input | $\\Theta(n)$ |\n| Binary search | key in the middle | $\\Theta(1)$ |\n| Merge sort | any input | $\\Theta(n \\log n)$ |\n| Quicksort, first-element pivot | sorted input | $\\Theta(n^2)$ |\n\n**Trap to avoid.** Merge sort's cost does not depend on the input order; quicksort's and insertion sort's do.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001576,
+    "code": "04-CS-P02-AL-2M-030",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Recurrence from Recursive Code",
+    "chapter": "Algorithm Analysis & Asymptotic Notations",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Recurrence from Recursive Code"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the following C function, where `work()` takes constant time.\n\n```c\nvoid f(int n) {\n    if (n <= 0) return;\n    for (int i = 0; i < n; i++)\n        work();\n    f(n - 1);\n}\n```\n\nWhat is the time complexity of `f(n)`?",
+    "options": [
+      "$\\Theta(n)$",
+      "$\\Theta(n \\log n)$",
+      "$\\Theta(n^2)$",
+      "$\\Theta(2^n)$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Write the recurrence from the code: a loop of $n$ constant-time steps, then one recursive call on $n - 1$.\n\n**Steps.**\n1. $T(n) = T(n - 1) + cn$, $T(0) = c'$.\n2. Unrolling: $T(n) = c(n + (n-1) + \\cdots + 1) + c' = c\\,\\frac{n(n+1)}{2} + c'$.\n3. So $T(n) = \\Theta(n^2)$.\n\n**Why the other options are wrong.**\n- **(A)** $\\Theta(n)$ counts only the first loop.\n- **(B)** $\\Theta(n \\log n)$ is the answer when the argument is **halved** and there are **two** calls ($T(n) = 2T(n/2) + n$).\n- **(D)** $\\Theta(2^n)$ needs two recursive calls on $n - 1$.\n\n**Trap to avoid.** A single recursive call with the argument reduced by 1 gives $n$ levels, and each level here does work proportional to its argument.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001577,
+    "code": "04-CS-P02-AL-2M-031",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Decoding a Prefix Code",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Decoding a Prefix Code"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A file is compressed with the prefix code below (produced by Huffman's algorithm).\n\n| Symbol | a | b | c | d | e | f |\n|---|---|---|---|---|---|---|\n| Codeword | 0 | 101 | 100 | 111 | 1101 | 1100 |\n\nWhat does the bit string `100101110001110` decode to?",
+    "options": [
+      "cbdaaa",
+      "cbfada",
+      "cbeada",
+      "bcfada"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In a prefix code no codeword is the start of another, so you can read left to right and cut as soon as the bits read so far form a codeword.\n\n**Steps.**\n\n| Bits read | Codeword | Symbol |\n|---|---|---|\n| 100 | 100 | c |\n| 101 | 101 | b |\n| 1100 | 1100 | f |\n| 0 | 0 | a |\n| 111 | 111 | d |\n| 0 | 0 | a |\n\nAll 15 bits are used, giving **cbfada**.\n\n**Why the other options are wrong.**\n- **(A)** reads `1100` as `11` + `00`, but `11` is not a codeword.\n- **(C)** reads `1100` as e (`1101`).\n- **(D)** starts with b; the first three bits are `100`, which is c.\n\n**Trap to avoid.** After `110` you must read one more bit: `1100` is f and `1101` is e.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001578,
+    "code": "04-CS-P02-AL-1S-032",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Cut Property of Minimum Spanning Trees",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Cut Property of Minimum Spanning Trees"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Let $G$ be a connected undirected graph with **distinct** edge weights, and let $T$ be its (unique) minimum spanning tree. Which of the following statements is/are TRUE?",
+    "options": [
+      "For every cut of $G$, the lightest edge crossing the cut is in $T$.",
+      "For every cycle of $G$, the heaviest edge on the cycle is not in $T$.",
+      "The lightest edge of $G$ is in $T$.",
+      "The heaviest edge of $G$ is never in $T$."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Two facts drive every MST algorithm. **Cut property:** the lightest edge crossing any cut is in the MST. **Cycle property:** the heaviest edge on any cycle is not.\n\n**Steps.**\n1. **(A) True.** This is the cut property.\n2. **(B) True.** This is the cycle property: removing the heaviest edge of a cycle keeps the graph connected and can only lower the tree's weight.\n3. **(C) True.** The lightest edge of the whole graph is the lightest edge across the cut that separates its two endpoints, so the cut property applies.\n4. **(D) False.** If the heaviest edge is a **bridge** (the only edge joining two parts of the graph), every spanning tree must use it. Example: a path A – B – C with weights 1 and 5; the MST contains the edge of weight 5.\n\n**Trap to avoid.** \"Heaviest edge overall\" is not the same as \"heaviest edge on a cycle\". An edge on no cycle is always in the MST.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001579,
+    "code": "04-CS-P02-AL-1N-033",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Single-Linkage Clustering with Kruskal",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Single-Linkage Clustering with Kruskal"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Seven objects A to G are to be split into **3 clusters**. The distance between some pairs is given by the edges below (other pairs are far apart); edges are (object, object, distance):\n\n(A, B, 3), (A, C, 7), (B, C, 4), (B, D, 9), (C, D, 6), (D, E, 2), (C, E, 11), (E, F, 8), (F, G, 5), (D, G, 10), (A, G, 12)\n\n```svg\n<!-- caption: Objects and their pairwise distances -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 490 290' width='490' height='290' font-family='Arial, sans-serif'>\n<line x1='68' y1='57' x2='162' y2='38' stroke='#334155' stroke-width='2'/>\n<text x='117' y='59' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>3</text>\n<line x1='63' y1='73' x2='137' y2='147' stroke='#334155' stroke-width='2'/>\n<text x='92' y='118' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>7</text>\n<line x1='176' y1='53' x2='154' y2='142' stroke='#334155' stroke-width='2'/>\n<text x='153' y='95' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>4</text>\n<line x1='193' y1='47' x2='277' y2='123' stroke='#334155' stroke-width='2'/>\n<text x='227' y='94' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>9</text>\n<line x1='168' y1='157' x2='272' y2='138' stroke='#334155' stroke-width='2'/>\n<text x='222' y='159' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>6</text>\n<line x1='292' y1='153' x2='298' y2='232' stroke='#334155' stroke-width='2'/>\n<text x='283' y='194' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='165' y1='169' x2='285' y2='241' stroke='#334155' stroke-width='2'/>\n<text x='219' y='215' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>11</text>\n<line x1='318' y1='249' x2='422' y2='241' stroke='#334155' stroke-width='2'/>\n<text x='371' y='257' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>8</text>\n<line x1='441' y1='222' x2='449' y2='108' stroke='#334155' stroke-width='2'/>\n<text x='457' y='166' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>5</text>\n<line x1='307' y1='130' x2='433' y2='95' stroke='#334155' stroke-width='2'/>\n<text x='373' y='124' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>10</text>\n<line x1='68' y1='61' x2='432' y2='89' stroke='#334155' stroke-width='2'/>\n<text x='249' y='87' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>12</text>\n<circle cx='50' cy='60' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='50' y='60' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>A</text>\n<circle cx='180' cy='35' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='180' y='35' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>B</text>\n<circle cx='150' cy='160' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='150' y='160' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>C</text>\n<circle cx='290' cy='135' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='290' y='135' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>D</text>\n<circle cx='300' cy='250' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='300' y='250' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>E</text>\n<circle cx='440' cy='240' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='440' y='240' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>F</text>\n<circle cx='450' cy='90' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='450' y='90' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>G</text>\n</svg>\n```\n\nKruskal's algorithm is run on this graph and stopped as soon as exactly 3 components remain; the components are the clusters. What is the **spacing** of this clustering, i.e. the smallest distance between two objects in different clusters?",
+    "answer": "6",
+    "explanation": "**Idea.** Stopping Kruskal at $k$ components gives the $k$-clustering with the **largest possible spacing**, and that spacing is the weight of the next edge Kruskal would have used.\n\n**Steps.**\n1. Edges in increasing order: 2 (D–E), 3 (A–B), 4 (B–C), 5 (F–G), 6 (C–D), 7 (A–C), 8 (E–F), …\n2. Start with 7 components. Take D–E (6 left), A–B (5), B–C (4), F–G (**3**). Stop.\n3. Clusters: {A, B, C}, {D, E}, {F, G}.\n4. The smallest edge between different clusters is C–D with distance **6** (A–C = 7 lies inside {A, B, C}).\n\n**Trap to avoid.** Skip edges whose endpoints are already in the same cluster (such as A–C = 7) when looking for the spacing.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001580,
+    "code": "04-CS-P02-AL-2N-034",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Maximum Spanning Tree",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Maximum Spanning Tree"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For the weighted graph below, with edges (endpoint, endpoint, weight)\n\n(A, B, 3), (A, C, 7), (B, C, 4), (B, D, 9), (C, D, 6), (D, E, 2), (C, E, 11), (E, F, 8), (F, G, 5), (D, G, 10), (A, G, 12)\n\n```svg\n<!-- caption: Weighted undirected graph on A to G -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 490 290' width='490' height='290' font-family='Arial, sans-serif'>\n<line x1='68' y1='57' x2='162' y2='38' stroke='#334155' stroke-width='2'/>\n<text x='117' y='59' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>3</text>\n<line x1='63' y1='73' x2='137' y2='147' stroke='#334155' stroke-width='2'/>\n<text x='92' y='118' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>7</text>\n<line x1='176' y1='53' x2='154' y2='142' stroke='#334155' stroke-width='2'/>\n<text x='153' y='95' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>4</text>\n<line x1='193' y1='47' x2='277' y2='123' stroke='#334155' stroke-width='2'/>\n<text x='227' y='94' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>9</text>\n<line x1='168' y1='157' x2='272' y2='138' stroke='#334155' stroke-width='2'/>\n<text x='222' y='159' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>6</text>\n<line x1='292' y1='153' x2='298' y2='232' stroke='#334155' stroke-width='2'/>\n<text x='283' y='194' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='165' y1='169' x2='285' y2='241' stroke='#334155' stroke-width='2'/>\n<text x='219' y='215' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>11</text>\n<line x1='318' y1='249' x2='422' y2='241' stroke='#334155' stroke-width='2'/>\n<text x='371' y='257' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>8</text>\n<line x1='441' y1='222' x2='449' y2='108' stroke='#334155' stroke-width='2'/>\n<text x='457' y='166' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>5</text>\n<line x1='307' y1='130' x2='433' y2='95' stroke='#334155' stroke-width='2'/>\n<text x='373' y='124' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>10</text>\n<line x1='68' y1='61' x2='432' y2='89' stroke='#334155' stroke-width='2'/>\n<text x='249' y='87' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>12</text>\n<circle cx='50' cy='60' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='50' y='60' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>A</text>\n<circle cx='180' cy='35' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='180' y='35' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>B</text>\n<circle cx='150' cy='160' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='150' y='160' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>C</text>\n<circle cx='290' cy='135' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='290' y='135' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>D</text>\n<circle cx='300' cy='250' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='300' y='250' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>E</text>\n<circle cx='440' cy='240' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='440' y='240' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>F</text>\n<circle cx='450' cy='90' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='450' y='90' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>G</text>\n</svg>\n```\n\nwhat is the total weight of a **maximum** spanning tree (a spanning tree whose total weight is as large as possible)?",
+    "answer": "57",
+    "explanation": "**Idea.** Kruskal's algorithm works just as well for a *maximum* spanning tree if the edges are taken in **decreasing** order of weight (equivalently, negate all weights).\n\n**Steps.**\n1. Edges in decreasing order: 12 (A–G), 11 (C–E), 10 (D–G), 9 (B–D), 8 (E–F), 7 (A–C), 6 (C–D), …\n2. Take A–G (12), C–E (11), D–G (10), B–D (9), E–F (8). The components are now {A, G, D, B} and {C, E, F}.\n3. A–C (7) joins them: take it. Six edges on seven vertices, so the tree is complete.\n4. Total $= 12 + 11 + 10 + 9 + 8 + 7 = 57$.\n\n**Trap to avoid.** Do not just add the six largest weights blindly: they happen to form a tree here, but in general an edge that closes a cycle must be skipped.\n\nAnswer: **57**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001581,
+    "code": "04-CS-P02-AL-2S-035",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Exchange Arguments in Scheduling",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Exchange Arguments in Scheduling"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Jobs $1, \\ldots, n$ run one after another on a single machine starting at time 0. Job $j$ has processing time $p_j > 0$, weight $w_j > 0$ and deadline $d_j$; $C_j$ is its completion time and its lateness is $C_j - d_j$. Which of the following greedy rules is/are **always** optimal for the stated goal?",
+    "options": [
+      "To minimise $\\sum_j w_j C_j$: run jobs in decreasing order of $w_j / p_j$.",
+      "To minimise the maximum lateness: run jobs in increasing order of deadline.",
+      "To minimise the maximum lateness: run jobs in increasing order of processing time.",
+      "To minimise the number of late jobs: run all jobs in increasing order of deadline."
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** Use the exchange argument: look at two adjacent jobs $i$ then $j$ and ask when swapping them helps. Only the two jobs' own terms change.\n\n**Steps.**\n1. **(A) Optimal.** Swapping adjacent $i, j$ changes $\\sum w_k C_k$ by $w_j p_i - w_i p_j$. Putting $i$ first is better exactly when $w_i/p_i \\ge w_j/p_j$. So order by decreasing $w_j/p_j$ (Smith's rule).\n2. **(B) Optimal.** Earliest deadline first: if $d_i > d_j$ but $i$ runs just before $j$, swapping them does not increase the maximum lateness, because the later of the two finishing times now belongs to the job with the later deadline.\n3. **(C) Not optimal.** Counter-example: job 1 with $p = 1, d = 100$ and job 2 with $p = 10, d = 10$. Shortest first gives job 2 a lateness of 1; deadline order gives maximum lateness 0.\n4. **(D) Not optimal.** Counter-example: $(p, d) = (5, 5), (2, 6), (2, 6)$. Deadline order finishes the jobs at 5, 7 and 9, so two are late. Running the two short jobs first finishes them at 2 and 4 (on time) and only the long job is late. (The correct method, Moore–Hodgson, drops the longest scheduled job whenever a deadline is missed.)\n\n| Goal | Rule | Optimal? |\n|---|---|---|\n| min $\\sum w_j C_j$ | decreasing $w_j/p_j$ | Yes |\n| min max lateness | earliest deadline first | Yes |\n| min max lateness | shortest job first | No |\n| min number of late jobs | EDF, never drop | No |\n\n**Trap to avoid.** EDF minimises the *maximum* lateness, not the *number* of late jobs; those two goals need different greedy rules.\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001582,
+    "code": "04-CS-P02-AL-1M-036",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Prim vs Kruskal Intermediate Edge Sets",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Prim vs Kruskal Intermediate Edge Sets"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "While building a minimum spanning tree of a connected graph, which statement about the set of edges chosen **so far** is true at every intermediate step?",
+    "options": [
+      "Prim's chosen edges always form a single tree; Kruskal's may form a forest of several trees.",
+      "Kruskal's chosen edges always form a single tree; Prim's may form a forest of several trees.",
+      "Both always form a single tree.",
+      "Both may form a forest of several trees."
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Prim grows one tree from a start vertex; Kruskal adds the cheapest safe edge anywhere in the graph.\n\n**Steps.**\n1. Prim always adds an edge with exactly one endpoint in its current tree, so the chosen edges always form **one connected tree**.\n2. Kruskal may pick edges in different parts of the graph, joining separate components only later, so its chosen edges form a **forest** that can have several trees.\n\n**Why the other options are wrong.**\n- **(B)** swaps the two algorithms.\n- **(C)** is false for Kruskal (e.g. its first two edges may share no vertex).\n- **(D)** is false for Prim.\n\n**Trap to avoid.** Both algorithms end with the same kind of object (a spanning tree), but only Prim keeps it connected the whole time.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001583,
+    "code": "04-CS-P02-AL-2N-037",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Greedy Coin Change Failures",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Greedy Coin Change Failures"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Coins of value 1, 5 and 12 are available in unlimited supply. The greedy method pays an amount by repeatedly taking the largest coin not exceeding what is left. For how many amounts $N$ with $1 \\le N \\le 40$ does the greedy method use **more** coins than the minimum possible?",
+    "answer": "10",
+    "explanation": "**Idea.** Greedy takes as many 12s as possible. It goes wrong when using one 12 fewer lets 5s replace a long run of 1s, i.e. when the leftover after the 12s is small but \"12 fewer\" leaves a multiple-of-5-friendly amount.\n\n**Steps.**\n1. Greedy for $N = 12q + r$ ($0 \\le r < 12$) uses $q + \\lfloor r/5 \\rfloor + (r \\bmod 5)$ coins.\n2. The best alternative uses one 12 fewer and pays $12 + r$ with 5s and 1s. Compare the coins used for the last twelve-plus-remainder (one 12 plus $r$ for greedy, versus $12 + r$ without that 12):\n\n| $r$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| Greedy: $1 + \\text{coins}(r)$ | 1 | 2 | 3 | 4 | 5 | 2 | 3 | 4 | 5 | 6 | 3 | 4 |\n| Without the 12: coins$(12 + r)$ | 4 | 5 | 6 | **3** | **4** | 5 | 6 | 7 | **4** | **5** | 6 | 7 |\n\n3. Greedy is therefore suboptimal exactly when $N \\ge 12$ and $r \\in \\{3, 4, 8, 9\\}$. (Removing two 12s never helps more than removing one here.) In $1 \\le N \\le 40$:\n   - $q = 1$: $N = 15, 16, 20, 21$\n   - $q = 2$: $N = 27, 28, 32, 33$\n   - $q = 3$: $N = 39, 40$\n4. That is **10** amounts. For example, $N = 15$: greedy uses 12 + 1 + 1 + 1 (4 coins), but 5 + 5 + 5 uses 3.\n\n**Trap to avoid.** For $N < 12$ greedy only uses 5s and 1s, which is always optimal, so no small amount fails.\n\nAnswer: **10**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001584,
+    "code": "04-CS-P02-AL-2M-038",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Order of Vertices Finalised by Dijkstra",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Order of Vertices Finalised by Dijkstra"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Dijkstra's algorithm is run from S on the directed graph below. Edges are (tail, head, weight):\n\n(S, A, 4), (S, B, 1), (B, A, 2), (B, C, 6), (B, D, 8), (A, C, 3), (A, E, 9), (C, D, 1), (C, E, 5), (D, E, 2), (D, T, 7), (E, T, 1)\n\n```svg\n<!-- caption: Directed weighted graph; source S -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 280' width='600' height='280' font-family='Arial, sans-serif'>\n<defs><marker id='arr' viewBox='0 0 10 10' refX='10' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#334155'/></marker></defs>\n<line x1='55' y1='130' x2='155' y2='60' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='112' y='105' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>4</text>\n<line x1='55' y1='150' x2='155' y2='220' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='98' y='195' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>1</text>\n<line x1='170' y1='212' x2='170' y2='68' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='182' y='140' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='185' y1='220' x2='295' y2='150' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='246' y='195' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>6</text>\n<line x1='188' y1='231' x2='402' y2='239' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='295' y='247' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>8</text>\n<line x1='185' y1='60' x2='295' y2='130' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='234' y='105' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>3</text>\n<line x1='188' y1='51' x2='422' y2='59' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='305' y='67' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>9</text>\n<line x1='323' y1='152' x2='407' y2='228' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='357' y='199' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>1</text>\n<line x1='325' y1='131' x2='425' y2='69' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='381' y='110' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>5</text>\n<line x1='422' y1='222' x2='438' y2='78' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='442' y='151' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='435' y1='230' x2='545' y2='160' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='496' y='205' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>7</text>\n<line x1='454' y1='71' x2='546' y2='139' stroke='#334155' stroke-width='2' marker-end='url(#arr)'/>\n<text x='493' y='115' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>1</text>\n<circle cx='40' cy='140' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='40' y='140' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>S</text>\n<circle cx='170' cy='50' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='170' y='50' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>A</text>\n<circle cx='170' cy='230' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='170' y='230' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>B</text>\n<circle cx='310' cy='140' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='310' y='140' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>C</text>\n<circle cx='420' cy='240' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='420' y='240' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>D</text>\n<circle cx='440' cy='60' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='440' y='60' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>E</text>\n<circle cx='560' cy='150' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='560' y='150' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>T</text>\n</svg>\n```\n\nIn which order are the vertices **removed from the priority queue** (finalised)?",
+    "options": [
+      "S, A, B, C, D, E, T",
+      "S, B, A, C, D, E, T",
+      "S, B, A, C, E, D, T",
+      "S, B, C, A, D, E, T"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** At each step Dijkstra finalises the unfinished vertex with the smallest tentative distance, then relaxes its outgoing edges.\n\n**Steps.**\n\n| Finalise | Distance | Updates |\n|---|---|---|\n| S | 0 | A = 4, B = 1 |\n| B | 1 | A = min(4, 1 + 2) = 3, C = 7, D = 9 |\n| A | 3 | C = min(7, 3 + 3) = 6, E = 12 |\n| C | 6 | D = min(9, 6 + 1) = 7, E = min(12, 6 + 5) = 11 |\n| D | 7 | E = min(11, 7 + 2) = 9, T = 14 |\n| E | 9 | T = min(14, 9 + 1) = 10 |\n| T | 10 | — |\n\nOrder: S, B, A, C, D, E, T.\n\n**Why the other options are wrong.**\n- **(A)** finalises A before B, but B's distance 1 is smaller than A's 4.\n- **(C)** finalises E before D; E's distance is still 11 when D (7) is chosen.\n- **(D)** finalises C before A, using the direct edge B → C (7) instead of S → B → A → C (6).\n\n**Trap to avoid.** A vertex's distance can drop several times before it is finalised (E goes 12 → 11 → 9); only the value at removal time matters.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001585,
+    "code": "04-CS-P02-AL-2M-039",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Updating an MST after a Weight Change",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Updating an MST after a Weight Change"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "The weighted graph below has edges (endpoint, endpoint, weight)\n\n(A, B, 3), (A, C, 7), (B, C, 4), (B, D, 9), (C, D, 6), (D, E, 2), (C, E, 11), (E, F, 8), (F, G, 5), (D, G, 10), (A, G, 12)\n\nIts minimum spanning tree has weight 28 and contains the edge C–D (weight 6). The weight of C–D is now **increased to 13**, and nothing else changes. What is the weight of the new minimum spanning tree?",
+    "options": [
+      "28",
+      "31",
+      "35",
+      "33"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Raising the weight of a tree edge can only matter for that edge. Remove it from the old MST: the tree splits into two parts. The new MST is the old tree minus C–D plus the **lightest edge crossing that cut** (which may be C–D itself at its new weight).\n\n**Steps.**\n1. Old MST (Kruskal): D–E 2, A–B 3, B–C 4, F–G 5, C–D 6, E–F 8. Total 28.\n2. Removing C–D splits it into {A, B, C} and {D, E, F, G}.\n3. Edges crossing this cut: B–D 9, C–E 11, A–G 12, C–D 13 (new weight). The lightest is **B–D = 9**.\n4. New weight $= 28 - 6 + 9 = 31$.\n\n**Why the other options are wrong.**\n- **(A)** keeps the old weight, as if the change did not matter.\n- **(C)** keeps C–D at its new weight 13: $28 - 6 + 13 = 35$.\n- **(D)** uses C–E (11): $28 - 6 + 11 = 33$.\n\n**Trap to avoid.** Only the edges across the cut created by removing C–D can replace it; A–C (7) is lighter than 9 but joins two vertices on the same side.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001586,
+    "code": "04-CS-P02-AL-1M-040",
+    "original": true,
+    "year": null,
+    "subject": "Algorithms",
+    "topic": "Optimal Storage on Tapes",
+    "chapter": "Greedy Method",
+    "tags": [
+      {
+        "subject": "Algorithms",
+        "topic": "Optimal Storage on Tapes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Five programs of lengths 12, 5, 8, 3 and 10 are stored one after another on a tape. Reading a program requires reading the tape from the start up to the end of that program, so its retrieval time is the total length of itself and all programs stored before it. Each program is equally likely to be requested. With the best possible order, what is the **mean** retrieval time?",
+    "options": [
+      "7.6",
+      "18.2",
+      "24",
+      "27.4"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Every program's length is counted once for itself and once for each program stored after it, so short programs should go first (shortest first minimises the sum of prefix sums).\n\n**Steps.**\n1. Sorted order: 3, 5, 8, 10, 12.\n2. Retrieval times (prefix sums): 3, 8, 16, 26, 38. Their sum is 91.\n3. Mean $= 91 / 5 = 18.2$.\n\n**Why the other options are wrong.**\n- **(A)** 7.6 is the mean **length**, ignoring the programs stored in front.\n- **(C)** 24 is the mean for the order given in the question (12, 5, 8, 3, 10).\n- **(D)** 27.4 stores the programs longest first.\n\n**Trap to avoid.** Minimising the **total** retrieval time and minimising the **mean** are the same thing here, because the number of programs is fixed.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
