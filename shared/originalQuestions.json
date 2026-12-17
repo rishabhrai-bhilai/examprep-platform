@@ -53388,5 +53388,585 @@
     "explanation": "**Idea.** A theta join keeps every pair $(a, c)$ with $a < c$.\n\n**Steps.**\n\n| $a$ | $c$ values greater than $a$ | Count |\n|---|---|---|\n| 1 | 3, 5, 7, 8 | 4 |\n| 4 | 5, 7, 8 | 3 |\n| 6 | 7, 8 | 2 |\n| 9 | — | 0 |\n\nTotal $= 4 + 3 + 2 + 0 = 9$.\n\n**Trap to avoid.** The condition is strict; ties (none here) would not count.\n\nAnswer: **9**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001867,
+    "code": "04-CS-P02-DB-1N-321",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Blocking Factor",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Blocking Factor"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A file has 50,000 fixed-length records of 200 bytes each, stored **unspanned** (a record never crosses a block boundary) in blocks of 4096 bytes. How many blocks does the file occupy?",
+    "answer": "2500",
+    "explanation": "**Idea.** Blocking factor = records per block = $\\lfloor \\text{block size} / \\text{record size} \\rfloor$ for unspanned storage.\n\n**Steps.**\n1. $\\lfloor 4096 / 200 \\rfloor = 20$ records per block (96 bytes per block are unused).\n2. Blocks $= \\lceil 50000 / 20 \\rceil = 2500$.\n\n**Trap to avoid.** $50000 \\times 200 / 4096 \\approx 2442$ assumes spanned records; unspanned storage wastes the leftover bytes in each block.\n\nAnswer: **2500**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001868,
+    "code": "04-CS-P02-DB-1M-322",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Binary Search on a Sorted File",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Binary Search on a Sorted File"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A file is stored in 2500 blocks and is **sorted** on its key. With no index, how many block accesses does a binary search over the blocks need in the worst case to find a record by key?",
+    "options": [
+      "2500",
+      "12",
+      "1250",
+      "11"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Binary search over $b$ blocks reads about $\\lceil \\log_2 b \\rceil$ blocks.\n\n**Steps.** $2^{11} = 2048 < 2500 \\le 4096 = 2^{12}$, so $\\lceil \\log_2 2500 \\rceil = 12$ block accesses.\n\n**Why the other options are wrong.**\n- **(A)** 2500 is a full linear scan.\n- **(C)** 1250 is the average for a linear scan.\n- **(D)** 11 is $\\lfloor \\log_2 2500 \\rfloor$, one short.\n\n**Trap to avoid.** The search is over **blocks**, not records; the records inside the final block are searched in memory.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001869,
+    "code": "04-CS-P02-DB-2N-323",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Order of a B+ Tree Internal Node",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Order of a B+ Tree Internal Node"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A B+ tree is stored with one node per 2048-byte block. A search key takes 12 bytes and a block pointer takes 8 bytes. An internal node with $p$ child pointers holds $p - 1$ keys. What is the largest possible $p$?",
+    "answer": "103",
+    "explanation": "**Idea.** The pointers and keys of one node must fit in one block: $8p + 12(p - 1) \\le 2048$.\n\n**Steps.**\n1. $8p + 12p - 12 \\le 2048 \\Rightarrow 20p \\le 2060 \\Rightarrow p \\le 103$.\n2. Check: $8 \\times 103 + 12 \\times 102 = 824 + 1224 = 2048$. Exactly fits.\n3. $p = 104$ would need $832 + 1236 = 2068 > 2048$ bytes.\n\n**Trap to avoid.** There is one fewer key than pointers; using $p$ keys gives $p = 102$.\n\nAnswer: **103**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001870,
+    "code": "04-CS-P02-DB-2S-324",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "B-Trees vs B+ Trees",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "B-Trees vs B+ Trees"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements comparing **B-trees** and **B+ trees** (used as database indexes) is/are TRUE?",
+    "options": [
+      "In a B+ tree, every record pointer is in a leaf node.",
+      "B+ tree leaves are usually linked, which makes range queries efficient.",
+      "In a B-tree, internal nodes can contain record (data) pointers.",
+      "For the same block size, a B+ tree has a smaller fan-out than a B-tree."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** A B+ tree keeps all data pointers in the leaves and uses internal nodes only for routing; a B-tree stores each key (with its data pointer) exactly once, possibly in an internal node.\n\n**Steps.**\n1. **(A) True.** Internal B+ tree nodes hold only keys and child pointers; every key appears in a leaf with its data pointer.\n2. **(B) True.** Leaves are chained, so after finding the start of a range the scan follows leaf links without going back up.\n3. **(C) True.** In a B-tree a key found in an internal node carries its record pointer there; the search can stop early.\n4. **(D) False.** B+ tree internal nodes have no data pointers, so more keys fit per block: the fan-out is **larger**, and the tree is usually **shorter**.\n\n**Trap to avoid.** B-trees can find some keys sooner (in internal nodes), but B+ trees are preferred for indexes because of the higher fan-out and linked leaves.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001871,
+    "code": "04-CS-P02-DB-2M-325",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Node Splits in B+ Tree Insertion",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Node Splits in B+ Tree Insertion"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Keys $10, 20, 30, \\ldots, 100$ are inserted in this order into an initially empty B+ tree in which every node holds **at most 3 keys**. When a leaf overflows (4 keys), it splits into two leaves of 2 keys each and the **first key of the right leaf** is copied into the parent. When an internal node overflows (4 keys), it keeps its first 2 keys, **moves its 3rd key up** to the parent, and the last key goes to a new right node. What is the root after all insertions, and how many node splits occurred in total?",
+    "options": [
+      "Root [70]; 5 splits",
+      "Root [70]; 4 splits",
+      "Root [50, 90]; 5 splits",
+      "Root [30, 50, 70, 90]; 4 splits"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Insert in increasing order: the rightmost leaf keeps filling and splitting, pushing separators up.\n\n**Steps.**\n1. 10, 20, 30: one leaf [10, 20, 30].\n2. 40: leaf [10, 20, 30, 40] splits into [10, 20] and [30, 40]; new root [30]. (Split 1)\n3. 50, 60: right leaf becomes [30, 40, 50, 60], splits into [30, 40] and [50, 60]; root [30, 50]. (Split 2)\n4. 70, 80: [50, 60, 70, 80] splits; root [30, 50, 70]. (Split 3)\n5. 90, 100: [70, 80, 90, 100] splits into [70, 80] and [90, 100]; the root would become [30, 50, 70, 90]: it overflows. (Split 4)\n6. The root splits: [30, 50] stays, 70 moves up, [90] is the new right node; a new root [70] is created. (Split 5)\n\nFinal tree: root [70]; below it [30, 50] and [90]; leaves [10, 20], [30, 40], [50, 60], [70, 80], [90, 100].\n\n**Why the other options are wrong.**\n- **(B)** forgets the internal-node split.\n- **(C)** pushes up the wrong separators.\n- **(D)** leaves the overflowing root unsplit.\n\n**Trap to avoid.** In an internal split the middle key **moves** up (it does not stay in a child); in a leaf split it is **copied** up.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001872,
+    "code": "04-CS-P02-DB-1S-326",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Hash Index vs B+ Tree Index",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Hash Index vs B+ Tree Index"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "A hash index is well suited to equality searches such as `WHERE id = 42`.",
+      "A B+ tree index is well suited to range searches such as `WHERE salary BETWEEN 40 AND 60`.",
+      "A hash index answers range queries as efficiently as a B+ tree.",
+      "The height of a B+ tree grows logarithmically in the number of keys."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Hashing scatters keys, which is great for exact lookups and useless for ordered access.\n\n**Steps.**\n1. **(A) True.** A hash index finds the bucket for one key in about one or two block accesses.\n2. **(B) True.** A B+ tree finds the first key of the range and then reads consecutive leaves.\n3. **(C) False.** Hashing does not keep keys in order, so a range query must check every bucket (or each possible value).\n4. **(D) True.** The height grows logarithmically with base equal to the fan-out, so even huge files have only a few levels.\n\n**Trap to avoid.** \"Faster for equality\" does not make hashing better overall; databases default to B+ trees because they handle both kinds of query.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001873,
+    "code": "04-CS-P02-DB-2N-327",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Dense Index Size",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Dense Index Size"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A file has 50,000 records. A **dense** index has one entry per record; each entry is 16 bytes (key + pointer), and index blocks are 4096 bytes. How many blocks does the index occupy?",
+    "answer": "196",
+    "explanation": "**Idea.** Entries per block $= 4096 / 16 = 256$; one entry per record.\n\n**Steps.** Blocks $= \\lceil 50000 / 256 \\rceil = \\lceil 195.3 \\rceil = 196$.\n\n**Trap to avoid.** A **sparse** index would have one entry per **data block** instead, which is far fewer.\n\nAnswer: **196**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001874,
+    "code": "04-CS-P02-DB-1M-328",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Clustering Index",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Clustering Index"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Why can a data file have **at most one** clustering (or primary) index?",
+    "options": [
+      "A file can have only one index of any kind.",
+      "The records can be physically ordered by only one field (or field list) at a time.",
+      "Only the primary key can be indexed.",
+      "A second clustering index would need more blocks than the file itself."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A clustering index relies on the file being physically **sorted** on the indexed field.\n\n**Steps.** A file can be stored in only one physical order at a time. Any other index must work without that ordering, so it is a secondary (non-clustering) index.\n\n**Why the other options are wrong.**\n- **(A)** Several indexes can be built on one file; only the clustering one is limited.\n- **(C)** Primary keys can be indexed by a secondary index too.\n- **(D)** Index size is not the reason.\n\n**Trap to avoid.** \"At most one clustering index\" is about the physical order of the data, not about storage space.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001875,
+    "code": "04-CS-P02-DB-2M-329",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Height of a B+ Tree",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Height of a B+ Tree"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A B+ tree indexes 1,000,000 records. Each leaf holds up to 50 record pointers and each internal node has up to 100 children; nodes are filled completely. How many levels of nodes does the tree have (counting the root and the leaves)?",
+    "options": [
+      "3",
+      "4",
+      "5",
+      "$\\log_{100} 10^6 = 3$ exactly, since fan-out is 100"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Count nodes level by level from the leaves upward until one node (the root) remains.\n\n**Steps.**\n1. Leaves: $1{,}000{,}000 / 50 = 20{,}000$.\n2. Next level: $\\lceil 20{,}000 / 100 \\rceil = 200$.\n3. Next level: $\\lceil 200 / 100 \\rceil = 2$.\n4. Root: 1.\n5. Levels: leaves, 200-node level, 2-node level, root: **4**.\n\n**Why the other options are wrong.**\n- **(A)** 3 stops at the level with 2 nodes, which is not a single root.\n- **(C)** 5 adds an extra level.\n- **(D)** $\\log_{100} 10^6 = 3$ ignores that leaves hold only 50 entries and that a 2-node level needs a root above it.\n\n**Trap to avoid.** A level with more than one node always needs another level above it.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001876,
+    "code": "04-CS-P02-DB-2M-330",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Range Query Cost with a Clustered Index",
+    "chapter": "File Structures & Indexing",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Range Query Cost with a Clustered Index"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A file is sorted on Salary and stored 40 records per block. A **clustered** B+ tree index on Salary has 3 levels (root, one internal level, leaves). A query retrieves all 120 records with Salary between 40,000 and 50,000; the first matching record is at the **start** of a data block, and the matching records are consecutive. How many block accesses are needed?",
+    "options": [
+      "6",
+      "123",
+      "7",
+      "4"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Use the index once to find the first match, then read consecutive data blocks; no further index lookups are needed because the file is sorted.\n\n**Steps.**\n1. Index traversal from root to leaf: 3 block accesses.\n2. The 120 matching records fill $120 / 40 = 3$ consecutive data blocks (starting at a block boundary).\n3. Total $= 3 + 3 = 6$.\n\n**Why the other options are wrong.**\n- **(B)** 123 does one data-block access per record, which is the cost for an **unclustered** index in the worst case (plus the traversal).\n- **(C)** 7 adds an extra data block, which would be needed only if the range started in the middle of a block.\n- **(D)** 4 counts one data block only.\n\n**Trap to avoid.** With a clustered index, cost depends on the number of **blocks** of matching records, not on the number of records.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001877,
+    "code": "04-CS-P02-CN-1M-331",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "When UDP Is Used",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "When UDP Is Used"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which application most typically uses **UDP** rather than TCP?",
+    "options": [
+      "Downloading a file with FTP",
+      "A DNS query",
+      "Loading a web page over HTTPS",
+      "Sending e-mail with SMTP"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** UDP adds almost nothing to IP: no connection set-up, no retransmission, no ordering. It suits short request–reply exchanges and real-time traffic that prefers fresh data to late data.\n\n**Steps.** A DNS lookup is one small query and one small reply; setting up a TCP connection would cost more than the exchange itself, and the client simply retries if the reply does not arrive.\n\n**Why the other options are wrong.** File transfer, web pages and e-mail all need every byte delivered correctly and in order, which TCP provides.\n\n**Trap to avoid.** \"Unreliable\" does not mean useless; the application can add only the reliability it needs.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001878,
+    "code": "04-CS-P02-CN-1N-332",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Slow Start and Congestion Avoidance",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Slow Start and Congestion Avoidance"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A TCP sender starts with a congestion window of 1 MSS in round 1 and a slow-start threshold of 16 MSS. Each round lasts one RTT. In slow start the window **doubles** each round (but does not jump past the threshold); once it has reached the threshold it grows by **1 MSS** per round. No losses occur, and the receiver's window is large. What is the congestion window (in MSS) in round 7?",
+    "answer": "18",
+    "explanation": "**Idea.** Double until the threshold, then grow linearly.\n\n**Steps.**\n\n| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 |\n|---|---|---|---|---|---|---|---|\n| cwnd (MSS) | 1 | 2 | 4 | 8 | 16 | 17 | 18 |\n\nRounds 1–5 are slow start (reaching 16 = threshold); from round 6 congestion avoidance adds 1 per round.\n\n**Trap to avoid.** Doubling past the threshold (to 32, then 64) ignores the switch to congestion avoidance.\n\nAnswer: **18**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001879,
+    "code": "04-CS-P02-CN-2N-333",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Rounds Needed under Slow Start",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Rounds Needed under Slow Start"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A TCP sender must send a file of 60 full-size segments. Its congestion window starts at 1 segment; it doubles each RTT while below the slow-start threshold of 32 segments and grows by 1 per RTT after reaching it. In each round the sender sends a full window (or whatever is left). There are no losses and the receiver window is large. How many rounds (RTTs) does it take to send all 60 segments?",
+    "answer": "6",
+    "explanation": "**Idea.** Add up the window sizes round by round until the total reaches 60.\n\n**Steps.**\n\n| Round | Window | Segments sent so far |\n|---|---|---|\n| 1 | 1 | 1 |\n| 2 | 2 | 3 |\n| 3 | 4 | 7 |\n| 4 | 8 | 15 |\n| 5 | 16 | 31 |\n| 6 | 32 | 63 ≥ 60 |\n\nAll 60 segments are sent by round **6** (only 29 of the 32 allowed in that round are needed).\n\n**Trap to avoid.** After 5 rounds only $2^5 - 1 = 31$ segments have gone out; slow start's total grows like $2^r - 1$, not $2^r$.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001880,
+    "code": "04-CS-P02-CN-2M-334",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "TCP Connection Termination",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "TCP Connection Termination"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "After a TCP endpoint sends the final ACK of the connection-closing exchange, it stays in the **TIME_WAIT** state for about $2 \\times$ MSL (maximum segment lifetime). Why?",
+    "options": [
+      "To wait for unsent data to be delivered to the application.",
+      "To be able to re-send the final ACK if it is lost, and to let old duplicate segments die out.",
+      "To let the congestion window shrink before the next connection.",
+      "To allow the same port numbers to be reused immediately."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The last ACK may be lost, and old segments of this connection may still be wandering in the network.\n\n**Steps.**\n1. If the final ACK is lost, the other side retransmits its FIN; the endpoint in TIME_WAIT can answer with the ACK again.\n2. Waiting $2 \\times$ MSL lets any delayed duplicate segments of this connection expire, so they cannot be mistaken for data of a **new** connection with the same port numbers.\n\n**Why the other options are wrong.**\n- **(A)** The data has already been delivered and acknowledged.\n- **(C)** Congestion control state is not kept for a closed connection.\n- **(D)** Port reuse is the risk TIME_WAIT guards against, not something it speeds up.\n\n**Trap to avoid.** TIME_WAIT is entered by the side that sends the **last** ACK (usually the side that closed first), not by both sides.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001881,
+    "code": "04-CS-P02-CN-2M-335",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Byte Sequence Numbers",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Byte Sequence Numbers"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A TCP client chooses initial sequence number 1000 for its SYN. After the handshake it sends three data segments of 500 bytes each. What is the sequence number field of the **third** data segment, and what acknowledgement number will the server send after receiving all three?",
+    "options": [
+      "Sequence 2000, ACK 2500",
+      "Sequence 2001, ACK 2501",
+      "Sequence 2001, ACK 2500",
+      "Sequence 1003, ACK 1004"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The SYN consumes one sequence number; after that, every data byte consumes one.\n\n**Steps.**\n1. SYN uses 1000, so the first data byte is 1001.\n2. Segment 1 carries bytes 1001–1500; segment 2: 1501–2000; segment 3: **2001**–2500.\n3. The server acknowledges the next byte it expects: **2501**.\n\n**Why the other options are wrong.**\n- **(A)** forgets that the SYN consumes a sequence number.\n- **(C)** gives the ACK as the last byte received instead of the next expected one.\n- **(D)** numbers segments instead of bytes.\n\n**Trap to avoid.** ACK numbers are \"next byte expected\", one more than the last byte received.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001882,
+    "code": "04-CS-P02-CN-1S-336",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "TCP vs UDP",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "TCP vs UDP"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "TCP delivers data to the application in the order it was sent.",
+      "UDP has a checksum field in its header.",
+      "UDP provides flow control.",
+      "TCP is connection-oriented."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** TCP provides a reliable, ordered byte stream over a connection; UDP provides individual datagrams with only a checksum.\n\n**Steps.**\n1. **(A) True.** TCP uses sequence numbers to deliver bytes in order to the application.\n2. **(B) True.** The UDP header has a checksum field (optional in IPv4, mandatory in IPv6).\n3. **(C) False.** UDP has no flow control; a fast sender can overwhelm a slow receiver.\n4. **(D) True.** TCP sets up a connection with the three-way handshake before sending data.\n\n**Trap to avoid.** UDP detects corrupted datagrams (checksum) but does not recover them.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001883,
+    "code": "04-CS-P02-CN-2N-337",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Maximum UDP Payload",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Maximum UDP Payload"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A UDP datagram is carried in a single IPv4 packet whose IP header has **no options**. The IPv4 total-length field and the UDP length field are both 16 bits. What is the largest possible number of bytes of UDP **payload** (application data)?",
+    "answer": "65507",
+    "explanation": "**Idea.** The IPv4 packet is at most 65,535 bytes in total; take away the IP and UDP headers.\n\n**Steps.**\n1. Maximum IPv4 packet: $2^{16} - 1 = 65535$ bytes.\n2. IPv4 header without options: 20 bytes. UDP header: 8 bytes.\n3. Payload $= 65535 - 20 - 8 = 65507$ bytes.\n\n**Trap to avoid.** The UDP length field alone would allow $65535 - 8 = 65527$ bytes, but the datagram must also fit in one IPv4 packet.\n\nAnswer: **65507**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001884,
+    "code": "04-CS-P02-CN-2M-338",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "TCP Tahoe after a Loss",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "TCP Tahoe after a Loss"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A TCP **Tahoe** sender starts in round 1 with cwnd = 1 MSS and ssthresh = 32 MSS. It doubles cwnd each round in slow start and adds 1 MSS per round once cwnd has reached ssthresh. In **round 6** a loss is detected; Tahoe then sets ssthresh to half the current cwnd and restarts slow start with cwnd = 1 MSS in round 7. No further losses occur. What is cwnd in **round 12**?",
+    "options": [
+      "16",
+      "17",
+      "33",
+      "9"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Track cwnd per round, applying Tahoe's reaction to the loss.\n\n**Steps.**\n\n| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| cwnd | 1 | 2 | 4 | 8 | 16 | 32 | 1 | 2 | 4 | 8 | 16 | 17 |\n\n1. In round 6, cwnd = 32; the loss sets ssthresh $= 32/2 = 16$ and cwnd = 1.\n2. Slow start again: 1, 2, 4, 8, reaching 16 = ssthresh in round 11.\n3. Round 12: congestion avoidance adds 1: **17**.\n\n**Why the other options are wrong.**\n- **(A)** 16 stops at the threshold without the linear step.\n- **(C)** 33 ignores the loss.\n- **(D)** 9 adds 1 after reaching 8, as if the new threshold were 8 (a quarter of 32).\n\n**Trap to avoid.** The new threshold is half of cwnd **at the time of the loss** (32), not half of the old threshold.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001885,
+    "code": "04-CS-P02-CN-1M-339",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Identifying a TCP Connection",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Identifying a TCP Connection"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A web server accepts many TCP connections on port 443 at the same time. How does it tell the connections apart?",
+    "options": [
+      "The server gives each connection its own new port number.",
+      "By the 4-tuple (source IP, source port, destination IP, destination port).",
+      "By the TCP sequence numbers.",
+      "By the client's IP address alone."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A TCP connection is identified by its two endpoints, not by the server's port alone.\n\n**Steps.** Each connection is the 4-tuple (source IP, source port, destination IP, destination port). All connections share the destination address and port 443, but the client address or client port differs, so every tuple is unique.\n\n**Why the other options are wrong.**\n- **(A)** The server keeps using port 443; it does not need a new port per client.\n- **(C)** Sequence numbers are per connection and can coincide across connections.\n- **(D)** Many clients can share one IP address (e.g. behind NAT); their ports then differ.\n\n**Trap to avoid.** A listening socket and the connected sockets it creates all have the same local port.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001886,
+    "code": "04-CS-P02-CN-2S-340",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Flow Control vs Congestion Control",
+    "chapter": "TCP, UDP",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Flow Control vs Congestion Control"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about TCP is/are TRUE?",
+    "options": [
+      "Flow control uses the receiver's advertised window to avoid overflowing the receiver's buffer.",
+      "Congestion control uses the sender's congestion window to avoid overloading the network.",
+      "The sender may have at most $\\min(\\text{cwnd}, \\text{rwnd})$ unacknowledged bytes in flight.",
+      "The receiver window (rwnd) is computed by the sender from measured RTTs."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Flow control protects the **receiver**; congestion control protects the **network**. The sender obeys whichever is tighter.\n\n**Steps.**\n1. **(A) True.** The receiver advertises how much buffer space it has left (rwnd).\n2. **(B) True.** cwnd is the sender's estimate of what the network can carry without loss.\n3. **(C) True.** The amount of unacknowledged data in flight is limited by $\\min(\\text{cwnd}, \\text{rwnd})$.\n4. **(D) False.** rwnd is set by the **receiver** and carried in its segments' window field; cwnd is the sender's own variable.\n\n**Trap to avoid.** A large rwnd does not let the sender ignore congestion, and a large cwnd does not let it overflow the receiver.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
