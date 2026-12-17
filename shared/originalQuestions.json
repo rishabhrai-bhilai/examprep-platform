@@ -46727,5 +46727,584 @@
     "explanation": "**Idea.** At most 4 jobs print at once, so the jobs go through in \"waves\" of 4.\n\n**Steps.**\n1. 0–3: jobs 1–4 print; jobs 5–10 are blocked.\n2. 3–6: the four `signal`s wake jobs 5–8.\n3. 6–9: jobs 9 and 10 print (two printers stay idle).\n4. Last job finishes at $\\lceil 10/4 \\rceil \\times 3 = 3 \\times 3 = 9$ minutes.\n\n**Trap to avoid.** $10 \\times 3 / 4 = 7.5$ assumes a job can be split across printers; a job occupies one printer for its full 3 minutes.\n\nAnswer: **9**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001637,
+    "code": "04-CS-P02-OS-2M-091",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "LRU Page Replacement",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "LRU Page Replacement"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A process is given **4** page frames, initially empty, and uses **LRU** page replacement. It makes the page references\n\n1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5, 2, 6, 1\n\nHow many page faults occur?",
+    "options": [
+      "10",
+      "12",
+      "7",
+      "13"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** On a fault with all frames full, LRU evicts the page whose last use is furthest in the past. Keep the frames ordered from least to most recently used.\n\n**Steps.**\n\n| Ref | Result | Evicted | Frames (LRU → MRU) |\n|---|---|---|---|\n| 1 | fault | — | 1 |\n| 2 | fault | — | 1, 2 |\n| 3 | fault | — | 1, 2, 3 |\n| 4 | fault | — | 1, 2, 3, 4 |\n| 1 | hit | — | 2, 3, 4, 1 |\n| 2 | hit | — | 3, 4, 1, 2 |\n| 5 | fault | 3 | 4, 1, 2, 5 |\n| 1 | hit | — | 4, 2, 5, 1 |\n| 2 | hit | — | 4, 5, 1, 2 |\n| 3 | fault | 4 | 5, 1, 2, 3 |\n| 4 | fault | 5 | 1, 2, 3, 4 |\n| 5 | fault | 1 | 2, 3, 4, 5 |\n| 2 | hit | — | 3, 4, 5, 2 |\n| 6 | fault | 3 | 4, 5, 2, 6 |\n| 1 | fault | 4 | 5, 2, 6, 1 |\n\nFaults: **10** (5 hits out of 15 references).\n\n**Why the other options are wrong.**\n- **(B)** 12 is the FIFO count for the same string.\n- **(C)** 7 is the count for the optimal algorithm.\n- **(D)** 13 is LRU with only 3 frames.\n\n**Trap to avoid.** A hit moves the page to the most-recently-used end; FIFO would leave it where it was.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001638,
+    "code": "04-CS-P02-OS-2M-092",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Segment Table Translation",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Segment Table Translation"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A system uses pure segmentation with this segment table (all values in bytes):\n\n| Segment | Base | Limit |\n|---|---|---|\n| 0 | 1400 | 1000 |\n| 1 | 6300 | 400 |\n| 2 | 4300 | 400 |\n| 3 | 3200 | 1100 |\n| 4 | 4700 | 1000 |\n\nA logical address is written (segment, offset), and an offset is legal when $0 \\le \\text{offset} < \\text{limit}$. Which one of the following logical addresses causes an **addressing trap**?",
+    "options": [
+      "(0, 999)",
+      "(2, 399)",
+      "(1, 400)",
+      "(3, 852)"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Check the offset against the limit first; only legal offsets are added to the base.\n\n**Steps.**\n\n| Address | Limit | Legal? | Physical |\n|---|---|---|---|\n| (0, 999) | 1000 | yes | 1400 + 999 = 2399 |\n| (2, 399) | 400 | yes | 4300 + 399 = 4699 |\n| (1, 400) | 400 | **no** (offsets 0 to 399 only) | trap |\n| (3, 852) | 1100 | yes | 3200 + 852 = 4052 |\n\n**Why the other options are wrong.** (A), (B) and (D) all have offsets below their segment's limit.\n\n**Trap to avoid.** The limit is the segment's **length**, so the largest legal offset is limit − 1; an offset equal to the limit is already outside.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001639,
+    "code": "04-CS-P02-OS-2N-093",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Size of a Single-Level Page Table",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Size of a Single-Level Page Table"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A system has 32-bit virtual addresses, a page size of 8 KB (1 KB = 1024 bytes) and 4-byte page table entries. A process's single-level page table has one entry for **every** virtual page. What is the size of this page table in **KB**?",
+    "answer": "2048",
+    "explanation": "**Idea.** Number of entries = number of virtual pages = $2^{\\text{VA bits} - \\text{offset bits}}$.\n\n**Steps.**\n1. Page size $8\\text{ KB} = 2^{13}$ bytes, so the offset has 13 bits.\n2. Virtual pages $= 2^{32 - 13} = 2^{19}$.\n3. Table size $= 2^{19} \\times 4 = 2^{21}$ bytes $= 2^{11}$ KB $= 2048$ KB (2 MB).\n\n**Trap to avoid.** The page table size depends on the **virtual** address space, not on the physical memory size.\n\nAnswer: **2048**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001640,
+    "code": "04-CS-P02-OS-1N-094",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Effective Access Time with a TLB",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Effective Access Time with a TLB"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A system uses single-level paging with the page table in main memory. A TLB lookup takes 10 ns and a main-memory access takes 100 ns. The TLB hit ratio is 90%, and the TLB is searched first (its time is spent on both hits and misses). What is the effective memory access time in ns?",
+    "answer": "120",
+    "explanation": "**Idea.** A hit needs the TLB plus one memory access; a miss needs the TLB, one access to read the page-table entry, and one access for the data.\n\n**Steps.**\n1. Hit: $10 + 100 = 110$ ns.\n2. Miss: $10 + 100 + 100 = 210$ ns.\n3. EAT $= 0.9 \\times 110 + 0.1 \\times 210 = 99 + 21 = 120$ ns.\n\n**Trap to avoid.** On a miss there are **two** memory accesses (page table, then data), not one.\n\nAnswer: **120**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001641,
+    "code": "04-CS-P02-OS-1M-095",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Stack Algorithms and Belady's Anomaly",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Stack Algorithms and Belady's Anomaly"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Belady's anomaly is the situation where giving a process **more** frames causes **more** page faults for the same reference string. Which page-replacement algorithms can exhibit it?",
+    "options": [
+      "FIFO only",
+      "LRU only",
+      "FIFO and LRU",
+      "FIFO, LRU and Optimal"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** A **stack algorithm** has the property that the set of pages in memory with $n$ frames is always a subset of the set with $n + 1$ frames. Such algorithms can never suffer Belady's anomaly.\n\n**Steps.**\n1. LRU keeps the $n$ most recently used pages, which are always among the $n + 1$ most recently used: a stack algorithm.\n2. Optimal keeps the pages used soonest in the future, with the same nesting property: a stack algorithm.\n3. FIFO is not: the classic string 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5 gives 9 faults with 3 frames but 10 with 4.\n\n**Why the other options are wrong.** (B), (C) and (D) list stack algorithms as anomalous.\n\n**Trap to avoid.** \"More memory, more faults\" is not a bug in the simulation; it really happens with FIFO.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001642,
+    "code": "04-CS-P02-OS-2S-096",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Inverted and Hashed Page Tables",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Inverted and Hashed Page Tables"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about **inverted page tables** is/are TRUE?",
+    "options": [
+      "It has one entry for each physical frame.",
+      "Its size grows with the number of processes in the system.",
+      "Sharing one physical page between two processes is harder than with per-process page tables.",
+      "Lookups are usually sped up with a hash table on (process id, virtual page number)."
+    ],
+    "answer": [
+      0,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** An ordinary page table is indexed by virtual page and has one per process. An inverted page table is indexed by **physical frame** and there is one for the whole system.\n\n**Steps.**\n1. **(A) True.** Entry $i$ records which (process, virtual page) occupies frame $i$, so there is exactly one entry per frame.\n2. **(B) False.** Because it is indexed by frame, its size depends only on physical memory; adding processes does not add entries.\n3. **(C) True.** A frame has room for one (process, page) pair, so mapping one frame into several processes needs extra machinery.\n4. **(D) True.** Translating a virtual address means finding the entry with a given (process, page); without help that is a search of the whole table, so a hash table on that pair is used.\n\n| Feature | Per-process page table | Inverted page table |\n|---|---|---|\n| Entries | one per virtual page | one per physical frame |\n| Number of tables | one per process | one in total |\n| Lookup | direct index | search / hashing |\n\n**Trap to avoid.** Inverted tables save memory but make lookup and sharing harder; the TLB hides most of the lookup cost.\n\nAnswer: **(A), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001643,
+    "code": "04-CS-P02-OS-1M-097",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Thrashing",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Thrashing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "CPU utilisation is low, the paging disk is almost always busy, and the page-fault rate is very high. The operating system responds by **admitting more processes** to raise CPU utilisation. What is the most likely result?",
+    "options": [
+      "CPU utilisation rises because more processes are ready to run.",
+      "CPU utilisation falls even further, because page faults increase.",
+      "The page-fault rate falls, because the working sets are spread over more processes.",
+      "The paging disk becomes faster because it is used more."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** This is **thrashing**: the processes do not have enough frames for their working sets, so they spend their time waiting for pages instead of running.\n\n**Steps.**\n1. Each new process takes frames from the others, so every process gets even fewer frames.\n2. Page faults increase further, more processes wait on the paging disk, and CPU utilisation **drops**.\n3. The cure is the opposite: reduce the degree of multiprogramming (suspend or swap out some processes) or give processes enough frames for their working sets.\n\n**Why the other options are wrong.**\n- **(A)** More processes help only when CPU idleness is caused by I/O-bound processes with enough memory.\n- **(C)** Fault rates rise, not fall, when frames per process shrink.\n- **(D)** Disk speed does not change; the queue at the disk just gets longer.\n\n**Trap to avoid.** Low CPU utilisation has two opposite causes; with a busy paging disk the answer is *fewer* processes, not more.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001644,
+    "code": "04-CS-P02-OS-2M-098",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Enhanced Second-Chance Replacement",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Enhanced Second-Chance Replacement"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An OS uses the **enhanced second-chance** (clock with reference bit $R$ and modify bit $M$) algorithm. On a page fault the clock hand scans the circular list:\n\n1. First pass: look for a page with $(R, M) = (0, 0)$; change no bits.\n2. If none is found, second pass: look for $(0, 1)$, **clearing $R$** of every page it passes.\n3. If still none is found, repeat from step 1.\n\nThe hand currently points at A, and the list in clock order is:\n\n| Page | A | B | C | D | E |\n|---|---|---|---|---|---|\n| $(R, M)$ | (1, 1) | (1, 0) | (0, 1) | (1, 0) | (0, 1) |\n\nWhich page is replaced?",
+    "options": [
+      "A",
+      "B",
+      "C",
+      "E"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The algorithm prefers, in order: (0,0) not recently used and clean; (0,1) not recently used but dirty; then pages whose $R$ bit has been cleared on the way.\n\n**Steps.**\n1. **First pass** (no changes): A (1,1), B (1,0), C (0,1), D (1,0), E (0,1). No page is (0,0).\n2. **Second pass**, starting again at A and looking for (0,1):\n   - A is (1,1): not a match; clear $R$ → (0,1).\n   - B is (1,0): not a match; clear $R$ → (0,0).\n   - C is (0,1): **match**. C is replaced.\n3. Bits afterwards: A (0,1), B (0,0), D (1,0), E (0,1), and the hand moves past C.\n\n**Why the other options are wrong.**\n- **(A)** A only has its $R$ bit cleared; it is not chosen in the pass in which that happens.\n- **(B)** B becomes (0,0) during the second pass, but the second pass looks only for (0,1). B would win in the **next** fault's first pass.\n- **(D)** E is (0,1) too, but C is reached first.\n\n**Trap to avoid.** Clearing a bit during the second pass does not make that page eligible within the same pass.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001645,
+    "code": "04-CS-P02-OS-1S-099",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Paging vs Segmentation",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Paging vs Segmentation"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "Paging has no external fragmentation.",
+      "Segmentation suffers from internal fragmentation but not external fragmentation.",
+      "Segmentation matches the programmer's view of a program as separate logical units.",
+      "Page sizes are powers of 2 so that the page number and offset are simple bit fields of the address."
+    ],
+    "answer": [
+      0,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** Paging cuts memory into equal-size pieces chosen by the hardware; segmentation cuts a program into variable-size pieces that match its logical structure.\n\n**Steps.**\n1. **(A) True.** Any free frame fits any page, so free memory is never too fragmented to use; waste is only inside the last page (internal fragmentation).\n2. **(B) False.** Segments are allocated exactly to size, so segmentation suffers **external** fragmentation (holes between segments), not internal.\n3. **(C) True.** Segments correspond to units such as code, stack and data, each with its own protection.\n4. **(D) True.** A power-of-two page size lets the hardware split an address into page number and offset by taking bit fields, with no division.\n\n**Trap to avoid.** Internal fragmentation is the paging problem; external fragmentation is the segmentation (and contiguous allocation) problem.\n\nAnswer: **(A), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001646,
+    "code": "04-CS-P02-OS-2N-100",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Memory Accesses per Reference with a TLB",
+    "chapter": "Memory Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Memory Accesses per Reference with a TLB"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A machine uses **four-level** paging with every page-table level in main memory, and a TLB that caches complete translations. The TLB hit ratio is 80%. Ignoring caches, what is the **average number of main-memory accesses** needed per memory reference (including the access to the data itself)?",
+    "answer": "1.8",
+    "explanation": "**Idea.** A TLB hit needs only the data access. A miss walks all four levels of the page table (one access per level) and then accesses the data.\n\n**Steps.**\n1. Hit: 1 access.\n2. Miss: $4 + 1 = 5$ accesses.\n3. Average $= 0.8 \\times 1 + 0.2 \\times 5 = 0.8 + 1.0 = 1.8$.\n\n**Trap to avoid.** Do not count only the four page-table levels on a miss; the data access still has to happen.\n\nAnswer: **1.8**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001647,
+    "code": "04-CS-P02-DB-2S-101",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: NOT IN vs NOT EXISTS with NULLs",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: NOT IN vs NOT EXISTS with NULLs"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the tables\n\n**Emp**\n\n| eid | name | dept | sal |\n|---|---|---|---|\n| 1 | Asha | D1 | 70 |\n| 2 | Ravi | D2 | 90 |\n| 3 | Meena | D1 | 90 |\n| 4 | Kiran | D3 | 60 |\n| 5 | Dev | D2 | 80 |\n| 6 | Isha | D3 | 80 |\n| 7 | Om | D1 | NULL |\n| 8 | Tara | D2 | 50 |\n\n**Mgr**\n\n| mid |\n|---|\n| 2 |\n| 5 |\n| NULL |\n\nand the queries\n\n- Q1: `SELECT eid FROM Emp WHERE eid NOT IN (SELECT mid FROM Mgr);`\n- Q2: `SELECT eid FROM Emp e WHERE NOT EXISTS (SELECT * FROM Mgr m WHERE m.mid = e.eid);`\n- Q3: `SELECT e.eid FROM Emp e LEFT JOIN Mgr m ON m.mid = e.eid WHERE m.mid IS NULL;`\n- Q4: `SELECT eid FROM Emp WHERE eid IN (SELECT mid FROM Mgr);`\n\nWhich of the following statements is/are TRUE?",
+    "options": [
+      "Q1 returns 6 rows.",
+      "Q2 returns 6 rows.",
+      "Q3 returns exactly the same rows as Q2.",
+      "Q4 returns 2 rows."
+    ],
+    "answer": [
+      1,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** `x NOT IN (…, NULL)` can never be TRUE: it means $x \\ne 2$ AND $x \\ne 5$ AND $x \\ne \\text{NULL}$, and the last comparison is UNKNOWN.\n\n**Steps.**\n1. **Q1** returns **no rows**. For eid = 1: $1 \\ne 2$ (TRUE), $1 \\ne 5$ (TRUE), $1 \\ne \\text{NULL}$ (UNKNOWN), so the condition is UNKNOWN and the row is dropped. The same happens for every eid (for 2 and 5 the condition is FALSE). **(A) is false.**\n2. **Q2** checks for a matching row; `m.mid = e.eid` is never TRUE for the NULL row, so it simply does not match. Rows with eid 1, 3, 4, 6, 7, 8 have no match: **6 rows**. **(B) true.**\n3. **Q3** keeps employees whose outer join found no `Mgr` row (the padded `m.mid` is NULL): again 1, 3, 4, 6, 7, 8. Same rows as Q2. **(C) true.**\n4. **Q4**: `eid IN (2, 5, NULL)` is TRUE for 2 and 5 (one equality is TRUE, which is enough for an OR). **2 rows.** **(D) true.**\n\n**Trap to avoid.** `IN` and `NOT IN` are not symmetric with NULLs: one NULL in the list does not hurt `IN`, but it empties `NOT IN`.\n\nAnswer: **(B), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001648,
+    "code": "04-CS-P02-DB-1M-102",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: Second Highest Value",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: Second Highest Value"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "For the table\n\n**Emp**\n\n| eid | name | dept | sal |\n|---|---|---|---|\n| 1 | Asha | D1 | 70 |\n| 2 | Ravi | D2 | 90 |\n| 3 | Meena | D1 | 90 |\n| 4 | Kiran | D3 | 60 |\n| 5 | Dev | D2 | 80 |\n| 6 | Isha | D3 | 80 |\n| 7 | Om | D1 | NULL |\n| 8 | Tara | D2 | 50 |\n\nwhich query returns **80**, the second highest **distinct** salary?",
+    "options": [
+      "`SELECT MAX(sal) FROM Emp WHERE sal < (SELECT MAX(sal) FROM Emp);`",
+      "`SELECT MAX(sal) FROM Emp WHERE sal <> MAX(sal);`",
+      "`SELECT sal FROM Emp WHERE sal IS NOT NULL ORDER BY sal DESC LIMIT 1 OFFSET 1;`",
+      "`SELECT MIN(sal) FROM Emp WHERE sal > (SELECT MIN(sal) FROM Emp);`"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Remove the highest value, then take the maximum of what is left.\n\n**Steps.**\n1. **(A)** The subquery gives 90; the outer query takes the maximum of salaries below 90, i.e. **80** (NULL is ignored). Correct.\n2. **(B)** is not valid SQL: an aggregate such as `MAX(sal)` cannot appear in a `WHERE` clause.\n3. **(C)** sorts 90, 90, 80, … and skips one row, returning the **second row**, which is 90 again because of the tie.\n4. **(D)** returns the second **lowest** salary, 60.\n\n**Trap to avoid.** \"Skip the first row\" fails when the top value is shared; compare values, not positions.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001649,
+    "code": "04-CS-P02-DB-2N-103",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: Top-N with a Correlated Count",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: Top-N with a Correlated Count"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For the table\n\n**Emp**\n\n| eid | name | dept | sal |\n|---|---|---|---|\n| 1 | Asha | D1 | 70 |\n| 2 | Ravi | D2 | 90 |\n| 3 | Meena | D1 | 90 |\n| 4 | Kiran | D3 | 60 |\n| 5 | Dev | D2 | 80 |\n| 6 | Isha | D3 | 80 |\n| 7 | Om | D1 | NULL |\n| 8 | Tara | D2 | 50 |\n\nhow many rows does this query return?\n\n```sql\nSELECT e.eid\nFROM Emp e\nWHERE (SELECT COUNT(*) FROM Emp f WHERE f.sal > e.sal) < 3;\n```",
+    "answer": "5",
+    "explanation": "**Idea.** For each employee the subquery counts how many salaries are **strictly greater**. The row is kept if fewer than 3 are greater. Watch the NULL salary: every comparison with NULL is UNKNOWN, so nothing counts as greater than it.\n\n**Steps.**\n\n| eid | sal | salaries greater | count | kept? |\n|---|---|---|---|---|\n| 2, 3 | 90 | — | 0 | yes |\n| 5, 6 | 80 | 90, 90 | 2 | yes |\n| 1 | 70 | 90, 90, 80, 80 | 4 | no |\n| 4 | 60 | 5 values | 5 | no |\n| 8 | 50 | 6 values | 6 | no |\n| 7 | NULL | `f.sal > NULL` is never TRUE | 0 | **yes** |\n\nRows kept: 2, 3, 5, 6 and 7, i.e. **5** rows.\n\n**Trap to avoid.** `COUNT(*)` over an empty set is 0, not NULL, so the NULL-salary employee passes the test `0 < 3`.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001650,
+    "code": "04-CS-P02-DB-1S-104",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: DDL and DML Statements",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: DDL and DML Statements"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following SQL statements is/are **Data Manipulation Language (DML)** statements?",
+    "options": [
+      "`INSERT INTO Emp VALUES (9, 'Zoya', 'D1', 75);`",
+      "`ALTER TABLE Emp ADD COLUMN phone VARCHAR(15);`",
+      "`DELETE FROM Emp WHERE sal < 55;`",
+      "`CREATE INDEX idx_sal ON Emp(sal);`"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** DML statements read or change the **rows** stored in tables; DDL statements create, change or remove the **schema objects** themselves.\n\n**Steps.**\n1. **(A)** `INSERT` adds rows: DML.\n2. **(B)** `ALTER TABLE` changes a table's definition: DDL.\n3. **(C)** `DELETE` removes rows: DML.\n4. **(D)** `CREATE INDEX` creates a schema object: DDL.\n\n**Trap to avoid.** `DELETE` (DML, removes rows, can have a WHERE) is different from `DROP TABLE` (DDL, removes the table itself).\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001651,
+    "code": "04-CS-P02-DB-1M-105",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: Integrity Constraints on INSERT",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: Integrity Constraints on INSERT"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A table is created as\n\n```sql\nCREATE TABLE S (\n    sid   INT PRIMARY KEY,\n    email VARCHAR(40) UNIQUE,\n    age   INT CHECK (age >= 18),\n    dept  VARCHAR(10) NOT NULL\n);\n```\n\nand these inserts are run in order (standard SQL, in which a `UNIQUE` column may hold several NULLs):\n\n1. `INSERT INTO S VALUES (1, 'a@x', 20, 'CS');`\n2. `INSERT INTO S VALUES (2, NULL, 19, 'EE');`\n3. `INSERT INTO S VALUES (3, NULL, 22, 'ME');`\n4. `INSERT INTO S VALUES (4, 'a@x', 25, 'CS');`\n5. `INSERT INTO S VALUES (5, 'b@x', 17, 'CS');`\n\nWhich inserts are **rejected**?",
+    "options": [
+      "3 and 4 only",
+      "4 and 5 only",
+      "4 only",
+      "5 only"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Check every constraint for each row against the rows already accepted.\n\n**Steps.**\n1. Insert 1: all constraints hold. Accepted.\n2. Insert 2: email is NULL, which does not violate `UNIQUE`. Accepted.\n3. Insert 3: another NULL email; NULLs are not equal to each other, so `UNIQUE` still holds. Accepted.\n4. Insert 4: email `'a@x'` already exists (row 1): **`UNIQUE` violated**.\n5. Insert 5: age 17 fails `CHECK (age >= 18)`: **rejected**.\n\n**Why the other options are wrong.**\n- **(A)** treats two NULLs as duplicates.\n- **(C)** misses the `CHECK` violation.\n- **(D)** misses the duplicate email.\n\n**Trap to avoid.** A `PRIMARY KEY` column can never be NULL, but a plain `UNIQUE` column can be NULL in several rows.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001652,
+    "code": "04-CS-P02-DB-2M-106",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: AVG and NULLs",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: AVG and NULLs"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "For the table\n\n**Emp**\n\n| eid | name | dept | sal |\n|---|---|---|---|\n| 1 | Asha | D1 | 70 |\n| 2 | Ravi | D2 | 90 |\n| 3 | Meena | D1 | 90 |\n| 4 | Kiran | D3 | 60 |\n| 5 | Dev | D2 | 80 |\n| 6 | Isha | D3 | 80 |\n| 7 | Om | D1 | NULL |\n| 8 | Tara | D2 | 50 |\n\nwhat does `SELECT AVG(sal) FROM Emp;` return (to two decimal places)?",
+    "options": [
+      "65.00",
+      "74.29",
+      "80.00",
+      "NULL"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Aggregate functions other than `COUNT(*)` ignore NULLs. `AVG(sal)` is `SUM(sal) / COUNT(sal)`, not `SUM(sal) / COUNT(*)`.\n\n**Steps.**\n1. Non-NULL salaries: 70, 90, 90, 60, 80, 80, 50. Their sum is 520 and there are 7 of them.\n2. `AVG(sal)` $= 520 / 7 \\approx 74.29$.\n\n**Why the other options are wrong.**\n- **(A)** 65.00 divides by all 8 rows, counting Om's NULL as a row.\n- **(C)** 80.00 is the median of the seven salaries (50, 60, 70, **80**, 80, 90, 90), not the mean.\n- **(D)** NULL would be returned only if **every** salary were NULL.\n\n**Trap to avoid.** `AVG(x)` and `SUM(x) / COUNT(*)` differ as soon as `x` has NULLs.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001653,
+    "code": "04-CS-P02-DB-2M-107",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: ON DELETE CASCADE and SET NULL",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: ON DELETE CASCADE and SET NULL"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "The schema is\n\n```sql\nCREATE TABLE Dept (did CHAR(2) PRIMARY KEY);\nCREATE TABLE Emp  (eid INT PRIMARY KEY,\n                   did CHAR(2) REFERENCES Dept(did) ON DELETE CASCADE,\n                   mgr INT REFERENCES Emp(eid) ON DELETE SET NULL);\nCREATE TABLE Proj (pid CHAR(2) PRIMARY KEY,\n                   eid INT REFERENCES Emp(eid) ON DELETE CASCADE);\n```\n\nwith the data\n\n| Emp: eid | did | mgr |\n|---|---|---|\n| 1 | D1 | NULL |\n| 2 | D2 | 1 |\n| 3 | D1 | 2 |\n| 4 | D2 | 3 |\n| 5 | D2 | 2 |\n\n| Proj: pid | eid |\n|---|---|\n| P1 | 1 |\n| P2 | 2 |\n| P3 | 3 |\n| P4 | 4 |\n| P5 | 5 |\n| P6 | 3 |\n\nand `Dept` = {D1, D2}. After `DELETE FROM Dept WHERE did = 'D1';`, how many rows remain in **Proj**, and how many **Emp** rows have `mgr` NULL?",
+    "options": [
+      "3 rows in Proj; 2 Emp rows with NULL mgr",
+      "3 rows in Proj; 1 Emp row with NULL mgr",
+      "4 rows in Proj; 2 Emp rows with NULL mgr",
+      "6 rows in Proj; 2 Emp rows with NULL mgr"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Follow each foreign key from the deleted row: `CASCADE` deletes the referencing rows (and their own dependants), `SET NULL` keeps them but clears the reference.\n\n**Steps.**\n1. Deleting D1 cascades to the employees in D1: **1 and 3** are deleted.\n2. Deleting employee 1: Emp 2 had `mgr = 1` → set to NULL. Projects of employee 1 (P1) are deleted.\n3. Deleting employee 3: Emp 4 had `mgr = 3` → set to NULL. Projects of employee 3 (P3, P6) are deleted.\n4. Remaining Emp: 2 (mgr NULL), 4 (mgr NULL), 5 (mgr 2). Remaining Proj: P2, P4, P5.\n\nSo **3** rows remain in Proj and **2** Emp rows have NULL `mgr`.\n\n**Why the other options are wrong.**\n- **(B)** forgets that employee 4's manager (3) was also deleted.\n- **(C)** keeps P6, but it belonged to the deleted employee 3.\n- **(D)** ignores the cascade into Proj.\n\n**Trap to avoid.** Cascades chain: a row deleted *because of* a cascade fires its own referential actions too.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001654,
+    "code": "04-CS-P02-DB-2M-108",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: IN Subquery vs Join Duplicates",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: IN Subquery vs Join Duplicates"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider\n\n| Student: sid | name |\n|---|---|\n| 1 | Anu |\n| 2 | Bala |\n| 3 | Chitra |\n\n| Enroll: sid | cid |\n|---|---|\n| 1 | c1 |\n| 1 | c2 |\n| 2 | c1 |\n| 1 | c3 |\n\nand the queries\n\n- Q1: `SELECT name FROM Student WHERE sid IN (SELECT sid FROM Enroll);`\n- Q2: `SELECT s.name FROM Student s JOIN Enroll e ON s.sid = e.sid;`\n\nHow many rows do Q1 and Q2 return?",
+    "options": [
+      "Q1: 2, Q2: 2",
+      "Q1: 2, Q2: 4",
+      "Q1: 4, Q2: 4",
+      "Q1: 3, Q2: 4"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** `IN` is a **test** on each Student row (kept or not), so a student appears at most once. A join produces one row **per matching pair**.\n\n**Steps.**\n1. Q1: Anu (sid 1) and Bala (sid 2) pass the `IN` test; Chitra does not. **2 rows.**\n2. Q2: Anu matches 3 Enroll rows and Bala matches 1: **4 rows** (Anu appears three times).\n\n**Why the other options are wrong.**\n- **(A)** assumes the join removes duplicates.\n- **(C)** assumes `IN` repeats a student for each match.\n- **(D)** counts Chitra in Q1, but she has no enrolment.\n\n**Trap to avoid.** Rewriting an `IN` subquery as a join changes the result whenever the subquery side has duplicate keys; add `DISTINCT` (or use `EXISTS`) to keep them equivalent.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001655,
+    "code": "04-CS-P02-DB-2N-109",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: Inner Join Row Count",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: Inner Join Row Count"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider\n\n| R: a | b |\n|---|---|\n| 1 | 10 |\n| 2 | 10 |\n| 3 | 20 |\n| 4 | 30 |\n| 5 | NULL |\n\n| T: b | c |\n|---|---|\n| 10 | x |\n| 10 | y |\n| 20 | z |\n| 40 | w |\n| NULL | v |\n\nHow many rows does `SELECT * FROM R JOIN T ON R.b = T.b;` return?",
+    "answer": "5",
+    "explanation": "**Idea.** Each R row pairs with every T row that has an equal `b`. `NULL = NULL` is UNKNOWN, so NULLs never join.\n\n**Steps.**\n1. $b = 10$: 2 rows in R × 2 rows in T = 4.\n2. $b = 20$: 1 × 1 = 1.\n3. $b = 30$ (only in R) and $b = 40$ (only in T): no pairs.\n4. NULL rows: no pairs.\n5. Total $= 4 + 1 = 5$.\n\n**Trap to avoid.** Do not pair the two NULL rows; an inner join keeps only pairs whose condition is TRUE.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001656,
+    "code": "04-CS-P02-DB-1N-110",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL: COUNT DISTINCT",
+    "chapter": "SQL",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL: COUNT DISTINCT"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "For the table\n\n**Emp**\n\n| eid | name | dept | sal |\n|---|---|---|---|\n| 1 | Asha | D1 | 70 |\n| 2 | Ravi | D2 | 90 |\n| 3 | Meena | D1 | 90 |\n| 4 | Kiran | D3 | 60 |\n| 5 | Dev | D2 | 80 |\n| 6 | Isha | D3 | 80 |\n| 7 | Om | D1 | NULL |\n| 8 | Tara | D2 | 50 |\n\nwhat does `SELECT COUNT(DISTINCT sal) FROM Emp;` return?",
+    "answer": "5",
+    "explanation": "**Idea.** `COUNT(DISTINCT x)` counts the different **non-NULL** values of `x`.\n\n**Steps.** Non-NULL salaries: 70, 90, 90, 60, 80, 80, 50. Distinct values: 50, 60, 70, 80, 90 → **5**.\n\n**Trap to avoid.** NULL is not counted as a value, even once.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
