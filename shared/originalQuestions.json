@@ -55128,5 +55128,295 @@
     "explanation": "**Idea.** A list's scale $L.s$ belongs to its **last** (rightmost) bit, and each step to the left adds 1. The integer part starts at scale 0; the fraction starts at $-len$.\n\n**Steps.**\n1. Integer part `101`: $L_1.s = 0$, so the bits (left to right) get scales 2, 1, 0. Value $= 2^2 + 0 + 2^0 = 5$.\n2. Fraction `011`: $len = 3$, so $L_2.s = -3$; the bits (left to right) get scales $-1, -2, -3$. Value $= 0 + 2^{-2} + 2^{-3} = 0.25 + 0.125 = 0.375$.\n3. $N.v = 5 + 0.375 = 5.375$.\n\n**Trap to avoid.** $L_2.s$ depends on $L_2.len$, a synthesized attribute of the same list, so the definition is not L-attributed: the length must be computed before the scales can be passed down.\n\nAnswer: **5.375**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001927,
+    "code": "04-CS-P02-DL-1N-381",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Flip-Flops for a Mod-N Counter",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Flip-Flops for a Mod-N Counter"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "What is the minimum number of flip-flops needed to build a **mod-50** counter (one that cycles through 50 distinct states)?",
+    "answer": "6",
+    "explanation": "**Idea.** $k$ flip-flops give $2^k$ states; we need $2^k \\ge 50$.\n\n**Steps.** $2^5 = 32 < 50 \\le 64 = 2^6$, so **6** flip-flops.\n\n**Trap to avoid.** $\\log_2 50 \\approx 5.64$ must be rounded **up**, not down.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001928,
+    "code": "04-CS-P02-DL-1M-382",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Building a D Flip-Flop from a JK Flip-Flop",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Building a D Flip-Flop from a JK Flip-Flop"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A JK flip-flop is to behave exactly like a D flip-flop with input $D$ (next state $Q^+ = D$). How should $J$ and $K$ be connected?",
+    "options": [
+      "$J = D$, $K = D$",
+      "$J = D$, $K = \\overline{D}$",
+      "$J = \\overline{D}$, $K = D$",
+      "$J = D$, $K = 0$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The JK flip-flop sets on $J = 1, K = 0$ and resets on $J = 0, K = 1$. A D flip-flop should set when $D = 1$ and reset when $D = 0$.\n\n**Steps.** $J = D$ and $K = \\overline{D}$: for $D = 1$ we get $(J, K) = (1, 0)$, so $Q^+ = 1$; for $D = 0$, $(0, 1)$, so $Q^+ = 0$. The hold (0, 0) and toggle (1, 1) cases never occur.\n\n**Why the other options are wrong.**\n- **(A)** $J = K = D$ makes a **T** flip-flop (toggle when $D = 1$, hold when $D = 0$).\n- **(C)** sets on $D = 0$ and resets on $D = 1$, so $Q^+ = \\overline{D}$.\n- **(D)** $K = 0$ means the flip-flop can never reset.\n\n**Trap to avoid.** \"$J = K$\" is the T-flip-flop conversion, not the D one.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001929,
+    "code": "04-CS-P02-DL-2M-383",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Sequence of a Synchronous Counter",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Sequence of a Synchronous Counter"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A synchronous circuit has three D flip-flops $Q_2 Q_1 Q_0$ with\n\n$$D_2 = Q_1, \\qquad D_1 = Q_0, \\qquad D_0 = \\overline{Q_2 \\oplus Q_1}.$$\n\nStarting from $Q_2 Q_1 Q_0 = 000$, which statement is correct?",
+    "options": [
+      "It counts 000, 001, 010, …, 111 (mod 8).",
+      "It cycles through 7 states: 000, 001, 011, 110, 101, 010, 100.",
+      "It cycles through all 8 states.",
+      "It cycles through 4 states: 000, 001, 011, 110."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Compute the next state from the equations, clock by clock.\n\n**Steps.**\n\n| $Q_2 Q_1 Q_0$ | $D_2 = Q_1$ | $D_1 = Q_0$ | $D_0 = \\overline{Q_2 \\oplus Q_1}$ | Next |\n|---|---|---|---|---|\n| 000 | 0 | 0 | $\\overline{0 \\oplus 0} = 1$ | 001 |\n| 001 | 0 | 1 | $\\overline{0 \\oplus 0} = 1$ | 011 |\n| 011 | 1 | 1 | $\\overline{0 \\oplus 1} = 0$ | 110 |\n| 110 | 1 | 0 | $\\overline{1 \\oplus 1} = 1$ | 101 |\n| 101 | 0 | 1 | $\\overline{1 \\oplus 0} = 0$ | 010 |\n| 010 | 1 | 0 | $\\overline{0 \\oplus 1} = 0$ | 100 |\n| 100 | 0 | 0 | $\\overline{1 \\oplus 0} = 0$ | 000 |\n\nThe cycle is 000 → 001 → 011 → 110 → 101 → 010 → 100 → 000: **7 states**, a mod-7 counter. The unused state 111 maps to itself ($D_0 = \\overline{1 \\oplus 1} = 1$), so it is a lock-up state.\n\n**Why the other options are wrong.**\n- **(A)** It does not count in binary order.\n- **(C)** 111 is never reached from 000.\n- **(D)** The sequence returns to 000 after 7 clocks, not 4.\n\n**Trap to avoid.** If such a circuit powers up in 111, it stays there forever; real designs must make sure the counter is self-starting.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001930,
+    "code": "04-CS-P02-DL-1M-384",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Mealy vs Moore Machines",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Mealy vs Moore Machines"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which statement correctly distinguishes **Mealy** and **Moore** machines?",
+    "options": [
+      "A Mealy machine's output depends only on the state; a Moore machine's depends on the state and the input.",
+      "A Moore machine's output depends only on the state; a Mealy machine's depends on the state and the current input.",
+      "A Mealy machine always needs more states than an equivalent Moore machine.",
+      "Moore machines can recognise more input sequences than Mealy machines."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The difference is what the output is a function of.\n\n**Steps.** A Moore machine's output depends only on the **current state**, so it changes only after a clock edge. A Mealy machine's output depends on the **current state and the current input**, so it can change as soon as the input changes, within the same clock cycle.\n\n**Why the other options are wrong.**\n- **(A)** swaps the two definitions.\n- **(C)** Mealy machines usually need the same number of states or **fewer** for the same behaviour.\n- **(D)** Both kinds are equally powerful; each can be converted to the other.\n\n**Trap to avoid.** A Moore machine typically produces the \"same\" output one clock later than the equivalent Mealy machine.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001931,
+    "code": "04-CS-P02-DL-2M-385",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Serial-In Shift Register",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Serial-In Shift Register"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A 4-bit shift register $Q_3 Q_2 Q_1 Q_0$ starts at $0000$. On each clock edge every bit moves one place to the **right** ($Q_3 \\to Q_2 \\to Q_1 \\to Q_0$, with $Q_0$ shifted out) and the serial input enters $Q_3$. The serial inputs on four clock edges are 1, 1, 0, 1, in that order. What does the register hold afterwards?",
+    "options": [
+      "1101",
+      "1011",
+      "0110",
+      "1100"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Each new bit enters on the left and pushes the earlier ones to the right.\n\n**Steps.**\n\n| Clock | Input | $Q_3 Q_2 Q_1 Q_0$ |\n|---|---|---|\n| start | — | 0000 |\n| 1 | 1 | 1000 |\n| 2 | 1 | 1100 |\n| 3 | 0 | 0110 |\n| 4 | 1 | 1011 |\n\n**Why the other options are wrong.**\n- **(A)** writes the inputs in the order they arrived (this is what a **left** shift into $Q_0$ would give), but here the first bit ends up at the right.\n- **(C)** is the contents after only three clocks.\n- **(D)** is the contents after only two clocks.\n\n**Trap to avoid.** After $n$ shifts of an $n$-bit register, the **first** bit in is at the far end.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001932,
+    "code": "04-CS-P02-DL-2N-386",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "States of a Sequence Detector",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "States of a Sequence Detector"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A **Moore** machine reads a serial bit stream and outputs 1 whenever the last four bits received are $1011$ (overlapping occurrences allowed, e.g. $1011011$ gives two 1s). What is the minimum number of states?",
+    "answer": "5",
+    "explanation": "**Idea.** Track the longest suffix of the input that is a prefix of $1011$. A Moore machine also needs a separate state for \"just completed the pattern\", since that state must output 1.\n\n**Steps.**\n1. States by matched prefix: $\\varepsilon$, 1, 10, 101, and 1011 (output 1). That is 5 states.\n2. They are all distinguishable: from each one a different number of further bits is needed to reach the output state, and only 1011 outputs 1.\n3. Transitions from 1011: on 0 → \"10\" (overlap: $\\ldots 10$), on 1 → \"1\".\n\nA Mealy machine would need only 4 states (no separate output state); the Moore version needs **5**.\n\n**Trap to avoid.** In a Moore machine, \"the pattern was just completed\" must be its own state because the output belongs to states.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001933,
+    "code": "04-CS-P02-DL-2N-387",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Counter Value after N Clock Pulses",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Counter Value after N Clock Pulses"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A 4-bit binary up-counter (it wraps from 1111 to 0000) holds $1011_2$. What is its value, **in decimal**, after 23 more clock pulses?",
+    "answer": "2",
+    "explanation": "**Idea.** A 4-bit counter counts modulo 16.\n\n**Steps.** $1011_2 = 11$; $(11 + 23) \\bmod 16 = 34 \\bmod 16 = 2$.\n\n**Trap to avoid.** Do not stop at 15; after 1111 the counter wraps to 0000 and keeps counting.\n\nAnswer: **2**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001934,
+    "code": "04-CS-P02-DL-2M-388",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Transient States in a Ripple Counter",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Transient States in a Ripple Counter"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A 4-bit **ripple** (asynchronous) up-counter $Q_3 Q_2 Q_1 Q_0$ is built from negative-edge-triggered T flip-flops (T = 1), with each stage clocked by the previous stage's output. It changes from $0111$ to $1000$. Because each stage reacts only after the previous one has changed, which **transient** states appear briefly in between?",
+    "options": [
+      "None: the counter goes straight from 0111 to 1000.",
+      "0110, 0100, 0000",
+      "0011, 0001, 0000",
+      "1111, 1110, 1100"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In a ripple counter $Q_0$ changes first; its 1 → 0 edge triggers $Q_1$, and so on.\n\n**Steps.**\n1. $Q_0$: 1 → 0, giving $0110$; this falling edge clocks $Q_1$.\n2. $Q_1$: 1 → 0, giving $0100$; this clocks $Q_2$.\n3. $Q_2$: 1 → 0, giving $0000$; this clocks $Q_3$.\n4. $Q_3$: 0 → 1, giving the final $1000$.\n\nTransient states: $0110$, $0100$, $0000$.\n\n**Why the other options are wrong.**\n- **(A)** A synchronous counter has no transients; a ripple counter does.\n- **(C)** lists the states in the wrong order (the least significant bit changes first).\n- **(D)** includes states with $Q_3 = 1$ before $Q_3$ has changed.\n\n**Trap to avoid.** These short-lived states can produce glitches in any logic that decodes the counter's outputs.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001935,
+    "code": "04-CS-P02-DL-1S-389",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Latches and Flip-Flops",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Latches and Flip-Flops"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "A latch is level-sensitive.",
+      "An edge-triggered flip-flop changes state only at a clock edge.",
+      "A master–slave JK flip-flop avoids the race-around condition.",
+      "An active-high D latch is transparent while its enable input is low."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Latches respond to the **level** of their enable; flip-flops respond to a clock **edge**.\n\n**Steps.**\n1. **(A) True.** A latch is transparent while its enable is active.\n2. **(B) True.** An edge-triggered flip-flop samples its input only at a clock edge.\n3. **(C) True.** In a master–slave JK flip-flop, the master accepts input while the clock is high and the slave updates only when it falls, so the output cannot toggle repeatedly within one pulse.\n4. **(D) False.** An active-high D latch is transparent while enable is **high**; when enable is low it holds its value.\n\n**Trap to avoid.** \"Transparent\" means the output follows the input; that happens while the latch is **enabled**.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001936,
+    "code": "04-CS-P02-DL-2S-390",
+    "original": true,
+    "year": null,
+    "subject": "Digital Logic",
+    "topic": "Unused States of a Johnson Counter",
+    "chapter": "Sequential Circuits",
+    "tags": [
+      {
+        "subject": "Digital Logic",
+        "topic": "Unused States of a Johnson Counter"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A 3-bit Johnson (twisted-ring) counter shifts right on each clock, $Q_2 \\to Q_1 \\to Q_0$, and loads $\\overline{Q_0}$ into $Q_2$. Starting from $000$, which of the following statements is/are TRUE?",
+    "options": [
+      "Its main cycle has 6 states.",
+      "The unused states 010 and 101 form a separate cycle.",
+      "It is self-starting: from any state it eventually reaches the main cycle.",
+      "Each valid state can be decoded with a 2-input AND gate."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Trace the main cycle, then check what the two remaining states do.\n\n**Steps.**\n1. Main cycle: 000 → 100 → 110 → 111 → 011 → 001 → 000: **6 states** ($2n$ for $n = 3$). **(A) true.**\n2. Unused states: 010 and 101. From 010, $Q_2^+ = \\overline{0} = 1$ and the bits shift: 101. From 101, $Q_2^+ = \\overline{1} = 0$: 010. They form a **separate 2-cycle**. **(B) true.**\n3. Because a power-up in 010 or 101 never reaches the main cycle, the counter is **not** self-starting. **(C) false.**\n4. Each of the 6 valid states is identified by just two adjacent bits (e.g. 000 by $\\overline{Q_2}\\,\\overline{Q_0}$), so 2-input AND gates suffice. **(D) true.**\n\n**Trap to avoid.** Johnson counters need extra logic (or a reset) to escape the unused cycle.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
