@@ -50490,5 +50490,585 @@
     "explanation": "**Idea.** The sum of independent Poisson random variables is Poisson with the sum of the means.\n\n**Steps.**\n1. $X + Y \\sim \\text{Poisson}(5)$.\n2. $P(X + Y = 2) = e^{-5} \\dfrac{5^2}{2!} = 12.5\\, e^{-5} \\approx 12.5 \\times 0.006738 \\approx 0.0842$.\n\n(Direct check: $\\sum_{i=0}^{2} P(X = i)P(Y = 2 - i) = e^{-5}(4.5 + 2 \\cdot 3 + 2) = 12.5\\, e^{-5}$.)\n\n**Why the other options are wrong.**\n- **(A)** 0.2707 is $P(X = 2)$ for server A alone.\n- **(C)** 0.1404 is $P(\\text{Poisson}(5) = 3)$, i.e. it counts 3 requests.\n- **(D)** 0.0404 is $P(X = 1)\\,P(Y = 1)$ only, missing the splits (0, 2) and (2, 0).\n\n**Trap to avoid.** Adding independent Poisson counts keeps the Poisson form; you never need to convolve by hand unless asked.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001767,
+    "code": "04-CS-P02-PD-2N-221",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Evaluating a Postfix Expression",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Evaluating a Postfix Expression"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "The postfix expression below (single-digit operands; `^` is exponentiation; all operators are binary) is evaluated with a stack:\n\n`6 2 3 + - 3 8 2 / + * 2 ^ 3 +`\n\nWhat is the result?",
+    "answer": "52",
+    "explanation": "**Idea.** Push operands; on an operator pop the top two values (the **second** popped is the left operand), apply it, and push the result.\n\n**Steps.**\n\n| Token | Action | Stack (bottom → top) |\n|---|---|---|\n| 6, 2, 3 | push | 6, 2, 3 |\n| + | 2 + 3 | 6, 5 |\n| − | 6 − 5 | 1 |\n| 3, 8, 2 | push | 1, 3, 8, 2 |\n| / | 8 / 2 | 1, 3, 4 |\n| + | 3 + 4 | 1, 7 |\n| * | 1 × 7 | 7 |\n| 2 | push | 7, 2 |\n| ^ | $7^2$ | 49 |\n| 3 | push | 49, 3 |\n| + | 49 + 3 | 52 |\n\n**Trap to avoid.** For `−` and `/` the order matters: the value pushed earlier is the left operand ($6 - 5$, not $5 - 6$).\n\nAnswer: **52**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001768,
+    "code": "04-CS-P02-PD-2S-222",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Output Sequences of an Input-Restricted Deque",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Output Sequences of an Input-Restricted Deque"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "An **input-restricted deque** allows insertion only at the rear but deletion at both ends. The numbers 1, 2, 3, 4 are inserted in this order (deletions may be interleaved with the insertions), and every deleted number is written to the output. Which of the following output sequences are possible?",
+    "options": [
+      "4, 1, 3, 2",
+      "4, 2, 1, 3",
+      "3, 1, 4, 2",
+      "2, 4, 1, 3"
+    ],
+    "answer": [
+      0,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** Every number is inserted in order, and the deque always holds a run of numbers in increasing order (front to rear). A deletion can take only the smallest or the largest of those.\n\n**Steps.**\n1. **(A) 4, 1, 3, 2: possible.** Insert 1–4 (deque 1 2 3 4); delete 4 from the rear, 1 from the front, then 3 from the rear and 2.\n2. **(B) 4, 2, 1, 3: not possible.** 4 can be output only after all four are inserted; then the deque is 1 2 3, and the next output must be 1 or 3, not 2.\n3. **(C) 3, 1, 4, 2: possible.** Insert 1, 2, 3; delete 3 (rear) and 1 (front), leaving 2; insert 4; delete 4 (rear), then 2.\n4. **(D) 2, 4, 1, 3: possible.** Insert 1, 2; delete 2 (rear); insert 3, 4 (deque 1 3 4); delete 4 (rear), 1 (front), 3.\n\n**Trap to avoid.** Compared with a stack, the extra front deletion lets 1 leave early even when larger numbers are still inside.\n\nAnswer: **(A), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001769,
+    "code": "04-CS-P02-PD-2M-223",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Counting Stack Permutations",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Counting Stack Permutations"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "The numbers 1, 2, 3, 4, 5 are pushed onto an initially empty stack in this order, and pops may be performed at any time (each popped number is output). How many different output sequences are possible?",
+    "options": [
+      "120",
+      "42",
+      "14",
+      "32"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The number of stack-realisable permutations of $1, \\ldots, n$ is the Catalan number $C_n = \\frac{1}{n+1}\\binom{2n}{n}$, because valid push/pop sequences are balanced bracket sequences.\n\n**Steps.**\n1. Each output sequence corresponds to exactly one sequence of 5 pushes and 5 pops in which no prefix has more pops than pushes.\n2. The number of such sequences is $C_5 = \\frac{1}{6}\\binom{10}{5} = 252/6 = 42$.\n3. Recurrence check: if 1 is output $k$-th, the numbers before and after it form independent smaller problems: $C_5 = \\sum_{k} C_{k-1} C_{5-k} = 14 + 5 + 4 + 5 + 14 = 42$.\n\n**Why the other options are wrong.**\n- **(A)** 120 counts every permutation; many (such as 3, 1, 2, 4, 5) are impossible.\n- **(C)** 14 is $C_4$, the count for four numbers.\n- **(D)** $2^5 = 32$ has no connection to the push/pop structure.\n\n**Trap to avoid.** A sequence like 3, 1, 2 is impossible: after 3 is popped, 2 is above 1 on the stack.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001770,
+    "code": "04-CS-P02-PD-2N-224",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Operator Stack Size in Infix-to-Postfix",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Operator Stack Size in Infix-to-Postfix"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "The infix expression\n\n$$a + b * (c - d / e \\wedge f) * g$$\n\nis converted to postfix with the usual operator-stack algorithm: `^` (right-associative) has the highest precedence, then `*` and `/`, then `+` and `-` (left-associative). A `(` is pushed onto the operator stack and stays there until its `)` is read. What is the **maximum** number of entries (counting `(`) on the operator stack at any time?",
+    "answer": "6",
+    "explanation": "**Idea.** An incoming operator first pops every stacked operator of higher precedence (or equal precedence, if left-associative), stopping at `(`; then it is pushed.\n\n**Steps.**\n\n| Token | Action | Operator stack (bottom → top) |\n|---|---|---|\n| a | output | — |\n| + | push | + |\n| b | output | + |\n| * | higher than +: push | + * |\n| ( | push | + * ( |\n| c | output | + * ( |\n| − | stops at ( : push | + * ( − |\n| d | output | |\n| / | higher than −: push | + * ( − / |\n| e | output | |\n| ^ | higher than /: push | + * ( − / ^ (**6**) |\n| f | output | |\n| ) | pop ^, /, − and ( | + * |\n| * | pop * (equal, left-assoc), then push | + * |\n| g | output | |\n| end | pop all | — |\n\nMaximum: **6** entries. (The postfix result is `a b c d e f ^ / - * g * +`.)\n\n**Trap to avoid.** Count the `(`; it occupies a stack slot until the matching `)`.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001771,
+    "code": "04-CS-P02-PD-1M-225",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Infix to Prefix Conversion",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Infix to Prefix Conversion"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "What is the **prefix** (Polish) form of the infix expression $(a + b) * c - d / e$, with the usual precedence and left associativity?",
+    "options": [
+      "a b + c * d e / -",
+      "- * + a b c / d e",
+      "/ - * + a b c d e",
+      "* + a b - c / d e"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Fully parenthesise by precedence, then write each operator before its two operands.\n\n**Steps.**\n1. Fully parenthesised: $\\big((a + b) * c\\big) - (d / e)$.\n2. $(a + b) \\to {+}\\,a\\,b$; times $c$ $\\to {*}\\,{+}\\,a\\,b\\,c$.\n3. $d / e \\to /\\,d\\,e$.\n4. The top operator is $-$: ${-}\\ {*}\\,{+}\\,a\\,b\\,c\\ \\ /\\,d\\,e$.\n\n**Why the other options are wrong.**\n- **(A)** is the postfix form.\n- **(C)** applies $-$ before $/$, i.e. reads the expression as $((a + b) * c - d) / e$.\n- **(D)** applies $*$ to $c - d / e$, ignoring that $*$ binds tighter than $-$.\n\n**Trap to avoid.** In prefix the operands keep their left-to-right order; only the operators move.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001772,
+    "code": "04-CS-P02-PD-2M-226",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Full and Empty Tests in a Circular Queue",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Full and Empty Tests in a Circular Queue"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A queue is stored in a circular array `Q[0..n-1]`. `front` is the index of the first element and `rear` is the index where the **next** element will be inserted; both start at 0, and indices wrap around modulo $n$. One slot is always left unused. Which tests are correct?",
+    "options": [
+      "Empty: `front == rear`; full: `front == rear`",
+      "Empty: `front == rear`; full: `(rear + 1) % n == front`",
+      "Empty: `(rear + 1) % n == front`; full: `front == rear`",
+      "Empty: `front == rear`; full: `rear == n - 1`"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Without a separate counter, \"empty\" and \"full\" must be told apart by the positions alone, which is why one slot is sacrificed.\n\n**Steps.**\n1. Initially `front == rear` and the queue is empty. Each insertion advances `rear`; each deletion advances `front`. So the queue is empty exactly when `front == rear`.\n2. If all $n$ slots could be filled, `rear` would wrap round to `front` again and a full queue would look empty. Stopping one slot early means \"full\" is `(rear + 1) % n == front`, holding $n - 1$ elements.\n\n**Why the other options are wrong.**\n- **(A)** uses the same test for both states, which is exactly the ambiguity the empty slot avoids.\n- **(C)** swaps the two tests.\n- **(D)** `rear == n - 1` ignores wrap-around: the queue can be full with `rear` anywhere.\n\n**Trap to avoid.** The capacity is $n - 1$, not $n$, under this convention.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001773,
+    "code": "04-CS-P02-PD-1M-227",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Checking Balanced Brackets",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Checking Balanced Brackets"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A stack-based checker pushes every opening bracket and, on a closing bracket, pops and checks that the popped bracket matches. The string is balanced if no check fails and the stack is empty at the end. Which string is balanced?",
+    "options": [
+      "`{[()()]}`",
+      "`([)]`",
+      "`(()`",
+      "`())(`"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Each closing bracket must match the **most recent** unmatched opening bracket.\n\n**Steps.**\n1. **(A)** `{[()()]}`: every closing bracket meets its partner on top of the stack, and the stack ends empty. **Balanced.**\n2. **(B)** `([)]`: at `)` the top is `[`: mismatch.\n3. **(C)** `(()`: one `(` is left on the stack at the end.\n4. **(D)** `())(`: the second `)` finds the stack empty.\n\n**Trap to avoid.** Equal counts of each bracket type are not enough; (B) has one of each but in the wrong nesting order.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001774,
+    "code": "04-CS-P02-PD-1N-228",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Tracing Stack Operations",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Tracing Stack Operations"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Starting from an empty stack, these operations are performed:\n\npush 5, push 8, pop, push 3, push 9, pop, pop, push 7, push 2, pop\n\nWhat is the **sum** of the elements left on the stack?",
+    "answer": "12",
+    "explanation": "**Idea.** Track the stack after each operation; `pop` removes the most recently pushed element.\n\n**Steps.**\n\n| Operation | Stack (bottom → top) |\n|---|---|\n| push 5, push 8 | 5, 8 |\n| pop | 5 |\n| push 3, push 9 | 5, 3, 9 |\n| pop, pop | 5 |\n| push 7, push 2 | 5, 7, 2 |\n| pop | 5, 7 |\n\nSum $= 5 + 7 = 12$.\n\n**Trap to avoid.** The two consecutive pops remove 9 and then 3, not 9 and 5.\n\nAnswer: **12**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001775,
+    "code": "04-CS-P02-PD-1S-229",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Costs of Stack and Queue Implementations",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Costs of Stack and Queue Implementations"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE (worst-case costs unless stated otherwise)?",
+    "options": [
+      "Push and pop on a stack implemented as a singly linked list (top at the head) take $O(1)$ time.",
+      "Enqueue and dequeue on a queue implemented as a singly linked list with head and tail pointers take $O(1)$ time.",
+      "Dequeue on a queue stored in a circular array takes $O(n)$ time.",
+      "A queue built from two stacks performs any sequence of $n$ operations in $O(n)$ total time."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Pick the end of a linked list or array where the operation is cheap.\n\n**Steps.**\n1. **(A) True.** Push and pop at the head of a singly linked list are $O(1)$.\n2. **(B) True.** Enqueue at the tail (using the tail pointer) and dequeue at the head are both $O(1)$.\n3. **(C) False.** In a circular array, dequeue just advances `front`: $O(1)$. (Shifting all elements is only needed in a non-circular array that keeps the front at index 0.)\n4. **(D) True.** Each element is moved from the input stack to the output stack at most once, so $n$ operations cost $O(n)$ in total: amortised $O(1)$ each (a single dequeue can still cost $O(n)$).\n\n**Trap to avoid.** Amortised $O(1)$ is a statement about sequences of operations, not a worst-case bound per operation.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001776,
+    "code": "04-CS-P02-PD-2M-230",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Next Greater Element with a Stack",
+    "chapter": "Stacks & Queues",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Next Greater Element with a Stack"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "For each element of an array, its **next greater element** is the first element to its right that is strictly larger (or $-1$ if there is none). The standard stack algorithm scans left to right, keeping indices of elements still waiting for an answer. For\n\n$$a = [4, 7, 3, 2, 8, 1, 5, 6]$$\n\nwhat is the output array?",
+    "options": [
+      "$[7, 3, 2, 8, 1, 5, 6, -1]$",
+      "$[7, 8, 8, 8, -1, 5, 6, -1]$",
+      "$[8, 8, 8, 8, -1, 6, 6, -1]$",
+      "$[7, 8, 8, 8, -1, 6, 6, -1]$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** When a new element arrives, it is the answer for every waiting element that is smaller than it; those are popped. The waiting elements on the stack are always in decreasing order.\n\n**Steps.**\n\n| Read | Pops (answer = read value) | Waiting values (stack) |\n|---|---|---|\n| 4 | — | 4 |\n| 7 | 4 → 7 | 7 |\n| 3 | — | 7, 3 |\n| 2 | — | 7, 3, 2 |\n| 8 | 2 → 8, 3 → 8, 7 → 8 | 8 |\n| 1 | — | 8, 1 |\n| 5 | 1 → 5 | 8, 5 |\n| 6 | 5 → 6 | 8, 6 |\n| end | 8 → −1, 6 → −1 | — |\n\nOutput: $[7, 8, 8, 8, -1, 5, 6, -1]$.\n\n**Why the other options are wrong.**\n- **(A)** simply takes the next element to the right, whether or not it is larger.\n- **(C)** gives the **largest** element to the right instead of the first larger one.\n- **(D)** answers 1 with 6, skipping the nearer 5.\n\n**Trap to avoid.** \"Next greater\" means the **nearest** larger element to the right, not the largest.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001777,
+    "code": "04-CS-P02-PD-1S-231",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Choosing a Hash Function",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Choosing a Hash Function"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about hash functions for a table of $m$ slots is/are TRUE?",
+    "options": [
+      "For the division method $h(k) = k \\bmod m$, a prime $m$ is usually a better choice than a power of 2.",
+      "With $m = 2^p$, the division method uses only the lowest $p$ bits of the key.",
+      "A hash function must always return the same slot for the same key.",
+      "A well-chosen hash function avoids collisions for every possible set of keys."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** A good hash function is fast, deterministic, and spreads realistic keys evenly over the slots.\n\n**Steps.**\n1. **(A) True.** With $h(k) = k \\bmod m$, a prime $m$ not close to a power of 2 makes $h$ depend on all bits of $k$, so patterned keys still spread out.\n2. **(B) True.** $k \\bmod 2^p$ is just the last $p$ bits of $k$; keys that differ only in higher bits collide.\n3. **(C) True.** Searching recomputes $h(k)$ and must reach the same slot as the insertion did.\n4. **(D) False.** By the pigeonhole principle, if there are more possible keys than slots, some keys must collide; a fixed function cannot avoid collisions for keys it does not know in advance.\n\n**Trap to avoid.** \"Perfect hashing\" exists only for a **fixed, known** set of keys.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001778,
+    "code": "04-CS-P02-PD-1M-232",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "The Multiplication Method",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "The Multiplication Method"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A table has $m = 16$ slots and uses the multiplication method $h(k) = \\lfloor m \\cdot \\operatorname{frac}(kA) \\rfloor$, where $\\operatorname{frac}(x)$ is the fractional part of $x$ and $A = (\\sqrt5 - 1)/2 \\approx 0.6180339887$. What is $h(10)$?",
+    "options": [
+      "6",
+      "2",
+      "3",
+      "10"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Multiply the key by $A$, keep only the fractional part, scale it to the table size and round down.\n\n**Steps.**\n1. $10A \\approx 6.180339887$; fractional part $\\approx 0.180339887$.\n2. $16 \\times 0.180339887 \\approx 2.885$.\n3. $h(10) = \\lfloor 2.885 \\rfloor = 2$.\n\n**Why the other options are wrong.**\n- **(A)** 6 is the integer part of $kA$, which the method throws away.\n- **(C)** 3 rounds instead of taking the floor.\n- **(D)** 10 is $k \\bmod 16$, the division method.\n\n**Trap to avoid.** The integer part of $kA$ is discarded, not the fractional part.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001779,
+    "code": "04-CS-P02-PD-2M-233",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Possible Tables under Linear Probing",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Possible Tables under Linear Probing"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "The keys 12, 22, 13, 23, 34, 16 are inserted, in **some** order, into an initially empty table with slots 0 to 9, using $h(k) = k \\bmod 10$ and linear probing (on a collision try the next slot, wrapping round). Which one of the following could be the final table? (Blank = empty slot.)\n\n**(A)**\n\n| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Key |  |  | 12 | 13 | 22 | 34 | 23 | 16 |  |  |\n\n**(B)**\n\n| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Key |  |  | 12 | 22 | 13 |  | 16 | 23 | 34 |  |\n\n**(C)**\n\n| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Key |  |  | 22 | 12 | 13 | 23 |  | 34 | 16 |  |\n\n**(D)**\n\n| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Key |  |  | 13 | 12 | 22 | 23 | 34 | 16 |  |  |",
+    "options": [
+      "(A)",
+      "(B)",
+      "(C)",
+      "(D)"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Two rules must hold. A key can only be at or after its home slot (no wrap-around is needed here). And every slot from a key's home up to its actual slot must be **occupied**, because probing stops at the first empty slot.\n\n**Steps.**\n1. **(A) possible.** Homes: 12, 22 → 2; 13, 23 → 3; 34 → 4; 16 → 6. Every key is at or after its home and the block 2–7 has no gaps. One valid order is 12, 13, 22, 34, 23, 16: 12 → 2, 13 → 3, 22 → 2, 3 full → 4, 34 → 4 full → 5, 23 → 3, 4, 5 full → 6, 16 → 6 full → 7.\n2. **(B) impossible.** 23 (home 3) is in slot 7, but slot 5 is empty; probing from 3 would have stopped at 5.\n3. **(C) impossible.** 16 (home 6) is in slot 8, but slot 6 is empty; it would have gone into slot 6.\n4. **(D) impossible.** 13 is in slot 2, **before** its home slot 3.\n\n**Trap to avoid.** Check the gaps: a key can never be found beyond an empty slot that lies between it and its home.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001780,
+    "code": "04-CS-P02-PD-1N-234",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Unsuccessful Search Cost under Linear Probing",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Unsuccessful Search Cost under Linear Probing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A table with slots 0 to 9 uses linear probing. Its current contents are:\n\n| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Key |  |  | 42 | 23 | 34 | 52 | 46 | 33 |  |  |\n\nAssume a searched key not in the table is equally likely to hash to each of the 10 slots. An unsuccessful search probes slots in order until it reaches an empty slot, and the empty slot counts as a probe. What is the **average** number of probes for an unsuccessful search?",
+    "answer": "3.1",
+    "explanation": "**Idea.** From home slot $s$, the search probes every occupied slot until the first empty one, plus that empty slot.\n\n**Steps.**\n\n| Home slot | Probes |\n|---|---|\n| 0, 1, 8, 9 | 1 each (empty at once) |\n| 2 | slots 2–7 then 8: 7 |\n| 3 | 6 |\n| 4 | 5 |\n| 5 | 4 |\n| 6 | 3 |\n| 7 | 2 |\n\nTotal $= 4 \\times 1 + 7 + 6 + 5 + 4 + 3 + 2 = 31$; average $= 31/10 = 3.1$.\n\n**Trap to avoid.** One long cluster makes unsuccessful searches slow for every home slot inside it; this is primary clustering.\n\nAnswer: **3.1**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001781,
+    "code": "04-CS-P02-PD-2M-235",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Expected Cost with Separate Chaining",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Expected Cost with Separate Chaining"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A hash table with separate chaining has $m = 50$ buckets and holds $n = 200$ keys. Assuming simple uniform hashing, what is the expected number of **key comparisons** in an **unsuccessful** search (not counting the hash computation)?",
+    "options": [
+      "3",
+      "4",
+      "200",
+      "1"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** An unsuccessful search scans the whole chain of the key's bucket. Under simple uniform hashing the expected chain length is the load factor $\\alpha = n/m$.\n\n**Steps.** $\\alpha = 200/50 = 4$, so on average 4 comparisons.\n\n**Why the other options are wrong.**\n- **(A)** 3 is $1 + \\alpha/2$, the approximate cost of a **successful** search.\n- **(C)** 200 would be a linear search through all keys.\n- **(D)** 1 assumes no collisions at all.\n\n**Trap to avoid.** Successful and unsuccessful searches have different expected costs; an unsuccessful one always reaches the end of the chain.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001782,
+    "code": "04-CS-P02-PD-2S-236",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Deletion in Open Addressing",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Deletion in Open Addressing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about **deleting** keys from a hash table that uses **open addressing** (e.g. linear probing) is/are TRUE?",
+    "options": [
+      "Simply marking the slot as empty can make later searches for other keys fail.",
+      "A special \"deleted\" marker lets searches continue past the slot.",
+      "Slots holding the \"deleted\" marker can be reused by later insertions.",
+      "Separate chaining needs the same \"deleted\" markers when keys are removed."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** In open addressing, a search stops at the first empty slot. A deletion must not create an empty slot inside a probe sequence that other keys rely on.\n\n**Steps.**\n1. **(A) True.** If key $x$ was placed past slot $s$ because $s$ was occupied, emptying $s$ makes a later search for $x$ stop at $s$ and wrongly report \"not found\".\n2. **(B) True.** A \"deleted\" marker (tombstone) tells searches to keep going.\n3. **(C) True.** Insertions can reuse a tombstone slot (after checking the key is not already present further along).\n4. **(D) False.** With separate chaining a key is simply removed from its bucket's list; other keys' positions do not depend on it.\n\n**Trap to avoid.** Many tombstones lengthen searches even when the table looks nearly empty; tables are rebuilt from time to time to remove them.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001783,
+    "code": "04-CS-P02-PD-2M-237",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Coverage of Quadratic Probing",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Coverage of Quadratic Probing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A table has $m = 8$ slots and uses quadratic probing: the $i$-th probe for key $k$ is $(h(k) + i^2) \\bmod 8$ for $i = 0, 1, 2, \\ldots$. For a key with $h(k) = 0$, how many **distinct** slots can its probe sequence ever reach?",
+    "options": [
+      "3",
+      "4",
+      "8",
+      "2"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** List $i^2 \\bmod 8$ for $i = 0, 1, 2, \\ldots$ until it repeats.\n\n**Steps.**\n1. $i^2 \\bmod 8$: $0, 1, 4, 1, 0, 1, 4, 1, \\ldots$ (since $(i + 4)^2 \\equiv i^2 \\pmod 8$).\n2. The probes from slot 0 reach only $\\{0, 1, 4\\}$: **3** slots.\n3. So an insertion can fail even though 5 slots are still empty.\n\n**Why the other options are wrong.**\n- **(B)** 4 counts $i = 0, 1, 2, 3$ as giving four different slots; $3^2 = 9 \\equiv 1$ repeats.\n- **(C)** 8 would need $i^2$ to take every residue mod 8; it does not.\n- **(D)** 2 misses slot 4 ($i = 2$).\n\n**Trap to avoid.** Quadratic probing is guaranteed to reach at least half the table only for prime $m$ (and then while the table is at most half full).\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001784,
+    "code": "04-CS-P02-PD-2N-238",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Expected Empty Buckets",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Expected Empty Buckets"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Ten keys are inserted into a hash table with 10 buckets using separate chaining. Each key independently hashes to each bucket with probability $1/10$. What is the expected number of buckets that remain **empty** (to two decimal places)?",
+    "answer": "3.48 to 3.49",
+    "explanation": "**Idea.** Use indicators: let $I_b = 1$ if bucket $b$ is empty. The expected count is $\\sum_b P(I_b = 1)$.\n\n**Steps.**\n1. A bucket stays empty if all 10 keys avoid it: $(9/10)^{10} \\approx 0.3487$.\n2. Expected empty buckets $= 10 \\times 0.3487 \\approx 3.49$.\n\n(For large $m = n$ this approaches $m/e \\approx 0.368\\,m$.)\n\n**Trap to avoid.** Even with as many keys as buckets, about a third of the buckets are expected to stay empty, so some chains must be longer than 1.\n\nAnswer: **3.49** (accepted range 3.48 to 3.49)",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001785,
+    "code": "04-CS-P02-PD-1M-239",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Choosing the Second Hash Function",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Choosing the Second Hash Function"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A table has $m = 12$ slots and uses double hashing: the $i$-th probe is $(h_1(k) + i \\cdot h_2(k)) \\bmod 12$. Which choice of $h_2$ guarantees that **every** key's probe sequence visits all 12 slots?",
+    "options": [
+      "$h_2(k) = 1 + (k \\bmod 11)$",
+      "$h_2(k) = 2\\,(k \\bmod 6) + 1$",
+      "$h_2(k) = 5$ for every key",
+      "$h_2(k) = 1 + 2\\,(k \\bmod 3)$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The probe sequence visits all $m$ slots iff $h_2(k)$ is relatively prime to $m$. For $m = 12$ the step must be 1, 5, 7 or 11.\n\n**Steps.**\n1. **(A)** $1 + (k \\bmod 11)$ takes values 1 to 11, including 2, 3, 4, … which share factors with 12.\n2. **(B)** $2(k \\bmod 6) + 1$ takes the odd values 1, 3, 5, 7, 9, 11; 3 and 9 share the factor 3 with 12.\n3. **(C)** $h_2(k) = 5$: $\\gcd(5, 12) = 1$, so every sequence visits all slots (though every key uses the same step).\n4. **(D)** $1 + 2(k \\bmod 3)$ gives 1, 3, 5; 3 shares a factor with 12.\n\n**Trap to avoid.** It is the **step** that must be coprime to $m$; that is why tables for double hashing are usually given a prime size, which makes every non-zero step valid.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001786,
+    "code": "04-CS-P02-PD-2N-240",
+    "original": true,
+    "year": null,
+    "subject": "Programming & Data Structures",
+    "topic": "Linear Probing after Rehashing",
+    "chapter": "Hashing",
+    "tags": [
+      {
+        "subject": "Programming & Data Structures",
+        "topic": "Linear Probing after Rehashing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A table is rebuilt with 13 slots (0 to 12), $h(k) = k \\bmod 13$ and linear probing. The keys are re-inserted in this order:\n\n15, 8, 22, 29, 36, 3, 10\n\nIn which slot does the key **10** end up?",
+    "answer": "11",
+    "explanation": "**Idea.** Re-insert one key at a time, probing forward from the home slot on a collision.\n\n**Steps.**\n\n| Key | Home ($k \\bmod 13$) | Slot |\n|---|---|---|\n| 15 | 2 | 2 |\n| 8 | 8 | 8 |\n| 22 | 9 | 9 |\n| 29 | 3 | 3 |\n| 36 | 10 | 10 |\n| 3 | 3 (taken) | 4 |\n| 10 | 10 (taken by 36) | **11** |\n\n**Trap to avoid.** Rehashing recomputes every key's home with the **new** table size; positions from the old table mean nothing.\n\nAnswer: **11**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
