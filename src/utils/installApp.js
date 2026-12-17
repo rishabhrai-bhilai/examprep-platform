@@ -4,7 +4,8 @@
 // Chrome and Edge (Android, Windows, Mac) fire `beforeinstallprompt` when the site
 // can be installed; we keep that event so the "Install app" button can show the
 // browser's own install dialog. iPhones and iPads have no such event: there the
-// button explains Share → Add to Home Screen instead.
+// button explains Share → Add to Home Screen instead. Safari on a Mac (17 and
+// later) has no event either; there it explains File → Add to Dock.
 
 let deferredPrompt = null
 const listeners = new Set()
@@ -31,12 +32,23 @@ export const isIOS = () =>
   typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
+// Safari 17+ on a Mac, which installs sites with File → Add to Dock
+export const isMacSafari = () => {
+  if (typeof navigator === 'undefined' || isIOS()) return false
+  const ua = navigator.userAgent
+  if (!/Macintosh/.test(ua) || !/Safari\//.test(ua) || /Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|OPR/.test(ua)) return false
+  const version = Number(ua.match(/Version\/(\d+)/)?.[1])
+  return version >= 17
+}
+
 // 'prompt' (the browser can install it now), 'ios' (show the Share-menu steps),
-// or null (already installed, or this browser can't install sites)
+// 'mac-safari' (show the Add to Dock steps), or null (already installed, or this
+// browser can't install sites)
 export const installMode = () => {
   if (isInstalledApp()) return null
   if (deferredPrompt) return 'prompt'
   if (isIOS()) return 'ios'
+  if (isMacSafari()) return 'mac-safari'
   return null
 }
 
