@@ -52808,5 +52808,585 @@
     "explanation": "**Idea.** With single instances, each process on the cycle waits for a resource held by the next one, and that resource cannot be supplied by anyone else.\n\n**Steps.** Every process on the cycle is waiting for a resource that will only be released after it itself proceeds, so they are all blocked forever: **a deadlock** among exactly those processes.\n\n**Why the other options are wrong.**\n- **(A)** That is the multi-instance case.\n- **(C)** Processes not on the cycle may well be running normally.\n- **(D)** A cycle is about the current state, not about safety of future requests.\n\n**Trap to avoid.** \"Cycle ⇔ deadlock\" holds only when every resource has one instance.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001847,
+    "code": "04-CS-P02-OS-1M-301",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Comparing File Allocation Methods",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Comparing File Allocation Methods"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which file allocation method gives **fast direct (random) access** to any block of a file but suffers from **external fragmentation**?",
+    "options": [
+      "Contiguous allocation",
+      "Linked allocation",
+      "Indexed allocation",
+      "File Allocation Table (FAT)"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Compare how each method finds block $i$ and how it uses free space.\n\n**Steps.**\n\n| Method | Find block $i$ | External fragmentation |\n|---|---|---|\n| Contiguous | start + $i$: one step | yes (needs a run of free blocks) |\n| Linked | follow $i$ pointers | no |\n| Indexed | read the index block, then the block | no |\n| FAT (linked, table in memory) | follow $i$ table entries | no |\n\nOnly **contiguous** allocation has both properties.\n\n**Why the other options are wrong.** (B) and (D) need to follow a chain to reach block $i$; (C) gives fast access but any free block can be used, so there is no external fragmentation.\n\n**Trap to avoid.** Indexed allocation also supports direct access; what distinguishes contiguous allocation is the external fragmentation.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001848,
+    "code": "04-CS-P02-OS-2N-302",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Blocks Used by a File with Indirect Pointers",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Blocks Used by a File with Indirect Pointers"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A Unix-style file system uses 1 KB blocks (1 KB = 1024 bytes) and 4-byte block pointers. An inode has 10 direct pointers, 1 single-indirect pointer and 1 double-indirect pointer. A file of exactly **300 KB** is stored. How many disk blocks does it occupy in total, counting data blocks **and** index (indirect) blocks but not the inode itself?",
+    "answer": "303",
+    "explanation": "**Idea.** Fill direct pointers first, then the single-indirect block, then as much of the double-indirect tree as needed.\n\n**Steps.**\n1. Pointers per block $= 1024 / 4 = 256$.\n2. Data blocks: $300\\text{ KB} / 1\\text{ KB} = 300$.\n3. Direct pointers cover 10 blocks; the single-indirect block covers 256 more: 266 blocks, using **1** index block.\n4. The remaining $300 - 266 = 34$ blocks go through the double-indirect pointer: the double-indirect block itself plus **one** second-level block (which can point to up to 256 data blocks): **2** index blocks.\n5. Total $= 300 + 1 + 2 = 303$.\n\n**Trap to avoid.** A partly used double-indirect tree needs only as many second-level blocks as are actually used, not all 256.\n\nAnswer: **303**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001849,
+    "code": "04-CS-P02-OS-2S-303",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Properties of Disk Scheduling Algorithms",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Properties of Disk Scheduling Algorithms"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about disk scheduling is/are TRUE?",
+    "options": [
+      "FCFS never starves a request.",
+      "SSTF can starve a request for a cylinder far from the current head position.",
+      "SSTF always gives the minimum possible total head movement.",
+      "C-SCAN gives more uniform waiting times across cylinders than SCAN."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Seek-minimising algorithms trade fairness for throughput; sweeping algorithms restore a bound on waiting time.\n\n**Steps.**\n1. **(A) True.** FCFS serves requests in arrival order, so every request is eventually served.\n2. **(B) True.** If new requests keep arriving near the head, SSTF keeps serving them and a far request can wait indefinitely.\n3. **(C) False.** SSTF is greedy: choosing the nearest request each time does not always give the minimum total movement.\n4. **(D) True.** C-SCAN serves in one direction only and jumps back, so requests at both ends of the disk wait about equally long; SCAN favours the middle cylinders.\n\n**Trap to avoid.** \"Shortest seek first\" minimises each **next** seek, not the **total** over the whole queue.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001850,
+    "code": "04-CS-P02-OS-1N-304",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Average Rotational Latency",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Average Rotational Latency"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A disk spins at 6000 rpm. What is its **average** rotational latency, in milliseconds?",
+    "answer": "5",
+    "explanation": "**Idea.** On average the sector is half a rotation away.\n\n**Steps.**\n1. One rotation takes $60 / 6000$ s $= 10$ ms.\n2. Average latency $= 10 / 2 = 5$ ms.\n\n**Trap to avoid.** The full rotation time is the **maximum** latency, not the average.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001851,
+    "code": "04-CS-P02-OS-2N-305",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "SSTF Disk Scheduling",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "SSTF Disk Scheduling"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A disk head is at cylinder 50. The pending requests are for cylinders\n\n82, 170, 43, 140, 24, 16, 190\n\nand they are served with **SSTF** (shortest seek time first). What is the total head movement, in cylinders?",
+    "answer": "208",
+    "explanation": "**Idea.** Always move to the closest pending request.\n\n**Steps.**\n\n| From | To | Distance |\n|---|---|---|\n| 50 | 43 | 7 |\n| 43 | 24 | 19 |\n| 24 | 16 | 8 |\n| 16 | 82 | 66 |\n| 82 | 140 | 58 |\n| 140 | 170 | 30 |\n| 170 | 190 | 20 |\n\nTotal $= 7 + 19 + 8 + 66 + 58 + 30 + 20 = 208$.\n\nAt 43 the nearest request is 24 (distance 19), not 82 (distance 39), so the head first clears the low cylinders.\n\n**Trap to avoid.** Re-measure distances from the **current** head position after every request.\n\nAnswer: **208**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001852,
+    "code": "04-CS-P02-OS-2M-306",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "RAID Levels",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "RAID Levels"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A storage array has **6 disks of 2 TB** each. Which configuration gives the stated usable capacity and failure tolerance?",
+    "options": [
+      "RAID 5: 10 TB usable, survives any two disk failures",
+      "RAID 6: 8 TB usable, survives any two disk failures",
+      "RAID 0: 12 TB usable, survives any one disk failure",
+      "RAID 6: 10 TB usable, survives any two disk failures"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Count the disk space used for redundancy in each RAID level.\n\n**Steps.**\n1. **RAID 0** (striping): 12 TB usable, tolerates **no** failure.\n2. **RAID 1** mirroring in pairs (RAID 10 here): half the space, 6 TB; survives one failure in each mirrored pair.\n3. **RAID 5** (one disk's worth of distributed parity): $(6 - 1) \\times 2 = 10$ TB, tolerates **any single** disk failure.\n4. **RAID 6** (two disks' worth of parity): $(6 - 2) \\times 2 = 8$ TB, tolerates **any two** disk failures.\n\n**Why the other options are wrong.**\n- **(A)** RAID 5 tolerates only one failure.\n- **(C)** RAID 0 has no redundancy at all.\n- **(D)** RAID 6 gives 8 TB, not 10 TB.\n\n**Trap to avoid.** In RAID 5 and 6 the parity is spread over all disks, but the **amount** of parity is one or two disks' worth.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001853,
+    "code": "04-CS-P02-OS-1S-307",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Directory Structures",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Directory Structures"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about directory structures is/are TRUE?",
+    "options": [
+      "A tree-structured directory allows two different files with the same name in different directories.",
+      "An acyclic-graph directory lets one file appear in more than one directory.",
+      "A single-level directory requires all file names to be unique.",
+      "In a tree-structured directory, a file may have two parent directories."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Each directory organisation decides how names are scoped and whether files can be shared.\n\n**Steps.**\n1. **(A) True.** In a tree, each directory is its own name space, so `/a/notes` and `/b/notes` can both exist.\n2. **(B) True.** An acyclic-graph directory allows links, so one file can be reached from several directories.\n3. **(C) True.** A single-level directory has one name space for everything.\n4. **(D) False.** In a pure tree every file has exactly one parent directory; sharing needs links (an acyclic graph).\n\n**Trap to avoid.** Allowing sharing introduces problems a tree does not have: deleting a shared file and avoiding cycles during traversal.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001854,
+    "code": "04-CS-P02-OS-2M-308",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Time to Read Contiguous Sectors",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Time to Read Contiguous Sectors"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A disk spins at 7200 rpm and has 400 sectors per track. To read 100 **consecutive** sectors on one track, the head first seeks (average seek time 6 ms), then waits for the average rotational latency, then transfers the sectors. What is the total time?",
+    "options": [
+      "12.25 ms",
+      "10.17 ms",
+      "16.42 ms",
+      "8.08 ms"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Access time = seek + rotational latency + transfer time.\n\n**Steps.**\n1. One rotation $= 60/7200$ s $\\approx 8.33$ ms; average latency $\\approx 4.17$ ms.\n2. Transferring 100 of the 400 sectors on a track takes a quarter rotation: $8.33/4 \\approx 2.08$ ms.\n3. Total $\\approx 6 + 4.17 + 2.08 = 12.25$ ms.\n\n**Why the other options are wrong.**\n- **(B)** 10.17 ms leaves out the transfer time.\n- **(C)** 16.42 ms uses a full rotation of latency instead of half.\n- **(D)** 8.08 ms leaves out the rotational latency.\n\n**Trap to avoid.** Consecutive sectors need only **one** seek and **one** latency; reading them in random order would pay both for every sector.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001855,
+    "code": "04-CS-P02-OS-1M-309",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Spooling",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Spooling"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Several processes print documents on one printer. The operating system writes each job to a disk file and sends the files to the printer one at a time. What is this technique called, and what problem does it solve?",
+    "options": [
+      "Caching, to avoid reading the same data twice",
+      "Spooling, so that processes need not wait for the printer and jobs do not interleave",
+      "Double buffering, to overlap computation with I/O for a single stream",
+      "Direct memory access, to free the CPU during transfers"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A printer cannot interleave pages from different jobs, but processes should not wait for it.\n\n**Steps.**\n1. **Spooling** stores each complete job on disk; a single printer daemon prints them in order.\n2. Processes finish \"printing\" as soon as their job is on disk, and jobs never interleave on paper.\n3. As a side effect, no user process holds the printer, which also removes the printer from deadlock considerations.\n\n**Why the other options are wrong.**\n- **(A)** Caching keeps copies of data for faster **re**-use.\n- **(C)** Double buffering overlaps filling one buffer with emptying another for a single stream.\n- **(D)** DMA moves data between memory and a device without the CPU; it does not queue whole jobs.\n\n**Trap to avoid.** Buffering smooths a speed mismatch for one stream; spooling serialises whole jobs from many processes.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001856,
+    "code": "04-CS-P02-OS-2M-310",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Following a FAT Chain",
+    "chapter": "File Systems & Device Management",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Following a FAT Chain"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "In a FAT file system, a file's directory entry says its first block is **4**. Part of the File Allocation Table is shown (entry $i$ holds the number of the block that follows block $i$ in its file):\n\n| FAT index | 2 | 4 | 7 | 9 | 11 |\n|---|---|---|---|---|---|\n| Entry | 7 | 9 | 11 | 2 | EOF |\n\nWhich disk block holds the file's **4th** block, and how many FAT entries must be read to find it (starting from the directory entry)?",
+    "options": [
+      "Block 2; 2 entries",
+      "Block 7; 3 entries",
+      "Block 11; 4 entries",
+      "Block 9; 1 entry"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Follow the chain from the first block, one FAT entry per step.\n\n**Steps.**\n1. Block 1 of the file: 4 (from the directory entry).\n2. FAT[4] = 9: block 2 is 9 (1 entry read).\n3. FAT[9] = 2: block 3 is 2 (2 entries read).\n4. FAT[2] = 7: block 4 is **7** (3 entries read).\n\n**Why the other options are wrong.**\n- **(A)** stops one step early (that is the 3rd block).\n- **(C)** goes one step too far (that is the 5th and last block).\n- **(D)** treats the 4th FAT index in the table as the answer; the chain order matters, not the table order.\n\n**Trap to avoid.** Reaching block $k$ of a file needs $k - 1$ FAT look-ups; FAT is fast only because the table is usually kept in memory.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001857,
+    "code": "04-CS-P02-DB-1S-311",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Cardinality Bounds in Relational Algebra",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Cardinality Bounds in Relational Algebra"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "$R$ and $S$ are relations (sets of tuples) with the same schema, $|R| = m$ and $|S| = n$. Which of the following always hold? ($\\times$ is the Cartesian product.)",
+    "options": [
+      "$|R \\times S| = mn$",
+      "$|R \\cup S| \\le m + n$",
+      "$|\\pi_{L}(R)| \\le m$ for any attribute list $L$",
+      "$|R \\cap S| \\ge \\min(m, n)$"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Think about the largest and smallest possible results of each operation.\n\n**Steps.**\n1. **(A) True.** Each tuple of $R \\times S$ is a pair (one from each), so there are exactly $mn$.\n2. **(B) True.** The union has at most every tuple of both: $\\le m + n$ (fewer if they overlap).\n3. **(C) True.** Projection maps each tuple to one tuple, and duplicates are removed: $\\le m$.\n4. **(D) False.** If $R$ and $S$ share no tuples, $R \\cap S = \\varnothing$, which is smaller than $\\min(m, n)$ whenever both are non-empty. The correct bound is $|R \\cap S| \\le \\min(m, n)$.\n\n**Trap to avoid.** Intersection is bounded **above** by the smaller relation, not below.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001858,
+    "code": "04-CS-P02-DB-1N-312",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Relational Division",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Relational Division"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Relation $R(A, B)$ is\n\n| A | B |\n|---|---|\n| a1 | b1 |\n| a1 | b2 |\n| a1 | b3 |\n| a2 | b1 |\n| a2 | b3 |\n| a3 | b1 |\n| a3 | b2 |\n| a3 | b3 |\n| a4 | b2 |\n\nand $S(B) = \\{b1, b3\\}$. How many tuples are in $R \\div S$?",
+    "answer": "3",
+    "explanation": "**Idea.** $R \\div S$ contains the values $a$ that appear in $R$ **together with every** $b$ in $S$.\n\n**Steps.**\n\n| $a$ | $B$ values with it | Has b1 and b3? |\n|---|---|---|\n| a1 | b1, b2, b3 | yes |\n| a2 | b1, b3 | yes |\n| a3 | b1, b2, b3 | yes |\n| a4 | b2 | no |\n\n$R \\div S = \\{a1, a2, a3\\}$: **3** tuples.\n\n**Trap to avoid.** Extra $B$ values (such as b2 with a1) do not matter; only missing ones do.\n\nAnswer: **3**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001859,
+    "code": "04-CS-P02-DB-2M-313",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Expressing \"No Matching Tuple\" in Algebra",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Expressing \"No Matching Tuple\" in Algebra"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Schema: **Student**(sid, name) and **Enroll**(sid, cid). Which relational algebra expression gives the `sid`s of students who are enrolled in **no** course?",
+    "options": [
+      "$\\pi_{sid}(\\text{Student} \\bowtie \\text{Enroll})$",
+      "$\\pi_{sid}(\\sigma_{cid = \\text{NULL}}(\\text{Enroll}))$",
+      "$\\pi_{sid}(\\text{Student}) - \\pi_{sid}(\\text{Enroll})$",
+      "$\\pi_{sid}(\\text{Enroll}) - \\pi_{sid}(\\text{Student})$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Take all student ids and remove those that appear in Enroll.\n\n**Steps.**\n1. $\\pi_{sid}(\\text{Student})$: every student.\n2. $\\pi_{sid}(\\text{Enroll})$: students with at least one enrolment.\n3. Their difference: students with none. This is expression (C).\n\n**Why the other options are wrong.**\n- **(A)** gives students who **are** enrolled (and who are in Student).\n- **(B)** $\\sigma_{cid = NULL}$ selects nothing useful; in relational algebra an unenrolled student simply has no Enroll tuple.\n- **(D)** subtracts in the wrong direction: it gives enrolment ids that are not students.\n\n**Trap to avoid.** \"No matching tuple\" in algebra is a **set difference**; selections can only test tuples that exist.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001860,
+    "code": "04-CS-P02-DB-1M-314",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Equivalence Rules for Selection",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Equivalence Rules for Selection"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which expression is always equivalent to $\\sigma_{c_1 \\wedge c_2}(R)$, where $c_1$ and $c_2$ are conditions on attributes of $R$?",
+    "options": [
+      "$\\sigma_{c_1}(R) \\cup \\sigma_{c_2}(R)$",
+      "$\\sigma_{c_1}(\\sigma_{c_2}(R))$",
+      "$\\sigma_{c_1}(R) - \\sigma_{c_2}(R)$",
+      "$\\sigma_{c_1}(R) \\times \\sigma_{c_2}(R)$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A conjunctive selection can be split into a cascade of selections, in either order.\n\n**Steps.** A tuple satisfies $c_1 \\wedge c_2$ iff it passes $c_2$ and then $c_1$, so $\\sigma_{c_1 \\wedge c_2}(R) = \\sigma_{c_1}(\\sigma_{c_2}(R))$.\n\n**Why the other options are wrong.**\n- **(A)** is $\\sigma_{c_1 \\vee c_2}(R)$, a union (more tuples).\n- **(C)** keeps tuples satisfying $c_1$ but **not** $c_2$.\n- **(D)** joins $R$ with itself; the result has twice as many attributes.\n\n**Trap to avoid.** Conjunction ↔ cascade or intersection; disjunction ↔ union.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001861,
+    "code": "04-CS-P02-DB-2M-315",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Cartesian Product",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Cartesian Product"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "$R$ has 5 tuples and 3 attributes; $S$ has 4 tuples and 2 attributes (no attribute names in common). How many tuples and attributes does $R \\times S$ have?",
+    "options": [
+      "9 tuples, 5 attributes",
+      "20 tuples, 5 attributes",
+      "20 tuples, 6 attributes",
+      "9 tuples, 3 attributes"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The Cartesian product pairs every tuple of $R$ with every tuple of $S$ and puts their attributes side by side.\n\n**Steps.** Tuples: $5 \\times 4 = 20$. Attributes: $3 + 2 = 5$.\n\n**Why the other options are wrong.**\n- **(A)** adds the tuple counts.\n- **(C)** multiplies the attribute counts.\n- **(D)** treats the product like a union.\n\n**Trap to avoid.** Tuples multiply; attributes add.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001862,
+    "code": "04-CS-P02-DB-1M-316",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Fundamental Operators",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Fundamental Operators"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following relational algebra operations can be **expressed using the others** in the basic set {selection, projection, union, set difference, Cartesian product, rename}?",
+    "options": [
+      "Union",
+      "Set difference",
+      "Intersection",
+      "Cartesian product"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The basic operators are those that cannot be derived from each other; intersection is derivable.\n\n**Steps.** $R \\cap S = R - (R - S)$: take $R$ and remove the tuples that are in $R$ but not in $S$.\n\n**Why the other options are wrong.** Union, set difference and Cartesian product are all in the basic set; none of them can be written using the remaining operators.\n\n**Trap to avoid.** Natural join and division are also derived operators, but intersection is the one listed here.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001863,
+    "code": "04-CS-P02-DB-2M-317",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Reading a Tuple Relational Calculus Query",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Reading a Tuple Relational Calculus Query"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Schema: **Student**(sid, name), **Enroll**(sid, cid). What does this query return?\n\n$$\\{\\, t \\mid t \\in \\text{Student} \\;\\wedge\\; \\exists s \\in \\text{Enroll}\\,(s.sid = t.sid) \\;\\wedge\\; \\neg \\exists u \\in \\text{Enroll}\\,(u.sid = t.sid \\wedge u.cid = \\text{'DB'}) \\,\\}$$",
+    "options": [
+      "All students who are not enrolled in DB, including students with no enrolments",
+      "Students enrolled in at least one course, but not in DB",
+      "Students enrolled in DB",
+      "Students enrolled in every course except DB"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Read the three parts: a student; who has some enrolment; who has no enrolment in DB.\n\n**Steps.**\n1. $t \\in \\text{Student}$: the result tuples are students.\n2. $\\exists s \\ldots$: the student is enrolled in at least one course.\n3. $\\neg \\exists u \\ldots$: none of the student's enrolments is DB.\n4. So: students enrolled in at least one course, but not in DB.\n\n**Why the other options are wrong.**\n- **(A)** drops the \"at least one course\" part; students with no enrolment are excluded.\n- **(C)** reverses the negation.\n- **(D)** would need the condition \"for every course\" ($\\forall$), not \"not DB\".\n\n**Trap to avoid.** A negated existential (\"there is no $u$\") is a universal statement about all of the student's enrolments.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001864,
+    "code": "04-CS-P02-DB-2N-318",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Joining Three Relations",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Joining Three Relations"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider\n\n| R: A | B |\n|---|---|\n| 1 | x |\n| 2 | y |\n| 3 | x |\n| 4 | z |\n\n| S: B | C |\n|---|---|\n| x | 10 |\n| x | 20 |\n| y | 10 |\n| w | 30 |\n\n| T: C | D |\n|---|---|\n| 10 | p |\n| 10 | q |\n| 20 | r |\n| 30 | s |\n\nHow many tuples are in $R \\bowtie S \\bowtie T$ (natural joins)?",
+    "answer": "8",
+    "explanation": "**Idea.** Join $R$ with $S$ on $B$, then join the result with $T$ on $C$. Count matches at each step.\n\n**Steps.**\n1. $R \\bowtie S$ on $B$: A=1 (x) → C = 10, 20; A=2 (y) → C = 10; A=3 (x) → C = 10, 20; A=4 (z) → none. That gives 5 tuples: (1, x, 10), (1, x, 20), (2, y, 10), (3, x, 10), (3, x, 20).\n2. Join with $T$ on $C$: $C = 10$ matches 2 tuples (p, q); $C = 20$ matches 1 (r).\n3. Count: tuples with $C = 10$: 3 × 2 = 6; with $C = 20$: 2 × 1 = 2. Total **8**.\n\n**Trap to avoid.** $S$'s tuple (w, 30) and $T$'s (30, s) match each other, but no $R$ tuple has $B = w$, so they contribute nothing.\n\nAnswer: **8**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001865,
+    "code": "04-CS-P02-DB-2S-319",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Properties of Outer Joins",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Properties of Outer Joins"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "$R$ and $S$ are relations with some attributes in common. $⟕$, $⟖$ and $⟗$ are the left, right and full natural outer joins. Which statements is/are TRUE (ignoring the order of attributes)?",
+    "options": [
+      "Every tuple of $R$ contributes at least one tuple to $R ⟕ S$.",
+      "$R ⟗ S = (R ⟕ S) \\cup (R ⟖ S)$.",
+      "$R \\bowtie S = S \\bowtie R$.",
+      "$R ⟕ S = S ⟕ R$."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** An outer join keeps the unmatched tuples of one or both sides, padded with NULLs.\n\n**Steps.**\n1. **(A) True.** Every tuple of $R$ appears: matched ones joined with $S$, unmatched ones padded with NULLs.\n2. **(B) True.** The full outer join keeps unmatched tuples from both sides; that is exactly the union of the left and right outer joins.\n3. **(C) True.** Natural join is commutative up to the order of attributes.\n4. **(D) False.** $R ⟕ S$ keeps all of $R$; $S ⟕ R$ keeps all of $S$. If $S$ has a tuple with no match in $R$, only the second contains it.\n\n**Trap to avoid.** Left and right outer joins are mirror images: $R ⟕ S = S ⟖ R$, but $R ⟕ S \\ne S ⟕ R$ in general.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001866,
+    "code": "04-CS-P02-DB-2N-320",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Theta Join Count",
+    "chapter": "Relational Algebra & Relational Calculus",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Theta Join Count"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "$R(A) = \\{1, 4, 6, 9\\}$ and $S(C) = \\{3, 5, 7, 8\\}$. How many tuples are in $R \\bowtie_{A < C} S$?",
+    "answer": "9",
+    "explanation": "**Idea.** A theta join keeps every pair $(a, c)$ with $a < c$.\n\n**Steps.**\n\n| $a$ | $c$ values greater than $a$ | Count |\n|---|---|---|\n| 1 | 3, 5, 7, 8 | 4 |\n| 4 | 5, 7, 8 | 3 |\n| 6 | 7, 8 | 2 |\n| 9 | — | 0 |\n\nTotal $= 4 + 3 + 2 + 0 = 9$.\n\n**Trap to avoid.** The condition is strict; ties (none here) would not count.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
