@@ -53968,5 +53968,585 @@
     "explanation": "**Idea.** Flow control protects the **receiver**; congestion control protects the **network**. The sender obeys whichever is tighter.\n\n**Steps.**\n1. **(A) True.** The receiver advertises how much buffer space it has left (rwnd).\n2. **(B) True.** cwnd is the sender's estimate of what the network can carry without loss.\n3. **(C) True.** The amount of unacknowledged data in flight is limited by $\\min(\\text{cwnd}, \\text{rwnd})$.\n4. **(D) False.** rwnd is set by the **receiver** and carried in its segments' window field; cwnd is the sender's own variable.\n\n**Trap to avoid.** A large rwnd does not let the sender ignore congestion, and a large cwnd does not let it overflow the receiver.\n\nAnswer: **(A), (B), (C)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001887,
+    "code": "04-CS-P02-CN-1M-341",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Routing Protocols and Their Algorithms",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Routing Protocols and Their Algorithms"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which pairing of routing protocol and routing algorithm is correct?",
+    "options": [
+      "RIP – link state; OSPF – distance vector",
+      "RIP – distance vector; OSPF – link state",
+      "BGP – link state",
+      "OSPF – distance vector; BGP – path vector"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Interior protocols use either distance vectors (neighbours exchange distance tables) or link state (every router learns the whole topology).\n\n**Steps.**\n1. **RIP**: distance vector (Bellman–Ford), hop count as the metric.\n2. **OSPF**: link state; every router runs Dijkstra on the flooded topology.\n3. **BGP**: path vector, between autonomous systems.\n\n**Why the other options are wrong.** (A) swaps RIP and OSPF; (C) BGP is path vector, not link state; (D) OSPF is not distance vector.\n\n**Trap to avoid.** \"Open Shortest Path First\" names Dijkstra's shortest-path computation, which needs the full map (link state).\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001888,
+    "code": "04-CS-P02-CN-1M-342",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Count-to-Infinity",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Count-to-Infinity"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In distance-vector routing, which technique stops a router from advertising a route **back to the neighbour it learned it from** (by reporting the distance as infinite to that neighbour), and so prevents the simple two-router count-to-infinity loop?",
+    "options": [
+      "Flooding link-state packets",
+      "Split horizon with poisoned reverse",
+      "Longest prefix matching",
+      "Using a larger value for \"infinity\""
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Count-to-infinity happens when two routers keep learning a dead route from each other.\n\n**Steps.** With **split horizon with poisoned reverse**, if A reaches C through B, A tells B \"my distance to C is ∞\". When B's link to C fails, B cannot pick up A's stale route, so the loop between A and B never starts.\n\n**Why the other options are wrong.**\n- **(A)** Flooding link-state packets belongs to link-state routing.\n- **(C)** Longest prefix match is about forwarding, not route computation.\n- **(D)** Increasing the infinity value would make counting to infinity take **longer**.\n\n**Trap to avoid.** Split horizon fixes loops between **two** routers; longer loops (three or more routers) can still count to infinity.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001889,
+    "code": "04-CS-P02-CN-1N-343",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Token Bucket Burst Length",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Token Bucket Burst Length"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A host's traffic is shaped by a token bucket of capacity 4 Mb (megabits) filled at 1 Mbps. The bucket is full, and the host can transmit at up to 6 Mbps. For how many **seconds** can it send at the full 6 Mbps?",
+    "answer": "0.8",
+    "explanation": "**Idea.** During a burst at rate $M$, tokens are used at $M$ and added at $r$, so the bucket drains at $M - r$. The burst lasts until the bucket is empty.\n\n**Steps.** $S = C / (M - r) = 4 / (6 - 1) = 0.8$ s. Data sent $= 6 \\times 0.8 = 4.8$ Mb ($= C + r S = 4 + 0.8$).\n\n**Trap to avoid.** $C/M = 4/6 \\approx 0.67$ s forgets that tokens keep arriving during the burst.\n\nAnswer: **0.8**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001890,
+    "code": "04-CS-P02-CN-2N-344",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Distance Vector Update",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Distance Vector Update"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Router X has three neighbours with link costs X–Y = 3, X–Z = 1, X–W = 4. It receives these distance vectors:\n\n| From | to P | to Q | to R |\n|---|---|---|---|\n| Y | 2 | 6 | 4 |\n| Z | 5 | 3 | 7 |\n| W | 1 | 4 | 2 |\n\nUsing the Bellman–Ford update, X computes its new distances to P, Q and R. What is the **sum** of these three distances?",
+    "answer": "15",
+    "explanation": "**Idea.** $D_X(d) = \\min_{n} \\big(c(X, n) + D_n(d)\\big)$ over the neighbours $n$.\n\n**Steps.**\n\n| Destination | via Y | via Z | via W | Distance |\n|---|---|---|---|---|\n| P | 3 + 2 = 5 | 1 + 5 = 6 | 4 + 1 = 5 | 5 |\n| Q | 3 + 6 = 9 | 1 + 3 = 4 | 4 + 4 = 8 | 4 |\n| R | 3 + 4 = 7 | 1 + 7 = 8 | 4 + 2 = 6 | 6 |\n\nSum $= 5 + 4 + 6 = 15$.\n\n**Trap to avoid.** The cheapest **link** (to Z) does not give the cheapest route to every destination; add the neighbour's distance each time.\n\nAnswer: **15**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001891,
+    "code": "04-CS-P02-CN-2N-345",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Link-State Shortest Path Cost",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Link-State Shortest Path Cost"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "In a link-state network, router A has the full topology below (link costs on the edges): A–B 2, A–C 6, B–C 3, B–D 7, C–D 2, C–E 5, D–E 1.\n\n```svg\n<!-- caption: Network topology with link costs -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 490 250' width='490' height='250' font-family='Arial, sans-serif'>\n<line x1='55' y1='120' x2='155' y2='50' stroke='#334155' stroke-width='2'/>\n<text x='112' y='95' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='56' y1='138' x2='184' y2='202' stroke='#334155' stroke-width='2'/>\n<text x='115' y='181' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>6</text>\n<line x1='173' y1='58' x2='197' y2='192' stroke='#334155' stroke-width='2'/>\n<text x='173' y='127' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>3</text>\n<line x1='186' y1='48' x2='324' y2='112' stroke='#334155' stroke-width='2'/>\n<text x='250' y='91' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>7</text>\n<line x1='215' y1='200' x2='325' y2='130' stroke='#334155' stroke-width='2'/>\n<text x='276' y='175' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>2</text>\n<line x1='218' y1='210' x2='432' y2='210' stroke='#334155' stroke-width='2'/>\n<text x='325' y='222' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>5</text>\n<line x1='354' y1='131' x2='436' y2='199' stroke='#334155' stroke-width='2'/>\n<text x='387' y='174' font-size='13' fill='#b91c1c' text-anchor='middle' dominant-baseline='central'>1</text>\n<circle cx='40' cy='130' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='40' y='130' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>A</text>\n<circle cx='170' cy='40' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='170' y='40' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>B</text>\n<circle cx='200' cy='210' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='200' y='210' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>C</text>\n<circle cx='340' cy='120' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='340' y='120' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>D</text>\n<circle cx='450' cy='210' r='18' fill='#ffffff' stroke='#334155' stroke-width='2'/>\n<text x='450' y='210' font-size='14' fill='#334155' text-anchor='middle' dominant-baseline='central'>E</text>\n</svg>\n```\n\nWhat is the cost of A's shortest path to E?",
+    "answer": "8",
+    "explanation": "**Idea.** Run Dijkstra from A.\n\n**Steps.**\n\n| Settled | Distance | Updates |\n|---|---|---|\n| A | 0 | B = 2, C = 6 |\n| B | 2 | C = min(6, 2 + 3) = 5, D = 9 |\n| C | 5 | D = min(9, 5 + 2) = 7, E = 10 |\n| D | 7 | E = min(10, 7 + 1) = 8 |\n| E | 8 | — |\n\nShortest path A → B → C → D → E with cost **8**.\n\n**Trap to avoid.** The direct-looking route A → C → E costs 11; more hops can be cheaper.\n\nAnswer: **8**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001892,
+    "code": "04-CS-P02-CN-2M-346",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Counting to Infinity",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Counting to Infinity"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Three routers are in a line, A – B – C, with both link costs 1, using plain distance-vector routing (no split horizon). A's distance to C is 2 (via B) and B's is 1. The B–C link then fails. B and A now **alternately** recompute their distance to C from the other's last advertisement, B first, each adding the link cost 1. What is B's distance to C after its **third** recomputation?",
+    "options": [
+      "∞",
+      "3",
+      "7",
+      "5"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Without split horizon, A still advertises its old route to C (which went through B), so B believes it can reach C via A, and the two keep raising each other's estimate.\n\n**Steps.**\n\n| Update | Computed from | New value |\n|---|---|---|\n| B (1st) | A says 2 | B = 1 + 2 = 3 |\n| A | B says 3 | A = 1 + 3 = 4 |\n| B (2nd) | A says 4 | B = 5 |\n| A | B says 5 | A = 6 |\n| B (3rd) | A says 6 | B = **7** |\n\nThe values keep climbing by 2 per round for each router until they reach the protocol's \"infinity\" (16 in RIP).\n\n**Why the other options are wrong.**\n- **(A)** ∞ is what B would report with poisoned reverse (A would advertise ∞ to B).\n- **(B)** 3 is only B's first recomputation.\n- **(D)** 5 is the second.\n\n**Trap to avoid.** Bad news travels slowly in distance-vector routing; good news travels fast.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001893,
+    "code": "04-CS-P02-CN-2M-347",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Token Bucket Maximum Output",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Token Bucket Maximum Output"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A token bucket has capacity 500 KB and is filled at 100 KB/s; it is full at time 0. The output link is fast enough to send any amount that tokens allow. What is the **maximum** amount of data that can be sent in the first 3 seconds?",
+    "options": [
+      "300 KB",
+      "800 KB",
+      "500 KB",
+      "1500 KB"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In time $t$, the most that can be sent is the initial tokens plus the tokens added: $C + r t$.\n\n**Steps.** $500 + 100 \\times 3 = 800$ KB.\n\n**Why the other options are wrong.**\n- **(A)** 300 KB ignores the full bucket at the start.\n- **(C)** 500 KB ignores the tokens added over the 3 seconds.\n- **(D)** 1500 KB multiplies the capacity by the time.\n\n**Trap to avoid.** Over a long interval the rate approaches $r$; the bucket only allows an initial burst of size $C$.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001894,
+    "code": "04-CS-P02-CN-1S-348",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Link State vs Distance Vector",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Link State vs Distance Vector"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "In link-state routing, each router floods information about its links to all routers.",
+      "In distance-vector routing, each router exchanges information only with its neighbours.",
+      "Distance-vector routing can suffer from the count-to-infinity problem.",
+      "In link-state routing, each router knows only the next hop and distance for each destination, not the network topology."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Link-state routers share **topology** with everyone; distance-vector routers share **distances** with neighbours only.\n\n**Steps.**\n1. **(A) True.** Each router floods its link-state advertisement through the whole network.\n2. **(B) True.** In distance vector, a router sends its table only to its direct neighbours.\n3. **(C) True.** Slow convergence after link failures (count-to-infinity) is a distance-vector problem.\n4. **(D) False.** In link state every router has the **full** topology and computes complete shortest paths; it is distance-vector routers that know only next hops and distances.\n\n**Trap to avoid.** Link state costs more memory and computation (full map plus Dijkstra) but converges faster.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001895,
+    "code": "04-CS-P02-CN-2S-349",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Intra-AS and Inter-AS Routing",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Intra-AS and Inter-AS Routing"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about Internet routing is/are TRUE?",
+    "options": [
+      "OSPF and RIP are used for routing within an autonomous system.",
+      "BGP is a path-vector protocol: routes carry the sequence of ASes they pass through.",
+      "BGP may prefer a longer AS path because of the AS's routing policy.",
+      "OSPF is the standard protocol for routing between autonomous systems."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** The Internet is a network of autonomous systems (ASes): inside an AS the goal is efficiency; between ASes, policy matters as much as path length.\n\n**Steps.**\n1. **(A) True.** Interior gateway protocols such as OSPF and RIP run inside an AS.\n2. **(B) True.** BGP advertisements carry the whole AS path, which also lets routers detect loops.\n3. **(C) True.** BGP picks routes using local preference, business relationships and other policies, not just the shortest AS path.\n4. **(D) False.** OSPF is an intra-AS protocol; BGP is the inter-AS protocol.\n\n**Trap to avoid.** \"Shortest\" is the main goal of intra-AS routing; inter-AS routing is driven by policy.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001896,
+    "code": "04-CS-P02-CN-2M-350",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Choosing a Next Hop",
+    "chapter": "Routers & Routing Algorithms",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Choosing a Next Hop"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Router A has two neighbours: B (link cost 2) and C (link cost 5). B advertises a distance of 7 to network N, and C advertises 3. Using distance-vector routing, what does A record for N?",
+    "options": [
+      "Distance 9, next hop B",
+      "Distance 8, next hop C",
+      "Distance 3, next hop C",
+      "Distance 2, next hop B"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Add each link cost to the neighbour's advertised distance and take the minimum.\n\n**Steps.**\n1. Via B: $2 + 7 = 9$.\n2. Via C: $5 + 3 = 8$.\n3. A records distance **8**, next hop **C**.\n\n**Why the other options are wrong.**\n- **(A)** picks the cheaper link without adding B's distance.\n- **(C)** uses C's advertised 3 without adding the link cost.\n- **(D)** uses only the link cost.\n\n**Trap to avoid.** The best next hop minimises the **sum** of link cost and advertised distance.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001897,
+    "code": "04-CS-P02-CO-2N-351",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Expanding Opcodes",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Expanding Opcodes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A processor has 16-bit instructions and 6-bit address fields. It uses an expanding opcode: two-address instructions have a 4-bit opcode followed by two address fields; one-address instructions use the opcode patterns left over by the two-address instructions; zero-address instructions use the patterns left over by the one-address instructions. If there are **14** two-address instructions and **100** one-address instructions, what is the **maximum** number of zero-address instructions?",
+    "answer": "1792",
+    "explanation": "**Idea.** Each unused prefix at one level expands into a block of opcodes at the next level.\n\n**Steps.**\n1. Two-address: 4-bit opcode, $2^4 = 16$ patterns; 14 used, **2** left.\n2. One-address instructions have $16 - 6 = 10$ bits of opcode. Each of the 2 free 4-bit prefixes extends with 6 more bits: $2 \\times 2^6 = 128$ one-address opcodes. 100 used, **28** left.\n3. Zero-address instructions use all 16 bits. Each free 10-bit prefix extends with 6 more bits: $28 \\times 2^6 = 1792$.\n\n**Trap to avoid.** Free patterns are counted at each level and then multiplied by $2^{6}$ (the size of the field they absorb); do not compute from the total $2^{16}$.\n\nAnswer: **1792**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001898,
+    "code": "04-CS-P02-CO-1M-352",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Choosing an Addressing Mode",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Choosing an Addressing Mode"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A loop reads `A[i]`, where the array's start address is a constant in the instruction and `i` (times the element size) is kept in a register. Which addressing mode fits best?",
+    "options": [
+      "Immediate",
+      "Indexed",
+      "Direct (absolute)",
+      "Memory indirect"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The effective address is \"constant base + register offset\".\n\n**Steps.** **Indexed** addressing computes EA = address field + index register: the address field holds the start of `A`, the register holds the scaled `i`, and incrementing the register walks through the array.\n\n**Why the other options are wrong.**\n- **(A)** Immediate addressing puts the **operand** itself in the instruction, not an address.\n- **(C)** Direct addressing uses a fixed address, so the same element would be read every time.\n- **(D)** Memory-indirect addressing reads a pointer from memory, adding an access without helping with `i`.\n\n**Trap to avoid.** Base-register addressing is the mirror image: the register holds the base and the instruction holds a fixed offset (e.g. a field of a structure).\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001899,
+    "code": "04-CS-P02-CO-2N-353",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Effect of a Faster Load on Execution Time",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Effect of a Faster Load on Execution Time"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A program's instruction mix and cycles per instruction (CPI) are:\n\n| Class | Fraction | CPI |\n|---|---|---|\n| ALU | 50% | 1 |\n| Load | 20% | 3 |\n| Store | 10% | 2 |\n| Branch | 20% | 2 |\n\nA redesign reduces the CPI of loads from 3 to 2, with no change to the clock rate or the instruction count. By what **percentage** does the execution time decrease (to one decimal place)?",
+    "answer": "11.7 to 11.8",
+    "explanation": "**Idea.** With the same instruction count and clock, execution time is proportional to the average CPI.\n\n**Steps.**\n1. Old CPI $= 0.5 \\times 1 + 0.2 \\times 3 + 0.1 \\times 2 + 0.2 \\times 2 = 0.5 + 0.6 + 0.2 + 0.4 = 1.7$.\n2. New CPI $= 1.7 - 0.2 \\times (3 - 2) = 1.5$.\n3. Decrease $= (1.7 - 1.5)/1.7 = 0.2/1.7 \\approx 11.8\\%$.\n\n**Trap to avoid.** Making loads 33% faster speeds up the whole program by much less, because loads are only part of the work (Amdahl's law).\n\nAnswer: **11.8** (accepted range 11.7 to 11.8)",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001900,
+    "code": "04-CS-P02-CO-2M-354",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Effective Address Calculation",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Effective Address Calculation"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An instruction `LOAD R2, 300(R1)` has address field 300, and register R1 holds 200. Memory contains:\n\n| Address | 200 | 300 | 500 | 600 | 700 |\n|---|---|---|---|---|---|\n| Content | 500 | 600 | 800 | 900 | 1000 |\n\nWith **indexed** addressing (EA = address field + R1), what value is loaded into R2?",
+    "options": [
+      "600",
+      "800",
+      "500",
+      "900"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Compute the effective address, then read the memory word there.\n\n**Steps.** EA $= 300 + 200 = 500$; M[500] $= 800$.\n\n**Why the other options are wrong.**\n- **(A)** 600 is M[300], direct addressing that ignores R1.\n- **(C)** 500 is the effective address itself (or M[200], register indirect).\n- **(D)** 900 is M[M[300]], memory-indirect addressing.\n\n**Trap to avoid.** Indexed addressing adds the register to the address field; it does not use the register's contents as a pointer by itself.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001901,
+    "code": "04-CS-P02-CO-1N-355",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Instruction Field Widths",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Instruction Field Widths"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A processor has 32-bit fixed-length instructions and 64 general-purpose registers. One instruction format has a 7-bit opcode, two register fields and an immediate field that uses all the remaining bits. How many bits wide is the immediate field?",
+    "answer": "13",
+    "explanation": "**Idea.** Subtract the opcode and register fields from the instruction width.\n\n**Steps.**\n1. Each register field needs $\\log_2 64 = 6$ bits; two fields take 12 bits.\n2. Immediate $= 32 - 7 - 12 = 13$ bits.\n\n**Trap to avoid.** The number of registers sets the width of each register field (6 bits), not the count itself (64).\n\nAnswer: **13**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001902,
+    "code": "04-CS-P02-CO-1M-356",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "RISC vs CISC",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "RISC vs CISC"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which feature is characteristic of a **RISC** instruction set?",
+    "options": [
+      "Variable-length instructions with many memory addressing modes",
+      "Only load and store instructions access memory",
+      "Complex instructions implemented by long microprograms",
+      "Arithmetic instructions whose operands can all be in memory"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** RISC designs keep instructions simple and uniform so they pipeline well.\n\n**Steps.** In a **load/store** architecture only load and store instructions access memory; arithmetic works on registers. Combined with fixed-length instructions and many registers, this makes decoding and pipelining simple.\n\n**Why the other options are wrong.**\n- **(A)** Variable-length instructions and many memory addressing modes are CISC traits.\n- **(C)** Microprogrammed control for complex instructions is a CISC trait.\n- **(D)** Memory-to-memory arithmetic is a CISC trait.\n\n**Trap to avoid.** RISC programs often have **more** instructions than CISC programs; the gain comes from a lower CPI and faster clock.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001903,
+    "code": "04-CS-P02-CO-2S-357",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Memory Accesses of Addressing Modes",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Memory Accesses of Addressing Modes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Counting only memory accesses needed to **obtain the operand** (not the instruction fetch), which of the following statements is/are TRUE?",
+    "options": [
+      "Immediate addressing needs no memory access to get the operand.",
+      "Register indirect addressing needs one memory access to get the operand.",
+      "Memory indirect addressing needs two memory accesses to get the operand.",
+      "In direct addressing the operand is in a register named by the instruction."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Count how many times memory must be read to reach the operand value.\n\n**Steps.**\n1. **(A) True.** Immediate: the operand is in the instruction itself: 0 accesses.\n2. **(B) True.** Register indirect: the register holds the address; one memory read gets the operand.\n3. **(C) True.** Memory indirect: one read gets the operand's address from memory, a second gets the operand.\n4. **(D) False.** In direct (absolute) addressing the operand is in **memory** at the address given in the instruction; operands in registers belong to register addressing.\n\n| Mode | Operand accesses |\n|---|---|\n| Immediate | 0 |\n| Register | 0 |\n| Direct | 1 |\n| Register indirect | 1 |\n| Memory indirect | 2 |\n\n**Trap to avoid.** \"Indirect\" always adds one level of looking up an address.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001904,
+    "code": "04-CS-P02-CO-2M-358",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Zero-Address (Stack) Instructions",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Zero-Address (Stack) Instructions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A stack machine executes\n\n```\nPUSH A\nPUSH B\nPUSH C\nMUL\nADD\nPUSH D\nSUB\nPOP X\n```\n\nwhere `MUL`, `ADD` and `SUB` pop two values (the top is the **right** operand), apply the operation, and push the result. What is stored in X?",
+    "options": [
+      "$(A + B) \\cdot C - D$",
+      "$A + B \\cdot C - D$",
+      "$D - (A + B \\cdot C)$",
+      "$A + B \\cdot C + D$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Trace the stack; every binary operator replaces the top two values with one result.\n\n**Steps.**\n\n| Instruction | Stack (bottom → top) |\n|---|---|\n| PUSH A, PUSH B, PUSH C | A, B, C |\n| MUL | A, B·C |\n| ADD | A + B·C |\n| PUSH D | A + B·C, D |\n| SUB | (A + B·C) − D |\n| POP X | X = (A + B·C) − D |\n\n**Why the other options are wrong.**\n- **(A)** multiplies first by A + B, but MUL acts on the top two (B and C).\n- **(C)** subtracts in the wrong order (the top value D is the right operand).\n- **(D)** adds D instead of subtracting.\n\n**Trap to avoid.** The code is just the postfix form $A\\,B\\,C * + D -$ read in order.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001905,
+    "code": "04-CS-P02-CO-2M-359",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Memory References per Instruction",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Memory References per Instruction"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An instruction `ADD R1, @X` occupies **two** memory words: the first holds the opcode and register, the second holds the address X. `@X` means memory-indirect addressing: memory word X holds the address of the operand. The operand is added to R1 (the result stays in R1). How many memory references does executing this instruction take, including the instruction fetch?",
+    "options": [
+      "3",
+      "4",
+      "2",
+      "5"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Count every word read from (or written to) memory.\n\n**Steps.**\n1. Fetch the instruction: **2** references (two words).\n2. Read M[X] to get the operand's address: **1** reference.\n3. Read the operand at that address: **1** reference.\n4. The result goes to R1, so nothing is written to memory.\n5. Total: $2 + 1 + 1 = 4$.\n\n**Why the other options are wrong.**\n- **(A)** 3 counts the instruction fetch as one reference.\n- **(C)** 2 treats the mode as direct and the instruction as one word.\n- **(D)** 5 adds a memory write for the result, which goes to a register.\n\n**Trap to avoid.** Multi-word instructions need one memory reference per word just to be fetched.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001906,
+    "code": "04-CS-P02-CO-1S-360",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "CPU Registers",
+    "chapter": "CPU Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "CPU Registers"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about CPU registers is/are TRUE?",
+    "options": [
+      "The program counter (PC) holds the address of the next instruction to be fetched.",
+      "The instruction register (IR) holds the instruction currently being executed.",
+      "The memory address register (MAR) holds the address of the memory location being accessed.",
+      "The memory data register (MDR) holds the address of the next instruction."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Each special register has one job in the fetch–execute cycle.\n\n**Steps.**\n1. **(A) True.** The program counter holds the address of the next instruction to fetch.\n2. **(B) True.** The instruction register holds the instruction being decoded and executed.\n3. **(C) True.** The memory address register holds the address sent to memory for a read or write.\n4. **(D) False.** The memory data (buffer) register holds the **data** read from or to be written to memory, not an instruction address.\n\n**Trap to avoid.** MAR = address, MDR = data; PC and MAR both hold addresses but at different steps.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
