@@ -48464,5 +48464,584 @@
     "explanation": "**Idea.** Selective Repeat retransmits **only** the frame whose timer expires, never a whole window.\n\n**Steps.**\n1. Each of the 8 frames is sent once: 8 transmissions.\n2. Frame 3 is lost: its timer expires and only frame 3 is resent: +1.\n3. Frame 6 arrives but its ACK is lost: frame 6's timer expires and it is resent; the receiver discards the duplicate and acknowledges it again: +1.\n4. Total $= 8 + 1 + 1 = 10$.\n\n**Trap to avoid.** Go-Back-N would resend frame 3 **and every frame after it** that had already been sent; that is not what Selective Repeat does.\n\nAnswer: **10**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001697,
+    "code": "04-CS-P02-CO-2S-151",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Reducing Branch Penalties",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Reducing Branch Penalties"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "In a pipelined processor, which of the following techniques reduce the cycles lost to **branch (control) hazards**?",
+    "options": [
+      "Delayed branching with a filled delay slot",
+      "Branch prediction",
+      "Operand forwarding (bypassing)",
+      "Computing the branch condition and target in an earlier pipeline stage"
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** A branch penalty is the number of instructions fetched (or bubbles inserted) before the processor knows where the branch goes. Reduce it by knowing earlier, guessing well, or doing useful work in the gap.\n\n**Steps.**\n1. **(A) Yes.** A delayed branch always executes the instruction(s) in the delay slot; if the compiler fills the slot with useful work, no cycle is wasted.\n2. **(B) Yes.** Predicting the outcome lets fetch continue on the likely path; only mispredictions cost cycles.\n3. **(C) No.** Forwarding passes results between instructions; it fixes **data** hazards, not control hazards.\n4. **(D) Yes.** Resolving the branch in ID instead of EX or MEM shrinks the number of wrongly fetched instructions.\n\n**Trap to avoid.** Forwarding is the standard fix for RAW data hazards; it does nothing for \"which instruction comes next\".\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001698,
+    "code": "04-CS-P02-CO-2M-152",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Pipeline Latch Overhead",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Pipeline Latch Overhead"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A non-pipelined datapath has four parts with delays 30 ns, 45 ns, 25 ns and 50 ns, so an instruction takes 150 ns. It is pipelined into these four stages, with a pipeline register (latch) delay of 5 ns after each stage. For a very long stream of instructions with no stalls, what is the speedup over the non-pipelined datapath?",
+    "options": [
+      "4.00",
+      "3.00",
+      "2.73",
+      "2.31"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The pipeline clock must fit the **slowest stage plus the latch delay**; in the long run one instruction finishes per clock.\n\n**Steps.**\n1. Clock period $= \\max(30, 45, 25, 50) + 5 = 55$ ns.\n2. Speedup $\\approx \\dfrac{150}{55} \\approx 2.73$.\n\n**Why the other options are wrong.**\n- **(A)** 4 assumes perfectly balanced stages and no latch delay.\n- **(B)** 3 ignores the latch delay ($150/50$).\n- **(D)** 2.31 uses $150/65$, adding the latch delay twice or to the wrong stage.\n\n**Trap to avoid.** Pipelining does not make one instruction faster (its latency is now $4 \\times 55 = 220$ ns); it raises throughput.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001699,
+    "code": "04-CS-P02-CO-2M-153",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Splitting the Slowest Stage",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Splitting the Slowest Stage"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A 4-stage pipeline has stage delays 20 ns, 60 ns, 30 ns and 40 ns, and each pipeline register adds 2 ns. The 60 ns stage is split into two balanced stages of 30 ns each (giving a 5-stage pipeline with the same register delay). For a long run of instructions without stalls, by what factor does the **throughput** improve?",
+    "options": [
+      "2.00",
+      "1.50",
+      "1.48",
+      "1.03"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Throughput in the long run is one instruction per clock, and the clock is set by the slowest stage plus the register delay.\n\n**Steps.**\n1. Before: clock $= 60 + 2 = 62$ ns.\n2. After: stages 20, 30, 30, 30, 40; clock $= 40 + 2 = 42$ ns. The **40 ns** stage is now the slowest.\n3. Throughput ratio $= 62 / 42 \\approx 1.48$.\n\n**Why the other options are wrong.**\n- **(A)** 2.00 assumes the clock halves because the 60 ns stage halves; the 40 ns stage now limits it.\n- **(B)** 1.50 ignores the register delay ($60/40$).\n- **(D)** 1.03 compares total latencies instead of clock periods.\n\n**Trap to avoid.** After splitting one stage, re-check which stage is now the bottleneck.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001700,
+    "code": "04-CS-P02-CO-1S-154",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Forwarding and Register-File Timing",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Forwarding and Register-File Timing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Consider the classic 5-stage in-order pipeline IF, ID, EX, MEM, WB. Which of the following statements is/are TRUE?",
+    "options": [
+      "An ALU result can be used by the very next instruction's EX stage without a stall if forwarding is available.",
+      "With forwarding, a value loaded from memory can be used by the very next instruction's EX stage without a stall.",
+      "Full forwarding removes every stall caused by RAW dependences.",
+      "Without forwarding, but with the register file written in the first half and read in the second half of a cycle, an instruction three positions after the producer reads the correct value without stalling."
+    ],
+    "answer": [
+      0,
+      3
+    ],
+    "explanation": "**Idea.** Forwarding takes a value from a pipeline register as soon as it exists. An ALU result exists at the end of EX; a loaded value exists only at the end of MEM.\n\n**Steps.**\n1. **(A) True.** The EX/MEM register holds the ALU result when the next instruction is in EX, so it can be forwarded with no stall.\n2. **(B) False.** A loaded value appears at the end of MEM, one cycle too late for the next instruction's EX: the **load-use** hazard costs one stall even with forwarding.\n3. **(C) False.** The load-use case in (B) still stalls, so forwarding does not remove every RAW stall.\n4. **(D) True.** Without forwarding, a producer writes in WB (cycle 5 of its life). An instruction three behind it is in ID in that same cycle, and with write-first-half / read-second-half it reads the new value with no stall.\n\n**Trap to avoid.** \"Forwarding fixes data hazards\" is true for ALU-to-ALU dependences, not for a load followed immediately by its use.\n\nAnswer: **(A), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001701,
+    "code": "04-CS-P02-CO-2M-155",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Pipeline Efficiency",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Pipeline Efficiency"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A 6-stage pipeline (one cycle per stage, no stalls) processes 100 instructions. What is its **efficiency** (the fraction of stage-cycles that do useful work), to one decimal place?",
+    "options": [
+      "100.0%",
+      "95.2%",
+      "83.3%",
+      "5.71%"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The run takes $k + n - 1$ cycles, and $k$ stages are available in each cycle, but only $n \\cdot k$ stage-cycles carry work.\n\n**Steps.**\n1. Cycles $= 6 + 100 - 1 = 105$.\n2. Efficiency $= \\dfrac{n k}{k (k + n - 1)} = \\dfrac{n}{k + n - 1} = \\dfrac{100}{105} \\approx 95.2\\%$.\n3. Equivalently, speedup $= \\dfrac{nk}{k + n - 1} = \\dfrac{600}{105} \\approx 5.71$, and efficiency = speedup / $k$.\n\n**Why the other options are wrong.**\n- **(A)** 100% ignores the fill and drain cycles.\n- **(C)** 83.3% is $5/6$, a different ratio.\n- **(D)** 5.71 is the speedup, not the efficiency.\n\n**Trap to avoid.** The idle stage-cycles are all at the start (filling) and the end (draining); with more instructions efficiency approaches 100%.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001702,
+    "code": "04-CS-P02-CO-2N-156",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Effective CPI and Speedup with Several Stall Sources",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Effective CPI and Speedup with Several Stall Sources"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A 5-stage pipeline has an ideal CPI of 1 and full forwarding. In a program, 25% of instructions are loads, and 40% of those are immediately followed by an instruction that uses the loaded value (1 stall cycle each). 15% of instructions are branches; 60% of branches are taken, and each taken branch costs 2 stall cycles (not-taken branches cost nothing). Nothing else stalls. The same instructions on a non-pipelined machine take 5 cycles each, at the same clock rate. What is the speedup of the pipeline over the non-pipelined machine (to two decimal places)?",
+    "answer": "3.89 to 3.92",
+    "explanation": "**Idea.** Effective CPI = 1 + (average stall cycles per instruction). Each stall source adds frequency × probability × penalty.\n\n**Steps.**\n1. Load-use stalls per instruction: $0.25 \\times 0.40 \\times 1 = 0.10$.\n2. Branch stalls per instruction: $0.15 \\times 0.60 \\times 2 = 0.18$.\n3. Effective CPI $= 1 + 0.10 + 0.18 = 1.28$.\n4. Speedup $= 5 / 1.28 \\approx 3.906$, i.e. **3.91**.\n\n**Trap to avoid.** Multiply by **all** the fractions: only 40% of loads and 60% of branches actually stall.\n\nAnswer: **3.91** (accepted range 3.89 to 3.92)",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001703,
+    "code": "04-CS-P02-CO-1M-157",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Pipeline Throughput in MIPS",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Pipeline Throughput in MIPS"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "An ideal pipeline with a clock period of 2 ns completes one instruction every cycle once it is full. What is its throughput?",
+    "options": [
+      "200 MIPS",
+      "500 MIPS",
+      "2000 MIPS",
+      "It depends on the number of stages"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Throughput = instructions per second = 1 / clock period when one instruction completes per cycle.\n\n**Steps.** $1 / (2 \\times 10^{-9}\\ \\text{s}) = 5 \\times 10^8$ instructions per second = **500 MIPS**.\n\n**Why the other options are wrong.**\n- **(A)** 200 MIPS uses a 5 ns period.\n- **(C)** 2000 MIPS inverts the units.\n- **(D)** The number of stages affects latency, not the steady-state throughput.\n\n**Trap to avoid.** MIPS = millions of instructions per second: divide instructions per second by $10^6$.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001704,
+    "code": "04-CS-P02-CO-2N-158",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Forbidden Latencies of a Reservation Table",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Forbidden Latencies of a Reservation Table"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A non-linear pipeline processes each task over 6 time units (0 to 5) according to this reservation table (X = the stage is busy in that time unit):\n\n| Stage | 0 | 1 | 2 | 3 | 4 | 5 |\n|---|---|---|---|---|---|---|\n| S1 | X | | | | X | |\n| S2 | | X | | X | | |\n| S3 | | | X | | | X |\n\nA **forbidden latency** is a gap between the start times of two tasks that would make them need the same stage at the same time. How many distinct forbidden latencies are there?",
+    "answer": "3",
+    "explanation": "**Idea.** A latency $d$ is forbidden exactly when some stage is used at two times that differ by $d$.\n\n**Steps.**\n1. S1 is used at 0 and 4: forbids $d = 4$.\n2. S2 is used at 1 and 3: forbids $d = 2$.\n3. S3 is used at 2 and 5: forbids $d = 3$.\n4. Forbidden set $= \\{2, 3, 4\\}$, i.e. **3** latencies. (The collision vector is $C = (c_4 c_3 c_2 c_1) = 1110$.)\n\n**Trap to avoid.** Only differences **within the same row** matter; times in different stages never collide.\n\nAnswer: **3**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001705,
+    "code": "04-CS-P02-CO-1M-159",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Hazards in an In-Order Five-Stage Pipeline",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Hazards in an In-Order Five-Stage Pipeline"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In the classic in-order 5-stage pipeline (IF, ID, EX, MEM, WB), where registers are read only in ID and written only in WB, which kinds of data hazard **cannot** occur?",
+    "options": [
+      "RAW only",
+      "WAR and WAW",
+      "RAW and WAW",
+      "WAR only"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In this pipeline every instruction reads its registers early (ID) and writes late (WB), and instructions move through the stages strictly in program order.\n\n**Steps.**\n1. **WAR** (a later instruction writes a register before an earlier one reads it): impossible, because the earlier instruction reads in ID, well before the later one reaches WB.\n2. **WAW** (two writes in the wrong order): impossible, because all writes happen in the same stage (WB) in program order.\n3. **RAW** (a later instruction reads before the earlier one writes): possible, which is why forwarding and stalls exist.\n\n**Why the other options are wrong.** (A) RAW does occur; (C) and (D) include RAW or omit WAW.\n\n**Trap to avoid.** WAR and WAW hazards appear with out-of-order execution or with instructions that write in different stages (e.g. long floating-point units).\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001706,
+    "code": "04-CS-P02-CO-1N-160",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Cycles for an Ideal Pipeline",
+    "chapter": "Pipeline Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Cycles for an Ideal Pipeline"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "An ideal 5-stage pipeline (one cycle per stage, no stalls) executes 20 instructions. How many clock cycles does it take from the first instruction's IF to the last instruction's WB?",
+    "answer": "24",
+    "explanation": "**Idea.** The first instruction needs $k$ cycles; after that one more instruction finishes every cycle.\n\n**Steps.** Cycles $= k + n - 1 = 5 + 20 - 1 = 24$.\n\n**Trap to avoid.** $k \\times n = 100$ is the non-pipelined count; the pipeline overlaps instructions.\n\nAnswer: **24**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001707,
+    "code": "04-CS-P02-CO-2N-161",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Simulating a 2-Way Set-Associative Cache",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Simulating a 2-Way Set-Associative Cache"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A cache has 8 blocks organised as **2-way set-associative** with 4 sets and **LRU** replacement; it starts empty. Memory block $b$ maps to set $b \\bmod 4$. The processor accesses these memory blocks in order:\n\n0, 4, 0, 8, 0, 4, 1, 5, 1, 9, 5, 1, 8, 0, 2, 6, 2\n\nHow many **misses** occur?",
+    "answer": "13",
+    "explanation": "**Idea.** Only blocks in the same set compete. Blocks 0, 4, 8 share set 0; 1, 5, 9 share set 1; 2, 6 share set 2. Each set holds two blocks and evicts its least recently used one.\n\n**Steps.**\n\n| Block | Set | Result | Set contents (LRU → MRU) |\n|---|---|---|---|\n| 0 | 0 | miss | 0 |\n| 4 | 0 | miss | 0, 4 |\n| 0 | 0 | hit | 4, 0 |\n| 8 | 0 | miss (evicts 4) | 0, 8 |\n| 0 | 0 | hit | 8, 0 |\n| 4 | 0 | miss (evicts 8) | 0, 4 |\n| 1 | 1 | miss | 1 |\n| 5 | 1 | miss | 1, 5 |\n| 1 | 1 | hit | 5, 1 |\n| 9 | 1 | miss (evicts 5) | 1, 9 |\n| 5 | 1 | miss (evicts 1) | 9, 5 |\n| 1 | 1 | miss (evicts 9) | 5, 1 |\n| 8 | 0 | miss (evicts 0) | 4, 8 |\n| 0 | 0 | miss (evicts 4) | 8, 0 |\n| 2 | 2 | miss | 2 |\n| 6 | 2 | miss | 2, 6 |\n| 2 | 2 | hit | 6, 2 |\n\nHits: 4 (the 3rd, 5th, 9th and 17th accesses). Misses $= 17 - 4 = 13$.\n\n**Trap to avoid.** Three blocks cycling through one 2-way set with LRU keep evicting each other (as 1, 5, 9 do); having 8 blocks in the cache overall does not help them.\n\nAnswer: **13**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001708,
+    "code": "04-CS-P02-CO-2M-162",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Total Storage of a Cache with Metadata",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Total Storage of a Cache with Metadata"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A byte-addressable processor uses 32-bit addresses and a 16 KB **direct-mapped** cache with 32-byte blocks. Each line stores its data block, its tag, one valid bit and one dirty bit. What is the **total** number of bits of storage in the cache?",
+    "options": [
+      "131,072",
+      "140,800",
+      "141,312",
+      "142,336"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Total = data bits + (tag + valid + dirty) bits for every line.\n\n**Steps.**\n1. Lines $= 16\\text{ KB} / 32\\text{ B} = 2^{14} / 2^5 = 2^9 = 512$.\n2. Address split: offset $= 5$ bits, index $= 9$ bits, tag $= 32 - 9 - 5 = 18$ bits.\n3. Metadata per line $= 18 + 1 + 1 = 20$ bits; for 512 lines $= 10{,}240$ bits.\n4. Data $= 16 \\times 1024 \\times 8 = 131{,}072$ bits.\n5. Total $= 131{,}072 + 10{,}240 = 141{,}312$ bits.\n\n**Why the other options are wrong.**\n- **(A)** 131,072 counts only the data.\n- **(B)** 140,800 leaves out the dirty bit (19 metadata bits per line).\n- **(D)** 142,336 uses 22 metadata bits per line.\n\n**Trap to avoid.** \"16 KB cache\" refers to the data only; tags and status bits are extra.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001709,
+    "code": "04-CS-P02-CO-1M-163",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Temporal and Spatial Locality",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Temporal and Spatial Locality"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In the loop\n\n```c\nfor (int i = 0; i < n; i++)\n    sum += a[i];\n```\n\nwhich statement about locality is correct?",
+    "options": [
+      "`sum` shows spatial locality and `a` shows temporal locality.",
+      "`sum` and `i` show temporal locality, and the accesses to `a` show spatial locality.",
+      "Only spatial locality is present.",
+      "The accesses to `a` show no locality, because each element is used only once."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Temporal locality = the **same** item is reused soon; spatial locality = **nearby** items are used soon.\n\n**Steps.**\n1. `sum` and `i` are used in every iteration: **temporal** locality.\n2. `a[0], a[1], a[2], …` are adjacent in memory and read in order: **spatial** locality (one cache block brings in several elements).\n3. Each `a[i]` itself is read only once, so the array has no temporal locality here.\n\n**Why the other options are wrong.**\n- **(A)** swaps the two kinds.\n- **(C)** misses the reuse of `sum` and `i`.\n- **(D)** Sequential array access is the textbook case of spatial locality.\n\n**Trap to avoid.** One loop usually shows both kinds, but for different variables.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001710,
+    "code": "04-CS-P02-CO-2M-164",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Write Allocate vs No-Write-Allocate",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Write Allocate vs No-Write-Allocate"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A memory block $B$ is **not** in the cache initially. The processor then performs, on words of block $B$:\n\nwrite, write, read, write\n\nCount the transfers between the cache and main memory **during this sequence** (a word write to memory or a whole-block read counts as one transfer each; ignore any later eviction). Compare\n\n- (i) write-through with **no-write-allocate**, and\n- (ii) write-back with **write-allocate**.",
+    "options": [
+      "(i) 4, (ii) 1",
+      "(i) 4, (ii) 2",
+      "(i) 3, (ii) 1",
+      "(i) 2, (ii) 1"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** With no-write-allocate, a write miss goes straight to memory and the block is **not** brought in; with write-allocate, a write miss first loads the block, and later accesses hit.\n\n**Steps.**\n1. **(i) Write-through, no-write-allocate.**\n   - write (miss): word written to memory, block not loaded → 1\n   - write (miss again): → 1\n   - read (miss): block loaded → 1\n   - write (hit): write-through to memory → 1\n   - Total **4**.\n2. **(ii) Write-back, write-allocate.**\n   - write (miss): block loaded, then written in the cache → 1\n   - write, read, write: all hits, no memory traffic (the block is dirty)\n   - Total **1** (one more transfer will happen when the dirty block is eventually evicted).\n\n**Why the other options are wrong.**\n- **(B)** counts the future write-back of the dirty block, which the question excludes.\n- **(C)** misses the write-through on the final hit in (i).\n- **(D)** treats the second write in (i) as a hit, but no-write-allocate never loaded the block.\n\n**Trap to avoid.** Under no-write-allocate, repeated writes to an absent block keep missing.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001711,
+    "code": "04-CS-P02-CO-2S-165",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "The Three Cs of Cache Misses",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "The Three Cs of Cache Misses"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Cache misses are classified as **compulsory** (first reference to a block), **capacity** (the cache is too small for the working set) and **conflict** (too many blocks map to the same set). Which of the following statements is/are TRUE?",
+    "options": [
+      "Increasing associativity (keeping the size fixed) reduces conflict misses.",
+      "Increasing the block size can reduce compulsory misses.",
+      "A fully associative cache has no conflict misses.",
+      "Increasing the cache size reduces compulsory misses."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Each design change targets a particular kind of miss.\n\n**Steps.**\n1. **(A) True.** More ways per set let more blocks that map to the same set stay at once, so conflict misses fall.\n2. **(B) True.** A larger block brings in more neighbouring data on each first touch, so fewer **first** references miss (for programs with spatial locality).\n3. **(C) True.** In a fully associative cache any block can go anywhere; a block is evicted only when the whole cache is full, which is a capacity miss by definition.\n4. **(D) False.** Compulsory misses happen on the first reference to a block no matter how large the cache is.\n\n**Trap to avoid.** Bigger blocks can also *increase* misses in a small cache (fewer blocks fit), so (B) is about compulsory misses only.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001712,
+    "code": "04-CS-P02-CO-2N-166",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Building Memory from Smaller Chips",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Building Memory from Smaller Chips"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A $1\\text{M} \\times 32$ memory (1M = $2^{20}$ words of 32 bits) is to be built from $256\\text{K} \\times 8$ RAM chips (256K = $2^{18}$). How many chips are needed?",
+    "answer": "16",
+    "explanation": "**Idea.** Chips placed side by side widen the word; rows of chips add more words.\n\n**Steps.**\n1. Width: $32 / 8 = 4$ chips per row.\n2. Depth: $2^{20} / 2^{18} = 4$ rows.\n3. Chips $= 4 \\times 4 = 16$. (A 2-to-4 decoder on the top two address bits selects the row.)\n\n**Trap to avoid.** Dividing total bits gives the same 16 here, but the two-step view also tells you how the chips are wired and how big the decoder is.\n\nAnswer: **16**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001713,
+    "code": "04-CS-P02-CO-2M-167",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Average Access Time (Hierarchical Access)",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Average Access Time (Hierarchical Access)"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A cache has an access time of 10 ns and a hit ratio of 0.9. Main memory has an access time of 100 ns. On a miss, the cache is checked first and then main memory is accessed (hierarchical access). What is the average memory access time?",
+    "options": [
+      "19 ns",
+      "20 ns",
+      "10 ns",
+      "55 ns"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A hit costs the cache time; a miss costs the cache time **plus** the memory time.\n\n**Steps.** $T = 0.9 \\times 10 + 0.1 \\times (10 + 100) = 9 + 11 = 20$ ns.\n\n**Why the other options are wrong.**\n- **(A)** 19 ns uses simultaneous access ($0.9 \\times 10 + 0.1 \\times 100$).\n- **(C)** 10 ns ignores misses.\n- **(D)** 55 ns averages the two access times.\n\n**Trap to avoid.** Read whether the memory is accessed after the cache (hierarchical) or in parallel with it (simultaneous); the two give different formulas.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001714,
+    "code": "04-CS-P02-CO-1S-168",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Mapping Functions Compared",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Mapping Functions Compared"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about cache mapping is/are TRUE?",
+    "options": [
+      "A direct-mapped cache has the shortest hit time of the three mapping schemes.",
+      "A fully associative cache needs one tag comparator per line.",
+      "A 1-way set-associative cache is the same as a direct-mapped cache.",
+      "A direct-mapped cache never has conflict misses."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** The mapping decides where a block may go and therefore how many tags must be compared on each access.\n\n**Steps.**\n1. **(A) True.** A direct-mapped lookup reads one line and compares one tag, so its hit time is the shortest.\n2. **(B) True.** A block can be in any line, so every line's tag must be compared in parallel.\n3. **(C) True.** With one way, each set is a single line, which is exactly direct mapping.\n4. **(D) False.** Direct mapping suffers the most from conflict misses: two blocks with the same index keep evicting each other.\n\n**Trap to avoid.** \"Simplest\" and \"fastest hit\" do not mean \"fewest misses\"; direct mapping trades miss rate for speed.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001715,
+    "code": "04-CS-P02-CO-1N-169",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Number of Sets in a Cache",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Number of Sets in a Cache"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A 64 KB, 4-way set-associative cache has 64-byte blocks (1 KB = 1024 bytes). How many sets does it have?",
+    "answer": "256",
+    "explanation": "**Idea.** Sets = lines / ways, and lines = cache size / block size.\n\n**Steps.** Lines $= 65536 / 64 = 1024$. Sets $= 1024 / 4 = 256$.\n\n**Trap to avoid.** 1024 is the number of lines (blocks), not sets.\n\nAnswer: **256**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001716,
+    "code": "04-CS-P02-CO-1M-170",
+    "original": true,
+    "year": null,
+    "subject": "Computer Organization & Architecture",
+    "topic": "Write Buffers",
+    "chapter": "Memory Organization",
+    "tags": [
+      {
+        "subject": "Computer Organization & Architecture",
+        "topic": "Write Buffers"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A processor with a **write-through** cache adds a small **write buffer** between the cache and main memory. What is its main benefit?",
+    "options": [
+      "It reduces the number of writes that reach main memory.",
+      "It lets the processor continue without waiting for each write to reach main memory.",
+      "It makes read hits faster.",
+      "It reduces conflict misses."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** With write-through, every store must reach memory, and memory is slow. A write buffer queues those writes.\n\n**Steps.**\n1. The processor places the store in the buffer and continues immediately; the buffer drains to memory in the background.\n2. The processor stalls only if the buffer is full (or if a read must wait for a buffered write to the same address).\n\n**Why the other options are wrong.**\n- **(A)** The buffer does not reduce the number of writes to memory; write-back caching does that.\n- **(C)** Read hits are already served by the cache.\n- **(D)** The buffer does not change which blocks are evicted.\n\n**Trap to avoid.** A write buffer hides write **latency**; it does not reduce write **traffic**.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
