@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Smartphone, Download, X } from 'lucide-react'
+import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Download, X } from 'lucide-react'
 import { installMode, onInstallChange, promptInstall } from '../utils/installApp'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -14,12 +14,12 @@ export default function Header() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [installHow, setInstallHow] = useState(installMode)
-  const [showIosSteps, setShowIosSteps] = useState(false)
+  const [installSteps, setInstallSteps] = useState(null) // 'ios' | 'mac-safari' while their steps are shown
   useEffect(() => onInstallChange(() => setInstallHow(installMode())), [])
   const installApp = async () => {
     setMenuOpen(false)
     if (installHow === 'prompt') await promptInstall()
-    else if (installHow === 'ios') setShowIosSteps(true)
+    else if (installHow) setInstallSteps(installHow)
   }
   const menuRef = useRef(null)
   const location = useLocation()
@@ -135,16 +135,17 @@ export default function Header() {
 
         <div className="hidden md:block h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1"></div>
 
-        {/* Phones: an install button takes the avatar's place (the profile is in the bottom bar) */}
+        {/* Install as an app: on phones it takes the avatar's place (the profile is in the bottom bar) */}
         {installHow && (
           <button
             onClick={installApp}
-            className="md:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15 transition-colors"
-            title="Install the app"
+            className="flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 md:py-2 rounded-btn bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15 transition-colors"
+            title="Install Pareekshaa as an app"
             aria-label="Install the app"
           >
             <Download size={16} />
-            <span>App</span>
+            <span className="lg:hidden">App</span>
+            <span className="hidden lg:inline">Install app</span>
           </button>
         )}
 
@@ -182,15 +183,6 @@ export default function Header() {
                 >
                   <User size={16} /> Profile &amp; Settings
                 </Link>
-                {installHow && (
-                  <button
-                    onClick={installApp}
-                    role="menuitem"
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Smartphone size={16} /> Install app
-                  </button>
-                )}
                 <button
                   onClick={handleLogout}
                   role="menuitem"
@@ -211,19 +203,27 @@ export default function Header() {
           </Link>
         )}
       </div>
-      {/* iPhone / iPad: Safari can't install from a button, so show the steps */}
-      {showIosSteps && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 p-4" onClick={() => setShowIosSteps(false)}>
+      {/* iPhone, iPad and Safari on a Mac can't install from a button, so show the steps */}
+      {installSteps && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 p-4" onClick={() => setInstallSteps(null)}>
           <div role="dialog" aria-label="Install Pareekshaa" className="w-full max-w-sm rounded-card bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-5 shadow-xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-bold text-text-primary-light dark:text-text-primary-dark">Install Pareekshaa</h2>
-              <button onClick={() => setShowIosSteps(false)} className="p-1 rounded text-slate-400 hover:text-slate-600" aria-label="Close"><X size={18} /></button>
+              <button onClick={() => setInstallSteps(null)} className="p-1 rounded text-slate-400 hover:text-slate-600" aria-label="Close"><X size={18} /></button>
             </div>
-            <ol className="list-decimal pl-5 space-y-2 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-              <li>Tap the <b>Share</b> button in Safari's toolbar.</li>
-              <li>Choose <b>Add to Home Screen</b>.</li>
-              <li>Tap <b>Add</b>. Pareekshaa then opens from its own icon, like an app.</li>
-            </ol>
+            {installSteps === 'ios' ? (
+              <ol className="list-decimal pl-5 space-y-2 text-sm text-text-secondary-light dark:text-text-secondary-dark">
+                <li>Tap the <b>Share</b> button in Safari&apos;s toolbar.</li>
+                <li>Choose <b>Add to Home Screen</b>.</li>
+                <li>Tap <b>Add</b>. Pareekshaa then opens from its own icon, like an app.</li>
+              </ol>
+            ) : (
+              <ol className="list-decimal pl-5 space-y-2 text-sm text-text-secondary-light dark:text-text-secondary-dark">
+                <li>In Safari&apos;s menu bar, open <b>File</b>.</li>
+                <li>Choose <b>Add to Dock</b>.</li>
+                <li>Click <b>Add</b>. Pareekshaa then opens from the Dock in its own window.</li>
+              </ol>
+            )}
           </div>
         </div>
       )}
