@@ -49043,5 +49043,294 @@
     "explanation": "**Idea.** With write-through, every store must reach memory, and memory is slow. A write buffer queues those writes.\n\n**Steps.**\n1. The processor places the store in the buffer and continues immediately; the buffer drains to memory in the background.\n2. The processor stalls only if the buffer is full (or if a read must wait for a buffered write to the same address).\n\n**Why the other options are wrong.**\n- **(A)** The buffer does not reduce the number of writes to memory; write-back caching does that.\n- **(C)** Read hits are already served by the cache.\n- **(D)** The buffer does not change which blocks are evicted.\n\n**Trap to avoid.** A write buffer hides write **latency**; it does not reduce write **traffic**.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001717,
+    "code": "04-CS-P02-CD-2M-171",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "FOLLOW Sets with Nullable Non-terminals",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "FOLLOW Sets with Nullable Non-terminals"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the grammar with start symbol $S$, non-terminals $S, A, B$ and terminals $a, b, c, d$:\n\n$$S \\to A\\,B\\,c \\mid B\\,d, \\qquad A \\to a\\,A \\mid \\varepsilon, \\qquad B \\to b\\,B \\mid \\varepsilon$$\n\nWhat are $\\mathrm{FOLLOW}(A)$ and $\\mathrm{FOLLOW}(B)$?",
+    "options": [
+      "FOLLOW(A) = {b, c, \\$}, FOLLOW(B) = {c, d, \\$}",
+      "FOLLOW(A) = {b, c}, FOLLOW(B) = {c, d}",
+      "FOLLOW(A) = {b}, FOLLOW(B) = {c, d}",
+      "FOLLOW(A) = {c, d}, FOLLOW(B) = {b, c}"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** For each occurrence of a non-terminal $X$ on a right side, FOLLOW($X$) gets FIRST of what comes after it; if that can vanish, it also gets FOLLOW of the left side.\n\n**Steps.**\n1. FIRST: $\\mathrm{FIRST}(A) = \\{a, \\varepsilon\\}$, $\\mathrm{FIRST}(B) = \\{b, \\varepsilon\\}$; both $A$ and $B$ are nullable.\n2. $A$ appears only in $S \\to A\\,B\\,c$, followed by $B\\,c$. $\\mathrm{FIRST}(Bc) = \\{b, c\\}$ ($B$ can vanish, then $c$). $Bc$ is not nullable. So $\\mathrm{FOLLOW}(A) = \\{b, c\\}$. ($A \\to aA$ adds nothing new: FOLLOW($A$) ⊆ FOLLOW($A$).)\n3. $B$ appears in $S \\to A\\,B\\,c$ (followed by $c$) and $S \\to B\\,d$ (followed by $d$). So $\\mathrm{FOLLOW}(B) = \\{c, d\\}$.\n\n**Why the other options are wrong.**\n- **(A)** adds \\$ to both; but neither $A$ nor $B$ can end a sentential form, since $c$ or $d$ always follows.\n- **(C)** forgets that $B$ can vanish in $A\\,B\\,c$, which puts $c$ into FOLLOW($A$).\n- **(D)** swaps the two sets.\n\n**Trap to avoid.** \\$ is in FOLLOW($X$) only if $X$ can appear at the very end of something derived from the start symbol.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001718,
+    "code": "04-CS-P02-CD-1M-172",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Testing LL(1) Conditions",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Testing LL(1) Conditions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following grammars (start symbol $S$; capital letters are non-terminals) is **LL(1)**?",
+    "options": [
+      "$S \\to aS \\mid a$",
+      "$S \\to aSb \\mid \\varepsilon$",
+      "$S \\to Sa \\mid b$",
+      "$S \\to A \\mid B,\\quad A \\to ac,\\quad B \\to ad$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A grammar is LL(1) if, for every non-terminal, the alternatives have disjoint FIRST sets, and if one alternative can derive $\\varepsilon$, the FIRST sets of the others are disjoint from FOLLOW of that non-terminal. Left-recursive grammars are never LL(1).\n\n**Steps.**\n1. **(A)** $S \\to aS \\mid a$: both alternatives start with $a$. Not LL(1).\n2. **(B)** $S \\to aSb \\mid \\varepsilon$: $\\mathrm{FIRST}(aSb) = \\{a\\}$; $\\mathrm{FOLLOW}(S) = \\{b, \\$\\}$; disjoint. **LL(1).**\n3. **(C)** $S \\to Sa \\mid b$ is left-recursive. Not LL(1).\n4. **(D)** $A$ and $B$ both start with $a$, so $S \\to A \\mid B$ has a FIRST/FIRST conflict. Not LL(1).\n\n**Trap to avoid.** An $\\varepsilon$-alternative is fine as long as the lookahead tells you when to use it; here $b$ or \\$ means \"choose $\\varepsilon$\".\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001719,
+    "code": "04-CS-P02-CD-2N-173",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Counting LR(0) States",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Counting LR(0) States"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the grammar with start symbol $S$, non-terminals $S, L, R$ and terminals $=$, $*$, $\\mathbf{id}$:\n\n$$S \\to L = R \\mid R, \\qquad L \\to {*}\\,R \\mid \\mathbf{id}, \\qquad R \\to L$$\n\nIt is augmented with $S' \\to S$. How many states does its canonical collection of **LR(0)** item sets have?",
+    "answer": "10",
+    "explanation": "**Idea.** Start from $\\mathrm{CLOSURE}(\\{S' \\to \\cdot S\\})$ and apply GOTO on every symbol after a dot until no new sets appear.\n\n**Steps.**\n\n| State | Items (kernel) | Reached by |\n|---|---|---|\n| $I_0$ | $S' \\to \\cdot S$ (+ closure: $S \\to \\cdot L{=}R$, $S \\to \\cdot R$, $L \\to \\cdot {*}R$, $L \\to \\cdot \\mathbf{id}$, $R \\to \\cdot L$) | start |\n| $I_1$ | $S' \\to S\\cdot$ | $I_0$ on $S$ |\n| $I_2$ | $S \\to L \\cdot {=} R$, $R \\to L\\cdot$ | $I_0$ on $L$ |\n| $I_3$ | $S \\to R\\cdot$ | $I_0$ on $R$ |\n| $I_4$ | $L \\to {*} \\cdot R$ | $I_0$ (and $I_4$, $I_6$) on $*$ |\n| $I_5$ | $L \\to \\mathbf{id}\\cdot$ | $I_0$ (and $I_4$, $I_6$) on $\\mathbf{id}$ |\n| $I_6$ | $S \\to L {=} \\cdot R$ | $I_2$ on $=$ |\n| $I_7$ | $L \\to {*} R\\cdot$ | $I_4$ on $R$ |\n| $I_8$ | $R \\to L\\cdot$ | $I_4$ (and $I_6$) on $L$ |\n| $I_9$ | $S \\to L {=} R\\cdot$ | $I_6$ on $R$ |\n\nGOTO from $I_4$ and $I_6$ on $*$ and $\\mathbf{id}$ returns to $I_4$ and $I_5$, and on $L$ both reach the same set $\\{R \\to L\\cdot\\}$. Total: **10** states.\n\n(In $I_2$ the SLR table has a shift–reduce conflict on $=$, since $= \\in \\mathrm{FOLLOW}(R)$; this is the classic grammar that is LALR(1) but not SLR(1).)\n\n**Trap to avoid.** $\\{R \\to L\\cdot\\}$ (from $I_4$ or $I_6$) differs from $I_2$, which also contains $S \\to L\\cdot{=}R$; they are separate states.\n\nAnswer: **10**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001720,
+    "code": "04-CS-P02-CD-2M-174",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Operator Precedence Relations",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Operator Precedence Relations"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An operator-precedence parser is built for $E \\to E + E \\mid E * E \\mid \\mathbf{id}$, where $*$ has higher precedence than $+$ and both are left-associative. Which one of the following precedence relations is correct? ($a \\lessdot b$ means $a$ yields precedence to $b$; $a \\gtrdot b$ means $a$ takes precedence over $b$.)",
+    "options": [
+      "$+ \\gtrdot *$",
+      "$* \\gtrdot +$",
+      "$\\mathbf{id} \\lessdot *$",
+      "$+ \\doteq +$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** If the operator on the stack (left) binds **tighter**, it takes precedence ($\\gtrdot$): reduce. If the incoming operator (right) binds tighter, the left one yields ($\\lessdot$): shift.\n\n**Steps.**\n1. $* \\gtrdot +$: in $a * b + c$, the $*$ must be reduced before $+$ is processed. **Correct.**\n2. $+ \\gtrdot *$ is wrong: in $a + b * c$, $+$ must wait for $*$, so $+ \\lessdot *$.\n3. $\\mathbf{id} \\lessdot *$ is wrong: an $\\mathbf{id}$ is always reduced first, so $\\mathbf{id} \\gtrdot *$.\n4. $+ \\doteq +$ is wrong: left associativity means the left $+$ is reduced first, so $+ \\gtrdot +$.\n\n**Trap to avoid.** Associativity decides the relation between an operator and **itself**: left-associative gives $\\gtrdot$, right-associative gives $\\lessdot$.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001721,
+    "code": "04-CS-P02-CD-2M-175",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "SLR Parsing Table Entries",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "SLR Parsing Table Entries"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "For the grammar\n\n$$S \\to C\\,C, \\qquad C \\to c\\,C \\mid d$$\n\n(augmented with $S' \\to S$), consider the LR(0) state that contains the item $C \\to d\\,\\cdot$. In the **SLR(1)** parsing table, what are this state's ACTION entries?",
+    "options": [
+      "Reduce $C \\to d$ on \\$ only",
+      "Reduce $C \\to d$ on $c$, $d$ and \\$",
+      "Reduce $C \\to d$ on $c$ and $d$ only",
+      "Shift on $c$ and $d$; reduce on \\$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In SLR(1), a completed item $A \\to \\alpha\\,\\cdot$ puts \"reduce by $A \\to \\alpha$\" under every terminal in $\\mathrm{FOLLOW}(A)$.\n\n**Steps.**\n1. $\\mathrm{FOLLOW}(S) = \\{\\$\\}$.\n2. In $S \\to C\\,C$, the first $C$ is followed by $C$, so $\\mathrm{FOLLOW}(C) \\supseteq \\mathrm{FIRST}(C) = \\{c, d\\}$; the second $C$ ends the production, so $\\mathrm{FOLLOW}(C) \\supseteq \\mathrm{FOLLOW}(S) = \\{\\$\\}$. In $C \\to c\\,C$, the $C$ adds FOLLOW($C$) to itself.\n3. $\\mathrm{FOLLOW}(C) = \\{c, d, \\$\\}$, so the state has **reduce $C \\to d$ on $c$, $d$ and \\$**, and no shifts (the dot is at the end of the only item).\n\n**Why the other options are wrong.**\n- **(A)** is what canonical LR(1) gives for the copy of this state reached **after** the first $C$, where only \\$ may follow.\n- **(C)** omits \\$.\n- **(D)** There is nothing after the dot to shift.\n\n**Trap to avoid.** SLR merges all contexts of $C$; that is why it reduces on the whole FOLLOW set, unlike LR(1).\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001722,
+    "code": "04-CS-P02-CD-2N-176",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Counting Conflicts in an SLR(1) Table",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Counting Conflicts in an SLR(1) Table"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the grammar with start symbol $S$, non-terminals $S, A$ and terminals $a, b, c, d$:\n\n$$S \\to A\\,a \\mid b\\,A\\,c \\mid d\\,c \\mid b\\,d\\,a, \\qquad A \\to d$$\n\nIts SLR(1) parsing table is built from the canonical LR(0) collection (augmented with $S' \\to S$). How many table entries (state, terminal) contain **more than one** action?",
+    "answer": "2",
+    "explanation": "**Idea.** Conflicts can only appear where a completed item meets a shift. Here the completed item that causes trouble is $A \\to d\\,\\cdot$, because $d$ also starts $d\\,c$ and $b\\,d\\,a$.\n\n**Steps.**\n1. $\\mathrm{FOLLOW}(A)$: from $S \\to A\\,a$ we get $a$; from $S \\to b\\,A\\,c$ we get $c$. So $\\mathrm{FOLLOW}(A) = \\{a, c\\}$.\n2. State reached from $I_0$ on $d$: $\\{S \\to d \\cdot c,\\ A \\to d\\,\\cdot\\}$. Shift on $c$ (for $dc$) and reduce $A \\to d$ on $a$ and $c$: **conflict on $c$**.\n3. State reached from the state after $b$ on $d$: $\\{S \\to b\\,d \\cdot a,\\ A \\to d\\,\\cdot\\}$. Shift on $a$ (for $bda$) and reduce on $a$ and $c$: **conflict on $a$**.\n4. No other state has a completed item next to a shift on the same terminal.\n5. Conflicting entries: **2**.\n\n(Canonical LR(1) or LALR(1) resolves both: after $d$ at the start only $a$ may follow $A$, and after $b\\,d$ only $c$ may.)\n\n**Trap to avoid.** SLR uses FOLLOW($A$) for every state, even where only one of its symbols can actually follow; that is exactly what creates these conflicts.\n\nAnswer: **2**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001723,
+    "code": "04-CS-P02-CD-1N-177",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Size of a FIRST Set",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Size of a FIRST Set"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Consider the grammar with start symbol $S$, non-terminals $S, X, Y$ and terminals $v, w, x, y, z$:\n\n$$S \\to X\\,Y\\,z \\mid Y\\,w, \\qquad X \\to x\\,X \\mid \\varepsilon, \\qquad Y \\to y \\mid v\\,X \\mid \\varepsilon$$\n\nHow many terminals are in $\\mathrm{FIRST}(S)$?",
+    "answer": "5",
+    "explanation": "**Idea.** Collect the first terminal of each alternative, looking past non-terminals that can vanish.\n\n**Steps.**\n1. $\\mathrm{FIRST}(X) = \\{x, \\varepsilon\\}$, $\\mathrm{FIRST}(Y) = \\{y, v, \\varepsilon\\}$.\n2. $S \\to X\\,Y\\,z$: $x$ (from $X$), then since $X$ can vanish, $y, v$ (from $Y$), then since $Y$ can vanish too, $z$.\n3. $S \\to Y\\,w$: $y, v$, and since $Y$ can vanish, $w$.\n4. $\\mathrm{FIRST}(S) = \\{x, y, v, z, w\\}$: **5** terminals ($\\varepsilon$ is not in it, since $z$ or $w$ always appears).\n\n**Trap to avoid.** Keep looking to the right only while the symbols so far are nullable.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001724,
+    "code": "04-CS-P02-CD-1S-178",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Top-Down vs Bottom-Up Parsing",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Top-Down vs Bottom-Up Parsing"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "An LR parser keeps a stack of states.",
+      "An LR parser performs reductions in the reverse order of a rightmost derivation.",
+      "An LL parser produces a leftmost derivation.",
+      "An LR parser builds the parse tree from the root down to the leaves."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Top-down (LL) parsers expand from the start symbol; bottom-up (LR) parsers reduce the input back to it.\n\n**Steps.**\n1. **(A) True.** An LR parser keeps a stack of states (grammar symbols are optional, since each state determines one).\n2. **(B) True.** Each reduction undoes one step of a rightmost derivation, in reverse order.\n3. **(C) True.** An LL parser always expands the leftmost non-terminal: a leftmost derivation.\n4. **(D) False.** LR parsers build the tree from the leaves upward (bottom-up).\n\n**Trap to avoid.** \"Leftmost\" belongs to LL and \"rightmost in reverse\" to LR; the L in LR only means the input is read left to right.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001725,
+    "code": "04-CS-P02-CD-1M-179",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Dangling Else",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Dangling Else"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "The grammar $S \\to \\mathbf{if}\\ E\\ \\mathbf{then}\\ S \\mid \\mathbf{if}\\ E\\ \\mathbf{then}\\ S\\ \\mathbf{else}\\ S \\mid \\mathbf{other}$ is ambiguous, and an LR parser generator reports a shift–reduce conflict on $\\mathbf{else}$. If the conflict is resolved in favour of **shift** (the usual default), how is `if E1 then if E2 then S1 else S2` parsed?",
+    "options": [
+      "`if E1 then (if E2 then S1) else S2`",
+      "`if E1 then (if E2 then S1 else S2)`",
+      "It reports a syntax error.",
+      "It builds both parse trees."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** When the parser has `if E2 then S1` on its stack and sees `else`, it can **reduce** (finishing the inner `if` without an else) or **shift** the `else` onto the inner `if`.\n\n**Steps.**\n1. Shifting attaches `else S2` to the innermost unfinished `if`, i.e. to `if E2`.\n2. So the statement means `if E1 then (if E2 then S1 else S2)`: the else matches the **nearest** `if`, as in C and Java.\n\n**Why the other options are wrong.**\n- **(A)** is what preferring **reduce** would give.\n- **(C)** The conflict is resolved, so the parser does not report an error.\n- **(D)** An LR parser produces one parse tree.\n\n**Trap to avoid.** Preferring shift is safe here only because it matches the intended language rule; in general, resolving conflicts by default can hide real grammar mistakes.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001726,
+    "code": "04-CS-P02-CD-2S-180",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "LR(0) Closure",
+    "chapter": "Parsing Techniques",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "LR(0) Closure"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the expression grammar\n\n$$E \\to T\\,R, \\quad R \\to +\\,T\\,R \\mid \\varepsilon, \\quad T \\to F\\,Q, \\quad Q \\to *\\,F\\,Q \\mid \\varepsilon, \\quad F \\to (\\,E\\,) \\mid \\mathbf{id}$$\n\naugmented with $S' \\to E$. Which of the following items belong to $\\mathrm{CLOSURE}(\\{S' \\to \\cdot E\\})$?",
+    "options": [
+      "$T \\to \\cdot F\\,Q$",
+      "$R \\to \\cdot + T\\,R$",
+      "$F \\to \\cdot\\,\\mathbf{id}$",
+      "$E \\to T \\cdot R$"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Closure repeatedly adds $B \\to \\cdot\\gamma$ for every non-terminal $B$ that appears **immediately after a dot**.\n\n**Steps.**\n1. $S' \\to \\cdot E$: the dot is before $E$, add $E \\to \\cdot T\\,R$.\n2. $E \\to \\cdot T\\,R$: the dot is before $T$, add $T \\to \\cdot F\\,Q$.\n3. $T \\to \\cdot F\\,Q$: the dot is before $F$, add $F \\to \\cdot (E)$ and $F \\to \\cdot \\mathbf{id}$.\n4. No item has the dot before $R$ or $Q$ (they come after $T$ and $F$), so their productions are not added. The closure is $\\{S' \\to \\cdot E,\\ E \\to \\cdot TR,\\ T \\to \\cdot FQ,\\ F \\to \\cdot (E),\\ F \\to \\cdot \\mathbf{id}\\}$.\n\n**Why the other options are wrong.**\n- **(B)** $R \\to \\cdot + T R$ would need an item with the dot just before $R$.\n- **(D)** $E \\to T \\cdot R$ has the dot moved past $T$; it appears only after a GOTO on $T$.\n\n**Trap to avoid.** Closure never moves a dot; only GOTO does.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
