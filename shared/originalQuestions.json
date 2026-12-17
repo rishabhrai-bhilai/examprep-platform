@@ -59433,5 +59433,583 @@
     "explanation": "**Idea.** The receiver only counts the 1s: an odd count means an error. Count how many bits differ from the sent word, too.\n\n**Steps.**\n\n| Received | Bits changed | Number of 1s | Flagged? |\n|---|---|---|---|\n| (A) 10110011 | 1 | 5 (odd) | **Yes** |\n| (B) 00110011 | 2 | 4 (even) | No |\n| (C) 01001101 | 8 (all) | 4 (even) | No |\n| (D) 11111110 | 3 | 7 (odd) | **Yes** |\n\n**Trap to avoid.** (B) and (C) are wrong words, but parity cannot see an even number of changes.\n\nAnswer: **(A), (D)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9002077,
+    "code": "04-CS-P02-CN-1N-531",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "CSMA/CD Minimum Frame Size",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "CSMA/CD Minimum Frame Size"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A CSMA/CD network runs at **1 Gbps** over a cable of at most **200 m**, with signal speed $2 \\times 10^8$ m/s. What is the **minimum frame size in bytes** so that a station is still transmitting when news of a collision at the far end reaches it? (Ignore repeater and other delays.)",
+    "answer": "250",
+    "explanation": "**Idea.** The frame must last at least one round-trip time, so the sender is still transmitting when the collision signal comes back.\n\n**Steps.**\n1. One-way delay $= 200 / (2 \\times 10^8) = 1\\ \\mu s$, so RTT $= 2\\ \\mu s$.\n2. Bits sent in 2 µs at 1 Gbps $= 2 \\times 10^{-6} \\times 10^9 = 2000$ bits.\n3. $2000 / 8 = 250$ bytes.\n\n**Trap to avoid.** Using the one-way delay gives 125 bytes; the collision news must travel back too.\n\nAnswer: **250**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002078,
+    "code": "04-CS-P02-CN-1M-532",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Binary Exponential Backoff",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Binary Exponential Backoff"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In classic Ethernet, after a frame has collided for the **3rd** time, the station picks a random integer $K$ and waits $K$ slot times. From which set is $K$ chosen?",
+    "options": [
+      "$\\{0, 1, 2, 3\\}$",
+      "$\\{0, 1, \\dots, 7\\}$",
+      "$\\{0, 1, \\dots, 8\\}$",
+      "$\\{1, 2, \\dots, 8\\}$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** After the $n$-th collision, $K$ is chosen uniformly from $\\{0, 1, \\dots, 2^{m} - 1\\}$ with $m = \\min(n, 10)$.\n\n**Steps.** $n = 3$, so $K \\in \\{0, 1, \\dots, 7\\}$.\n\n**Why the other options are wrong.** $\\{0, \\dots, 3\\}$ is after the 2nd collision; $\\{0, \\dots, 8\\}$ and $\\{1, \\dots, 8\\}$ are off by one.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002079,
+    "code": "04-CS-P02-CN-2N-533",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Backoff After Many Collisions",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Backoff After Many Collisions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "In classic Ethernet's binary exponential backoff, what is the **largest** value of $K$ (the number of slot times to wait) that a station can choose after its frame collides for the **12th** time?",
+    "answer": "1023",
+    "explanation": "**Idea.** The range doubles after each collision, but it is capped after the 10th collision.\n\n**Steps.**\n1. After the $n$-th collision, $K \\in \\{0, \\dots, 2^{\\min(n, 10)} - 1\\}$.\n2. For $n = 12$: $\\min(12, 10) = 10$, so the largest $K = 2^{10} - 1 = 1023$.\n\n(The frame is dropped after the 16th collision.)\n\n**Trap to avoid.** $2^{12} - 1 = 4095$ ignores the cap at 10.\n\nAnswer: **1023**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002080,
+    "code": "04-CS-P02-CN-2N-534",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Ethernet Overhead on the Wire",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Ethernet Overhead on the Wire"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A station sends Ethernet frames with the **minimum payload of 46 bytes**. Each frame on the wire also carries an 8-byte preamble and start delimiter, a 14-byte header and a 4-byte FCS, and frames are separated by a 12-byte inter-frame gap. What percentage of the time on the wire carries **payload**? (Round off to one decimal place.)",
+    "answer": "54.7 to 54.9",
+    "explanation": "**Idea.** Efficiency = payload bytes ÷ all bytes of time on the wire per frame.\n\n**Steps.**\n1. Wire time per frame $= 8 + 14 + 46 + 4 + 12 = 84$ bytes.\n2. $46 / 84 \\times 100 \\approx 54.76\\%$.\n\n**Trap to avoid.** Leaving out the preamble and the gap gives $46/64 = 71.9\\%$, but both use wire time.\n\nAnswer: **54.8** (accepted range 54.7 to 54.9)",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002081,
+    "code": "04-CS-P02-CN-1M-535",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Ethernet Access Method",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Ethernet Access Method"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which medium access method does **classic shared (half-duplex) Ethernet** use?",
+    "options": [
+      "CSMA/CD",
+      "CSMA/CA",
+      "Token passing",
+      "TDMA"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Classic Ethernet listens before sending, and stops and backs off when it detects a collision.\n\n**Why the other options are wrong.** CSMA/CA is Wi-Fi's collision **avoidance**; token passing is Token Ring; TDMA gives fixed time slots.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002082,
+    "code": "04-CS-P02-CN-2M-536",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Backoff Race Between Two Stations",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Backoff Race Between Two Stations"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Stations A and B have each collided **twice** with each other. For their next attempt, each independently picks $K$ uniformly from $\\{0, 1, 2, 3\\}$. What is the probability that **A transmits first without colliding** (that is, $K_A < K_B$)?",
+    "options": [
+      "$3/8$",
+      "$1/4$",
+      "$1/2$",
+      "$5/8$"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** There are $4 \\times 4 = 16$ equally likely pairs $(K_A, K_B)$. A wins when $K_A < K_B$.\n\n**Steps.**\n1. Pairs with $K_A = K_B$: 4 (another collision).\n2. The other 12 split evenly between $K_A < K_B$ and $K_A > K_B$: 6 each.\n3. $P(K_A < K_B) = 6/16 = 3/8$.\n\n**Why the other options are wrong.**\n- **(B)** $1/4$ is the probability of another collision.\n- **(C)** $1/2$ forgets that ties are possible.\n- **(D)** $5/8 = 1 - 3/8$ is the probability that A does **not** win (a tie or B first).\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002083,
+    "code": "04-CS-P02-CN-2M-537",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Manchester Encoding",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Manchester Encoding"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "10 Mbps Ethernet uses **Manchester encoding**. What is the signalling (baud) rate on the cable?",
+    "options": [
+      "5 Mbaud",
+      "10 Mbaud",
+      "20 Mbaud",
+      "40 Mbaud"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Manchester encoding puts a transition in the middle of every bit, so each bit takes two signal elements.\n\n**Steps.** Baud rate $= 2 \\times 10$ Mbps $= 20$ Mbaud.\n\n**Why the other options are wrong.** 10 Mbaud would mean one signal element per bit (like NRZ); 5 Mbaud would need two bits per signal element.\n\n**Trap to avoid.** This doubling is why faster Ethernet versions switched to more efficient codes such as 4B/5B and 8B/10B.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002084,
+    "code": "04-CS-P02-CN-1S-538",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Full-Duplex Switched Ethernet",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Full-Duplex Switched Ethernet"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "In a **full-duplex** Ethernet where every host has its own link to a switch port, which statements are **true**?",
+    "options": [
+      "Collisions cannot occur on a host's link.",
+      "The CSMA/CD procedure is not used.",
+      "A station must still listen for collisions while transmitting.",
+      "A 100 Mbps link can carry 100 Mbps in each direction at the same time."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** On a full-duplex point-to-point link, the two directions have separate paths and nothing else shares the link.\n\n**Steps.**\n1. **(A)** No other station shares the link, so there are **no collisions**. **True**.\n2. **(B)** With no collisions, CSMA/CD is turned off. **True**.\n3. **(C)** A station need not listen for collisions while sending. **False**.\n4. **(D)** Full duplex means both directions at the full rate at the same time. **True**.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002085,
+    "code": "04-CS-P02-CN-2S-539",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Scaling CSMA/CD to Higher Speeds",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Scaling CSMA/CD to Higher Speeds"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A CSMA/CD network works correctly at its current data rate. The data rate is now increased **10 times**, keeping the same signal speed. Which changes, each made **on its own**, would keep collision detection working correctly?",
+    "options": [
+      "Reduce the maximum cable length to one-tenth.",
+      "Increase the minimum frame size 10 times.",
+      "Keep the minimum frame size and the cable length the same.",
+      "Reduce the minimum frame size to one-tenth."
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** Collision detection needs frame time $\\ge$ round-trip time: $\\dfrac{L_{min}}{R} \\ge \\dfrac{2d}{v}$.\n\n**Steps.**\n1. Multiplying $R$ by 10 makes each frame last $1/10$ as long.\n2. **(A)** Dividing the maximum length $d$ by 10 divides the round trip by 10. ✓\n3. **(B)** Multiplying $L_{min}$ by 10 restores the frame time. ✓ (Gigabit Ethernet did this with carrier extension.)\n4. **(C)** Changing nothing: frames now end before the collision news returns. ✗\n5. **(D)** Shorter frames make it worse. ✗\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002086,
+    "code": "04-CS-P02-CN-2M-540",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Padding Short Frames",
+    "chapter": "Ethernet",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Padding Short Frames"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An application gives Ethernet only **30 bytes** of data for one frame. The minimum Ethernet payload is 46 bytes. How many **padding bytes** are added?",
+    "options": [
+      "0",
+      "16",
+      "34",
+      "18"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Short payloads are padded up to the 46-byte minimum, so the whole frame (header + payload + FCS) reaches 64 bytes.\n\n**Steps.** $46 - 30 = 16$ bytes of padding.\n\n**Why the other options are wrong.** 34 pads straight to 64 bytes, forgetting the 18 bytes of header and FCS; 18 is the header plus FCS; 0 ignores the minimum.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002087,
+    "code": "04-CS-P02-CN-2M-541",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Fragment Offsets",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Fragment Offsets"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "An IPv4 datagram has a 20-byte header (no options) and 4000 bytes of data. It must cross a link with **MTU 1500 bytes**. For the **last** fragment, what are the fragment offset field and the MF (more fragments) flag?",
+    "options": [
+      "Offset 2960, MF = 0",
+      "Offset 370, MF = 0",
+      "Offset 370, MF = 1",
+      "Offset 185, MF = 1"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Each fragment carries at most $1500 - 20 = 1480$ data bytes, and every fragment except the last must carry a multiple of 8. The offset field counts **8-byte units**.\n\n**Steps.**\n1. 1480 is a multiple of 8, so the fragments carry 1480, 1480 and $4000 - 2960 = 1040$ bytes.\n2. The last fragment starts at byte 2960, so its offset field is $2960 / 8 = 370$.\n3. It is the last fragment, so MF = 0.\n\n| Fragment | Data bytes | Offset field | MF |\n|---|---|---|---|\n| 1 | 1480 | 0 | 1 |\n| 2 | 1480 | 185 | 1 |\n| 3 | 1040 | 370 | 0 |\n\n**Why the other options are wrong.** (A) gives the offset in bytes; (C) sets MF on the last fragment; (D) is the second fragment.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002088,
+    "code": "04-CS-P02-CN-2N-542",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Time to Live",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Time to Live"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A host sends an IPv4 packet with **TTL = 5**. Each router decrements TTL by 1 and discards the packet if the result is 0; the destination host does not decrement TTL. What is the **largest number of routers** that can lie on the path for the packet to still reach the destination?",
+    "answer": "4",
+    "explanation": "**Idea.** Follow the TTL value router by router.\n\n**Steps.**\n1. Router 1 forwards with TTL 4, router 2 with 3, router 3 with 2, router 4 with 1.\n2. A host after router 4 receives the packet (TTL 1) and accepts it.\n3. A 5th router would decrement to 0 and discard it.\n\nSo at most **4** routers.\n\n**Trap to avoid.** TTL 5 does not mean 5 routers: the router that brings it to 0 drops the packet (and usually sends an ICMP Time Exceeded message).\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002089,
+    "code": "04-CS-P02-CN-1N-543",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Protocol Field",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Protocol Field"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "The IPv4 header's 8-bit **Protocol** field tells the destination which protocol the payload belongs to. What is its value (in decimal) when the payload is a **TCP** segment?",
+    "answer": "6",
+    "explanation": "**Idea.** These numbers are assigned by IANA: ICMP = 1, TCP = **6**, UDP = 17.\n\n**Trap to avoid.** Do not confuse the Protocol field with port numbers; ports are in the TCP/UDP header.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002090,
+    "code": "04-CS-P02-CN-2M-544",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Fields Changed by Every Router",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Fields Changed by Every Router"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "When an ordinary router (no NAT, no fragmentation) forwards an IPv4 packet, which header field does it **always** change, apart from the header checksum?",
+    "options": [
+      "Time to Live (TTL)",
+      "Source address",
+      "Identification",
+      "Version"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** A router decrements **TTL**, and because the header changed, it recomputes the checksum.\n\n**Why the other options are wrong.** Source address changes only with NAT; Identification is set by the sender; Version stays 4.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002091,
+    "code": "04-CS-P02-CN-1S-545",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Fields That Change in Transit",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Fields That Change in Transit"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "An IPv4 datagram crosses several routers, one of which must **fragment** it. There is no NAT. Which fields can have **different values** in the packets that reach the destination compared with the original datagram?",
+    "options": [
+      "TTL",
+      "Header checksum",
+      "Fragment offset",
+      "Source IP address"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Check which fields routers touch.\n\n**Steps.**\n1. **(A)** TTL: decremented at every router. ✓\n2. **(B)** Header checksum: recomputed whenever the header changes. ✓\n3. **(C)** Fragment offset: non-zero in all fragments after the first. ✓\n4. **(D)** Source address: unchanged without NAT. ✗\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002092,
+    "code": "04-CS-P02-CN-1M-546",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Minimum Header Size",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Minimum Header Size"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "What is the **minimum** length of an IPv4 header?",
+    "options": [
+      "8 bytes",
+      "20 bytes",
+      "40 bytes",
+      "60 bytes"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The fixed part of the IPv4 header is five 32-bit words; options can add up to 40 more bytes.\n\n**Steps.** $5 \\times 4 = 20$ bytes (HLEN = 5).\n\n**Why the other options are wrong.** 40 bytes is the fixed IPv6 header; 60 bytes is the IPv4 maximum; 8 bytes is the UDP header.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002093,
+    "code": "04-CS-P02-CN-2M-547",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Don't Fragment Flag",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Don't Fragment Flag"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A router receives an IPv4 packet of 1800 bytes with the **DF (don't fragment)** bit set. The next link has an MTU of 1500 bytes. What does the router do?",
+    "options": [
+      "Fragments the packet anyway, since the MTU is smaller",
+      "Drops the packet and sends an ICMP 'fragmentation needed' message to the source",
+      "Sends the packet to a router whose link has a larger MTU",
+      "Cuts the payload to 1480 bytes and forwards it"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** DF forbids fragmentation, so the router cannot send the packet on that link.\n\n**Steps.** It **drops the packet** and sends an ICMP \"Destination Unreachable – Fragmentation Needed\" message back to the source. Path MTU discovery uses exactly this message.\n\n**Why the other options are wrong.** (A) ignores DF; (C) is not something routers do with IPv4; (D) routers do not shrink payloads.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002094,
+    "code": "04-CS-P02-CN-1M-548",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Maximum Datagram Size",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Maximum Datagram Size"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "What is the **maximum total length** of an IPv4 datagram, header included?",
+    "options": [
+      "1500 bytes",
+      "65,515 bytes",
+      "65,535 bytes",
+      "65,536 bytes"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The Total Length field is 16 bits and counts bytes, including the header.\n\n**Steps.** The largest value is $2^{16} - 1 = 65{,}535$ bytes.\n\n**Why the other options are wrong.** 1500 is the Ethernet MTU; 65,515 is the largest payload (after a 20-byte header); 65,536 is out of range for 16 bits.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002095,
+    "code": "04-CS-P02-CN-2N-549",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Total Bytes After Fragmentation",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Total Bytes After Fragmentation"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "An IPv4 datagram of **total length 5000 bytes** (20-byte header, no options) is fragmented to cross a link with **MTU 1500 bytes**. What is the **sum of the total lengths** of all the fragments?",
+    "answer": "5060",
+    "explanation": "**Idea.** The data is split up, but every fragment gets its own 20-byte header.\n\n**Steps.**\n1. Data $= 5000 - 20 = 4980$ bytes; each fragment carries at most $1480$ (a multiple of 8).\n2. $4980 = 1480 + 1480 + 1480 + 540$, so there are 4 fragments.\n3. Total $= 4980 + 4 \\times 20 = 5060$ bytes.\n\n**Trap to avoid.** $5000 / 1500$ gives \"4 fragments\" too, but the sum is not 5000: the three extra headers add 60 bytes.\n\nAnswer: **5060**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002096,
+    "code": "04-CS-P02-CN-2S-550",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "IPv4 versus IPv6 Headers",
+    "chapter": "IP Header",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "IPv4 versus IPv6 Headers"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Compared with the IPv4 header, which fields are **absent** from the fixed (base) IPv6 header?",
+    "options": [
+      "Header checksum",
+      "Fragmentation fields (identification, flags, fragment offset)",
+      "A hop-count field like TTL",
+      "Source address"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** IPv6 simplified the base header so routers can forward faster.\n\n**Steps.**\n1. **(A)** Header checksum: removed; link-layer and transport checksums already cover errors. ✓\n2. **(B)** Identification, flags and fragment offset: moved to an optional Fragment extension header, and routers never fragment in IPv6. ✓\n3. **(C)** TTL is still there, renamed **Hop Limit**. ✗\n4. **(D)** Source address is still there (128 bits). ✗\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
