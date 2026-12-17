@@ -47306,5 +47306,584 @@
     "explanation": "**Idea.** `COUNT(DISTINCT x)` counts the different **non-NULL** values of `x`.\n\n**Steps.** Non-NULL salaries: 70, 90, 90, 60, 80, 80, 50. Distinct values: 50, 60, 70, 80, 90 → **5**.\n\n**Trap to avoid.** NULL is not counted as a value, even once.\n\nAnswer: **5**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001657,
+    "code": "04-CS-P02-DB-2N-111",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Counting Superkeys",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Counting Superkeys"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Relation $R(A, B, C, D, E)$ has the functional dependencies $A \\to B$, $BC \\to A$ and $D \\to E$. How many **superkeys** does $R$ have?",
+    "answer": "6",
+    "explanation": "**Idea.** Find the candidate keys first; a superkey is any attribute set containing at least one candidate key. Count with inclusion–exclusion.\n\n**Steps.**\n1. $C$ and $D$ appear on no right-hand side, so every key contains $CD$. $(CD)^+ = \\{C, D, E\\}$: not enough.\n2. $(ACD)^+$: $A \\to B$, $D \\to E$ gives all five attributes. $(BCD)^+$: $BC \\to A$, $D \\to E$ gives all five. Neither has a smaller key inside it, so the candidate keys are **ACD** and **BCD**.\n3. Supersets of $ACD$: the other attributes $B, E$ are free, $2^2 = 4$ sets. Supersets of $BCD$: $A, E$ free, 4 sets. Supersets of both, i.e. of $ABCD$: $E$ free, 2 sets.\n4. Superkeys $= 4 + 4 - 2 = 6$.\n\n**Trap to avoid.** Do not add $4 + 4$: $ABCD$ and $ABCDE$ contain both keys and would be counted twice.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001658,
+    "code": "04-CS-P02-DB-2M-112",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "3NF but Not BCNF",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "3NF but Not BCNF"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Which one of the following relation schemas (with the given functional dependencies) is in **3NF but not in BCNF**?",
+    "options": [
+      "$R(A, B, C)$ with $AB \\to C$, $C \\to B$",
+      "$R(A, B, C)$ with $A \\to B$, $B \\to C$",
+      "$R(A, B, C, D)$ with $AB \\to C$, $C \\to D$",
+      "$R(A, B, C)$ with $A \\to BC$, $B \\to A$"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** BCNF: the left side of every non-trivial FD is a superkey. 3NF relaxes this: an FD with a non-superkey left side is still allowed if every attribute on its right side is **prime** (part of some candidate key).\n\n**Steps.**\n1. **(A)** $R(A, B, C)$, $AB \\to C$, $C \\to B$. Keys: $AB$ and $AC$ (since $AC \\to B$). $C \\to B$ violates BCNF ($C$ is not a superkey), but $B$ is prime, so 3NF holds. **3NF, not BCNF.**\n2. **(B)** $R(A, B, C)$, $A \\to B$, $B \\to C$. Key $A$. $B \\to C$: $B$ is not a superkey and $C$ is not prime, so it is not even 3NF (transitive dependency).\n3. **(C)** $R(A, B, C, D)$, $AB \\to C$, $C \\to D$. Key $AB$. $C \\to D$ with $D$ non-prime: not 3NF.\n4. **(D)** $R(A, B, C)$, $A \\to BC$, $B \\to A$. Keys $A$ and $B$; every left side is a key: **BCNF** (hence also 3NF).\n\n**Trap to avoid.** The classic 3NF-but-not-BCNF pattern is a non-key attribute determining **part of a key** (here $C \\to B$ with key $AB$).\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001659,
+    "code": "04-CS-P02-DB-1M-113",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "First Normal Form",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "First Normal Form"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following tables violates **First Normal Form (1NF)**?",
+    "options": [
+      "Student(roll, name, phones) with a row (101, 'Anu', '98450..., 99001...')",
+      "Student(roll, name, email) with a row (102, 'Bala', NULL)",
+      "Enrol(roll, course) with rows (101, 'DB') and (102, 'DB')",
+      "Marks(roll, course, marks) with key (roll, course)"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** 1NF requires every attribute value to be **atomic**: a single value from its domain, not a list or a nested table.\n\n**Steps.**\n1. **(A)** stores several phone numbers in one cell: the value is a set, so 1NF is violated.\n2. **(B)**, **(C)** and **(D)** have one value per cell. (B) has a NULL, which is allowed; (C) repeats a value in different rows, which is redundancy, not a 1NF violation; (D) has a composite key, which is fine.\n\n**Trap to avoid.** Redundancy is a 2NF/3NF concern; 1NF is only about each cell holding a single atomic value.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001660,
+    "code": "04-CS-P02-DB-2S-114",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Guarantees of 3NF and BCNF Decomposition",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Guarantees of 3NF and BCNF Decomposition"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "$R$ is a relation schema with a set $F$ of functional dependencies. Which of the following statements is/are TRUE?",
+    "options": [
+      "$R$ always has a lossless, dependency-preserving decomposition into 3NF relations.",
+      "$R$ always has a lossless decomposition into BCNF relations.",
+      "$R$ always has a lossless, dependency-preserving decomposition into BCNF relations.",
+      "A decomposition of $R$ into $R_1$ and $R_2$ is lossless iff $(R_1 \\cap R_2) \\to R_1$ or $(R_1 \\cap R_2) \\to R_2$ is in $F^+$."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** The two standard algorithms give different guarantees: 3NF synthesis keeps both losslessness and dependency preservation; BCNF decomposition keeps only losslessness.\n\n**Steps.**\n1. **(A) True.** The 3NF synthesis algorithm (one relation per FD of a canonical cover, plus a key relation if none contains a key) is always lossless and dependency preserving.\n2. **(B) True.** Repeatedly splitting on a violating FD $X \\to Y$ into $XY$ and $R - (Y - X)$ is lossless at every step.\n3. **(C) False.** Counter-example: $R(A, B, C)$ with $AB \\to C$ and $C \\to B$. It is not in BCNF; any BCNF decomposition separates $A$, $B$ and $C$ so that no single relation contains $ABC$, and $AB \\to C$ can no longer be checked locally.\n4. **(D) True.** This is the standard test for a two-way decomposition: the common attributes must be a superkey of one of the two parts.\n\n| Target | Lossless | Dependency preserving |\n|---|---|---|\n| 3NF (synthesis) | always | always |\n| BCNF | always | not always |\n\n**Trap to avoid.** \"BCNF is stronger than 3NF\" is about redundancy; it is weaker in what it can preserve.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001661,
+    "code": "04-CS-P02-DB-1M-115",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Candidate Keys with Cyclic Dependencies",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Candidate Keys with Cyclic Dependencies"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Relation $R(A, B, C, D, E)$ has the functional dependencies $A \\to B$, $B \\to C$, $C \\to A$ and $D \\to E$. How many candidate keys does $R$ have?",
+    "options": [
+      "1",
+      "3",
+      "4",
+      "7"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** $D$ is on no right-hand side, so it is in every key. $A$, $B$, $C$ form a cycle, so any **one** of them determines the other two.\n\n**Steps.**\n1. $D^+ = \\{D, E\\}$: not a key.\n2. $(AD)^+ = \\{A, B, C, D, E\\}$, and likewise $(BD)^+$ and $(CD)^+$ are everything.\n3. Each of $AD$, $BD$, $CD$ is minimal (neither attribute alone is a key). Any other key would have to contain $D$ and one of $A, B, C$, so it would contain one of these three.\n4. Candidate keys: $AD$, $BD$, $CD$ → **3**.\n\n**Why the other options are wrong.**\n- **(A)** 1 picks only $AD$, ignoring the cycle.\n- **(C)** 4 also counts $D$ alone or $ABCD$, which is not minimal.\n- **(D)** 7 counts superkeys or combinations of the cycle attributes.\n\n**Trap to avoid.** In a cycle of FDs every member is equally powerful, so each gives its own key.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001662,
+    "code": "04-CS-P02-DB-2N-116",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Candidate Key Count",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Candidate Key Count"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Relation $R(A, B, C, D, E, F)$ has the functional dependencies\n\n$$AB \\to C, \\quad C \\to D, \\quad D \\to A, \\quad E \\to F, \\quad F \\to E.$$\n\nHow many candidate keys does $R$ have?",
+    "answer": "6",
+    "explanation": "**Idea.** Split the attributes into independent groups: $\\{A, B, C, D\\}$ and $\\{E, F\\}$. A key of $R$ is a key-part for each group put together.\n\n**Steps.**\n1. $B$ is on no right side, so it is in every key.\n2. Group $\\{A, B, C, D\\}$: with $B$ present, $A$ gives $AB \\to C \\to D$; $C$ gives $C \\to D \\to A$; $D$ gives $D \\to A$, then $AB \\to C$. So $AB$, $BC$, $BD$ each determine $\\{A, B, C, D\\}$, and $B$ alone does not. Three choices.\n3. Group $\\{E, F\\}$: $E \\leftrightarrow F$, so either $E$ or $F$ works. Two choices.\n4. Candidate keys: $\\{AB, BC, BD\\} \\times \\{E, F\\}$, i.e. $ABE, ABF, BCE, BCF, BDE, BDF$ → **6**.\n\n**Trap to avoid.** $C \\to D \\to A$ makes $BC$ a key even though $C$ appears on a right side; check closures instead of only looking at which attributes never appear on the right.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001663,
+    "code": "04-CS-P02-DB-1S-117",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Inference Rules for FDs",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Inference Rules for FDs"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following inference rules for functional dependencies is/are **sound** (always give an FD that holds whenever the premises hold)? $X, Y, Z, W$ are sets of attributes.",
+    "options": [
+      "If $X \\to Y$ and $X \\to Z$ then $X \\to YZ$.",
+      "If $X \\to YZ$ then $X \\to Y$.",
+      "If $X \\to Y$ and $WY \\to Z$ then $WX \\to Z$.",
+      "If $XY \\to Z$ then $X \\to Z$."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Check each rule from Armstrong's axioms (reflexivity, augmentation, transitivity) or find a counter-example.\n\n**Steps.**\n1. **(A) Sound (union).** Augment $X \\to Y$ with $X$: $X \\to XY$; augment $X \\to Z$ with $Y$: $XY \\to YZ$; transitivity gives $X \\to YZ$.\n2. **(B) Sound (decomposition).** $YZ \\to Y$ by reflexivity, then transitivity from $X \\to YZ$.\n3. **(C) Sound (pseudo-transitivity).** Augment $X \\to Y$ with $W$: $WX \\to WY$; then transitivity with $WY \\to Z$.\n4. **(D) Not sound.** From $XY \\to Z$ we cannot drop $Y$. Counter-example: R(X, Y, Z) with rows (1, 1, 1) and (1, 2, 2) satisfies $XY \\to Z$ but not $X \\to Z$.\n\n**Trap to avoid.** The **right** side of an FD can be split freely; the **left** side cannot.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001664,
+    "code": "04-CS-P02-DB-1N-118",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Attribute Closure",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Attribute Closure"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Relation $R(A, B, C, D, E, G, H)$ has the functional dependencies\n\n$$A \\to BC, \\quad CD \\to E, \\quad E \\to A, \\quad B \\to G, \\quad G \\to H.$$\n\nHow many attributes are in the closure $\\{B, D\\}^+$?",
+    "answer": "4",
+    "explanation": "**Idea.** Start with $\\{B, D\\}$ and keep applying any FD whose left side is already contained.\n\n**Steps.**\n1. Start: $\\{B, D\\}$.\n2. $B \\to G$: add $G$. $G \\to H$: add $H$. Now $\\{B, D, G, H\\}$.\n3. $A \\to BC$ needs $A$; $CD \\to E$ needs $C$; $E \\to A$ needs $E$. None applies.\n4. $\\{B, D\\}^+ = \\{B, D, G, H\\}$ → **4** attributes.\n\n**Trap to avoid.** $D$ is on the left of $CD \\to E$, but the whole left side ($C$ and $D$) is needed before the FD can be used.\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001665,
+    "code": "04-CS-P02-DB-2M-119",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Extraneous Attributes",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Extraneous Attributes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "In the FD set $F = \\{AB \\to C,\\ A \\to C,\\ B \\to D\\}$ on $R(A, B, C, D)$, consider the left side of $AB \\to C$. Which attribute(s) of it is/are **extraneous** (can be removed without changing $F^+$)?",
+    "options": [
+      "$A$ only",
+      "$B$ only",
+      "Both $A$ and $B$",
+      "Neither"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Attribute $Z$ is extraneous in the left side of $XZ \\to Y$ if $Y \\subseteq X^+$ computed with the **original** $F$.\n\n**Steps.**\n1. Is $B$ extraneous? Check $A^+$ under $F$: $A \\to C$ gives $\\{A, C\\}$, which contains $C$. So $A \\to C$ already follows, and $B$ is **extraneous**.\n2. Is $A$ extraneous? Check $B^+$: $B \\to D$ gives $\\{B, D\\}$, which does not contain $C$. So $A$ is **not** extraneous.\n3. Removing $B$ turns $AB \\to C$ into $A \\to C$, a duplicate of an FD already in $F$, so it can simply be dropped.\n\n**Why the other options are wrong.** (A) would need $B \\to C$; (C) and (D) follow from those two checks.\n\n**Trap to avoid.** Test each attribute separately with the full original $F$; removing one can change whether another is extraneous.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001666,
+    "code": "04-CS-P02-DB-2M-120",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Decomposing into 2NF",
+    "chapter": "Functional Dependencies & Normalization",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Decomposing into 2NF"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Relation **Result**(roll, course, name, grade) has the key (roll, course) and the functional dependencies\n\n$$\\text{roll} \\to \\text{name}, \\qquad (\\text{roll, course}) \\to \\text{grade}.$$\n\nWhich decomposition is in **2NF** and lossless?",
+    "options": [
+      "Result(roll, course, name, grade) unchanged",
+      "R1(roll, grade), R2(course, name)",
+      "Student(roll, name), Grade(roll, course, grade)",
+      "R1(course, name), R2(roll, course, grade)"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** 2NF forbids a non-prime attribute depending on **part** of a candidate key. Here `name` depends only on `roll`, so it must move to a relation keyed by `roll`.\n\n**Steps.**\n1. **(C)** Student(roll, name) has key roll and no partial dependency. Grade(roll, course, grade) has key (roll, course) and `grade` depends on the whole key. Both are in 2NF. The common attribute `roll` is the key of Student, so the join is lossless.\n2. **(A)** keeps `name` with the composite key: the partial dependency remains.\n3. **(B)** The two parts share no attribute, so joining them gives every combination of their rows: the decomposition is lossy.\n4. **(D)** puts `name` with `course`; `course → name` does not hold, so the decomposition is lossy and loses $\\text{roll} \\to \\text{name}$.\n\n**Trap to avoid.** Splitting off the partial dependency must keep the determinant (`roll`) in both relations, otherwise the join cannot reconnect the rows.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001667,
+    "code": "04-CS-P02-DB-1M-121",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "ACID Properties",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "ACID Properties"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A funds-transfer transaction debits ₹500 from account A and is about to credit ₹500 to account B when the server loses power. After restart, A has been debited but B has not been credited. Which ACID property has the DBMS **failed** to guarantee?",
+    "options": [
+      "Atomicity",
+      "Consistency",
+      "Isolation",
+      "Durability"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Each ACID property protects against a different failure.\n\n**Steps.**\n1. **Atomicity** means a transaction happens completely or not at all. Here only half of it took effect, so atomicity is violated; the recovery manager should have undone the debit.\n2. Consistency is about integrity rules (here the total balance is also wrong, but that is a *consequence* of the missing atomicity).\n3. Isolation concerns interference between concurrent transactions; only one transaction is involved.\n4. Durability concerns **committed** work surviving failures; this transaction never committed.\n\n**Trap to avoid.** A half-done transaction after a crash is the textbook atomicity failure, even though the data also looks inconsistent.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001668,
+    "code": "04-CS-P02-DB-1N-122",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Basic Timestamp Ordering",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Basic Timestamp Ordering"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A DBMS uses the **basic timestamp-ordering** protocol (no Thomas' write rule). $TS(T_1) = 1$, $TS(T_2) = 2$, $TS(T_3) = 3$, and every read and write timestamp starts at 0. A transaction that violates the protocol is rolled back immediately, and its later operations in the schedule are ignored (it is not restarted). The schedule is\n\n$$R_2(X),\\ R_1(Y),\\ W_3(X),\\ W_1(X),\\ R_2(Y),\\ W_2(Y),\\ R_3(Y),\\ W_1(Y)$$\n\nHow many transactions are rolled back?",
+    "answer": "1",
+    "explanation": "**Idea.** Rules: $R_i(Q)$ is rejected if $TS(T_i) < \\mathrm{WTS}(Q)$; $W_i(Q)$ is rejected if $TS(T_i) < \\mathrm{RTS}(Q)$ or $TS(T_i) < \\mathrm{WTS}(Q)$. Otherwise update the timestamps.\n\n**Steps.**\n\n| Operation | Check | Result | RTS / WTS after |\n|---|---|---|---|\n| $R_2(X)$ | $2 \\ge \\mathrm{WTS}(X) = 0$ | ok | RTS(X) = 2 |\n| $R_1(Y)$ | $1 \\ge 0$ | ok | RTS(Y) = 1 |\n| $W_3(X)$ | $3 \\ge 2$, $3 \\ge 0$ | ok | WTS(X) = 3 |\n| $W_1(X)$ | $1 < \\mathrm{RTS}(X) = 2$ | **$T_1$ rolled back** | — |\n| $R_2(Y)$ | $2 \\ge 0$ | ok | RTS(Y) = 2 |\n| $W_2(Y)$ | $2 \\ge 2$, $2 \\ge 0$ | ok | WTS(Y) = 2 |\n| $R_3(Y)$ | $3 \\ge 2$ | ok | RTS(Y) = 3 |\n| $W_1(Y)$ | $T_1$ already rolled back | ignored | — |\n\nOnly $T_1$ is rolled back: **1**.\n\n**Trap to avoid.** $W_2(Y)$ is allowed even though $T_1$ read $Y$ earlier: $T_1$ is **older**, and older readers do not block a younger writer.\n\nAnswer: **1**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001669,
+    "code": "04-CS-P02-DB-2S-123",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Strict Two-Phase Locking",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Strict Two-Phase Locking"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about **strict** two-phase locking (strict 2PL) is/are TRUE?",
+    "options": [
+      "It prevents cascading aborts.",
+      "Every schedule it allows is conflict serializable.",
+      "It never leads to deadlock.",
+      "A transaction releases its exclusive locks only after it commits or aborts."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Strict 2PL is ordinary 2PL (a growing phase, then a shrinking phase) **plus** the rule that exclusive locks are held until the transaction commits or aborts.\n\n**Steps.**\n1. **(A) True.** No transaction can read or overwrite a value written by an uncommitted transaction (the writer still holds its X lock), so an abort never forces another transaction to abort.\n2. **(B) True.** Every 2PL variant produces conflict-serializable schedules (serialisation order = order of lock points).\n3. **(C) False.** Two transactions can each hold a lock the other needs; 2PL in any form can deadlock unless all locks are taken up front (conservative 2PL).\n4. **(D) True.** That is the defining rule of strictness.\n\n**Trap to avoid.** Strictness fixes **cascading aborts**, not **deadlocks**.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001670,
+    "code": "04-CS-P02-DB-2M-124",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "SQL Isolation Levels",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "SQL Isolation Levels"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Under the SQL standard's **READ COMMITTED** isolation level, which of the following anomalies are still **possible**?",
+    "options": [
+      "Dirty reads, non-repeatable reads and phantoms",
+      "Only non-repeatable reads",
+      "Non-repeatable reads and phantoms, but not dirty reads",
+      "Only phantoms"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Each SQL isolation level forbids a specific set of anomalies.\n\n**Steps.**\n\n| Level | Dirty read | Non-repeatable read | Phantom |\n|---|---|---|---|\n| READ UNCOMMITTED | possible | possible | possible |\n| READ COMMITTED | **not possible** | possible | possible |\n| REPEATABLE READ | not possible | not possible | possible |\n| SERIALIZABLE | not possible | not possible | not possible |\n\nAt READ COMMITTED a transaction only ever sees committed data (no dirty reads), but if it reads the same row twice another transaction may have committed a change in between (non-repeatable read), and a repeated range query may see new rows (phantoms).\n\n**Why the other options are wrong.**\n- **(A)** Dirty reads are exactly what READ COMMITTED rules out.\n- **(B)** Phantoms are not prevented either.\n- **(D)** Non-repeatable reads are possible.\n\n**Trap to avoid.** \"Committed\" refers to what you may *read*, not to keeping what you read unchanged.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001671,
+    "code": "04-CS-P02-DB-2N-125",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Counting Recoverable Schedules",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Counting Recoverable Schedules"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Two transactions are\n\n- $T_1$: $W_1(A),\\ C_1$\n- $T_2$: $R_2(A),\\ W_2(B),\\ C_2$\n\n($C_i$ is the commit of $T_i$.) A schedule interleaves them, keeping each transaction's own order. How many such schedules are **recoverable**?",
+    "answer": "9",
+    "explanation": "**Idea.** A schedule is recoverable if, whenever $T_2$ reads a value written by $T_1$, $T_1$ commits before $T_2$ does. $T_2$ reads from $T_1$ exactly when $W_1(A)$ comes before $R_2(A)$.\n\n**Steps.**\n1. Total interleavings: choose the 2 positions of $T_1$'s operations among 5: $\\binom{5}{2} = 10$.\n2. Non-recoverable schedules need $W_1(A)$ before $R_2(A)$ **and** $C_2$ before $C_1$.\n3. $C_2$ before $C_1$ means $C_1$ is the very last operation (all of $T_2$, including $C_2$, comes before it). Then $W_1(A)$ must still precede $R_2(A)$, which is $T_2$'s first operation, so $W_1(A)$ is first. Exactly one schedule:\n$$W_1(A),\\ R_2(A),\\ W_2(B),\\ C_2,\\ C_1.$$\n4. Recoverable schedules: $10 - 1 = 9$.\n\n**Trap to avoid.** If $R_2(A)$ comes before $W_1(A)$, $T_2$ does not depend on $T_1$ at all, so the commit order does not matter.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001672,
+    "code": "04-CS-P02-DB-2M-126",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Optimistic (Validation-Based) Concurrency Control",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Optimistic (Validation-Based) Concurrency Control"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A DBMS uses validation-based (optimistic) concurrency control. Transactions validate in the order $T_1, T_2, T_3$. A later transaction $T_j$ passes validation against an earlier, **successfully validated** $T_i$ if either\n\n- $T_i$ finished its write phase before $T_j$ started, or\n- $T_i$ finished its write phase before $T_j$ began validation **and** $\\mathrm{WS}(T_i) \\cap \\mathrm{RS}(T_j) = \\varnothing$, or\n- $T_i$ finished its read phase before $T_j$ finished its read phase **and** $\\mathrm{WS}(T_i) \\cap (\\mathrm{RS}(T_j) \\cup \\mathrm{WS}(T_j)) = \\varnothing$.\n\nAll three transactions overlap in time, and only the third condition can apply. The read and write sets are\n\n| | Read set | Write set |\n|---|---|---|\n| $T_1$ | {A, B} | {B} |\n| $T_2$ | {B, C} | {C} |\n| $T_3$ | {A} | {D} |\n\nWhich transaction(s) **fail** validation?",
+    "options": [
+      "$T_1$ only",
+      "$T_2$ only",
+      "$T_2$ and $T_3$",
+      "None of them"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Each transaction is checked only against earlier transactions that **passed**; a failed transaction is rolled back and does not affect the later checks.\n\n**Steps.**\n1. $T_1$ validates first with nothing to compare against: **passes**.\n2. $T_2$ against $T_1$: $\\mathrm{WS}(T_1) = \\{B\\}$ and $\\mathrm{RS}(T_2) \\cup \\mathrm{WS}(T_2) = \\{B, C\\}$ intersect in $B$. **$T_2$ fails** (it may have read the old $B$).\n3. $T_3$ against $T_1$ only: $\\{B\\} \\cap \\{A, D\\} = \\varnothing$: passes. ($T_2$ failed, so it is not checked against.)\n\n**Why the other options are wrong.**\n- **(A)** The first transaction to validate always passes.\n- **(C)** $T_3$ touches neither $B$ nor anything $T_2$ wrote successfully.\n- **(D)** $T_2$ does conflict with $T_1$.\n\n**Trap to avoid.** Compare the earlier transaction's **write** set with the later one's read (and write) set; two transactions that only read the same item do not conflict.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001673,
+    "code": "04-CS-P02-DB-1M-127",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Conservative Two-Phase Locking",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Conservative Two-Phase Locking"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In **conservative** (static) 2PL, a transaction acquires **all** the locks it will need before it executes its first operation; if any lock is unavailable it acquires none and waits. Which property does this give that basic 2PL does not?",
+    "options": [
+      "Freedom from cascading aborts",
+      "Freedom from deadlocks",
+      "Conflict serializability",
+      "No transaction ever waits"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A deadlock needs a transaction that **holds** some locks while **waiting** for others (hold and wait). Conservative 2PL never holds a lock while waiting.\n\n**Steps.**\n1. Either a transaction gets all its locks at once, or it holds nothing and waits. So no cycle of \"holding one, waiting for another\" can form: **no deadlocks**.\n2. It does not by itself release write locks late, so it does not prevent cascading aborts (that is strictness), and it still blocks transactions.\n\n**Why the other options are wrong.**\n- **(A)** Cascadelessness comes from strict 2PL, not from acquiring locks early.\n- **(C)** Basic 2PL already guarantees conflict serializability.\n- **(D)** Transactions still wait for locks; they just never wait while holding some.\n\n**Trap to avoid.** The price of conservative 2PL is that a transaction must know its full lock set in advance.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001674,
+    "code": "04-CS-P02-DB-2M-128",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Lock Conversion Deadlock",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Lock Conversion Deadlock"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Two transactions both want to increment item $X$. Each follows 2PL and first takes a **shared** lock to read $X$, planning to **upgrade** it to an exclusive lock before writing. The lock requests arrive in this order:\n\n1. $T_1$: lock-S($X$)\n2. $T_2$: lock-S($X$)\n3. $T_1$: upgrade to lock-X($X$)\n4. $T_2$: upgrade to lock-X($X$)\n\nWhat happens?",
+    "options": [
+      "$T_1$ upgrades at once and commits; then $T_2$ upgrades.",
+      "Both upgrades are granted, because both transactions already hold a lock on $X$.",
+      "$T_1$ and $T_2$ deadlock.",
+      "Both commit, but one increment is lost."
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** An exclusive lock is incompatible with any other transaction's shared lock, including during an upgrade.\n\n**Steps.**\n1. Requests 1 and 2 are granted: shared locks are compatible.\n2. Request 3: $T_1$ needs X on $X$, but $T_2$ holds S. $T_1$ **waits** for $T_2$.\n3. Request 4: $T_2$ needs X, but $T_1$ holds S. $T_2$ **waits** for $T_1$.\n4. The wait-for graph has the cycle $T_1 \\to T_2 \\to T_1$: **deadlock**. One transaction must be rolled back.\n\nThe usual fix is an **update (U) lock**: only one transaction may hold U on an item, so the second one waits at step 2 instead of deadlocking later.\n\n**Why the other options are wrong.**\n- **(A)** $T_1$ cannot upgrade while $T_2$ still holds its shared lock.\n- **(B)** Neither can proceed, so neither commits.\n- **(D)** 2PL does not cause an increment to be lost; the problem here is blocking, not a wrong value.\n\n**Trap to avoid.** Two readers are compatible, but two readers that both become writers can deadlock each other.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001675,
+    "code": "04-CS-P02-DB-2N-129",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Serial Orders and Final States",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Serial Orders and Final States"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Item $X$ is initially 10. Three transactions each update $X$ once:\n\n- $T_1$: $X := X + 10$\n- $T_2$: $X := X \\times 2$\n- $T_3$: $X := X - 5$\n\nOver all **serial** schedules of $T_1, T_2, T_3$, how many **different** final values of $X$ are possible?",
+    "answer": "4",
+    "explanation": "**Idea.** Try all $3! = 6$ serial orders; addition and subtraction commute with each other, but not with doubling.\n\n**Steps.**\n\n| Order | Computation | Final $X$ |\n|---|---|---|\n| $T_1, T_2, T_3$ | $(10 + 10) \\times 2 - 5$ | 35 |\n| $T_1, T_3, T_2$ | $(10 + 10 - 5) \\times 2$ | 30 |\n| $T_3, T_1, T_2$ | $(10 - 5 + 10) \\times 2$ | 30 |\n| $T_2, T_1, T_3$ | $10 \\times 2 + 10 - 5$ | 25 |\n| $T_2, T_3, T_1$ | $10 \\times 2 - 5 + 10$ | 25 |\n| $T_3, T_2, T_1$ | $(10 - 5) \\times 2 + 10$ | 20 |\n\nDistinct values: 20, 25, 30, 35 → **4**.\n\n**Trap to avoid.** Serializability promises a result equal to **some** serial order, not one particular value; here four results are all \"correct\".\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001676,
+    "code": "04-CS-P02-DB-1S-130",
+    "original": true,
+    "year": null,
+    "subject": "Databases",
+    "topic": "Conflicting Operations",
+    "chapter": "Transactions & Concurrency Control",
+    "tags": [
+      {
+        "subject": "Databases",
+        "topic": "Conflicting Operations"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following pairs of operations, belonging to **different** transactions $T_1$ and $T_2$, **conflict**?",
+    "options": [
+      "$R_1(X)$ and $W_2(X)$",
+      "$R_1(X)$ and $R_2(X)$",
+      "$W_1(X)$ and $W_2(Y)$",
+      "$W_1(X)$ and $W_2(X)$"
+    ],
+    "answer": [
+      0,
+      3
+    ],
+    "explanation": "**Idea.** Two operations conflict if they are from different transactions, access the **same** item, and **at least one is a write**.\n\n**Steps.**\n1. **(A)** $R_1(X)$, $W_2(X)$: same item, one write → conflict.\n2. **(B)** $R_1(X)$, $R_2(X)$: both reads → no conflict.\n3. **(C)** $W_1(X)$, $W_2(Y)$: different items → no conflict.\n4. **(D)** $W_1(X)$, $W_2(X)$: same item, both writes → conflict.\n\n**Trap to avoid.** Two writes to **different** items never conflict, however close together they are in the schedule.\n\nAnswer: **(A), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
