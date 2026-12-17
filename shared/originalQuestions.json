@@ -52228,5 +52228,585 @@
     "explanation": "**Idea.** An LBA on a fixed input has only finitely many configurations, so questions about **one input** are decidable. Questions about **all inputs** are not.\n\n**Steps.**\n1. **(A) Decidable.** On input $w$ of length $n$, $B$ has at most $|Q| \\cdot n \\cdot |\\Gamma|^n$ configurations. Simulate for that many steps; if it has not accepted, it is looping, so reject.\n2. **(B) Undecidable.** One can build an LBA that accepts exactly the accepting computation histories of a Turing machine $M$ on $w$; it accepts nothing iff $M$ does not accept $w$.\n3. **(C) Undecidable.** Equivalence is harder than emptiness: emptiness is equivalence with an LBA that accepts nothing.\n4. **(D) Undecidable.** Finiteness is also undecidable for LBAs (by a similar reduction from computation histories).\n\n| Problem for LBAs | Decidable? |\n|---|---|\n| Membership | yes |\n| Emptiness | no |\n| Equivalence | no |\n| Finiteness | no |\n\n**Trap to avoid.** For context-free grammars emptiness **is** decidable; for LBAs it is not.\n\nAnswer: **(B), (C), (D)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001827,
+    "code": "04-CS-P02-TC-2M-281",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Classifying a Language about Turing Machines",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Classifying a Language about Turing Machines"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Let $L = \\{\\langle M \\rangle : M \\text{ is a Turing machine that accepts at least two strings}\\}$. Which statement is correct?",
+    "options": [
+      "$L$ is recursive.",
+      "$L$ is recursively enumerable but not recursive.",
+      "$L$ is not recursively enumerable, but its complement is.",
+      "Both $L$ and its complement are recursively enumerable but not recursive."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** \"Accepts at least two strings\" can be confirmed by finding two accepted strings, so it is recognisable; but it is a non-trivial property of $L(M)$, so it is not decidable.\n\n**Steps.**\n1. **RE.** Dovetail: run $M$ on all strings, giving each one more step in every round. If two of them are ever accepted, accept. If $\\langle M \\rangle \\in L$, this eventually happens.\n2. **Not recursive.** The property depends only on $L(M)$, and some machines have it and some do not, so Rice's theorem says it is undecidable.\n3. Since $L$ is RE but not recursive, its complement is **not** RE (otherwise $L$ would be decidable).\n\n**Why the other options are wrong.**\n- **(A)** Rice's theorem rules out decidability.\n- **(C)** It is RE, as the dovetailing recogniser shows.\n- **(D)** If both $L$ and its complement were RE, $L$ would be recursive.\n\n**Trap to avoid.** Do not run $M$ on one string at a time to completion; a non-halting run would block the search. Dovetail instead.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001828,
+    "code": "04-CS-P02-TC-1M-282",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Direction of a Reduction",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Direction of a Reduction"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "To prove that a new problem $P$ is **undecidable** using the halting problem $HALT$, which reduction should be shown?",
+    "options": [
+      "Show $P \\le_m HALT$.",
+      "Show $HALT \\le_m P$.",
+      "Show $P \\le_m A$ for some decidable $A$.",
+      "Show that every algorithm for $P$ runs in exponential time."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A reduction $A \\le_m B$ means \"a decider for $B$ would give a decider for $A$\". To transfer undecidability **to** $P$, the known undecidable problem must reduce **to** $P$.\n\n**Steps.**\n1. Show $HALT \\le_m P$: a computable $f$ with $\\langle M, w \\rangle \\in HALT \\iff f(\\langle M, w \\rangle) \\in P$.\n2. If $P$ were decidable, deciding $f(x) \\in P$ would decide $HALT$, which is impossible. So $P$ is undecidable.\n\n**Why the other options are wrong.**\n- **(A)** $P \\le_m HALT$ shows only that $P$ is no harder than $HALT$ (e.g. every decidable problem reduces to $HALT$).\n- **(C)** Reducing $P$ to a decidable problem would show $P$ is **decidable**.\n- **(D)** Running time has nothing to do with decidability.\n\n**Trap to avoid.** \"Reduce the known hard problem **to** the new one\", never the other way round.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001829,
+    "code": "04-CS-P02-TC-2M-283",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Applying Rice's Theorem",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Applying Rice's Theorem"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "For a Turing machine $M$ (given by its encoding), which of the following problems can be shown **undecidable directly by Rice's theorem**?",
+    "options": [
+      "Does $M$ have at most 5 states?",
+      "Is $L(M)$ a regular language?",
+      "Does $M$ ever move its head left when started on $\\varepsilon$?",
+      "Does $M$ halt within 100 steps on input 0?"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Rice's theorem applies to **non-trivial properties of the language $L(M)$**: properties that depend only on which strings are accepted, true for some machines and false for others.\n\n**Steps.**\n1. **(A)** \"$M$ has at most 5 states\" is about the machine's description, not its language. (And it is decidable: just read the encoding.)\n2. **(B)** \"$L(M)$ is regular\" depends only on $L(M)$; some machines accept regular languages and some do not. **Rice applies: undecidable.**\n3. **(C)** \"$M$ moves left at least once on input $\\varepsilon$\" is about the machine's **behaviour**, not its language; two machines with the same language can differ. Rice does not apply (this one is in fact decidable).\n4. **(D)** \"$M$ halts within 100 steps on input 0\" is about running time on one input; it is decidable by simulation.\n\n**Trap to avoid.** Rice's theorem never applies to properties of how a machine is written or how fast it runs; only to properties of the language it recognises.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001830,
+    "code": "04-CS-P02-TC-2N-284",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Post Correspondence Problem",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Post Correspondence Problem"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "An instance of the Post Correspondence Problem has these dominoes (each may be used any number of times):\n\n| Domino | 1 | 2 | 3 | 4 |\n|---|---|---|---|---|\n| Top | b | a | ca | abc |\n| Bottom | ca | ab | a | c |\n\nA **match** is a non-empty sequence of dominoes whose top strings, concatenated, equal their bottom strings, concatenated. What is the **smallest number of dominoes** in a match?",
+    "answer": "5",
+    "explanation": "**Idea.** Build the match left to right; at every point one row is a prefix of the other, and the overhang tells you which domino can come next.\n\n**Steps.**\n1. The first domino must have one row a prefix of the other: only domino 2 ($a$ / $ab$) works. Overhang: bottom is ahead by $b$.\n2. Next top must start with $b$: domino 1 ($b$ / $ca$). Tops: $ab$, bottoms: $abca$; bottom ahead by $ca$.\n3. Next top must start with $ca$: domino 3 ($ca$ / $a$). Tops: $abca$, bottoms: $abcaa$; bottom ahead by $a$.\n4. Next top must start with $a$: domino 2 ($a$ / $ab$) gives tops $abcaa$, bottoms $abcaaab$, bottom ahead by $ab$. (Domino 4, $abc$ / $c$, would give tops $abcaabc$ against bottoms $abcaac$: mismatch.)\n5. Domino 4 ($abc$ / $c$): tops $abcaaabc$, bottoms $abcaaabc$. **Match.**\n\nSequence 2, 1, 3, 2, 4: **5** dominoes. The first three choices are forced, and none of the partial sequences of length 4 is a match, so no shorter match exists.\n\n**Trap to avoid.** PCP is undecidable in general, but a particular instance can still be solved by search; undecidability means no single algorithm works for every instance.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001831,
+    "code": "04-CS-P02-TC-2S-285",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Mapping Reductions and Decidability",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Mapping Reductions and Decidability"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Suppose $A \\le_m B$ (there is a computable function $f$ with $x \\in A \\iff f(x) \\in B$). Which of the following must be TRUE?",
+    "options": [
+      "If $B$ is recursively enumerable, then $A$ is recursively enumerable.",
+      "If $B$ is decidable, then $A$ is decidable.",
+      "If $A$ is undecidable, then $B$ is undecidable.",
+      "If $A$ is recursively enumerable, then $B$ is recursively enumerable."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** A reduction lets a procedure for $B$ answer questions about $A$: compute $f(x)$ and ask about it.\n\n**Steps.**\n1. **(A) True.** To recognise $A$: compute $f(x)$ and run $B$'s recogniser on it.\n2. **(B) True.** Same with a decider for $B$; it always halts, so this decides $A$.\n3. **(C) True.** This is the contrapositive of (B).\n4. **(D) False.** The reduction says nothing about $B$ from facts about $A$. Example: every decidable $A$ (other than $\\varnothing$ and $\\Sigma^*$) reduces to the non-RE complement of $HALT$.\n\n**Trap to avoid.** Information flows **from $B$ to $A$** for easiness (decidable, RE) and **from $A$ to $B$** for hardness (undecidable, not RE).\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001832,
+    "code": "04-CS-P02-TC-1N-286",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Diagonalisation",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Diagonalisation"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Four machines $M_1, \\ldots, M_4$ and four strings $w_1, \\ldots, w_4$ are given; entry $(i, j)$ is 1 if $M_i$ accepts $w_j$ and 0 otherwise:\n\n| | $w_1$ | $w_2$ | $w_3$ | $w_4$ |\n|---|---|---|---|---|\n| $M_1$ | 1 | 0 | 1 | 1 |\n| $M_2$ | 0 | 0 | 1 | 0 |\n| $M_3$ | 1 | 1 | 1 | 0 |\n| $M_4$ | 0 | 1 | 0 | 0 |\n\nThe **diagonal** language is $D = \\{w_i : M_i \\text{ does not accept } w_i\\}$ (restricted to these four strings). How many of $w_1, \\ldots, w_4$ are in $D$?",
+    "answer": "2",
+    "explanation": "**Idea.** $D$ flips the diagonal entries; that makes $D$ differ from the language of every $M_i$ on the string $w_i$.\n\n**Steps.**\n1. Diagonal entries: $(1,1) = 1$, $(2,2) = 0$, $(3,3) = 1$, $(4,4) = 0$.\n2. $D$ contains $w_i$ exactly when the diagonal entry is 0: $w_2$ and $w_4$.\n3. $|D| = 2$.\n\nCheck: $D$ disagrees with $M_1$ on $w_1$, with $M_2$ on $w_2$, and so on, so no $M_i$ accepts exactly $D$. Applied to all Turing machines and all strings, this argument shows a language that no Turing machine recognises.\n\n**Trap to avoid.** Look only at the diagonal; the other entries do not affect $D$.\n\nAnswer: **2**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001833,
+    "code": "04-CS-P02-TC-1S-287",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Recognising Undecidable Problems",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Recognising Undecidable Problems"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following problems are **undecidable**?",
+    "options": [
+      "Given a TM $M$ and a string $w$, does $M$ accept $w$?",
+      "Given a TM $M$ and a string $w$, does $M$ halt on $w$?",
+      "Given a DFA $D$, is $L(D)$ empty?",
+      "Given two TMs $M_1$ and $M_2$, is $L(M_1) = L(M_2)$?"
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** Questions about the behaviour of arbitrary Turing machines are generally undecidable; the same questions for finite automata are decidable.\n\n**Steps.**\n1. **(A) Undecidable.** $A_{TM}$ (acceptance) is the classic undecidable problem.\n2. **(B) Undecidable.** $HALT_{TM}$ reduces from $A_{TM}$.\n3. **(C) Decidable.** For a DFA, check whether any final state is reachable from the start state.\n4. **(D) Undecidable.** $EQ_{TM}$ is not even recognisable or co-recognisable.\n\n**Trap to avoid.** The same question can be decidable for one model and undecidable for another; always check which machine the problem is about.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001834,
+    "code": "04-CS-P02-TC-2N-288",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Counting Decidable Problems",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Counting Decidable Problems"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "How many of the following problems are **decidable**?\n\n1. Given a DFA $D$, is $L(D) = \\varnothing$?\n2. Given a CFG $G$, is $L(G) = \\varnothing$?\n3. Given a TM $M$, does $M$ accept the empty string?\n4. Given DFAs $D_1, D_2$, is $L(D_1) = L(D_2)$?\n5. Given a CFG $G$, is $G$ ambiguous?\n6. Given a TM $M$, does $M$ halt on input 0 within 100 steps?",
+    "answer": "4",
+    "explanation": "**Idea.** Decide each one on its own.\n\n**Steps.**\n\n| # | Problem | Decidable? | Reason |\n|---|---|---|---|\n| 1 | DFA emptiness | yes | reachability of a final state |\n| 2 | CFG emptiness | yes | mark generating non-terminals |\n| 3 | TM accepts $\\varepsilon$ | no | Rice's theorem |\n| 4 | DFA equivalence | yes | minimise both, or test the symmetric difference for emptiness |\n| 5 | CFG ambiguity | no | reduction from PCP |\n| 6 | TM halts in 100 steps | yes | simulate for 100 steps |\n\nDecidable: 1, 2, 4, 6 → **4** problems.\n\n**Trap to avoid.** A bounded question about a Turing machine (a fixed number of steps) is decidable by direct simulation.\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001835,
+    "code": "04-CS-P02-TC-2M-289",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "co-RE but Not RE",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "co-RE but Not RE"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Let $L = \\{\\langle M \\rangle : M \\text{ halts on no input at all}\\}$. Which statement is correct?",
+    "options": [
+      "$L$ is decidable.",
+      "$L$ is RE but not co-RE.",
+      "$L$ is co-RE but not RE.",
+      "$L$ is neither RE nor co-RE."
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Look at the complement: $\\overline{L}$ = \"$M$ halts on **some** input\", which can be confirmed by finding that input.\n\n**Steps.**\n1. $\\overline{L}$ is RE: dovetail $M$ on all inputs and accept as soon as one run halts.\n2. $\\overline{L}$ is not decidable (halting on some input is a non-trivial property, and the halting problem reduces to it), so $L$ is not decidable either.\n3. If $L$ were RE, both $L$ and $\\overline{L}$ would be RE, making $L$ decidable. So $L$ is **not RE**; it is **co-RE**.\n\n**Why the other options are wrong.**\n- **(A)** It is undecidable.\n- **(B)** \"Halts on nothing\" can never be confirmed by finite observation, so it is not RE.\n- **(D)** It is co-RE, as shown.\n\n**Trap to avoid.** A property that needs \"for all inputs\" to be checked is typically co-RE; one that needs \"there exists an input\" is typically RE.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001836,
+    "code": "04-CS-P02-TC-1M-290",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Status of the Halting Problem",
+    "chapter": "Undecidability",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Status of the Halting Problem"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Let $HALT = \\{\\langle M, w \\rangle : M \\text{ halts on } w\\}$. Which statement is correct?",
+    "options": [
+      "$HALT$ is recursive.",
+      "$HALT$ is recursively enumerable but not recursive.",
+      "$HALT$ is not recursively enumerable.",
+      "Neither $HALT$ nor its complement is recursively enumerable."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Halting can be **confirmed** by running the machine, but never **refuted** by running it.\n\n**Steps.**\n1. RE: simulate $M$ on $w$; if it halts, accept. Inputs in $HALT$ are always accepted.\n2. Not recursive: Turing's diagonal argument shows no machine decides $HALT$.\n3. So $HALT$ is RE but not recursive, and its complement is not RE.\n\n**Why the other options are wrong.** (A) contradicts Turing's theorem; (C) and (D) contradict the simple simulation recogniser.\n\n**Trap to avoid.** Undecidable does not mean \"nothing can be said\"; $HALT$ is still recognisable.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001837,
+    "code": "04-CS-P02-OS-2M-291",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Finding a Safe Sequence",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Finding a Safe Sequence"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A system uses the Banker's algorithm with resource types A, B, C:\n\n| Process | Allocation (A B C) | Max (A B C) |\n|---|---|---|\n| P0 | 1 0 2 | 4 2 3 |\n| P1 | 0 2 1 | 1 4 2 |\n| P2 | 2 1 0 | 3 2 2 |\n| P3 | 1 1 1 | 2 2 4 |\n| P4 | 0 0 1 | 3 1 2 |\n\nAvailable: A = 1, B = 2, C = 2.\n\nThe safety algorithm repeatedly picks the **lowest-numbered** process whose Need fits in the currently available resources, lets it finish and release its allocation. Which safe sequence does it produce?",
+    "options": [
+      "P0, P1, P2, P3, P4",
+      "P1, P2, P0, P3, P4",
+      "P1, P2, P3, P0, P4",
+      "P3, P1, P2, P0, P4"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Need = Max − Allocation. A process can finish if its whole Need fits in Work (initially Available); when it finishes, its Allocation is added to Work.\n\n**Steps.**\n\n| Process | Need (A B C) |\n|---|---|\n| P0 | 3 2 1 |\n| P1 | 1 2 1 |\n| P2 | 1 1 2 |\n| P3 | 1 1 3 |\n| P4 | 3 1 1 |\n\n| Step | Work before | Chosen (lowest that fits) | Work after |\n|---|---|---|---|\n| 1 | (1, 2, 2) | P1 (need 1 2 1) | (1, 4, 3) |\n| 2 | (1, 4, 3) | P2 (need 1 1 2); P0 needs 3 A | (3, 5, 3) |\n| 3 | (3, 5, 3) | P0 (need 3 2 1) | (4, 5, 5) |\n| 4 | (4, 5, 5) | P3 (need 1 1 3) | (5, 6, 6) |\n| 5 | (5, 6, 6) | P4 (need 3 1 1) | (5, 6, 7) |\n\nSequence: P1, P2, P0, P3, P4. The state is safe.\n\n**Why the other options are wrong.**\n- **(A)** starts with P0, whose need of 3 A exceeds the 1 A available.\n- **(C)** is also a safe order, but it does not follow the lowest-number rule (P0 can run before P3).\n- **(D)** starts with P3, whose need of 3 C exceeds the 2 C available.\n\n**Trap to avoid.** Compare **Need**, not Max, with the available resources.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001838,
+    "code": "04-CS-P02-OS-2M-292",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Cycles in a Multi-Instance Resource Graph",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Cycles in a Multi-Instance Resource Graph"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Resource type R1 has **two** instances and R2 has **one**. P1 holds one instance of R1 and requests R2. P2 holds R2 and requests R1. P3 holds the other instance of R1 and requests nothing. Which statement is correct?",
+    "options": [
+      "P1 and P2 are deadlocked, because the graph has a cycle.",
+      "There is no deadlock, although the graph has a cycle.",
+      "All three processes are deadlocked.",
+      "Only P1 is blocked forever."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** With multiple instances of a resource, a cycle in the resource-allocation graph is **necessary** for deadlock but not sufficient. Check whether some process can still finish.\n\n**Steps.**\n1. The graph has the cycle P1 → R2 → P2 → R1 → P1.\n2. P3 is not waiting for anything, so it can finish and release its instance of R1.\n3. That instance goes to P2, which then finishes and releases R2; P1 then gets R2 and finishes.\n4. No process stays blocked forever: **no deadlock**.\n\n**Why the other options are wrong.**\n- **(A)** treats the cycle as proof of deadlock, which holds only when every resource has a single instance.\n- **(C)** P3 holds only a resource P2 will get later; it is not waiting.\n- **(D)** P1 waits only until P2 releases R2.\n\n**Trap to avoid.** In multi-instance graphs, use the detection algorithm (or a reduction of the graph), not just cycle-finding.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001839,
+    "code": "04-CS-P02-OS-2N-293",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Deadlock-Free Resource Count with Unequal Needs",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Deadlock-Free Resource Count with Unequal Needs"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Four processes share one resource type with $R$ identical instances. Each process requests instances one at a time, holds them until it has its maximum, then finishes and releases all of them. Their maximum needs are 3, 4, 5 and 2. What is the **smallest** $R$ for which deadlock is impossible?",
+    "answer": "11",
+    "explanation": "**Idea.** The worst case is when every process holds one instance **fewer** than its maximum: all are waiting and none can finish. One more instance breaks this.\n\n**Steps.**\n1. Worst blocking allocation: $(3 - 1) + (4 - 1) + (5 - 1) + (2 - 1) = 2 + 3 + 4 + 1 = 10$ instances, with all four processes waiting.\n2. With $R = 10$ that state is reachable: deadlock is possible.\n3. With $R = 11$, whenever all processes are waiting, at least one instance is free, and it completes some process's maximum; that process finishes and releases its instances. So deadlock is impossible.\n4. Smallest safe $R = \\sum (m_i - 1) + 1 = 11$.\n\n**Trap to avoid.** Do not use $\\sum m_i = 14$ (enough for everyone at once); that is more than needed.\n\nAnswer: **11**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001840,
+    "code": "04-CS-P02-OS-2N-294",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "The Need Matrix",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "The Need Matrix"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For the Banker's algorithm data below, what is the **total Need** of resource type A over all five processes?\n\n| Process | Allocation (A B C) | Max (A B C) |\n|---|---|---|\n| P0 | 1 0 2 | 4 2 3 |\n| P1 | 0 2 1 | 1 4 2 |\n| P2 | 2 1 0 | 3 2 2 |\n| P3 | 1 1 1 | 2 2 4 |\n| P4 | 0 0 1 | 3 1 2 |\n\nAvailable: A = 1, B = 2, C = 2.",
+    "answer": "9",
+    "explanation": "**Idea.** Need = Max − Allocation, entry by entry.\n\n**Steps.** Resource A: P0 $4 - 1 = 3$, P1 $1 - 0 = 1$, P2 $3 - 2 = 1$, P3 $2 - 1 = 1$, P4 $3 - 0 = 3$. Total $= 3 + 1 + 1 + 1 + 3 = 9$.\n\n**Trap to avoid.** Available does not enter the Need computation.\n\nAnswer: **9**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001841,
+    "code": "04-CS-P02-OS-2M-295",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Breaking the Coffman Conditions",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Breaking the Coffman Conditions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Match each deadlock-**prevention** rule with the necessary condition for deadlock that it removes.\n\n- (i) Every process requests all the resources it will ever need before it starts.\n- (ii) Resources are numbered, and each process requests them only in increasing order.\n- (iii) If a process holding resources requests one that is not available, it releases everything it holds.\n- (iv) Printer output is spooled, so no process ever holds the printer itself.",
+    "options": [
+      "(i) hold and wait, (ii) circular wait, (iii) no preemption, (iv) mutual exclusion",
+      "(i) circular wait, (ii) hold and wait, (iii) no preemption, (iv) mutual exclusion",
+      "(i) hold and wait, (ii) no preemption, (iii) circular wait, (iv) mutual exclusion",
+      "(i) mutual exclusion, (ii) circular wait, (iii) no preemption, (iv) hold and wait"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Deadlock needs all four Coffman conditions: mutual exclusion, hold and wait, no preemption, circular wait. Each rule breaks one.\n\n**Steps.**\n1. (i) A process never holds some resources while waiting for others: **hold and wait** is broken.\n2. (ii) A cycle would need some process to request a lower-numbered resource than one it holds: **circular wait** is broken.\n3. (iii) Resources are taken back from a waiting process: **no preemption** is broken.\n4. (iv) Spooling lets the printer be shared through the spooler: **mutual exclusion** is broken (for that resource).\n\n**Why the other options are wrong.** Each of them pairs at least one rule with a condition it does not affect.\n\n**Trap to avoid.** Ordering resources does not stop processes from holding and waiting; it only rules out a cycle of waits.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001842,
+    "code": "04-CS-P02-OS-1S-296",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Safe and Unsafe States",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Safe and Unsafe States"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "In deadlock **avoidance** (e.g. the Banker's algorithm), which of the following statements is/are TRUE?",
+    "options": [
+      "From a safe state, the system can avoid deadlock however processes later request resources (up to their declared maximum).",
+      "Every unsafe state is a deadlocked state.",
+      "Every deadlocked state is unsafe.",
+      "The Banker's algorithm grants a request only if the resulting state is safe."
+    ],
+    "answer": [
+      0,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** A state is **safe** if some order lets every process obtain its maximum and finish. Unsafe means no such order is guaranteed; it does not mean a deadlock has happened.\n\n**Steps.**\n1. **(A) True.** In a safe state the safe sequence itself shows how all processes can finish.\n2. **(B) False.** An unsafe state **may** lead to deadlock (if processes ask for their maximum), but processes might release resources early and avoid it.\n3. **(C) True.** In a deadlocked state the deadlocked processes can never finish, so no safe sequence exists.\n4. **(D) True.** That is exactly how the Banker's algorithm avoids deadlock.\n\n| | Safe | Unsafe | Deadlocked |\n|---|---|---|---|\n| Deadlock possible? | no | yes | already |\n\n**Trap to avoid.** Deadlocked ⊂ unsafe, but unsafe ⊄ deadlocked.\n\nAnswer: **(A), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001843,
+    "code": "04-CS-P02-OS-1N-297",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Processes That Can Run First",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Processes That Can Run First"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "For the Banker's algorithm data below, how many processes could be chosen as the **first** process of a safe sequence (their Need fits in the initially available resources)?\n\n| Process | Allocation (A B C) | Max (A B C) |\n|---|---|---|\n| P0 | 1 0 2 | 4 2 3 |\n| P1 | 0 2 1 | 1 4 2 |\n| P2 | 2 1 0 | 3 2 2 |\n| P3 | 1 1 1 | 2 2 4 |\n| P4 | 0 0 1 | 3 1 2 |\n\nAvailable: A = 1, B = 2, C = 2.",
+    "answer": "2",
+    "explanation": "**Idea.** Compare each Need vector with Available $= (1, 2, 2)$, component by component.\n\n**Steps.**\n\n| Process | Need (A B C) |\n|---|---|\n| P0 | 3 2 1 |\n| P1 | 1 2 1 |\n| P2 | 1 1 2 |\n| P3 | 1 1 3 |\n| P4 | 3 1 1 |\n\n| Process | Need ≤ (1, 2, 2)? |\n|---|---|\n| P0 | no (3 A) |\n| P1 | yes |\n| P2 | yes |\n| P3 | no (3 C) |\n| P4 | no (3 A) |\n\n**2** processes (P1 and P2) can go first.\n\n**Trap to avoid.** Every component must fit; P3 fits in A and B but not in C.\n\nAnswer: **2**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001844,
+    "code": "04-CS-P02-OS-2S-298",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Deadlock Recovery",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Deadlock Recovery"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "After a deadlock is detected, the system must recover. Which of the following statements about recovery is/are TRUE?",
+    "options": [
+      "Aborting deadlocked processes one at a time requires running the detection algorithm again after each abort.",
+      "Rolling back a victim to continue later requires saved checkpoints (or restarting it from the beginning).",
+      "Choosing victims purely by lowest cost can make the same process starve.",
+      "Aborting all deadlocked processes always loses less completed work than aborting them one at a time."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Recovery either kills processes or takes resources away; both have costs that must be weighed.\n\n**Steps.**\n1. **(A) True.** Aborting one process at a time, re-running detection after each, aborts only as many as needed, at the cost of repeated detection.\n2. **(B) True.** To preempt a resource and later continue the victim, it must be rolled back to a safe earlier state, which needs saved checkpoints (or a full restart).\n3. **(C) True.** If the victim is chosen only by cost, the same process may be picked every time; counting rollbacks in the cost avoids this.\n4. **(D) False.** Aborting all deadlocked processes is simple and fast to decide, but it throws away **more** completed work than aborting one at a time.\n\n**Trap to avoid.** \"Fast to carry out\" and \"cheap in lost work\" are different costs.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001845,
+    "code": "04-CS-P02-OS-1M-299",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Coffman Conditions",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Coffman Conditions"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following is **not** one of the four necessary conditions for deadlock?",
+    "options": [
+      "Mutual exclusion",
+      "Hold and wait",
+      "Resource preemption",
+      "Circular wait"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The four conditions are mutual exclusion, hold and wait, **no** preemption and circular wait.\n\n**Steps.** Resource **preemption** is the opposite of a necessary condition: if resources can be taken away, the deadlock can be broken. The condition is *no* preemption.\n\n**Why the other options are wrong.** (A), (B) and (D) are three of the four conditions.\n\n**Trap to avoid.** Read the wording carefully: \"no preemption\" is the condition; \"preemption\" prevents deadlock.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001846,
+    "code": "04-CS-P02-OS-1M-300",
+    "original": true,
+    "year": null,
+    "subject": "Operating Systems",
+    "topic": "Cycles in a Single-Instance Resource Graph",
+    "chapter": "Deadlocks",
+    "tags": [
+      {
+        "subject": "Operating Systems",
+        "topic": "Cycles in a Single-Instance Resource Graph"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In a resource-allocation graph in which **every resource has exactly one instance**, what does a cycle indicate?",
+    "options": [
+      "A deadlock may or may not exist.",
+      "The processes on the cycle are deadlocked.",
+      "Every process in the system is deadlocked.",
+      "The state is unsafe but not deadlocked."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** With single instances, each process on the cycle waits for a resource held by the next one, and that resource cannot be supplied by anyone else.\n\n**Steps.** Every process on the cycle is waiting for a resource that will only be released after it itself proceeds, so they are all blocked forever: **a deadlock** among exactly those processes.\n\n**Why the other options are wrong.**\n- **(A)** That is the multi-instance case.\n- **(C)** Processes not on the cycle may well be running normally.\n- **(D)** A cycle is about the current state, not about safety of future requests.\n\n**Trap to avoid.** \"Cycle ⇔ deadlock\" holds only when every resource has one instance.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
