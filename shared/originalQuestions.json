@@ -47885,5 +47885,584 @@
     "explanation": "**Idea.** Two operations conflict if they are from different transactions, access the **same** item, and **at least one is a write**.\n\n**Steps.**\n1. **(A)** $R_1(X)$, $W_2(X)$: same item, one write → conflict.\n2. **(B)** $R_1(X)$, $R_2(X)$: both reads → no conflict.\n3. **(C)** $W_1(X)$, $W_2(Y)$: different items → no conflict.\n4. **(D)** $W_1(X)$, $W_2(X)$: same item, both writes → conflict.\n\n**Trap to avoid.** Two writes to **different** items never conflict, however close together they are in the schedule.\n\nAnswer: **(A), (D)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001677,
+    "code": "04-CS-P02-CN-2M-131",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Subnet Mask for a Host Count",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Subnet Mask for a Host Count"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A network must be split into equal-size subnets, each able to hold **500 hosts** (the network and broadcast addresses of a subnet cannot be given to hosts). Using as few addresses per subnet as possible, which subnet mask should be used?",
+    "options": [
+      "255.255.255.0",
+      "255.255.254.0",
+      "255.255.252.0",
+      "255.254.255.0"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A subnet with $h$ host bits has $2^h - 2$ usable host addresses. Choose the smallest $h$ with $2^h - 2 \\ge 500$.\n\n**Steps.**\n1. $h = 8$: $256 - 2 = 254$, too few. $h = 9$: $512 - 2 = 510 \\ge 500$.\n2. 9 host bits leaves $32 - 9 = 23$ prefix bits: a /23 mask.\n3. /23 in dotted decimal: the third octet has 7 ones followed by one zero, $11111110_2 = 254$, so the mask is $255.255.254.0$.\n\n**Why the other options are wrong.**\n- **(A)** /24 gives only 254 hosts.\n- **(C)** /22 (1022 hosts) works but wastes addresses.\n- **(D)** is not a valid mask at all: the second octet $254 = 11111110_2$ ends in a 0, and 1-bits follow it in the third octet.\n\n**Trap to avoid.** Remember the 2 reserved addresses: 512 addresses give 510 hosts, not 512.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001678,
+    "code": "04-CS-P02-CN-2M-132",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "IPv6 Address Notation",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "IPv6 Address Notation"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Which one of the following is a **valid** compressed form of the IPv6 address\n\n`2001:0db8:0000:0000:0450:0000:0000:00a1` ?",
+    "options": [
+      "`2001:db8::450::a1`",
+      "`2001:db8::450:0:0:a1`",
+      "`2001:db8::45:0:0:a1`",
+      "`2001:db8:0:450:0:0:a1`"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** IPv6 abbreviation rules: leading zeros in any 16-bit group may be dropped, and **one** run of consecutive all-zero groups may be replaced by `::`.\n\n**Steps.**\n1. Drop leading zeros: `2001:db8:0:0:450:0:0:a1`.\n2. Replace **one** zero run with `::`. Both zero runs have two groups; either may be compressed, e.g. `2001:db8::450:0:0:a1`.\n3. Expanding it back: 8 groups are needed and 6 are written, so `::` stands for exactly two zero groups, between `db8` and `450`. Correct.\n\n**Why the other options are wrong.**\n- **(A)** uses `::` twice; the reader could not tell how many zero groups each one stands for.\n- **(C)** writes `0450` as `45`, dropping a **trailing** zero, which changes the value.\n- **(D)** has only 7 groups and no `::`, so one group is missing.\n\n**Trap to avoid.** Only **leading** zeros of a group can be dropped; `0450` becomes `450`, never `45`.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001679,
+    "code": "04-CS-P02-CN-2M-133",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Exact Route Aggregation",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Exact Route Aggregation"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A router wants to replace a set of routes with **one** prefix that covers **exactly** the same addresses (no more, no fewer). For which set is this possible, and what is that prefix?",
+    "options": [
+      "200.10.4.0/24, 200.10.5.0/24, 200.10.6.0/24, 200.10.7.0/24 → 200.10.4.0/22",
+      "200.10.5.0/24, 200.10.6.0/24, 200.10.7.0/24, 200.10.8.0/24 → 200.10.5.0/22",
+      "200.10.4.0/24, 200.10.5.0/24, 200.10.6.0/24 → 200.10.4.0/22",
+      "200.10.8.0/23, 200.10.10.0/24 → 200.10.8.0/22"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** A set of blocks equals a single prefix only if together they form one aligned block of size $2^k$: the total size must be a power of two and the first address must be a multiple of that size.\n\n**Steps.**\n1. **(A)** 200.10.4.0/24 to 200.10.7.0/24: four /24s, 1024 addresses, starting at third octet 4, a multiple of 4. Together they are exactly **200.10.4.0/22**. Possible.\n2. **(B)** third octets 5 to 8: 1024 addresses but starting at 5, not a multiple of 4. The /22 containing .5 is .4–.7, so no single prefix fits.\n3. **(C)** three /24s (.4, .5, .6) are 768 addresses, not a power of two.\n4. **(D)** 200.10.8.0/23 and 200.10.10.0/24 cover .8–.10 (768 addresses); 200.10.8.0/22 would add .11.\n\n**Trap to avoid.** Aggregating to a shorter prefix that also covers extra, unrelated addresses would send traffic for those addresses to this router; exact aggregation requires alignment.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001680,
+    "code": "04-CS-P02-CN-1S-134",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Prefix Length and Dotted-Decimal Masks",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Prefix Length and Dotted-Decimal Masks"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following pairs of prefix length and subnet mask match?",
+    "options": [
+      "/24 and 255.255.255.0",
+      "/20 and 255.255.240.0",
+      "/26 and 255.255.255.224",
+      "/30 and 255.255.255.252"
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** A /n mask has $n$ ones followed by $32 - n$ zeros. Within an octet, $k$ leading ones give $256 - 2^{8-k}$.\n\n**Steps.**\n1. **(A)** /24: three full octets of ones: 255.255.255.0. **Match.**\n2. **(B)** /20: two full octets, then 4 ones in the third: $256 - 16 = 240$. 255.255.240.0. **Match.**\n3. **(C)** /26: three full octets, then 2 ones: $256 - 64 = 192$, i.e. 255.255.255.192. The given 224 is /27. **No match.**\n4. **(D)** /30: 6 ones in the last octet: $256 - 4 = 252$. **Match.**\n\n**Trap to avoid.** Each extra prefix bit halves the block: /26 is 64 addresses (mask ends in 192), /27 is 32 addresses (224).\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001681,
+    "code": "04-CS-P02-CN-1N-135",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Hosts in a CIDR Block",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Hosts in a CIDR Block"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "How many addresses in the block $10.5.0.0/22$ can be assigned to hosts? (The first and last addresses of the block are reserved.)",
+    "answer": "1022",
+    "explanation": "**Idea.** A /22 leaves $32 - 22 = 10$ host bits.\n\n**Steps.** $2^{10} = 1024$ addresses, minus the network and broadcast addresses: $1024 - 2 = 1022$.\n\n**Trap to avoid.** The block spans four /24-sized pieces (10.5.0.0 to 10.5.3.255); the addresses ending in .0 and .255 **inside** it, such as 10.5.1.0, are ordinary host addresses.\n\nAnswer: **1022**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001682,
+    "code": "04-CS-P02-CN-1M-136",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Why CIDR Replaced Classful Addressing",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Why CIDR Replaced Classful Addressing"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which statement best explains why **classless** (CIDR) addressing replaced classful addressing?",
+    "options": [
+      "It made IPv4 addresses longer, giving more addresses.",
+      "It allowed blocks of any power-of-two size and route aggregation, reducing wasted addresses and routing-table size.",
+      "It let many hosts share one public address.",
+      "It removed the need for routing tables."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Classful addressing gave out only three block sizes (/8, /16, /24), which matched real organisations badly.\n\n**Steps.**\n1. An organisation needing 2,000 addresses had to take a class B (65,536 addresses) or many class Cs. The first wasted addresses; the second blew up routing tables.\n2. CIDR allows any prefix length, so blocks can be sized to need (e.g. a /21 for 2,000 hosts), and contiguous blocks can be **aggregated** into one routing entry.\n\n**Why the other options are wrong.**\n- **(A)** CIDR does not lengthen addresses; IPv6 does that.\n- **(C)** Private addresses and NAT are a separate technique.\n- **(D)** Routers still need forwarding tables, now with longest-prefix matching.\n\n**Trap to avoid.** CIDR slowed address exhaustion but did not end it; IPv6 is the long-term fix.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001683,
+    "code": "04-CS-P02-CN-2N-137",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Covering an Address Range with Prefixes",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Covering an Address Range with Prefixes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "What is the **minimum** number of CIDR prefixes whose union is **exactly** the address range $10.0.0.0$ to $10.0.6.255$ (inclusive)?",
+    "answer": "3",
+    "explanation": "**Idea.** Greedily take the largest aligned block that starts at the current address and does not go past the end of the range.\n\n**Steps.**\n1. The range has $7 \\times 256 = 1792$ addresses (third octet 0 to 6).\n2. From 10.0.0.0: the largest aligned block that fits is a /22 (third octets 0–3, 1024 addresses). A /21 would reach 10.0.7.255, beyond the range.\n3. From 10.0.4.0: a /23 (4–5, 512 addresses); a /22 would include 7.\n4. From 10.0.6.0: a /24 (256 addresses).\n5. $1024 + 512 + 256 = 1792$: the range is covered by **3** prefixes. Fewer is impossible: 1792 = $2^{10} + 2^9 + 2^8$ has three 1-bits, and each aligned prefix contributes one power of two.\n\n**Trap to avoid.** 10.0.0.0/21 is a tempting single answer, but it also covers 10.0.7.0 to 10.0.7.255.\n\nAnswer: **3**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001684,
+    "code": "04-CS-P02-CN-2S-138",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Valid Subnet Masks",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Valid Subnet Masks"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A subnet mask must consist of a run of 1-bits followed by a run of 0-bits. Which of the following are **valid** subnet masks?",
+    "options": [
+      "255.255.255.192",
+      "255.255.0.255",
+      "255.254.0.0",
+      "255.255.255.96"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Write each non-255, non-0 octet in binary and check that no 1 follows a 0 anywhere in the 32 bits.\n\n**Steps.**\n1. **(A)** 255.255.255.192: $192 = 11000000_2$. Ones, then zeros. **Valid** (/26).\n2. **(B)** 255.255.0.255: the third octet is all zeros and the fourth is all ones, so 1s follow 0s. **Invalid.**\n3. **(C)** 255.254.0.0: $254 = 11111110_2$, then zeros. **Valid** (/15).\n4. **(D)** 255.255.255.96: $96 = 01100000_2$: a 0 comes before 1s. **Invalid.**\n\n**Trap to avoid.** Valid last-octet values are only 0, 128, 192, 224, 240, 248, 252, 254 and 255.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001685,
+    "code": "04-CS-P02-CN-1M-139",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "IPv6 Prefix Arithmetic",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "IPv6 Prefix Arithmetic"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "An organisation receives the IPv6 block `2001:db8:4c00::/48` and divides it into subnets of prefix length **/64** (the standard size of an IPv6 LAN). How many /64 subnets does it get?",
+    "options": [
+      "16",
+      "$2^{16} = 65{,}536$",
+      "$2^{64}$",
+      "$2^{80}$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The number of subnets is $2^{\\text{(new prefix)} - \\text{(old prefix)}}$.\n\n**Steps.** $64 - 48 = 16$ bits are available for the subnet number, so there are $2^{16} = 65{,}536$ subnets, each with $2^{64}$ interface identifiers.\n\n**Why the other options are wrong.**\n- **(A)** 16 is the number of subnet **bits**, not subnets.\n- **(C)** $2^{64}$ is the number of addresses **in one** /64.\n- **(D)** $2^{80}$ is the number of addresses in the whole /48.\n\n**Trap to avoid.** Subnetting only looks at the bits between the two prefix lengths; the host part does not matter.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001686,
+    "code": "04-CS-P02-CN-2N-140",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Sequential CIDR Allocation",
+    "chapter": "IP Addresses",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Sequential CIDR Allocation"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "An ISP owns $64.12.0.0/18$ and handles requests **in this order**: A needs a /22, B a /20, C a /21, D a /22, E a /21. Each request gets the **lowest-addressed aligned block** of its size that does not overlap any block already given out. What is the **third octet** of the network address given to D?",
+    "answer": "4",
+    "explanation": "**Idea.** A /$n$ block must start at a multiple of its size. In the third octet, a /22 is 4 units, a /21 is 8 and a /20 is 16 (one unit = 256 addresses).\n\n**Steps.**\n\n| Request | Size (third-octet units) | Lowest free aligned start | Block |\n|---|---|---|---|\n| A /22 | 4 | 0 | 64.12.0.0/22 (0–3) |\n| B /20 | 16 | 0 is taken (A overlaps), next is 16 | 64.12.16.0/20 (16–31) |\n| C /21 | 8 | 0 overlaps A; 8 is free | 64.12.8.0/21 (8–15) |\n| D /22 | 4 | 0 taken; **4** is free | 64.12.4.0/22 (4–7) |\n| E /21 | 8 | 0, 8, 16, 24 taken; 32 | 64.12.32.0/21 (32–39) |\n\nD receives 64.12.4.0/22, so the third octet is **4**.\n\n**Trap to avoid.** \"Lowest available\" lets later small requests fill holes left by alignment (D fits into 4–7, which B and C could not use).\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001687,
+    "code": "04-CS-P02-CN-1S-141",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Acknowledgement Schemes",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Acknowledgement Schemes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about acknowledgements in sliding window protocols is/are TRUE?",
+    "options": [
+      "Go-Back-N uses cumulative acknowledgements.",
+      "A Go-Back-N receiver buffers out-of-order frames until the missing frame arrives.",
+      "A Selective Repeat receiver acknowledges frames individually.",
+      "Piggybacking reduces the number of separate acknowledgement frames on a two-way link."
+    ],
+    "answer": [
+      0,
+      2,
+      3
+    ],
+    "explanation": "**Idea.** Go-Back-N keeps the receiver simple (it accepts only the next expected frame); Selective Repeat keeps more state so that only lost frames are resent.\n\n**Steps.**\n1. **(A) True.** A Go-Back-N receiver accepts frames only in order, so an ACK for $n$ means \"everything up to $n$ arrived\": a cumulative acknowledgement.\n2. **(B) False.** The Go-Back-N receiver window has size 1: out-of-order frames are **discarded**, and the sender resends them later.\n3. **(C) True.** Selective Repeat buffers out-of-order frames and acknowledges each frame it receives individually.\n4. **(D) True.** Piggybacking carries an ACK inside a data frame going the other way, so fewer separate ACK frames are sent.\n\n**Trap to avoid.** Do not mix the two receivers: buffering out-of-order frames is exactly what distinguishes Selective Repeat from Go-Back-N.\n\nAnswer: **(A), (C), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001688,
+    "code": "04-CS-P02-CN-2S-142",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Bandwidth-Delay Product",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Bandwidth-Delay Product"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A 100 Mbps link ($1$ Mbps $= 10^6$ bits/s) has a round-trip time of 40 ms. Frames are 1000 bytes; ACKs are tiny and their transmission time can be ignored. A sliding window protocol is to keep the link **fully busy**. Which of the following statements is/are TRUE?",
+    "options": [
+      "At most $4 \\times 10^6$ bits can be sent during one round-trip time.",
+      "The sender window must be at least 501 frames.",
+      "Go-Back-N with 9-bit sequence numbers can use a large enough window.",
+      "Selective Repeat with 9-bit sequence numbers can use a large enough window."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Full utilisation needs the sender to keep transmitting until the first ACK returns, i.e. for one frame time plus one RTT.\n\n**Steps.**\n1. **(A) True.** Bandwidth × RTT $= 10^8 \\times 0.04 = 4 \\times 10^6$ bits can be in flight during one round trip.\n2. **(B) True.** Frame time $T_t = 8000 / 10^8 = 80\\ \\mu s$. The first ACK returns after $T_t + \\text{RTT} = 40.08$ ms. Frames sendable in that time: $40.08 / 0.08 = 501$. So the window must be at least **501** frames.\n3. **(C) True.** Go-Back-N with $k$-bit sequence numbers allows a window of $2^k - 1$. $2^9 - 1 = 511 \\ge 501$, while $2^8 - 1 = 255$ is too small.\n4. **(D) False.** Selective Repeat allows a window of at most $2^{k-1}$; with $k = 9$ that is 256, less than 501. It needs $k = 10$ (window up to 512).\n\n| Protocol | Max window with $k$ bits | Bits needed for 501 |\n|---|---|---|\n| Go-Back-N | $2^k - 1$ | 9 |\n| Selective Repeat | $2^{k-1}$ | 10 |\n\n**Trap to avoid.** The window must cover $T_t + \\text{RTT}$, not just the RTT: $\\text{RTT}/T_t = 500$ frames is one short.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001689,
+    "code": "04-CS-P02-CN-1M-143",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Sequence Numbers in Stop-and-Wait",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Sequence Numbers in Stop-and-Wait"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "In stop-and-wait ARQ over a link that can lose frames and ACKs (but never reorders them), what is the **minimum** number of bits needed for the sequence number?",
+    "options": [
+      "0 bits",
+      "1 bit",
+      "2 bits",
+      "As many bits as needed to number every frame of the message"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The receiver must tell a **new** frame from a **retransmission** of the previous one (sent because its ACK was lost).\n\n**Steps.**\n1. Only one frame is outstanding at a time, so the receiver only has to distinguish \"the frame I just accepted\" from \"the next one\".\n2. Alternating 0, 1, 0, 1, … does this: **1 bit** suffices (the alternating-bit protocol).\n\n**Why the other options are wrong.**\n- **(A)** With no sequence number, a lost ACK makes the receiver accept the retransmitted frame as new, creating a duplicate.\n- **(C)** and **(D)** work but are more than needed.\n\n**Trap to avoid.** Sequence numbers are needed because ACKs can be lost, not only frames.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001690,
+    "code": "04-CS-P02-CN-1M-144",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Transmission Delay",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Transmission Delay"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "How long does it take to **transmit** (put onto the link) a 1500-byte frame on a 10 Mbps link ($1$ Mbps $= 10^6$ bits/s)?",
+    "options": [
+      "0.15 ms",
+      "1.2 ms",
+      "12 ms",
+      "It cannot be found without the length of the link"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Transmission delay = frame size / bandwidth. It does not depend on the length of the link.\n\n**Steps.** $1500 \\times 8 = 12{,}000$ bits; $12{,}000 / 10^7 = 1.2 \\times 10^{-3}$ s $= 1.2$ ms.\n\n**Why the other options are wrong.**\n- **(A)** 0.15 ms forgets to convert bytes to bits.\n- **(C)** 12 ms uses 1 Mbps.\n- **(D)** The distance affects only the **propagation** delay.\n\n**Trap to avoid.** Keep bits and bytes apart: link rates are in bits per second, frame sizes usually in bytes.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001691,
+    "code": "04-CS-P02-CN-2M-145",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Stop-and-Wait Transfer Time",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Stop-and-Wait Transfer Time"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A message of 10 frames is sent with stop-and-wait ARQ. Each frame takes 1 ms to transmit, the one-way propagation delay is 4 ms, and ACK transmission and processing times are negligible. No frame or ACK is lost. How long after the first bit is sent does the sender receive the **last** ACK?",
+    "options": [
+      "50 ms",
+      "90 ms",
+      "18 ms",
+      "10 ms"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Each frame costs one cycle: transmit it, let it propagate, and wait for the ACK to come back.\n\n**Steps.**\n1. One cycle $= T_t + 2T_p = 1 + 2 \\times 4 = 9$ ms.\n2. The frames are sent strictly one after another: $10 \\times 9 = 90$ ms.\n\n**Why the other options are wrong.**\n- **(A)** 50 ms counts only one propagation delay per frame.\n- **(C)** 18 ms pipelines the frames, which stop-and-wait does not do.\n- **(D)** 10 ms counts only transmission time.\n\n**Trap to avoid.** In stop-and-wait the link sits idle for $2T_p$ per frame; that is where most of the time goes here (80 of 90 ms).\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001692,
+    "code": "04-CS-P02-CN-2M-146",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Go-Back-N Receiver Behaviour",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Go-Back-N Receiver Behaviour"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A Go-Back-N receiver is expecting frame 3. The next frames to arrive, in order, are\n\n3, 5, 4, 6, 5\n\n(frame 5's first copy arrived early because frame 4 was delayed; nothing is corrupted). Which frames does the receiver **deliver** to the layer above, in order?",
+    "options": [
+      "3, 4, 5",
+      "3, 4, 5, 6",
+      "3, 5, 4, 6, 5",
+      "3 only"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** A Go-Back-N receiver has a window of one: it accepts only the frame it is expecting and discards everything else (re-sending its last cumulative ACK).\n\n**Steps.**\n\n| Arrives | Expected | Action | Now expects |\n|---|---|---|---|\n| 3 | 3 | deliver 3 | 4 |\n| 5 | 4 | discard | 4 |\n| 4 | 4 | deliver 4 | 5 |\n| 6 | 5 | discard | 5 |\n| 5 | 5 | deliver 5 | 6 |\n\nDelivered: 3, 4, 5. Frame 6 will be delivered only when it is retransmitted.\n\n**Why the other options are wrong.**\n- **(B)** assumes the receiver kept frame 6, which Go-Back-N never does.\n- **(C)** delivers in arrival order, which would break the in-order guarantee.\n- **(D)** stops after the first out-of-order frame, but frame 4 arrives next and is accepted.\n\n**Trap to avoid.** A Selective Repeat receiver would have buffered 6 and delivered 3, 4, 5, 6; Go-Back-N does not.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001693,
+    "code": "04-CS-P02-CN-2N-147",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Window-Limited Throughput",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Window-Limited Throughput"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A sliding window protocol uses a window of 8 frames of 1000 bytes each on a 10 Mbps link ($1$ Mbps $= 10^6$ bits/s) with a round-trip time of 20 ms. ACK sizes are negligible and nothing is lost. The sender transmits a full window and then waits for ACKs; the pattern repeats every $T_t + \\text{RTT}$. What is the achieved throughput in **Mbps** (to two decimal places)?",
+    "answer": "3.05 to 3.10",
+    "explanation": "**Idea.** When the window is too small to fill the pipe, the sender delivers one window of data per cycle of length $T_t + \\text{RTT}$.\n\n**Steps.**\n1. $T_t = 8000 / 10^7 = 0.8$ ms. Cycle $= 0.8 + 20 = 20.8$ ms.\n2. Can 8 frames fill the cycle? They take $8 \\times 0.8 = 6.4$ ms $< 20.8$ ms, so the window is the bottleneck.\n3. Throughput $= \\dfrac{8 \\times 8000 \\text{ bits}}{0.0208 \\text{ s}} \\approx 3.08 \\times 10^6$ bits/s $\\approx 3.08$ Mbps.\n\n(Utilisation $= 6.4 / 20.8 \\approx 30.8\\%$ of 10 Mbps.)\n\n**Trap to avoid.** The link speed is not the throughput when the window cannot cover the round trip.\n\nAnswer: **3.08** (accepted range 3.05 to 3.10)",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001694,
+    "code": "04-CS-P02-CN-1N-148",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Sequence Bits for a Selective Repeat Window",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Sequence Bits for a Selective Repeat Window"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A Selective Repeat protocol must use a sender (and receiver) window of 12 frames. What is the minimum number of bits needed for the sequence number field?",
+    "answer": "5",
+    "explanation": "**Idea.** With $k$-bit sequence numbers, Selective Repeat needs window $\\le 2^{k-1}$, so that the receiver's new window never overlaps the old one.\n\n**Steps.**\n1. $k = 4$: $2^3 = 8 < 12$. Not enough.\n2. $k = 5$: $2^4 = 16 \\ge 12$. Enough.\n3. Minimum: **5** bits.\n\n**Trap to avoid.** Go-Back-N would need only 4 bits ($2^4 - 1 = 15 \\ge 12$); Selective Repeat needs half the sequence space as its window limit.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001695,
+    "code": "04-CS-P02-CN-2M-149",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Premature Timeouts",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Premature Timeouts"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "In stop-and-wait ARQ, the sender's retransmission timeout is set **shorter** than the round-trip time (frame transmission + propagation there and back). Frames and ACKs are never lost. What happens?",
+    "options": [
+      "The receiver delivers duplicate frames to the layer above.",
+      "Every frame is retransmitted unnecessarily, wasting bandwidth, though the data delivered is correct.",
+      "The protocol deadlocks.",
+      "The link stays idle for longer between frames."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** The sender assumes a frame is lost whenever its ACK has not arrived by the timeout.\n\n**Steps.**\n1. Every frame's timeout expires before its ACK can possibly arrive, so every frame is **retransmitted** at least once.\n2. The receiver gets the copy, recognises the repeated sequence number, discards it and re-sends the ACK. Data is not corrupted, but bandwidth is wasted on needless copies.\n3. The timeout must exceed the round-trip time (plus processing margins) to avoid this.\n\n**Why the other options are wrong.**\n- **(A)** The receiver delivers each frame once, thanks to the sequence number.\n- **(C)** The protocol still makes progress, just inefficiently.\n- **(D)** The link is busier, not idle; the copies keep it occupied.\n\n**Trap to avoid.** A short timeout feels \"faster\" but only adds duplicates when nothing was lost.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001696,
+    "code": "04-CS-P02-CN-2N-150",
+    "original": true,
+    "year": null,
+    "subject": "Computer Networks",
+    "topic": "Selective Repeat Transmission Count",
+    "chapter": "Flow Control",
+    "tags": [
+      {
+        "subject": "Computer Networks",
+        "topic": "Selective Repeat Transmission Count"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Selective Repeat ARQ with a window of 4 is used to send frames 1 to 8. During the transfer, the **first copy of frame 3** is lost, and the **ACK for the first copy of frame 6** is lost. Everything else (including all retransmissions and their ACKs) arrives correctly. Each lost frame or lost ACK causes exactly one retransmission of that frame, when its timer expires. How many frame transmissions does the sender make in total?",
+    "answer": "10",
+    "explanation": "**Idea.** Selective Repeat retransmits **only** the frame whose timer expires, never a whole window.\n\n**Steps.**\n1. Each of the 8 frames is sent once: 8 transmissions.\n2. Frame 3 is lost: its timer expires and only frame 3 is resent: +1.\n3. Frame 6 arrives but its ACK is lost: frame 6's timer expires and it is resent; the receiver discards the duplicate and acknowledges it again: +1.\n4. Total $= 8 + 1 + 1 = 10$.\n\n**Trap to avoid.** Go-Back-N would resend frame 3 **and every frame after it** that had already been sent; that is not what Selective Repeat does.\n\nAnswer: **10**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
