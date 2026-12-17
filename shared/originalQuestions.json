@@ -58568,5 +58568,581 @@
     "explanation": "**Idea.** Invert all bits, then add 1.\n\n**Steps.**\n1. Invert: $11001011$.\n2. Add 1: $11001100$.\n\n**Check.** $00110100 = 52$ and $11001100 = 204 - 256 = -52$.\n\n**Why the other options are wrong.** (A) is only the one's complement (no +1); (C) flips just the sign bit; (D) adds 1 before inverting.\n\nAnswer: **(B)**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9002047,
+    "code": "04-CS-P02-CD-2M-501",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Thompson's Construction",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Thompson's Construction"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Thompson's construction is applied to the regular expression $(a \\mid b)^{*}abb$, using the standard rules: each symbol gives 2 states, union adds 2 new states, Kleene star adds 2 new states, and concatenation merges the end state of the first part with the start state of the second. How many states does the resulting $\\varepsilon$-NFA have?",
+    "options": [
+      "5",
+      "11",
+      "4",
+      "14"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Build the NFA bottom-up and count new states at each step.\n\n**Steps.**\n1. $a$ and $b$: 2 states each, so 4.\n2. $a \\mid b$: 2 new states (start and end), so 6.\n3. $(a \\mid b)^{*}$: 2 new states, so 8.\n4. Concatenating $a$, $b$, $b$: each adds 2 states, but each concatenation merges one state. Adding the 3 symbols to the 8 states gives $8 + 3 \\times 2 - 3 = 11$.\n\nSo the NFA has **11** states (numbered 0 to 10 in the usual textbook figure).\n\n**Why the other options are wrong.** 5 is the number of DFA states from the subset construction; 4 is the minimal DFA; 14 forgets to merge states at each concatenation.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002048,
+    "code": "04-CS-P02-CD-2S-502",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Role of the Lexical Analyser",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Role of the Lexical Analyser"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following tasks are **normally done by the lexical analyser** (scanner) of a compiler?",
+    "options": [
+      "Removing comments and whitespace",
+      "Checking that parentheses are balanced",
+      "Keeping track of line numbers for error messages",
+      "Reporting variables that are used without being declared"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** The lexer works on characters with regular patterns. Anything that needs nesting or declarations belongs to later phases.\n\n**Steps.**\n1. **(A)** Stripping comments and whitespace: **lexer**.\n2. **(B)** Matching nested parentheses needs a stack (a context-free property): **parser**.\n3. **(C)** Counting newlines so that error messages carry line numbers: **lexer**.\n4. **(D)** Finding uses of undeclared variables needs the symbol table and scopes: **semantic analysis**.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002049,
+    "code": "04-CS-P02-CD-2M-503",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Regular Expressions for Identifiers",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Regular Expressions for Identifiers"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Let $L$ = letter, $D$ = digit and $U$ = the underscore character. Identifiers must **start with a letter**, may then contain letters, digits and underscores, and must **not end with an underscore**. Which regular expression describes exactly these identifiers?",
+    "options": [
+      "$L(L \\mid D \\mid U)^{*}$",
+      "$L(L \\mid D \\mid U)^{*}(L \\mid D)$",
+      "$L\\big((L \\mid D \\mid U)^{*}(L \\mid D)\\big)?$",
+      "$(L \\mid D)(L \\mid D \\mid U)^{*}(L \\mid D)$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Allow a single letter on its own, or a letter, then any middle part, then a final letter or digit.\n\n**Steps.**\n- **(C)** $L\\,\\big((L \\mid D \\mid U)^{*}(L \\mid D)\\big)?$ matches \"x\" (the optional part is empty) and \"a_1\", but not \"a_\" (the last symbol must be $L$ or $D$).\n\n**Why the other options are wrong.**\n- **(A)** allows a trailing underscore, e.g. \"a_\".\n- **(B)** requires at least two characters, so it rejects the single-letter identifier \"x\".\n- **(D)** allows an identifier to start with a digit.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002050,
+    "code": "04-CS-P02-CD-1S-504",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Matching Lexemes to a Pattern",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Matching Lexemes to a Pattern"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "A token NUM is defined by the pattern $\\textit{digit}^{+}\\,(.\\,\\textit{digit}^{+})?\\,(\\text{E}\\,[+-]?\\,\\textit{digit}^{+})?$. Which of the following strings are complete lexemes of NUM?",
+    "options": [
+      "3.14",
+      ".5",
+      "2E10",
+      "7."
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Digits must come first; a decimal point must have digits on both sides; the exponent part is optional.\n\n**Steps.**\n1. **(A)** \"3.14\": digits, point, digits. ✓\n2. **(B)** \".5\": no digit before the point. ✗\n3. **(C)** \"2E10\": digits, then exponent E10. ✓\n4. **(D)** \"7.\": a point with no digits after it. ✗\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002051,
+    "code": "04-CS-P02-CD-2N-505",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Keyword Recognition with a Trie",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Keyword Recognition with a Trie"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A scanner recognises the four keywords **if**, **in**, **int** and **for** using a trie-shaped DFA: one start state, and one state for each distinct non-empty **prefix** of the keywords. How many states does this DFA have (count the start state, and do not count any dead state)?",
+    "answer": "8",
+    "explanation": "**Idea.** Each state is a prefix; shared prefixes share a state.\n\n**Steps.**\n\n| Prefixes from | New states |\n|---|---|\n| start | (empty prefix) 1 |\n| if | i, if: 2 |\n| in | in: 1 (i is shared) |\n| int | int: 1 |\n| for | f, fo, for: 3 |\n\nTotal $= 1 + 2 + 1 + 1 + 3 = 8$.\n\n**Trap to avoid.** \"in\" and \"int\" share the states for \"i\" and \"in\"; counting each keyword separately gives 11.\n\nAnswer: **8**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002052,
+    "code": "04-CS-P02-CD-2M-506",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Tokens, Patterns and Lexemes",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Tokens, Patterns and Lexemes"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "In the C statement `count = count + 1;` which of the following is correct?",
+    "options": [
+      "`count` is a token and *id* is its lexeme.",
+      "`count` is a lexeme of the token *id*.",
+      "`=` is the pattern of the token *id*.",
+      "`1` is a token whose lexeme is *num*."
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A **token** is a class (like *id*), a **pattern** describes its strings, and a **lexeme** is the actual text matched.\n\n**Steps.** The characters `count` form a **lexeme** that matches the pattern for identifiers and is returned as the token **id**.\n\n**Why the other options are wrong.**\n- **(A)** `count` is the text, not the token class.\n- **(C)** `=` is a lexeme of the assignment-operator token, not a pattern.\n- **(D)** `1` is a lexeme of the token *num*; *num* is the token.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002053,
+    "code": "04-CS-P02-CD-2N-507",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Subset Construction",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Subset Construction"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Thompson's construction gives an $\\varepsilon$-NFA for $(a \\mid b)^{*}abb$. The **subset construction** is then applied to it, creating only the DFA states that are reachable from the start state (no minimisation, no dead state, since every state has both transitions). How many states does the resulting DFA have?",
+    "answer": "5",
+    "explanation": "**Idea.** Start from the $\\varepsilon$-closure of the NFA start state and follow $a$ and $b$ until no new set appears.\n\n**Steps.** With the textbook numbering 0–10 (start 0, accept 10):\n\n| DFA state | NFA set | on $a$ | on $b$ |\n|---|---|---|---|\n| A | {0,1,2,4,7} | B | C |\n| B | {1,2,3,4,6,7,8} | B | D |\n| C | {1,2,4,5,6,7} | B | C |\n| D | {1,2,4,5,6,7,9} | B | E |\n| E | {1,2,4,5,6,7,10} | B | C |\n\nThat gives **5** states. (A and C behave the same way, so the minimal DFA has 4.)\n\n**Trap to avoid.** The subset construction does not minimise; the answer is 5, not 4.\n\nAnswer: **5**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002054,
+    "code": "04-CS-P02-CD-1M-508",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Input Buffering with Sentinels",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Input Buffering with Sentinels"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Lexical analysers often use a pair of buffers with a **sentinel** character (such as eof) placed at the end of each buffer. What is the main benefit of the sentinel?",
+    "options": [
+      "It reduces the number of tests per input character to about one in the common case.",
+      "It halves the memory needed for the buffers.",
+      "It lets the lexer detect syntax errors earlier.",
+      "It removes comments before tokenising."
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Without a sentinel, every time the forward pointer moves the lexer must make two tests: \"is this the end of the buffer?\" and \"what character is this?\".\n\n**Steps.** With a sentinel at the end of each buffer, the lexer only tests whether the character is the sentinel; the end-of-buffer check is needed only when the sentinel is actually seen. This cuts the work per character to **one test** in the common case.\n\n**Why the other options are wrong.** Sentinels do not shrink the buffers, check syntax, or remove comments.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002055,
+    "code": "04-CS-P02-CD-1N-509",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Counting Strings Matching a Regex",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Counting Strings Matching a Regex"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "How many strings of **length exactly 4** over the alphabet $\\{a, b\\}$ match the regular expression $a(a \\mid b)^{*}b$?",
+    "answer": "4",
+    "explanation": "**Idea.** The expression means: first symbol $a$, last symbol $b$, anything in between.\n\n**Steps.** For length 4 the pattern is $a\\,?\\,?\\,b$, and each of the 2 middle positions has 2 choices: $2^2 = 4$ (aaab, aabb, abab, abbb).\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002056,
+    "code": "04-CS-P02-CD-1M-510",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "What Counts as a Token",
+    "chapter": "Lexical Analysis",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "What Counts as a Token"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which of the following is **not** passed by the lexical analyser to the parser as a token in a C compiler?",
+    "options": [
+      "The keyword `while`",
+      "The identifier `total`",
+      "A comment such as `/* loop */`",
+      "The operator `+=`"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** The parser sees only the meaningful pieces of the program.\n\n**Steps.** Keywords (`while`), identifiers (`total`) and operators (`+=`) are all tokens. A **comment** is recognised by the lexer and then thrown away.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002057,
+    "code": "04-CS-P02-CD-2N-511",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Partitioning into Basic Blocks",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Partitioning into Basic Blocks"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "How many **basic blocks** does the following three-address code have?\n\n```\n1:  i = 1\n2:  m = a[0]\n3:  if i >= n goto 9\n4:  t1 = a[i]\n5:  if t1 <= m goto 7\n6:  m = t1\n7:  i = i + 1\n8:  goto 3\n9:  return m\n```",
+    "answer": "6",
+    "explanation": "**Idea.** Find the **leaders**: the first statement, every jump target, and every statement right after a jump. Each block runs from one leader up to the next.\n\n**Steps.**\n1. First statement: **1**.\n2. Jump targets: **9** (from 3), **7** (from 5), **3** (from 8).\n3. Statements after a jump: **4** (after 3), **6** (after 5), **9** (after 8).\n4. Leaders: 1, 3, 4, 6, 7, 9, so the blocks are {1, 2}, {3}, {4, 5}, {6}, {7, 8}, {9}.\n\n**Trap to avoid.** Line 7 is a leader because line 5 jumps to it, even though line 6 also falls through into it.\n\nAnswer: **6**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002058,
+    "code": "04-CS-P02-CD-2M-512",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "DAG of a Basic Block",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "DAG of a Basic Block"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the basic block:\n\n```\nt1 = a + b\nt2 = a + b\na  = t1 * c\nt3 = a + b\nt4 = t2 * c\n```\n\nA DAG is built for the block to remove common subexpressions. How many **additions** and **multiplications** remain in the optimised code?",
+    "options": [
+      "2 additions, 1 multiplication",
+      "1 addition, 1 multiplication",
+      "3 additions, 2 multiplications",
+      "2 additions, 2 multiplications"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Two expressions are common only if their operands have the **same values**. Track the current node of each variable.\n\n**Steps.**\n1. `t1 = a + b`: node $N_1 = a_0 + b_0$.\n2. `t2 = a + b`: same operands, so $t_2$ is $N_1$ too.\n3. `a = t1 * c`: node $N_2 = N_1 \\times c_0$; now $a$ is $N_2$.\n4. `t3 = a + b`: the operand $a$ is now $N_2$, so this is a **new** node $N_3 = N_2 + b_0$.\n5. `t4 = t2 * c`: $N_1 \\times c_0$ already exists as $N_2$, so $t_4$ is $N_2$.\n\nOperations left: $N_1$ and $N_3$ (2 additions), $N_2$ (1 multiplication).\n\n**Why the other options are wrong.**\n- **(B)** treats `t3 = a + b` as the same as `t1`, but $a$ changed in between.\n- **(C)** and **(D)** miss that `t4` repeats `a = t1 * c`.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002059,
+    "code": "04-CS-P02-CD-2N-513",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Access Links for Non-Local Names",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Access Links for Non-Local Names"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A language has nested procedures and uses **access links** (static links). The main program is at nesting depth 1. A variable $x$ is declared in a procedure at nesting depth 1. A procedure at nesting depth 4 uses $x$. How many access links must be followed from the current activation record to reach the record that holds $x$?",
+    "answer": "3",
+    "explanation": "**Idea.** Each access link goes from a procedure to the record of the procedure that **encloses it in the source text**, one depth level outward.\n\n**Steps.** Going from depth 4 to depth 1 takes $4 - 1 = 3$ links.\n\n**Trap to avoid.** Control links follow the **caller**, which can be any procedure. The number of access links depends only on the nesting depths.\n\nAnswer: **3**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002060,
+    "code": "04-CS-P02-CD-1M-514",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Constant Folding",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Constant Folding"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "The statement `area = 2 * 3.14 * r` is rewritten by the compiler as `area = 6.28 * r`. Which optimisation is this?",
+    "options": [
+      "Constant folding",
+      "Copy propagation",
+      "Strength reduction",
+      "Dead code elimination"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Evaluating, at compile time, an expression whose operands are all constants is **constant folding**.\n\n**Why the other options are wrong.**\n- **(B)** Copy propagation replaces a variable with another variable it was copied from.\n- **(C)** Strength reduction replaces an expensive operator with a cheaper one, e.g. `x * 2` with `x + x`.\n- **(D)** Dead code elimination removes statements whose results are never used.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002061,
+    "code": "04-CS-P02-CD-1S-515",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Contents of an Activation Record",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Contents of an Activation Record"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "In a typical stack-based runtime, which of the following are stored in a procedure's **activation record**?",
+    "options": [
+      "The return address",
+      "The procedure's local variables",
+      "The program's global variables",
+      "The machine code of the procedure"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** An activation record holds what is private to one call of the procedure.\n\n**Steps.**\n1. **(A)** The return address: **yes**; it is needed to return to the caller.\n2. **(B)** Local variables of this call: **yes**.\n3. **(C)** Global variables live in the static data area, once for the whole program.\n4. **(D)** The machine code of the procedure lives in the code segment and is shared by all calls.\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002062,
+    "code": "04-CS-P02-CD-2M-516",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Reaching Definitions",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Reaching Definitions"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A flow graph has three blocks:\n\n- **B1**: `d1: x = 1`, `d2: y = 2`, then go to B2.\n- **B2**: `d3: x = x + 1`, then go to B3.\n- **B3**: `d4: y = x`, then go **either** to B2 **or** to the exit.\n\nWhat is $\\text{IN}[B3]$, the set of definitions that reach the start of B3?",
+    "options": [
+      "{d2, d3, d4}",
+      "{d3, d4}",
+      "{d1, d2, d3, d4}",
+      "{d3}"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** $\\text{OUT}[B] = \\text{GEN}[B] \\cup (\\text{IN}[B] - \\text{KILL}[B])$ and $\\text{IN}[B]$ is the union of the OUT sets of its predecessors. Iterate until nothing changes.\n\n**Steps.**\n\n| Block | GEN | KILL |\n|---|---|---|\n| B1 | {d1, d2} | {d3, d4} |\n| B2 | {d3} | {d1} |\n| B3 | {d4} | {d2} |\n\n1. $\\text{OUT}[B1] = \\{d1, d2\\}$.\n2. Pass 1: $\\text{IN}[B2] = \\{d1, d2\\}$, $\\text{OUT}[B2] = \\{d2, d3\\}$, $\\text{IN}[B3] = \\{d2, d3\\}$, $\\text{OUT}[B3] = \\{d3, d4\\}$.\n3. Pass 2: $\\text{IN}[B2] = \\{d1, d2\\} \\cup \\{d3, d4\\} = \\{d1, d2, d3, d4\\}$, $\\text{OUT}[B2] = \\{d2, d3, d4\\}$, $\\text{IN}[B3] = \\{d2, d3, d4\\}$, $\\text{OUT}[B3] = \\{d3, d4\\}$.\n4. Pass 3 changes nothing.\n\n**Why the other options are wrong.**\n- **(B)** is $\\text{OUT}[B3]$; it drops d2, but $y = 2$ survives the first trip into B3.\n- **(C)** keeps d1, but every path to B3 passes through d3, which kills d1.\n- **(D)** misses d4, which reaches B3 by going round the loop B3 → B2 → B3, and d2.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002063,
+    "code": "04-CS-P02-CD-1M-517",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Heap versus Stack Allocation",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Heap versus Stack Allocation"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which of the following data **must** be allocated on the **heap** rather than in the procedure's stack frame?",
+    "options": [
+      "A loop counter used inside the function",
+      "A local array of 10 integers used only inside the function",
+      "A linked-list node created inside the function and returned to the caller",
+      "An integer parameter passed by value"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** Stack storage disappears when the procedure returns. Data that must **outlive** the call needs the heap.\n\n**Steps.** A list node created inside a function and returned to the caller is still used after the function returns, so it must be on the heap.\n\n**Why the other options are wrong.** A loop counter, a fixed-size local array and a parameter are all used only during the call, so the stack frame suits them.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002064,
+    "code": "04-CS-P02-CD-2M-518",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Dead Code Elimination",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Dead Code Elimination"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "In the basic block below, only `z` is **live on exit**.\n\n```\nx = a + b\ny = x * 2\nz = a - b\nx = z + 1\n```\n\nIf dead code elimination is applied **repeatedly** until nothing more can be removed, how many statements remain?",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** A statement is dead if the variable it assigns is not used later and is not live on exit. Removing one statement can make another one dead.\n\n**Steps.**\n1. `x = z + 1`: $x$ is not used later and not live on exit. **Dead**.\n2. `y = x * 2`: $y$ is never used. **Dead**.\n3. Once `y = x * 2` is gone, `x = a + b` has no use. **Dead**.\n4. `z = a - b` is live on exit, so it stays.\n\nOnly **1** statement remains.\n\n**Trap to avoid.** A single pass from the top keeps `x = a + b`, because `y = x * 2` still uses it at that point. Repeat until nothing changes.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002065,
+    "code": "04-CS-P02-CD-2S-519",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Machine-Independent Optimisations",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Machine-Independent Optimisations"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Which of the following are **machine-independent** optimisations (they can be done on intermediate code without knowing the target machine)?",
+    "options": [
+      "Constant folding",
+      "Register allocation",
+      "Loop-invariant code motion",
+      "Instruction scheduling to avoid pipeline stalls"
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explanation": "**Idea.** Machine-independent optimisations change the computation itself; machine-dependent ones depend on registers, instructions or the pipeline.\n\n**Steps.**\n1. **(A)** Constant folding: **independent**.\n2. **(B)** Register allocation depends on how many registers the target has: dependent.\n3. **(C)** Loop-invariant code motion: **independent**.\n4. **(D)** Instruction scheduling for a pipeline depends on the target's latencies: dependent.\n\nAnswer: **(A), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9002066,
+    "code": "04-CS-P02-CD-1N-520",
+    "original": true,
+    "year": null,
+    "subject": "Compiler Design",
+    "topic": "Counting DAG Nodes",
+    "chapter": "Code Optimization & Runtime Environment",
+    "tags": [
+      {
+        "subject": "Compiler Design",
+        "topic": "Counting DAG Nodes"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "How many **nodes** (leaves plus interior nodes) are in the DAG of the basic block below?\n\n```\na = b + c\nd = b + c\ne = a * d\n```",
+    "answer": "4",
+    "explanation": "**Idea.** Leaves are the initial values of variables; each distinct operation is one interior node.\n\n**Steps.**\n1. Leaves: $b_0$, $c_0$ (2 nodes).\n2. `b + c` is one node; it is labelled with both $a$ and $d$.\n3. `a * d` uses that one node twice: one more node, labelled $e$.\n4. Total $= 2 + 1 + 1 = 4$.\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
