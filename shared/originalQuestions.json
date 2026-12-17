@@ -45573,5 +45573,583 @@
     "explanation": "**Idea.** Let $f(n)$ be the number of tilings of a $3 \\times n$ board ($n$ even; odd $n$ is impossible since $3n$ cells would be odd). Look at the first column and classify how the tiling begins.\n\n**Steps.**\n1. Define also $g(n)$ = tilings of a $3 \\times n$ board with one corner cell of the first column already covered. By symmetry the top and bottom corners give the same count.\n2. Cases for the first column of a full board:\n   - three horizontal dominoes cover columns 1–2: leaves a $3 \\times (n-2)$ board, $f(n-2)$ ways;\n   - a vertical domino in the top two cells plus a horizontal one in the bottom cell, or the mirror image: each leaves a board with one corner of the next column covered, $g(n-1)$ ways.\n   So $f(n) = f(n-2) + 2g(n-1)$.\n3. For $g$: the uncovered two cells of the first column are either one vertical domino (leaving a full $3 \\times (n-1)$ board) or two horizontal dominoes (leaving the corner pattern again two columns later): $g(n) = f(n-1) + g(n-2)$.\n4. Start with $f(0) = 1$, $g(1) = 1$. Then $f(2) = 1 + 2 = 3$, $g(3) = f(2) + g(1) = 4$, $f(4) = 3 + 2 \\cdot 4 = 11$, $g(5) = 11 + 4 = 15$, $f(6) = 11 + 2 \\cdot 15 = 41$.\n\nEquivalently, $f(n) = 4f(n-2) - f(n-4)$: $f(6) = 4 \\cdot 11 - 3 = 41$.\n\n**Trap to avoid.** It is not enough to glue $3 \\times 2$ blocks together ($3^3 = 27$ ways): tilings with horizontal dominoes running across block boundaries are also allowed, and they make up the remaining 14.\n\nAnswer: **41**",
     "answerSource": "original",
     "explanationSource": "original"
+  },
+  {
+    "id": 9001597,
+    "code": "04-CS-P02-TC-2M-051",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Minimal DFA for Divisibility",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Minimal DFA for Divisibility"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "A DFA reads a binary string **most significant bit first** and must accept exactly the **non-empty** strings whose value is divisible by 6 (leading zeros are allowed, so `0`, `110` and `000110` are all accepted). How many states does the **minimal** DFA have?",
+    "options": [
+      "3",
+      "4",
+      "6",
+      "7"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Track the value modulo 6. Reading bit $c$ turns value $v$ into $2v + c$, so residue $r$ moves to $(2r + c) \\bmod 6$. Then merge residues that no suffix can tell apart.\n\n**Steps.**\n1. Residue transitions:\n\n| $r$ | on 0 | on 1 |\n|---|---|---|\n| 0 (final) | 0 | 1 |\n| 1 | 2 | 3 |\n| 2 | 4 | 5 |\n| 3 | 0 | 1 |\n| 4 | 2 | 3 |\n| 5 | 4 | 5 |\n\n2. Residues $r$ and $r + 3$ have identical rows: $2(r + 3) = 2r + 6 \\equiv 2r$. So after one more bit they are in the same state.\n3. 1 and 4 are both non-final with the same row, so they merge; likewise 2 and 5. But 0 and 3 do **not** merge: 0 is final and 3 is not (the empty suffix tells them apart).\n4. The start state (nothing read yet) must reject but, on reading a bit, behaves exactly like residue 0. That is precisely how residue 3 behaves, so the start state merges with 3.\n5. Classes: {0}, {3, start}, {1, 4}, {2, 5}. They are pairwise distinguishable: {0} is the only final class; the suffix `0` takes {3} to 0 (accepted) but {1, 4} to 2 and {2, 5} to 4 (rejected); the suffix `10` takes 1 → 3 → 0 (accepted) but 2 → 5 → 4 (rejected). So the minimal DFA has **4 states**.\n\n**Why the other options are wrong.**\n- **(A)** 3 would merge 3 with {1, 4} or {2, 5}; the suffix `0` distinguishes them (3 → 0 is accepted).\n- **(C)** 6 is the residue automaton before minimisation.\n- **(D)** 7 adds a separate start state that is not needed.\n\n**Trap to avoid.** Divisibility by $m$ does not always need $m$ states. Factors of 2 in $m$ let residues collapse when reading MSB first.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001598,
+    "code": "04-CS-P02-TC-2S-052",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "State Complexity of Reversal",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "State Complexity of Reversal"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For $k \\ge 1$, let $L_k$ be the set of strings over $\\{a, b\\}$ whose **$k$-th symbol from the end** is $a$. Which of the following statements is/are TRUE?",
+    "options": [
+      "Every DFA accepting $L_k$ has at least $2^k$ states.",
+      "$L_k$ is accepted by an NFA with $k + 1$ states.",
+      "The reverse of $L_k$ is accepted by a DFA with $k + 2$ states.",
+      "For every regular language $L$, the minimal DFAs of $L$ and of its reverse have the same number of states."
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "**Idea.** Recognising \"$k$-th from the end\" forces a DFA to remember the last $k$ symbols, but an NFA can simply guess where that position is.\n\n**Steps.**\n1. **(A) True.** Two different strings of length $k$ differ at some position $i$; appending $i - 1$ symbols puts that position exactly $k$ from the end, so one extension is in $L_k$ and the other is not. All $2^k$ strings of length $k$ are pairwise distinguishable, so any DFA needs at least $2^k$ states.\n2. **(B) True.** The NFA loops in its start state on both symbols, guesses the $a$ that is $k$ from the end, then counts $k - 1$ more symbols: $1 + k$ states.\n3. **(C) True.** The reverse, \"$k$-th symbol from the **start** is $a$\", only needs to count: states for positions $0, 1, \\ldots, k - 1$, then an accepting sink (if that symbol is $a$) and a rejecting sink: $k + 2$ states.\n4. **(D) False.** (A) and (C) give a counter-example: the minimal DFA for $L_k$ has $2^k$ states while its reverse has a DFA with only $k + 2$.\n\n| Language | Minimal DFA | Small NFA |\n|---|---|---|\n| $k$-th from the end is $a$ | $2^k$ states | $k + 1$ states |\n| $k$-th from the start is $a$ | $k + 2$ states | — |\n\n**Trap to avoid.** Reversal preserves regularity, but not the size of the minimal DFA; the blow-up can be exponential.\n\nAnswer: **(A), (B), (C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001599,
+    "code": "04-CS-P02-TC-1N-053",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Minimal DFA for a Suffix",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Minimal DFA for a Suffix"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "How many states does the **minimal** DFA have for the set of strings over $\\{a, b\\}$ that **end with** $ab$?",
+    "answer": "3",
+    "explanation": "**Idea.** The DFA only needs to remember how much of the suffix $ab$ it has just seen.\n\n**Steps.**\n1. States: \"no progress\" (last symbol is not $a$, or nothing read), \"last symbol is $a$\", \"last two symbols are $ab$\" (final).\n2. Transitions:\n\n| State | on $a$ | on $b$ |\n|---|---|---|\n| start / none | seen $a$ | none |\n| seen $a$ | seen $a$ | seen $ab$ (final) |\n| seen $ab$ | seen $a$ | none |\n\n3. The three states are distinguishable: only \"seen $ab$\" accepts the empty suffix, and from \"seen $a$\" the suffix $b$ is accepted but from \"none\" it is not. So **3 states**.\n\n**Trap to avoid.** No dead state is needed: every string can still be extended to end with $ab$.\n\nAnswer: **3**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001600,
+    "code": "04-CS-P02-TC-2M-054",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Concatenation of Finite Languages",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Concatenation of Finite Languages"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Let $L_1 = \\{\\varepsilon,\\ a,\\ ab\\}$ and $L_2 = \\{\\varepsilon,\\ b,\\ bb\\}$. How many **distinct** strings are in $L_1 L_2 = \\{xy : x \\in L_1,\\ y \\in L_2\\}$?",
+    "options": [
+      "9",
+      "8",
+      "7",
+      "6"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** List all $3 \\times 3 = 9$ products and remove duplicates.\n\n**Steps.**\n\n| $x \\backslash y$ | $\\varepsilon$ | $b$ | $bb$ |\n|---|---|---|---|\n| $\\varepsilon$ | $\\varepsilon$ | $b$ | $bb$ |\n| $a$ | $a$ | $ab$ | $abb$ |\n| $ab$ | $ab$ | $abb$ | $abbb$ |\n\nDuplicates: $ab$ appears as $a \\cdot b$ and $ab \\cdot \\varepsilon$; $abb$ appears as $a \\cdot bb$ and $ab \\cdot b$. Distinct strings: $\\varepsilon, a, b, ab, bb, abb, abbb$, i.e. **7**.\n\n**Why the other options are wrong.**\n- **(A)** 9 counts every pair as a different string.\n- **(B)** 8 removes only one of the two duplicates.\n- **(D)** 6 forgets the empty string $\\varepsilon \\cdot \\varepsilon$.\n\n**Trap to avoid.** $\\varepsilon$ in both languages means each language is contained in the product, and that creates overlaps.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001601,
+    "code": "04-CS-P02-TC-2N-055",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Minimal DFA via Product Construction",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Minimal DFA via Product Construction"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Let $L$ be the set of strings $w \\in \\{a, b\\}^*$ such that the number of $a$'s in $w$ is divisible by 3 **and** $w$ does **not** contain $bb$ as a substring. How many states does the **minimal** DFA for $L$ have (including any dead state)?",
+    "answer": "7",
+    "explanation": "**Idea.** Build the product of a mod-3 counter for $a$'s and a \"was the last symbol $b$?\" flag, add a dead state for \"$bb$ has occurred\", then check that no two states can be merged.\n\n**Steps.**\n1. States $(k, f)$ with $k = n_a \\bmod 3 \\in \\{0, 1, 2\\}$ and $f$ = \"last symbol was $b$\", plus a dead state $D$: $3 \\times 2 + 1 = 7$ states. Final states: $(0, \\text{no})$ and $(0, \\text{yes})$.\n2. Transitions: on $a$, $(k, f) \\to (k + 1 \\bmod 3, \\text{no})$; on $b$, $(k, \\text{no}) \\to (k, \\text{yes})$ and $(k, \\text{yes}) \\to D$.\n3. Distinguishability:\n   - $D$ rejects everything; every other state can still reach acceptance, so $D$ is alone.\n   - States with different $k$: append $a$'s to make one count divisible by 3 and not the other.\n   - $(k, \\text{no})$ vs $(k, \\text{yes})$: the suffix $b\\,a^{(3-k) \\bmod 3}$ is accepted from $(k, \\text{no})$ but leads to $D$ from $(k, \\text{yes})$. (For $k = 0$ the suffix is just $b$.)\n4. All 7 states are pairwise distinguishable, so the minimal DFA has **7** states.\n\n**Trap to avoid.** The product of a 3-state and a 3-state automaton (counter × \"no $bb$\" with its dead state) suggests 9, but all three dead combinations collapse into one dead state.\n\nAnswer: **7**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001602,
+    "code": "04-CS-P02-TC-1S-056",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Expressive Power of Finite Automata Variants",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Expressive Power of Finite Automata Variants"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements is/are TRUE?",
+    "options": [
+      "Every $\\varepsilon$-NFA has an equivalent NFA without $\\varepsilon$-moves that has the same number of states.",
+      "Every NFA with $n$ states has an equivalent DFA with at most $2^n$ states.",
+      "Some language accepted by an NFA is not accepted by any DFA.",
+      "A DFA that is allowed several start states (accepting if any run accepts) can accept some non-regular languages."
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "**Idea.** DFAs, NFAs and $\\varepsilon$-NFAs all accept exactly the regular languages; the variants differ only in size.\n\n**Steps.**\n1. **(A) True.** Removing $\\varepsilon$-moves: let $\\delta'(q, a)$ be every state reachable from the $\\varepsilon$-closure of $q$ by $a$ followed by $\\varepsilon$-moves, and make $q$ final if its closure contains a final state. The state set does not change.\n2. **(B) True.** The subset construction uses sets of NFA states as DFA states, and there are $2^n$ such sets.\n3. **(C) False.** Every NFA has an equivalent DFA (the subset construction), so they accept the same class of languages.\n4. **(D) False.** Several start states can be replaced by one new start state with $\\varepsilon$-moves to each of them; that is still an $\\varepsilon$-NFA, so the language stays regular.\n\n**Trap to avoid.** \"More convenient\" or \"smaller\" is not \"more powerful\": nondeterminism can make an automaton exponentially smaller without adding power.\n\nAnswer: **(A), (B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001603,
+    "code": "04-CS-P02-TC-2M-057",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Shortest String Not Matched by a Regular Expression",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Shortest String Not Matched by a Regular Expression"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Over $\\{a, b\\}$, what is the **shortest** string that is **not** in the language of the regular expression $(a + ba)^*(\\varepsilon + b)$? (If there are several shortest ones, the option given is the only one of that length.)",
+    "options": [
+      "$bb$",
+      "$ab$",
+      "$bab$",
+      "$aab$"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** Describe the language in words first. Inside $(a + ba)^*$ every $b$ is immediately followed by an $a$; the optional final $b$ may stand alone at the very end. So the language is exactly the strings with **no two consecutive $b$'s**.\n\n**Steps.**\n1. Length 0: $\\varepsilon$ is in (zero repetitions, then $\\varepsilon$).\n2. Length 1: $a$ (one $a$) and $b$ (the optional $b$) are in.\n3. Length 2: $aa$, $ab$ ($a$ then the final $b$), $ba$ are in; $bb$ is **not**, since it contains two consecutive $b$'s.\n4. So the shortest missing string is $bb$, of length 2, and it is the only missing string of that length.\n\n**Why the other options are wrong.**\n- **(B)** $ab$ = $a$ followed by the final $b$.\n- **(C)** $bab$ = $ba$ followed by the final $b$.\n- **(D)** $aab$ = $a\\,a$ followed by the final $b$.\n\n**Trap to avoid.** Do not forget the $(\\varepsilon + b)$ at the end: it is what lets strings end in a single $b$.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001604,
+    "code": "04-CS-P02-TC-2N-058",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Counting Strings Accepted by an NFA",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Counting Strings Accepted by an NFA"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the NFA over $\\{a, b\\}$ below. Its start state is $p$ and its only final state is $s$.\n\n| State | on $a$ | on $b$ |\n|---|---|---|\n| $\\to p$ | $\\{p, q\\}$ | $\\{p\\}$ |\n| $q$ | $\\{r\\}$ | $\\{r, s\\}$ |\n| $r$ | $\\{s\\}$ | $\\{p\\}$ |\n| $*s$ | $\\varnothing$ | $\\{s\\}$ |\n\nHow many strings of length exactly 4 does it accept?",
+    "answer": "11",
+    "explanation": "**Idea.** An NFA can accept a string along several runs, so count **strings**, not runs. Run the subset construction and count how many strings of each length lead to each subset; a string is accepted when its subset contains $s$.\n\n**Steps.**\n1. Reachable subsets (the DFA from the subset construction):\n\n| Subset | on $a$ | on $b$ |\n|---|---|---|\n| $\\{p\\}$ | $\\{p,q\\}$ | $\\{p\\}$ |\n| $\\{p,q\\}$ | $\\{p,q,r\\}$ | $\\{p,r,s\\}$ |\n| $\\{p,q,r\\}$ | $\\{p,q,r,s\\}$ | $\\{p,r,s\\}$ |\n| $\\{p,r,s\\}$ | $\\{p,q,s\\}$ | $\\{p,s\\}$ |\n| $\\{p,q,s\\}$ | $\\{p,q,r\\}$ | $\\{p,r,s\\}$ |\n| $\\{p,s\\}$ | $\\{p,q\\}$ | $\\{p,s\\}$ |\n| $\\{p,q,r,s\\}$ | $\\{p,q,r,s\\}$ | $\\{p,r,s\\}$ |\n\n2. Number of strings reaching each subset, by length:\n\n| Length | $p$ | $pq$ | $pqr$ | $prs$ | $pqs$ | $ps$ | $pqrs$ |\n|---|---|---|---|---|---|---|---|\n| 0 | 1 | | | | | | |\n| 1 | 1 | 1 | | | | | |\n| 2 | 1 | 1 | 1 | 1 | | | |\n| 3 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |\n| 4 | 1 | 2 | 2 | 4 | 2 | 3 | 2 |\n\n3. At length 4 the subsets containing $s$ are $prs$ (4), $pqs$ (2), $ps$ (3) and $pqrs$ (2): $4 + 2 + 3 + 2 = 11$ strings.\n\n**Trap to avoid.** Counting accepting **paths** in the NFA over-counts strings that have more than one accepting run.\n\nAnswer: **11**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001605,
+    "code": "04-CS-P02-TC-1M-059",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Recognising Regular Grammars",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Recognising Regular Grammars"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following grammars (start symbol $S$, terminals $a, b$) is a **regular** (right-linear) grammar?",
+    "options": [
+      "$S \\to aSb \\mid \\varepsilon$",
+      "$S \\to aS \\mid bA,\\quad A \\to bA \\mid \\varepsilon$",
+      "$S \\to Aa \\mid b,\\quad A \\to aS$",
+      "$S \\to aSa \\mid bSb \\mid a \\mid b$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** In a right-linear grammar every production has the form $A \\to xB$ or $A \\to x$, where $x$ is a string of terminals (possibly empty) and $B$ is a single non-terminal at the **right end**.\n\n**Steps.**\n1. **(A)** $S \\to aSb$ has a non-terminal in the middle: not right-linear (it generates $a^n b^n$, which is not regular).\n2. **(B)** $S \\to aS \\mid bA$, $A \\to bA \\mid \\varepsilon$: every right side is terminals followed by at most one non-terminal at the end. **Right-linear.** (It generates $a^* b^+$.)\n3. **(C)** mixes a left-linear rule ($S \\to Aa$) with a right-linear one ($A \\to aS$); such a mixture is not a regular grammar.\n4. **(D)** $S \\to aSa$ has the non-terminal in the middle (it generates odd-length palindromes, which are not regular).\n\n**Trap to avoid.** A grammar must be **all** right-linear or **all** left-linear; mixing the two can generate non-regular languages.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001606,
+    "code": "04-CS-P02-TC-1M-060",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Intersection of Regular Expressions",
+    "chapter": "RL, FA, RE & RG",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Intersection of Regular Expressions"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Let $r_1 = (0 + 1)^*\\,1\\,(0 + 1)^*$ and $r_2 = (0 + 1)^*\\,0\\,(0 + 1)^*$. Which regular expression denotes $L(r_1) \\cap L(r_2)$?",
+    "options": [
+      "$(0 + 1)^*(01 + 10)(0 + 1)^*$",
+      "$(0 + 1)^*\\,01\\,(0 + 1)^*$",
+      "$0^*1^* + 1^*0^*$",
+      "$(01 + 10)^*$"
+    ],
+    "answer": 0,
+    "explanation": "**Idea.** $L(r_1)$ is \"contains a 1\" and $L(r_2)$ is \"contains a 0\". Their intersection is the strings that contain **both** symbols.\n\n**Steps.**\n1. A string contains both 0 and 1 exactly when, somewhere, a 0 and a 1 are **adjacent**: walk from any 0 towards any 1, and the symbol changes at some point. So it contains $01$ or $10$ as a substring.\n2. Conversely, a string containing $01$ or $10$ obviously contains both symbols.\n3. Hence the intersection is $(0 + 1)^*(01 + 10)(0 + 1)^*$.\n\n**Why the other options are wrong.**\n- **(B)** misses strings like $10$ and $110$, where every 1 comes before every 0.\n- **(C)** $0^*1^* + 1^*0^*$ includes $\\varepsilon$, $0$ and $11$ (one symbol only) and misses $010$.\n- **(D)** $(01 + 10)^*$ contains $\\varepsilon$ and misses $001$.\n\n**Trap to avoid.** \"Contains both symbols\" does not fix their order; you need both $01$ and $10$.\n\nAnswer: **(A)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001607,
+    "code": "04-CS-P02-TC-2S-061",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Decision Problems for Context-Free Grammars",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Decision Problems for Context-Free Grammars"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MSQ",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "For a context-free grammar $G$ over an alphabet $\\Sigma$ (with $|\\Sigma| \\ge 2$), which of the following problems is/are **decidable**?",
+    "options": [
+      "Is $L(G) = \\varnothing$?",
+      "Is $L(G) = \\Sigma^*$?",
+      "Is $G$ ambiguous?",
+      "Is $L(G)$ finite?"
+    ],
+    "answer": [
+      0,
+      3
+    ],
+    "explanation": "**Idea.** Questions about a **single** CFG's own derivations can be answered by finite searches on the grammar. Questions that compare $L(G)$ with something large ($\\Sigma^*$, another CFG) or ask about all its parse trees at once are undecidable.\n\n**Steps.**\n1. **(A) Decidable.** Mark the non-terminals that derive a terminal string (start with those having an all-terminal right side, repeat until nothing changes). $L(G) = \\varnothing$ iff $S$ is unmarked.\n2. **(B) Undecidable.** Universality ($L(G) = \\Sigma^*$) for CFGs is undecidable; it can encode the set of non-accepting computations of a Turing machine.\n3. **(C) Undecidable.** Whether a CFG is ambiguous is undecidable (by reduction from Post's Correspondence Problem).\n4. **(D) Decidable.** Convert $G$ to Chomsky Normal Form without useless symbols, and draw the graph with an edge $A \\to B$ whenever $A \\to BC$ or $A \\to CB$. $L(G)$ is infinite iff this graph has a cycle.\n\n| Problem | Decidable? |\n|---|---|\n| Emptiness | Yes |\n| $L(G) = \\Sigma^*$ | No |\n| Ambiguity | No |\n| Finiteness | Yes |\n\n**Trap to avoid.** For regular languages all four questions are decidable; for CFLs only emptiness, finiteness and membership remain decidable.\n\nAnswer: **(A), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001608,
+    "code": "04-CS-P02-TC-1M-062",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Derivation Length in Normal Forms",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Derivation Length in Normal Forms"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "A grammar is in **Greibach Normal Form** (GNF) if every production has the form $A \\to a\\,B_1 B_2 \\cdots B_k$ ($k \\ge 0$): one terminal followed by zero or more non-terminals. If $G$ is in GNF, how many derivation steps does any derivation of a string $w$ of length $n \\ge 1$ take?",
+    "options": [
+      "$n - 1$",
+      "$n$",
+      "$2n - 1$",
+      "It depends on the grammar and cannot be stated in terms of $n$ alone"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Each GNF production puts **exactly one** terminal into the sentential form, and terminals are never removed.\n\n**Steps.**\n1. Every step adds one terminal, so after $t$ steps the sentential form contains exactly $t$ terminals.\n2. A derivation of $w$ ends with exactly $n$ terminals, so it takes exactly $n$ steps.\n\n**Why the other options are wrong.**\n- **(A)** $n - 1$: each step adds one terminal, and the first step already adds one, so no step can be saved.\n- **(C)** $2n - 1$ is the number of steps in **Chomsky** Normal Form ($n - 1$ steps of the form $A \\to BC$ plus $n$ steps $A \\to a$).\n- **(D)** The length is fixed by $n$; it does not depend on the grammar.\n\n**Trap to avoid.** Do not confuse the two normal forms: CNF gives binary parse trees with $2n - 1$ internal nodes; GNF gives exactly one step per terminal.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001609,
+    "code": "04-CS-P02-TC-1S-063",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Pushdown Automata: Acceptance and Power",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Pushdown Automata: Acceptance and Power"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MSQ",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Which of the following statements about pushdown automata (PDAs) is/are TRUE?",
+    "options": [
+      "For nondeterministic PDAs, acceptance by final state and acceptance by empty stack accept the same class of languages.",
+      "If a PDA's stack never holds more than $k$ symbols on any run (for a fixed $k$), it accepts a regular language.",
+      "A PDA with two stacks accepts exactly the context-free languages.",
+      "Every context-free language is accepted by some PDA with a single state that accepts by empty stack."
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "**Idea.** A PDA is a finite automaton with **one unbounded stack**. Its power comes entirely from that stack.\n\n**Steps.**\n1. **(A) True.** A nondeterministic PDA that accepts by final state can be converted to one that accepts by empty stack, and back; both accept exactly the context-free languages.\n2. **(B) True.** If the stack height never exceeds $k$, the whole stack content can be stored in the finite control (there are finitely many stacks of height at most $k$), so a finite automaton can simulate it.\n3. **(C) False.** With **two** stacks a machine can simulate a Turing machine's tape (one stack for each side of the head), so two-stack PDAs are strictly more powerful.\n4. **(D) True.** The standard CFG-to-PDA construction uses one state: it expands non-terminals on the stack and matches terminals, accepting by empty stack.\n\n**Trap to avoid.** \"Adding another stack\" sounds like a small change, but it jumps from context-free to recursively enumerable.\n\nAnswer: **(A), (B), (D)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001610,
+    "code": "04-CS-P02-TC-1M-064",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Recognising Chomsky Normal Form",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Recognising Chomsky Normal Form"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 1,
+    "negativeMarks": 0.33,
+    "question": "Which one of the following grammars (start symbol $S$; upper-case letters are non-terminals, $a$ and $b$ are terminals) is in **Chomsky Normal Form**?",
+    "options": [
+      "$S \\to aB \\mid b,\\quad B \\to b$",
+      "$S \\to AB,\\quad A \\to BA \\mid a,\\quad B \\to b$",
+      "$S \\to ABA \\mid a,\\quad A \\to a,\\quad B \\to b$",
+      "$S \\to AB,\\quad A \\to B \\mid a,\\quad B \\to b \\mid \\varepsilon$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** CNF allows only $A \\to BC$ (two non-terminals) and $A \\to a$ (one terminal); additionally $S \\to \\varepsilon$ is allowed when $S$ never appears on a right side.\n\n**Steps.**\n1. **(A)** $S \\to aB$ mixes a terminal with a non-terminal: not CNF.\n2. **(B)** $S \\to AB$, $A \\to BA \\mid a$, $B \\to b$: every rule is two non-terminals or one terminal. **CNF.**\n3. **(C)** $S \\to ABA$ has three non-terminals on the right: not CNF.\n4. **(D)** $A \\to B$ is a unit production and $B \\to \\varepsilon$ is an $\\varepsilon$-rule for a non-start symbol: not CNF.\n\n**Trap to avoid.** \"Short\" right sides are not enough; each must be **exactly** two non-terminals or **exactly** one terminal.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001611,
+    "code": "04-CS-P02-TC-1N-065",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Counting Strings in a Union of CFLs",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Counting Strings in a Union of CFLs"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "NAT",
+    "marks": 1,
+    "negativeMarks": 0,
+    "question": "Let $L = \\{a^i b^j c^k : i, j, k \\ge 0 \\text{ and } (i = j \\text{ or } j = k)\\}$. How many strings of length exactly 6 are in $L$?",
+    "answer": "7",
+    "explanation": "**Idea.** A string $a^i b^j c^k$ is fixed by its counts $(i, j, k)$ with $i + j + k = 6$. Count the triples with $i = j$, those with $j = k$, and subtract the overlap.\n\n**Steps.**\n1. $i = j$: $2i + k = 6$ gives $(0,0,6), (1,1,4), (2,2,2), (3,3,0)$: 4 triples.\n2. $j = k$: $i + 2j = 6$ gives $(6,0,0), (4,1,1), (2,2,2), (0,3,3)$: 4 triples.\n3. Both ($i = j = k$): only $(2,2,2)$.\n4. Total $= 4 + 4 - 1 = 7$.\n\n**Trap to avoid.** $(2, 2, 2)$, i.e. $aabbcc$, satisfies both conditions and must be counted once.\n\nAnswer: **7**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001612,
+    "code": "04-CS-P02-TC-2M-066",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Language of a Grammar with Nested Counts",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Language of a Grammar with Nested Counts"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Consider the grammar with start symbol $S$ and terminals $a, b, c$:\n\n$$S \\to aSc \\mid B, \\qquad B \\to bBc \\mid \\varepsilon$$\n\nWhich language does it generate?",
+    "options": [
+      "$\\{a^n b^n c^n : n \\ge 0\\}$",
+      "$\\{a^i b^j c^{i+j} : i, j \\ge 0\\}$",
+      "$\\{a^i b^j c^j : i, j \\ge 0\\}$",
+      "$\\{b^j a^i c^{i+j} : i, j \\ge 0\\}$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** Read the derivation in two phases: first $S$ wraps $a \\ldots c$ around itself, then $B$ wraps $b \\ldots c$ around itself.\n\n**Steps.**\n1. Using $S \\to aSc$ $i$ times gives $a^i\\, S\\, c^i$.\n2. Switching to $B$ and using $B \\to bBc$ $j$ times, then $B \\to \\varepsilon$, gives $a^i\\, b^j c^j\\, c^i = a^i b^j c^{i+j}$.\n3. Every $i, j \\ge 0$ is possible, and nothing else can be generated (all $a$'s come before all $b$'s, which come before all $c$'s).\n\n**Why the other options are wrong.**\n- **(A)** requires equal numbers of all three letters; here $aacc$ ($i = 2, j = 0$) is generated.\n- **(C)** has the $c$'s matching only the $b$'s; it would not allow $ac$.\n- **(D)** puts the $b$'s outside the $a$'s, the reverse nesting order.\n\n**Trap to avoid.** The $c$'s produced by the $a$-rule end up **after** the $c$'s produced by the $b$-rule, but they are all $c$'s, so only the total $i + j$ is visible.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001613,
+    "code": "04-CS-P02-TC-2N-067",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Shortest String Generated by a CFG",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Shortest String Generated by a CFG"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "Consider the grammar with start symbol $S$, non-terminals $S, A, B, C$ and terminals $a, b$:\n\n$$\\begin{aligned}\nS &\\to A\\,B\\,a \\mid b\\,C\\,S \\mid C\\,C \\\\\nA &\\to a\\,A\\,b \\mid B\\,B \\\\\nB &\\to b\\,B \\mid C\\,A \\mid a\\,b \\\\\nC &\\to a\\,C \\mid A\\,b \\mid b\\,a\n\\end{aligned}$$\n\nWhat is the length of the **shortest** terminal string that $S$ derives?",
+    "answer": "4",
+    "explanation": "**Idea.** Let $m(X)$ be the length of the shortest terminal string derivable from $X$. Then $m(X)$ is the minimum, over $X$'s productions, of the sum of $m$ of each symbol on the right (terminals count 1). Iterate until the values stop changing.\n\n**Steps.**\n1. Rules with only terminals: $B \\to ab$ gives $m(B) \\le 2$; $C \\to ba$ gives $m(C) \\le 2$.\n2. $A$: $A \\to BB$ gives $2 + 2 = 4$; $A \\to aAb$ is always $m(A) + 2$, never smaller. So $m(A) = 4$.\n3. $B$: $bB$ gives $1 + m(B)$, $CA$ gives $2 + 4 = 6$, $ab$ gives 2. So $m(B) = 2$. Similarly $m(C) = \\min(1 + m(C),\\ 4 + 1,\\ 2) = 2$.\n4. $S$: $ABa$ gives $4 + 2 + 1 = 7$; $bCS$ gives $1 + 2 + m(S)$; $CC$ gives $2 + 2 = 4$. So $m(S) = 4$, e.g. $S \\Rightarrow CC \\Rightarrow ba\\,C \\Rightarrow baba$.\n\n**Trap to avoid.** A recursive rule such as $S \\to bCS$ can never give the minimum; the minimum must come from a rule whose symbols already have finite values.\n\nAnswer: **4**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001614,
+    "code": "04-CS-P02-TC-2M-068",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Context-Free but Not Deterministic",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Context-Free but Not Deterministic"
+      }
+    ],
+    "difficulty": "Hard",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "Which one of the following languages over $\\{a, b, c\\}$ is context-free but **not** deterministic context-free? ($w^R$ is the reverse of $w$.)",
+    "options": [
+      "$\\{w c w^R : w \\in \\{a, b\\}^*\\}$",
+      "$\\{a^n b^n : n \\ge 0\\}$",
+      "$\\{w w^R : w \\in \\{a, b\\}^*\\}$",
+      "$\\{a^n b^n c^n : n \\ge 0\\}$"
+    ],
+    "answer": 2,
+    "explanation": "**Idea.** A DPDA must decide when to switch from pushing to popping without guessing. That is possible when a marker or a count tells it where the middle is.\n\n**Steps.**\n1. **(A)** $\\{w c w^R : w \\in \\{a, b\\}^*\\}$: push until the marker $c$, then pop and match. Deterministic.\n2. **(B)** $\\{a^n b^n : n \\ge 0\\}$: push $a$'s, pop one per $b$. Deterministic.\n3. **(C)** $\\{w w^R : w \\in \\{a, b\\}^*\\}$ (even palindromes): context-free (an NPDA guesses the middle), but **not** deterministic. A DPDA would have to know where the middle is; for example after reading $aa$ it cannot tell whether the input is $aa$ (accept now) or $aabbaa$ (keep pushing), and one can show no DPDA handles all cases.\n4. **(D)** $\\{a^n b^n c^n : n \\ge 0\\}$ is not context-free at all.\n\n**Why the other options are wrong.** (A) and (B) are deterministic CFLs; (D) is not context-free.\n\n**Trap to avoid.** The marker $c$ is what makes $w c w^R$ deterministic; remove it and you need nondeterminism.\n\nAnswer: **(C)**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001615,
+    "code": "04-CS-P02-TC-2N-069",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Maximum Stack Height of a PDA Run",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Maximum Stack Height of a PDA Run"
+      }
+    ],
+    "difficulty": "Medium",
+    "type": "NAT",
+    "marks": 2,
+    "negativeMarks": 0,
+    "question": "A deterministic PDA accepts $\\{a^n b^{2n} : n \\ge 1\\}$. Its stack starts with the bottom marker $Z_0$. For every $a$ it pushes **two** $X$'s; for every $b$ it pops **one** $X$; after the last $b$ it sees $Z_0$ on top and moves to its final state (without popping $Z_0$). On the input $a^5 b^{10}$, what is the **maximum** number of symbols on the stack at any moment (counting $Z_0$)?",
+    "answer": "11",
+    "explanation": "**Idea.** The stack grows during the $a$'s and shrinks during the $b$'s, so the peak is right after the last $a$.\n\n**Steps.**\n1. Start: $Z_0$ alone, height 1.\n2. After 5 $a$'s: $1 + 2 \\times 5 = 11$ symbols.\n3. Each $b$ then pops one $X$: after 10 $b$'s the stack is back to $Z_0$ (height 1), and the PDA accepts.\n4. Maximum height: **11**.\n\n**Trap to avoid.** Count the bottom marker: the question asks for all symbols on the stack, so it is $2n + 1$, not $2n$.\n\nAnswer: **11**",
+    "answerSource": "original",
+    "explanationSource": "original"
+  },
+  {
+    "id": 9001616,
+    "code": "04-CS-P02-TC-2M-070",
+    "original": true,
+    "year": null,
+    "subject": "Theory of Computation",
+    "topic": "Constructing a Grammar for a Union",
+    "chapter": "CFL & PDA",
+    "tags": [
+      {
+        "subject": "Theory of Computation",
+        "topic": "Constructing a Grammar for a Union"
+      }
+    ],
+    "difficulty": "Easy",
+    "type": "MCQ",
+    "marks": 2,
+    "negativeMarks": 0.67,
+    "question": "$G_1$ has start symbol $S_1$ and generates $L_1$; $G_2$ has start symbol $S_2$ and generates $L_2$; the two grammars have **no non-terminals in common**. A new start symbol $S$ is added together with the productions of $G_1$ and $G_2$. Which extra production(s) make the new grammar generate $L_1 \\cup L_2$?",
+    "options": [
+      "$S \\to S_1 S_2$",
+      "$S \\to S_1 \\mid S_2$",
+      "$S \\to S S_1 \\mid \\varepsilon$",
+      "$S \\to S_1 S_2 \\mid S_2 S_1$"
+    ],
+    "answer": 1,
+    "explanation": "**Idea.** A derivation from $S$ should be allowed to continue exactly as a derivation of $G_1$ or exactly as one of $G_2$.\n\n**Steps.**\n1. With $S \\to S_1 \\mid S_2$, a derivation first picks one of the grammars and then uses only its productions (the non-terminal sets are disjoint, so the two cannot interfere). The result is $L_1 \\cup L_2$.\n\n**Why the other options are wrong.**\n- **(A)** $S \\to S_1 S_2$ gives the concatenation $L_1 L_2$.\n- **(C)** $S \\to S S_1 \\mid \\varepsilon$ gives $L_1^*$ (in fact $S_2$ is never used).\n- **(D)** $S \\to S_1 S_2 \\mid S_2 S_1$ gives $L_1 L_2 \\cup L_2 L_1$.\n\n**Trap to avoid.** The disjointness of the non-terminals matters: if $G_1$ and $G_2$ shared a non-terminal, rules from one grammar could be used inside a derivation of the other.\n\nAnswer: **(B)**",
+    "answerSource": "original",
+    "explanationSource": "original"
   }
 ]
