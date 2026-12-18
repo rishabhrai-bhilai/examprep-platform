@@ -32,7 +32,9 @@ const ORIGINAL_BATCHES = [
   // GATE EE original topic tests (80 tests of 10 questions)
   { paper: 'T01', from: 9500981, to: 9501780 },
   // GATE EC original full mocks (10 papers of 65 questions)
-  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9600001 + i * 65, to: 9600065 + i * 65 }))
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9600001 + i * 65, to: 9600065 + i * 65 })),
+  // GATE ME original full mocks (10 papers of 65 questions)
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9700001 + i * 65, to: 9700065 + i * 65 }))
 ]
 
 const read = (file) => {
