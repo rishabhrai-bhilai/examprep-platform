@@ -1,0 +1,105 @@
+// Blueprint for the original GATE EE full mocks: one slot per question, giving its
+// subject, chapter, difficulty, marks and type, so the questions can be written to
+// fit. Each paper follows the GATE pattern (10 GA + 55 technical, 30 one-mark +
+// 35 two-mark, 100 marks) with 39 easy, 20 medium and 6 hard questions, as the CS
+// balanced mocks do. Subjects get shares close to GATE EE weightage; inside a
+// subject, chapters share its slots in proportion to how often GATE EE has asked
+// them (eligible past questions), and every chapter gets at least one slot across
+// the papers planned together.
+//
+//   node scripts/plan-ee-originals.mjs full [first] [count] > blueprint.json
+
+import fs from 'fs'
+import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
+import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
+
+const MODE = process.argv[2] || 'full'
+const FIRST = Number(process.argv[3] || 1)
+const PAPERS = Number(process.argv[4] || 10)
+if (MODE !== 'full') throw new Error(`Unknown mode ${MODE}`)
+
+const GA = 'General Aptitude'
+const CHAPTERS = { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
+const CELLS = {
+  ga: [['Easy', 1, 4], ['Easy', 2, 2], ['Medium', 1, 1], ['Medium', 2, 2], ['Hard', 2, 1]],
+  tech: [['Easy', 1, 21], ['Easy', 2, 12], ['Medium', 1, 4], ['Medium', 2, 13], ['Hard', 2, 5]]
+}
+const TYPES = {
+  ga: { 1: { MCQ: 4, NAT: 1 }, 2: { MCQ: 3, NAT: 2 } },
+  tech: { 1: { MCQ: 13, NAT: 7, MSQ: 5 }, 2: { MCQ: 13, NAT: 10, MSQ: 7 } }
+}
+// Technical questions per paper by subject, close to GATE EE weightage (sums to 55)
+const SUBJECT_SHARE = {
+  'Engineering Mathematics': 8, 'Electrical Machines': 7, 'Electric Circuits': 6, 'Power Systems': 6,
+  'Control Systems': 6, 'Analog and Digital Electronics': 6, 'Power Electronics': 5, 'Signals and Systems': 5,
+  'Electromagnetic Fields': 3, 'Electrical and Electronic Measurements': 3
+}
+
+const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 }
+const rng = (key) => {
+  let seed = hash(key)
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const shuffle = (a, rand) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+
+// Chapter weights: GA chapters by book pages, EE chapters by past-question counts
+const bank = JSON.parse(fs.readFileSync('src/data/questions_ee.json', 'utf8'))
+const chapterOf = (q) => {
+  const chapters = CHAPTERS[q.subject] || []
+  for (const t of [q.topic, ...(q.tags || []).filter(t => t.subject === q.subject).map(t => t.topic)]) {
+    const ch = chapters.find(c => c.topics.includes(t))
+    if (ch) return ch.name
+  }
+  return null
+}
+const asked = {}
+bank.forEach(q => { const c = chapterOf(q); if (c) asked[`${q.subject}/${c}`] = (asked[`${q.subject}/${c}`] || 0) + 1 })
+const weightOf = (subject, ch) => subject === GA ? ch.pages : (asked[`${subject}/${ch.name}`] || 1)
+
+function chapterSlots (subject, total) {
+  const chapters = CHAPTERS[subject].map(ch => ({ subject, chapter: ch.name, w: weightOf(subject, ch) }))
+  const sum = chapters.reduce((s, c) => s + c.w, 0)
+  chapters.forEach(c => { c.exact = (c.w / sum) * total; c.n = Math.max(1, Math.floor(c.exact)) })
+  let left = total - chapters.reduce((s, c) => s + c.n, 0)
+  const order = [...chapters].sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)))
+  for (let i = 0; left > 0; i = (i + 1) % order.length, left--) order[i].n++
+  const big = [...chapters].sort((a, b) => b.n - a.n)
+  for (let i = 0; left < 0; i = (i + 1) % big.length) if (big[i].n > 1) { big[i].n--; left++ }
+  return chapters.flatMap(c => Array.from({ length: c.n }, () => ({ subject: c.subject, chapter: c.chapter })))
+}
+
+function deal (section) {
+  const shares = section === 'ga' ? { [GA]: 10 } : SUBJECT_SHARE
+  const papers = Array.from({ length: PAPERS }, () => [])
+  for (const [subject, perPaper] of Object.entries(shares)) {
+    chapterSlots(subject, perPaper * PAPERS).forEach((slot, i) => papers[i % PAPERS].push(slot))
+  }
+  return papers
+}
+
+const plan = []
+for (const section of ['ga', 'tech']) {
+  deal(section).forEach((slots, p) => {
+    const rand = rng(`ee-full-${section}-${FIRST - 1 + p}`)
+    const cells = shuffle(CELLS[section].flatMap(([difficulty, marks, n]) => Array.from({ length: n }, () => ({ difficulty, marks }))), rand)
+    const typePool = {}
+    for (const m of [1, 2]) typePool[m] = shuffle(Object.entries(TYPES[section][m]).flatMap(([t, n]) => Array(n).fill(t)), rand)
+    shuffle(slots, rand).forEach((slot, i) => {
+      const cell = cells[i]
+      plan.push({ paper: FIRST + p, section, ...slot, difficulty: cell.difficulty, marks: cell.marks, type: typePool[cell.marks].pop() })
+    })
+  })
+}
+
+// GATE order inside each paper: GA then technical; one-mark before two-mark; then by subject
+const subjectOrder = Object.keys(CHAPTERS)
+plan.sort((a, b) => a.paper - b.paper || (a.section === 'ga' ? 0 : 1) - (b.section === 'ga' ? 0 : 1) ||
+  a.marks - b.marks || subjectOrder.indexOf(a.subject) - subjectOrder.indexOf(b.subject) || a.chapter.localeCompare(b.chapter))
+const counters = {}
+plan.forEach(s => { counters[s.paper] = (counters[s.paper] || 0) + 1; s.slot = `P${s.paper}-Q${String(counters[s.paper]).padStart(2, '0')}` })
+console.log(JSON.stringify(plan.map(({ slot, paper, section, ...rest }) => ({ slot, paper, ...rest })), null, 1))
