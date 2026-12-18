@@ -1002,7 +1002,7 @@ export default function MockTestsPage() {
                   GATE {branch}
                 </span>
                 <span className="text-[11px] sm:text-xs text-slate-400 font-medium">
-                  • {branchTests.filter(t => !t.retired).length} papers
+                  • {branchTests.filter(t => !t.retired && MOCK_CATEGORIES.some(c => !c.isHistory && c.match(t, topicScheme))).length} papers
                 </span>
               </div>
               <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
