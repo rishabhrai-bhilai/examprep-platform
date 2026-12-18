@@ -12,13 +12,14 @@
 // PYQ mocks from shared/mockTests.js, so only the others are built for CS):
 //   full     65 questions, 180 min, GATE pattern (10 GA + 55 technical)
 //   subject  15 questions, 45 min, 2 papers per technical subject
-//   topic    10 questions, 25 min, one book chapter (GATE CS only)
+//   topic    10 questions, 25 min, one book chapter (GATE CS and EE)
 //   pair     20 questions, 60 min, two related subjects
 //   aptitude 10 questions, 20 min, General Aptitude (5 one-mark + 5 two-mark)
 // Only questions with an official key, or an AI answer marked high confidence,
 // and never "marks to all" questions.
 import fs from 'fs'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
+import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 
 const OUT = 'shared/pyqGlobalTests.js'
 const BANKS = { CS: 'questions', EE: 'questions_ee', EC: 'questions_ec', ME: 'questions_me' }
@@ -55,6 +56,20 @@ const PAIRS = {
   ]
 }
 const COUNTS = { full: 4, subject: 2, pair: 2, aptitude: 4, topicBig: 25 } // topicBig: questions for a 2nd chapter paper
+const FULL_COUNTS = { EE: 10 } // full-length papers per branch, where not COUNTS.full
+
+// EE chapters (General Aptitude shared with CS). Each EE question belongs to the
+// chapter of its main topic, or else of its first tag that maps to one.
+const EE_CHAPTERS = { 'General Aptitude': SYLLABUS_CHAPTERS['General Aptitude'], ...SYLLABUS_CHAPTERS_EE }
+const eeChapterOf = (q) => {
+  const chapters = EE_CHAPTERS[q.subject] || []
+  const topics = [q.topic, ...(q.tags || []).filter(t => t.subject === q.subject).map(t => t.topic)]
+  for (const t of topics) {
+    const ch = chapters.find(c => c.topics.includes(t))
+    if (ch) return ch.name
+  }
+  return null
+}
 
 // --- helpers ---
 const eligible = (q) => !q.marksToAll && q.answer !== null && q.answer !== undefined && q.answer !== '' &&
@@ -118,7 +133,7 @@ for (const [branch, file] of Object.entries(BANKS)) {
   if (branch !== 'CS') {
     const used = usedIn('full')
     const techPool = bank.filter(q => q.subject !== 'General Aptitude')
-    for (let n = 1; n <= COUNTS.full; n++) {
+    for (let n = 1; n <= (FULL_COUNTS[branch] || COUNTS.full); n++) {
       const id = `gpyq-${b}-full-${n}`
       if (have.has(id)) continue
       const rand = rng(id)
@@ -145,11 +160,16 @@ for (const [branch, file] of Object.entries(BANKS)) {
     }
   }
 
-  // Topic-wise: one book chapter per paper (GATE CS only, where questions carry chapters)
-  if (branch === 'CS') {
-    for (const [subject, chapters] of Object.entries(SYLLABUS_CHAPTERS)) {
+  // Topic-wise: one book chapter per paper (GATE CS, where questions carry chapter
+  // tags, and GATE EE, where chapters group the topic tags)
+  if (branch === 'CS' || branch === 'EE') {
+    const chapterMap = branch === 'CS' ? SYLLABUS_CHAPTERS : EE_CHAPTERS
+    const inChapter = branch === 'CS'
+      ? (q, subject, ch) => (q.tags || []).some(t => t.subject === subject && t.topic === ch.name)
+      : (q, subject, ch) => q.subject === subject && eeChapterOf(q) === ch.name
+    for (const [subject, chapters] of Object.entries(chapterMap)) {
       for (const ch of chapters) {
-        const pool = bank.filter(q => (q.tags || []).some(t => t.subject === subject && t.topic === ch.name))
+        const pool = bank.filter(q => inChapter(q, subject, ch))
         const papersFor = pool.length >= COUNTS.topicBig ? 2 : pool.length >= 10 ? 1 : 0
         const used = usedIn('topic')
         for (let n = 1; n <= papersFor; n++) {
