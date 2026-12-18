@@ -60,6 +60,8 @@ const groupTests = (tests, bySubject) => {
 // Subjects whose Sectional Set 1 also has a classic (topic-based) version
 const CLASSIC_SECTIONAL_SUBJECTS = new Set(dummyMockTests.filter(t => t.classic && t.id.startsWith('orig-sectional-')).map(t => t.subject))
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 const MOCK_CATEGORIES = [
   {
     id: 'orig-full',
@@ -1002,7 +1004,7 @@ export default function MockTestsPage() {
                   GATE {branch}
                 </span>
                 <span className="text-[11px] sm:text-xs text-slate-400 font-medium">
-                  • {branchTests.filter(t => !t.retired && MOCK_CATEGORIES.some(c => !c.isHistory && c.match(t, topicScheme))).length} papers
+                  • {plural(branchTests.filter(t => !t.retired && MOCK_CATEGORIES.some(c => !c.isHistory && c.match(t, topicScheme))).length, 'paper')}
                 </span>
               </div>
               <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
@@ -1060,7 +1062,7 @@ export default function MockTestsPage() {
                   </div>
 
                   <div className="pt-2.5 mt-2.5 border-t border-border-light/60 dark:border-border-dark/60 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                    <span>{cat.isHistory ? `${testCount} attempts` : `${testCount} papers`}</span>
+                    <span>{plural(testCount, cat.isHistory ? 'attempt' : 'paper')}</span>
                     <span className="text-primary font-bold group-hover:underline flex items-center gap-0.5">Explore <ChevronRight size={13} /></span>
                   </div>
                 </div>
@@ -1103,7 +1105,7 @@ export default function MockTestsPage() {
                 {selectedCategory.title}
               </h1>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                {categoryTests.length} papers
+                {plural(categoryTests.length, 'paper')}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-2xl leading-relaxed">

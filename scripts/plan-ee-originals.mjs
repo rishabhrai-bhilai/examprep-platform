@@ -20,19 +20,31 @@
 // Each test has 3 easy, 5 medium and 2 hard questions; 4 one-mark and 6 two-mark.
 //
 //   node scripts/plan-ee-originals.mjs topic > blueprint_topic.json
+//
+// BRANCH=EC or BRANCH=ME plans the same papers for GATE EC or ME (default EE).
 
 import fs from 'fs'
 import process from 'process'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
+import { SYLLABUS_CHAPTERS_EC, SYLLABUS_CHAPTERS_ME, EXTRA_TOPICS } from '../shared/syllabusChaptersECME.js'
 
 const MODE = process.argv[2] || 'full'
 const FIRST = Number(process.argv[3] || 1)
 const PAPERS = Number(process.argv[4] || 10)
 if (!['full', 'sectional', 'topic'].includes(MODE)) throw new Error(`Unknown mode ${MODE}`)
 
+const BRANCH = process.env.BRANCH || 'EE'
 const GA = 'General Aptitude'
-const CHAPTERS = { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
+const MATH = 'Engineering Mathematics'
+const withExtras = (subject, chapters) => chapters.map(c => ({ ...c, topics: [...c.topics, ...((EXTRA_TOPICS[subject] || {})[c.name] || [])] }))
+const CHAPTERS = BRANCH === 'EE'
+  ? { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
+  : {
+      [GA]: withExtras(GA, SYLLABUS_CHAPTERS[GA]),
+      [MATH]: withExtras(MATH, SYLLABUS_CHAPTERS_EE[MATH]),
+      ...(BRANCH === 'EC' ? SYLLABUS_CHAPTERS_EC : SYLLABUS_CHAPTERS_ME)
+    }
 const CELLS = {
   ga: [['Easy', 1, 4], ['Easy', 2, 2], ['Medium', 1, 1], ['Medium', 2, 2], ['Hard', 2, 1]],
   tech: [['Easy', 1, 21], ['Easy', 2, 12], ['Medium', 1, 4], ['Medium', 2, 13], ['Hard', 2, 5]]
@@ -41,12 +53,24 @@ const TYPES = {
   ga: { 1: { MCQ: 4, NAT: 1 }, 2: { MCQ: 3, NAT: 2 } },
   tech: { 1: { MCQ: 13, NAT: 7, MSQ: 5 }, 2: { MCQ: 13, NAT: 10, MSQ: 7 } }
 }
-// Technical questions per paper by subject, close to GATE EE weightage (sums to 55)
-const SUBJECT_SHARE = {
-  'Engineering Mathematics': 8, 'Electrical Machines': 7, 'Electric Circuits': 6, 'Power Systems': 6,
-  'Control Systems': 6, 'Analog and Digital Electronics': 6, 'Power Electronics': 5, 'Signals and Systems': 5,
-  'Electromagnetic Fields': 3, 'Electrical and Electronic Measurements': 3
+// Technical questions per paper by subject, close to GATE weightage (each sums to 55)
+const SUBJECT_SHARES = {
+  EE: {
+    'Engineering Mathematics': 8, 'Electrical Machines': 7, 'Electric Circuits': 6, 'Power Systems': 6,
+    'Control Systems': 6, 'Analog and Digital Electronics': 6, 'Power Electronics': 5, 'Signals and Systems': 5,
+    'Electromagnetic Fields': 3, 'Electrical and Electronic Measurements': 3
+  },
+  EC: {
+    'Engineering Mathematics': 8, 'Networks, Signals and Systems': 9, 'Electronic Devices': 6, 'Analog Circuits': 7,
+    'Digital Circuits': 6, 'Control Systems': 6, Communications: 7, Electromagnetics: 6
+  },
+  ME: {
+    'Engineering Mathematics': 8, 'Engineering Mechanics': 4, 'Strength of Materials': 6, 'Theory of Machines': 6,
+    'Machine Design': 5, 'Fluid Mechanics': 6, 'Heat Transfer': 4, Thermodynamics: 6,
+    'Manufacturing Engineering': 8, 'Industrial Engineering': 2
+  }
 }
+const SUBJECT_SHARE = SUBJECT_SHARES[BRANCH]
 
 const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 }
 const rng = (key) => {
@@ -60,8 +84,8 @@ const rng = (key) => {
 }
 const shuffle = (a, rand) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 
-// Chapter weights: GA chapters by book pages, EE chapters by past-question counts
-const bank = JSON.parse(fs.readFileSync('src/data/questions_ee.json', 'utf8'))
+// Chapter weights: GA chapters by book pages, other chapters by past-question counts
+const bank = JSON.parse(fs.readFileSync(`src/data/questions_${BRANCH.toLowerCase()}.json`, 'utf8'))
 const chapterOf = (q) => {
   const chapters = CHAPTERS[q.subject] || []
   for (const t of [q.topic, ...(q.tags || []).filter(t => t.subject === q.subject).map(t => t.topic)]) {
@@ -112,7 +136,7 @@ if (MODE === 'topic') {
       const tests = (pool[`${subject}/${ch.name}`] || 0) >= 25 ? 2 : 1
       for (let n = 1; n <= tests; n++) {
         t++
-        const rand = rng(`ee-topic-${subject}-${ch.name}-${n}`)
+        const rand = rng(`${BRANCH.toLowerCase()}-topic-${subject}-${ch.name}-${n}`)
         const cells = shuffle(TOP_CELLS.flatMap(([difficulty, marks, k]) => Array.from({ length: k }, () => ({ difficulty, marks }))), rand)
         const types = TOP_TYPES[subject === GA ? 'ga' : 'tech']
         const typePool = {}
@@ -135,7 +159,7 @@ if (MODE === 'sectional') {
   Object.keys(CHAPTERS).forEach((subject, si) => {
     const slots = chapterSlots(subject, 30)
     for (let n = 1; n <= 2; n++) {
-      const rand = rng(`ee-sectional-${subject}-${n}`)
+      const rand = rng(`${BRANCH.toLowerCase()}-sectional-${subject}-${n}`)
       const mine = shuffle(slots.filter((_, i) => i % 2 === n - 1), rand)
       const cells = shuffle(SEC_CELLS.flatMap(([difficulty, marks, k]) => Array.from({ length: k }, () => ({ difficulty, marks }))), rand)
       const types = SEC_TYPES[subject === GA ? 'ga' : 'tech']
@@ -153,7 +177,7 @@ if (MODE === 'sectional') {
 const plan = []
 for (const section of ['ga', 'tech']) {
   deal(section).forEach((slots, p) => {
-    const rand = rng(`ee-full-${section}-${FIRST - 1 + p}`)
+    const rand = rng(`${BRANCH.toLowerCase()}-full-${section}-${FIRST - 1 + p}`)
     const cells = shuffle(CELLS[section].flatMap(([difficulty, marks, n]) => Array.from({ length: n }, () => ({ difficulty, marks }))), rand)
     const typePool = {}
     for (const m of [1, 2]) typePool[m] = shuffle(Object.entries(TYPES[section][m]).flatMap(([t, n]) => Array(n).fill(t)), rand)
