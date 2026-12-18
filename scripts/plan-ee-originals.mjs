@@ -14,6 +14,12 @@
 // and 3 hard, with the subject's chapters shared across the two papers.
 //
 //   node scripts/plan-ee-originals.mjs sectional > blueprint_sectional.json
+//
+// Topic mode plans 10-question chapter tests (25 min): two for each chapter with
+// 25+ eligible past questions (as for the EE PYQ topic papers), one otherwise.
+// Each test has 3 easy, 5 medium and 2 hard questions; 4 one-mark and 6 two-mark.
+//
+//   node scripts/plan-ee-originals.mjs topic > blueprint_topic.json
 
 import fs from 'fs'
 import process from 'process'
@@ -23,7 +29,7 @@ import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 const MODE = process.argv[2] || 'full'
 const FIRST = Number(process.argv[3] || 1)
 const PAPERS = Number(process.argv[4] || 10)
-if (MODE !== 'full' && MODE !== 'sectional') throw new Error(`Unknown mode ${MODE}`)
+if (!['full', 'sectional', 'topic'].includes(MODE)) throw new Error(`Unknown mode ${MODE}`)
 
 const GA = 'General Aptitude'
 const CHAPTERS = { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
@@ -87,6 +93,36 @@ function deal (section) {
     chapterSlots(subject, perPaper * PAPERS).forEach((slot, i) => papers[i % PAPERS].push(slot))
   }
   return papers
+}
+
+if (MODE === 'topic') {
+  const eligible = (q) => !q.marksToAll && q.answer !== null && q.answer !== undefined && q.answer !== '' &&
+    (q.answerSource === 'official' || q.answerConfidence === 'high')
+  const pool = {}
+  bank.filter(eligible).forEach(q => { const c = chapterOf(q); if (c) pool[`${q.subject}/${c}`] = (pool[`${q.subject}/${c}`] || 0) + 1 })
+  const TOP_CELLS = [['Easy', 1, 2], ['Easy', 2, 1], ['Medium', 1, 2], ['Medium', 2, 3], ['Hard', 2, 2]]
+  const TOP_TYPES = {
+    ga: { 1: { MCQ: 3, NAT: 1 }, 2: { MCQ: 4, NAT: 2 } },
+    tech: { 1: { MCQ: 2, NAT: 1, MSQ: 1 }, 2: { MCQ: 3, NAT: 2, MSQ: 1 } }
+  }
+  const out = []
+  let t = 0
+  for (const [subject, chapters] of Object.entries(CHAPTERS)) {
+    for (const ch of chapters) {
+      const tests = (pool[`${subject}/${ch.name}`] || 0) >= 25 ? 2 : 1
+      for (let n = 1; n <= tests; n++) {
+        t++
+        const rand = rng(`ee-topic-${subject}-${ch.name}-${n}`)
+        const cells = shuffle(TOP_CELLS.flatMap(([difficulty, marks, k]) => Array.from({ length: k }, () => ({ difficulty, marks }))), rand)
+        const types = TOP_TYPES[subject === GA ? 'ga' : 'tech']
+        const typePool = {}
+        for (const m of [1, 2]) typePool[m] = shuffle(Object.entries(types[m]).flatMap(([ty, k]) => Array(k).fill(ty)), rand)
+        cells.forEach((c, i) => out.push({ slot: `T${String(t).padStart(2, '0')}-Q${String(i + 1).padStart(2, '0')}`, test: n, subject, chapter: ch.name, ...c, type: typePool[c.marks].pop() }))
+      }
+    }
+  }
+  console.log(JSON.stringify(out, null, 1))
+  process.exit(0)
 }
 
 if (MODE === 'sectional') {
