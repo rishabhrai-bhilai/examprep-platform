@@ -57,6 +57,9 @@ const groupTests = (tests, bySubject) => {
   return [...groups].map(([subject, list]) => ({ subject, tests: list }))
 }
 
+// Subjects whose Sectional Set 1 also has a classic (topic-based) version
+const CLASSIC_SECTIONAL_SUBJECTS = new Set(dummyMockTests.filter(t => t.classic && t.id.startsWith('orig-sectional-')).map(t => t.subject))
+
 const MOCK_CATEGORIES = [
   {
     id: 'orig-full',
@@ -77,8 +80,10 @@ const MOCK_CATEGORIES = [
     badge: '15 Qs • 45 min',
     description: 'One subject, 15 questions, 45 minutes.',
     // Set 1 comes in a classic and a chapter version (one per scheme); the numbered
-    // practice sets (…-2, …-3) are shown in both schemes, like topic and quick tests
-    match: (t, scheme) => t.id.startsWith('orig-sectional-') && (/-\d+$/.test(t.id) || Boolean(t.classic) === (scheme === 'topics')),
+    // practice sets (…-2, …-3) are shown in both schemes, like topic and quick tests.
+    // Subjects without a classic Set 1 show their chapter Set 1 in both schemes.
+    match: (t, scheme) => t.id.startsWith('orig-sectional-') &&
+      (/-\d+$/.test(t.id) || Boolean(t.classic) === (scheme === 'topics') || !CLASSIC_SECTIONAL_SUBJECTS.has(t.subject)),
     icon: Layers,
     colorClass: 'text-sky-500 bg-sky-500/10 dark:bg-sky-500/20 border-sky-500/20',
     hoverBorder: 'hover:border-sky-500/60 dark:hover:border-sky-500/60',

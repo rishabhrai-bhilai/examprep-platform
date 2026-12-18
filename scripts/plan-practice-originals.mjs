@@ -11,10 +11,18 @@
 //                  Aptitude plus 9 of the 11 technical subjects, rotating
 //
 //   node scripts/plan-practice-originals.mjs <round> > blueprint.json
+//
+// `topics` instead of a round plans only the topic tests still missing for
+// "2 tests per important chapter, 1 per other chapter": Test 2 for the first
+// TOPICS_PER_ROUND chapters of TOPIC_ORDER (the most asked), Test 1 for the rest.
+// Batch P02 was planned this way.
+//
+//   node scripts/plan-practice-originals.mjs topics > blueprint.json
 
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 
-const ROUND = Number(process.argv[2] || 1)
+const TOPICS_ONLY = process.argv[2] === 'topics'
+const ROUND = TOPICS_ONLY ? 0 : Number(process.argv[2] || 1)
 const TOPICS_PER_ROUND = 22
 const QUICK_PER_ROUND = 10
 const GA = 'General Aptitude'
@@ -126,29 +134,38 @@ function fill (kind, targets, rand) {
 const plan = []
 const add = (test, slots) => slots.forEach((s, i) => plan.push({ slot: `${test.code}-Q${String(i + 1).padStart(2, '0')}`, test: test.id, kind: test.kind, ...s }))
 
-// Topic tests
-TOPIC_ORDER.slice((ROUND - 1) * TOPICS_PER_ROUND, ROUND * TOPICS_PER_ROUND).forEach(([subject, chapter], i) => {
-  const rand = rng(`topic-${subject}-${chapter}-1`)
-  const test = { id: `orig-topic-${slug(chapter.split(' (')[0])}-1`, code: `T${String(i + 1).padStart(2, '0')}`, kind: 'topic' }
+const topicTest = (subject, chapter, n, code) => {
+  const rand = rng(`topic-${subject}-${chapter}-${n}`)
+  const test = { id: `orig-topic-${slug(chapter.split(' (')[0])}-${n}`, code, kind: 'topic' }
   add(test, fill('topic', Array.from({ length: 10 }, () => ({ subject, chapter })), rand))
-})
+}
 
-// Subject tests: set ROUND + 1 for each subject
-Object.keys(SYLLABUS_CHAPTERS).forEach((subject, i) => {
-  const rand = rng(`subject-${subject}-${ROUND + 1}`)
-  const test = { id: `orig-sectional-${slug(subject)}-${ROUND + 1}`, code: `S${String(i + 1).padStart(2, '0')}`, kind: 'subject' }
-  add(test, fill('subject', shuffle(byPages(subject, 15), rand).map(chapter => ({ subject, chapter })), rand))
-})
+if (TOPICS_ONLY) {
+  // Test 2 for the important chapters, then Test 1 for every other chapter
+  TOPIC_ORDER.forEach(([subject, chapter], i) =>
+    topicTest(subject, chapter, i < TOPICS_PER_ROUND ? 2 : 1, `T${String(i + 1).padStart(2, '0')}`))
+} else {
+  // Topic tests
+  TOPIC_ORDER.slice((ROUND - 1) * TOPICS_PER_ROUND, ROUND * TOPICS_PER_ROUND).forEach(([subject, chapter], i) =>
+    topicTest(subject, chapter, 1, `T${String(i + 1).padStart(2, '0')}`))
 
-// Quick mixed tests: GA + 9 technical subjects; each test leaves out a rotating pair
-const TECH = Object.keys(SYLLABUS_CHAPTERS).filter(s => s !== GA)
-for (let i = 0; i < QUICK_PER_ROUND; i++) {
-  const n = (ROUND - 1) * QUICK_PER_ROUND + i + 1
-  const rand = rng(`quick-${n}`)
-  const out = [TECH[(2 * (n - 1)) % TECH.length], TECH[(2 * (n - 1) + 1) % TECH.length]]
-  const subjects = [GA, ...TECH.filter(s => !out.includes(s))]
-  const test = { id: `orig-quick-${n}`, code: `Q${String(i + 1).padStart(2, '0')}`, kind: 'quick' }
-  add(test, fill('quick', subjects.map(subject => ({ subject, chapter: pickByPages(subject, rand) })), rand))
+  // Subject tests: set ROUND + 1 for each subject
+  Object.keys(SYLLABUS_CHAPTERS).forEach((subject, i) => {
+    const rand = rng(`subject-${subject}-${ROUND + 1}`)
+    const test = { id: `orig-sectional-${slug(subject)}-${ROUND + 1}`, code: `S${String(i + 1).padStart(2, '0')}`, kind: 'subject' }
+    add(test, fill('subject', shuffle(byPages(subject, 15), rand).map(chapter => ({ subject, chapter })), rand))
+  })
+
+  // Quick mixed tests: GA + 9 technical subjects; each test leaves out a rotating pair
+  const TECH = Object.keys(SYLLABUS_CHAPTERS).filter(s => s !== GA)
+  for (let i = 0; i < QUICK_PER_ROUND; i++) {
+    const n = (ROUND - 1) * QUICK_PER_ROUND + i + 1
+    const rand = rng(`quick-${n}`)
+    const out = [TECH[(2 * (n - 1)) % TECH.length], TECH[(2 * (n - 1) + 1) % TECH.length]]
+    const subjects = [GA, ...TECH.filter(s => !out.includes(s))]
+    const test = { id: `orig-quick-${n}`, code: `Q${String(i + 1).padStart(2, '0')}`, kind: 'quick' }
+    add(test, fill('quick', subjects.map(subject => ({ subject, chapter: pickByPages(subject, rand) })), rand))
+  }
 }
 
 console.log(JSON.stringify(plan, null, 1))
