@@ -8,6 +8,12 @@
 // the papers planned together.
 //
 //   node scripts/plan-ee-originals.mjs full [first] [count] > blueprint.json
+//
+// Sectional mode plans two 15-question papers per subject (45 min, like the CS
+// sectionals): 7 one-mark and 8 two-mark questions (23 marks), 6 easy, 6 medium
+// and 3 hard, with the subject's chapters shared across the two papers.
+//
+//   node scripts/plan-ee-originals.mjs sectional > blueprint_sectional.json
 
 import fs from 'fs'
 import process from 'process'
@@ -17,7 +23,7 @@ import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 const MODE = process.argv[2] || 'full'
 const FIRST = Number(process.argv[3] || 1)
 const PAPERS = Number(process.argv[4] || 10)
-if (MODE !== 'full') throw new Error(`Unknown mode ${MODE}`)
+if (MODE !== 'full' && MODE !== 'sectional') throw new Error(`Unknown mode ${MODE}`)
 
 const GA = 'General Aptitude'
 const CHAPTERS = { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
@@ -81,6 +87,31 @@ function deal (section) {
     chapterSlots(subject, perPaper * PAPERS).forEach((slot, i) => papers[i % PAPERS].push(slot))
   }
   return papers
+}
+
+if (MODE === 'sectional') {
+  const SEC_CELLS = [['Easy', 1, 4], ['Easy', 2, 2], ['Medium', 1, 2], ['Medium', 2, 4], ['Hard', 1, 1], ['Hard', 2, 2]]
+  const SEC_TYPES = {
+    ga: { 1: { MCQ: 5, NAT: 2 }, 2: { MCQ: 5, NAT: 3 } },
+    tech: { 1: { MCQ: 4, NAT: 2, MSQ: 1 }, 2: { MCQ: 3, NAT: 3, MSQ: 2 } }
+  }
+  const out = []
+  Object.keys(CHAPTERS).forEach((subject, si) => {
+    const slots = chapterSlots(subject, 30)
+    for (let n = 1; n <= 2; n++) {
+      const rand = rng(`ee-sectional-${subject}-${n}`)
+      const mine = shuffle(slots.filter((_, i) => i % 2 === n - 1), rand)
+      const cells = shuffle(SEC_CELLS.flatMap(([difficulty, marks, k]) => Array.from({ length: k }, () => ({ difficulty, marks }))), rand)
+      const types = SEC_TYPES[subject === GA ? 'ga' : 'tech']
+      const typePool = {}
+      for (const m of [1, 2]) typePool[m] = shuffle(Object.entries(types[m]).flatMap(([t, k]) => Array(k).fill(t)), rand)
+      const paper = mine.map((slot, i) => ({ ...slot, ...cells[i], type: typePool[cells[i].marks].pop() }))
+      paper.sort((a, b) => a.marks - b.marks || a.chapter.localeCompare(b.chapter))
+      paper.forEach((q, i) => out.push({ slot: `S${String(si + 1).padStart(2, '0')}-${n}-Q${String(i + 1).padStart(2, '0')}`, set: n, ...q }))
+    }
+  })
+  console.log(JSON.stringify(out, null, 1))
+  process.exit(0)
 }
 
 const plan = []
