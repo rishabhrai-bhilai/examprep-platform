@@ -20,6 +20,7 @@
 import fs from 'fs'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
+import { SYLLABUS_CHAPTERS_EC, SYLLABUS_CHAPTERS_ME, EXTRA_TOPICS } from '../shared/syllabusChaptersECME.js'
 
 const OUT = 'shared/pyqGlobalTests.js'
 const BANKS = { CS: 'questions', EE: 'questions_ee', EC: 'questions_ec', ME: 'questions_me' }
@@ -56,13 +57,25 @@ const PAIRS = {
   ]
 }
 const COUNTS = { full: 4, subject: 2, pair: 2, aptitude: 4, topicBig: 25 } // topicBig: questions for a 2nd chapter paper
-const FULL_COUNTS = { EE: 10 } // full-length papers per branch, where not COUNTS.full
+const FULL_COUNTS = { EE: 10, EC: 10, ME: 10 } // full-length papers per branch, where not COUNTS.full
 
-// EE chapters (General Aptitude shared with CS). Each EE question belongs to the
-// chapter of its main topic, or else of its first tag that maps to one.
+// Chapters for EE, EC and ME (General Aptitude shared with CS, Engineering
+// Mathematics with EE). Each question belongs to the chapter of its main topic,
+// or else of its first tag that maps to one.
 const EE_CHAPTERS = { 'General Aptitude': SYLLABUS_CHAPTERS['General Aptitude'], ...SYLLABUS_CHAPTERS_EE }
-const eeChapterOf = (q) => {
-  const chapters = EE_CHAPTERS[q.subject] || []
+// GA and maths chapters with the extra topic tags the EC and ME banks use
+const withExtras = (subject, chapters) => chapters.map(c => ({ ...c, topics: [...c.topics, ...((EXTRA_TOPICS[subject] || {})[c.name] || [])] }))
+const SHARED = {
+  'General Aptitude': withExtras('General Aptitude', SYLLABUS_CHAPTERS['General Aptitude']),
+  'Engineering Mathematics': withExtras('Engineering Mathematics', SYLLABUS_CHAPTERS_EE['Engineering Mathematics'])
+}
+const CHAPTER_MAPS = {
+  EE: EE_CHAPTERS,
+  EC: { ...SHARED, ...SYLLABUS_CHAPTERS_EC },
+  ME: { ...SHARED, ...SYLLABUS_CHAPTERS_ME }
+}
+const chapterOf = (branch, q) => {
+  const chapters = CHAPTER_MAPS[branch][q.subject] || []
   const topics = [q.topic, ...(q.tags || []).filter(t => t.subject === q.subject).map(t => t.topic)]
   for (const t of topics) {
     const ch = chapters.find(c => c.topics.includes(t))
@@ -161,12 +174,12 @@ for (const [branch, file] of Object.entries(BANKS)) {
   }
 
   // Topic-wise: one book chapter per paper (GATE CS, where questions carry chapter
-  // tags, and GATE EE, where chapters group the topic tags)
-  if (branch === 'CS' || branch === 'EE') {
-    const chapterMap = branch === 'CS' ? SYLLABUS_CHAPTERS : EE_CHAPTERS
+  // tags, and EE, EC and ME, where chapters group the topic tags)
+  if (branch === 'CS' || CHAPTER_MAPS[branch]) {
+    const chapterMap = branch === 'CS' ? SYLLABUS_CHAPTERS : CHAPTER_MAPS[branch]
     const inChapter = branch === 'CS'
       ? (q, subject, ch) => (q.tags || []).some(t => t.subject === subject && t.topic === ch.name)
-      : (q, subject, ch) => q.subject === subject && eeChapterOf(q) === ch.name
+      : (q, subject, ch) => q.subject === subject && chapterOf(branch, q) === ch.name
     for (const [subject, chapters] of Object.entries(chapterMap)) {
       for (const ch of chapters) {
         const pool = bank.filter(q => inChapter(q, subject, ch))
