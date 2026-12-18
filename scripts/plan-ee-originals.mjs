@@ -10,6 +10,7 @@
 //   node scripts/plan-ee-originals.mjs full [first] [count] > blueprint.json
 
 import fs from 'fs'
+import process from 'process'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 
@@ -102,4 +103,4 @@ plan.sort((a, b) => a.paper - b.paper || (a.section === 'ga' ? 0 : 1) - (b.secti
   a.marks - b.marks || subjectOrder.indexOf(a.subject) - subjectOrder.indexOf(b.subject) || a.chapter.localeCompare(b.chapter))
 const counters = {}
 plan.forEach(s => { counters[s.paper] = (counters[s.paper] || 0) + 1; s.slot = `P${s.paper}-Q${String(counters[s.paper]).padStart(2, '0')}` })
-console.log(JSON.stringify(plan.map(({ slot, paper, section, ...rest }) => ({ slot, paper, ...rest })), null, 1))
+console.log(JSON.stringify(plan.map(({ slot, paper, ...rest }) => { delete rest.section; return { slot, paper, ...rest } }), null, 1))
