@@ -1327,7 +1327,7 @@ export default function MockTestsPage() {
 
             {/* Timer display */}
             <div role="timer" aria-label={`Time left ${formatTime(timeLeft)}`} className={`flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 rounded-btn border font-mono text-xs md:text-sm font-bold ${timeLeft <= 600 ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400" : "bg-slate-500/10 border-slate-500/20 text-slate-700 dark:text-slate-200"}`}>
-              <Clock size={15} />
+              <Clock size={15} className="hidden min-[400px]:block" />
               <span>{formatTime(timeLeft)}</span>
             </div>
 
@@ -1364,7 +1364,7 @@ export default function MockTestsPage() {
               disabled={submitting}
               className="px-3 md:px-4 py-2 bg-success text-white text-xs font-bold rounded-btn hover:bg-success/90 flex items-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-wait"
             >
-              <Send size={12} />
+              <Send size={12} className="hidden min-[400px]:block" />
               <span className="hidden sm:inline">{submitting ? 'Submitting…' : 'Submit Test'}</span>
               <span className="sm:hidden">{submitting ? '…' : 'Submit'}</span>
             </button>
