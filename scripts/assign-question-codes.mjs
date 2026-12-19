@@ -24,7 +24,23 @@ const ORIGINAL_BATCHES = [
   // Practice tests (topic, subject and quick mixed), one batch per round
   { paper: 'P01', from: 9001047, to: 9001546 },
   // Topic tests completing "2 per most-asked chapter, 1 per other chapter"
-  { paper: 'P02', from: 9001547, to: 9002196 }
+  { paper: 'P02', from: 9001547, to: 9002196 },
+  // GATE EE originals (exam code EE): full mocks 1-10, one batch per paper
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9500001 + i * 65, to: 9500065 + i * 65 })),
+  // GATE EE original sectionals: 2 per subject, 15 questions each
+  { paper: 'S01', from: 9500651, to: 9500980 },
+  // GATE EE original topic tests (80 tests of 10 questions)
+  { paper: 'T01', from: 9500981, to: 9501780 },
+  // GATE EC original full mocks (10 papers of 65 questions)
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9600001 + i * 65, to: 9600065 + i * 65 })),
+  { paper: 'S01', from: 9600651, to: 9600920 },
+  // GATE EC original topic tests (78 tests of 10 questions)
+  { paper: 'T01', from: 9600921, to: 9601700 },
+  // GATE ME original full mocks (10 papers of 65 questions)
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9700001 + i * 65, to: 9700065 + i * 65 })),
+  { paper: 'S01', from: 9700651, to: 9700980 },
+  // GATE ME original topic tests (79 tests of 10 questions)
+  { paper: 'T01', from: 9700981, to: 9701770 }
 ]
 
 const read = (file) => {
@@ -63,7 +79,7 @@ const orig = read('shared/originalQuestions.json')
 const origOut = orig.list.map(q => {
   const batch = ORIGINAL_BATCHES.find(b => q.id >= b.from && q.id <= b.to)
   if (!batch) throw new Error(`Original question ${q.id} is outside every batch; add a batch above`)
-  return withCode(q, buildQuestionCode({ source: '04', exam: 'CS', paper: batch.paper, subject: q.subject, marks: q.marks, type: q.type, serial: q.id - batch.from + 1 }))
+  return withCode(q, buildQuestionCode({ source: '04', exam: branchOf(q), paper: batch.paper, subject: q.subject, marks: q.marks, type: q.type, serial: q.id - batch.from + 1 }))
 })
 write('shared/originalQuestions.json', origOut, orig.eol)
 

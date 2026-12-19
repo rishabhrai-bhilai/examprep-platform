@@ -60,12 +60,14 @@ const groupTests = (tests, bySubject) => {
 // Subjects whose Sectional Set 1 also has a classic (topic-based) version
 const CLASSIC_SECTIONAL_SUBJECTS = new Set(dummyMockTests.filter(t => t.classic && t.id.startsWith('orig-sectional-')).map(t => t.subject))
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 const MOCK_CATEGORIES = [
   {
     id: 'orig-full',
     title: 'Full Mocks',
     badge: '100 Marks • 3 hrs',
-    description: '65 questions on the full syllabus, in the GATE CS pattern.',
+    description: '65 questions on the full syllabus, in the GATE pattern.',
     // Balanced papers (Mock 1-10) first, then the harder ones (Mock 11-13)
     match: t => t.id.startsWith('orig-balanced-') || t.id.startsWith('orig-full-'),
     order: t => Number(t.title.replace(/\D/g, '')),
@@ -150,7 +152,9 @@ const MOCK_CATEGORIES = [
 
 
 export default function MockTestsPage() {
-  const { questions, calculatorOpen, setCalculatorOpen, setIsPracticeActive, recordAttempts } = useAppStore()
+  const { questions, branch, calculatorOpen, setCalculatorOpen, setIsPracticeActive, recordAttempts } = useAppStore()
+  // The selected branch's tests (catalogue entries without `branch` are GATE CS)
+  const branchTests = useMemo(() => dummyMockTests.filter(t => (t.branch || 'CS') === branch), [branch])
   // Tests inside a test series are locked unless the student's coaching centre gives them that series.
   // Original questions come from the server (only those this student may see).
   const navigate = useNavigate()
@@ -997,10 +1001,10 @@ export default function MockTestsPage() {
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">
-                  GATE CS
+                  GATE {branch}
                 </span>
                 <span className="text-[11px] sm:text-xs text-slate-400 font-medium">
-                  • 50+ papers
+                  • {plural(branchTests.filter(t => !t.retired && MOCK_CATEGORIES.some(c => !c.isHistory && c.match(t, topicScheme))).length, 'paper')}
                 </span>
               </div>
               <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
@@ -1014,11 +1018,11 @@ export default function MockTestsPage() {
 
           {/* Category boxes */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-4">
-            {MOCK_CATEGORIES.map((cat) => {
+            {MOCK_CATEGORIES.filter(cat => cat.isHistory || branchTests.some(t => !t.retired && cat.match(t, topicScheme))).map((cat) => {
               const Icon = cat.icon
               const testCount = cat.isHistory 
                 ? mockHistoryAttempts.length 
-                : dummyMockTests.filter(t => !t.retired && cat.match(t, topicScheme)).length
+                : branchTests.filter(t => !t.retired && cat.match(t, topicScheme)).length
 
               return (
                 <div {...clickableProps}
@@ -1058,7 +1062,7 @@ export default function MockTestsPage() {
                   </div>
 
                   <div className="pt-2.5 mt-2.5 border-t border-border-light/60 dark:border-border-dark/60 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                    <span>{cat.isHistory ? `${testCount} attempts` : `${testCount} papers`}</span>
+                    <span>{plural(testCount, cat.isHistory ? 'attempt' : 'paper')}</span>
                     <span className="text-primary font-bold group-hover:underline flex items-center gap-0.5">Explore <ChevronRight size={13} /></span>
                   </div>
                 </div>
@@ -1071,7 +1075,7 @@ export default function MockTestsPage() {
 
     // Otherwise, show Selected Category Papers List View
     const selectedCategory = MOCK_CATEGORIES.find(c => c.id === selectedCategoryId) || MOCK_CATEGORIES[0]
-    const categoryTests = dummyMockTests.filter(t => !t.retired && selectedCategory.match(t, topicScheme))
+    const categoryTests = branchTests.filter(t => !t.retired && selectedCategory.match(t, topicScheme))
     if (selectedCategory.order) categoryTests.sort((a, b) => selectedCategory.order(a) - selectedCategory.order(b))
     
     // Filter tests by search query & difficulty
@@ -1101,7 +1105,7 @@ export default function MockTestsPage() {
                 {selectedCategory.title}
               </h1>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                {categoryTests.length} papers
+                {plural(categoryTests.length, 'paper')}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
