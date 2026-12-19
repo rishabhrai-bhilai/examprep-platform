@@ -12,9 +12,8 @@ export function PageLoader({ label = 'Loading…' }) {
 }
 
 // Pages below this only render once the question bank (its own chunk) has
-// arrived. A branch with no past papers yet (CE, DA) has an empty bank, so
-// "loaded" is judged by the branch being in `loadedBranches`, not by a
-// non-empty list.
+// arrived. A branch's bank could be empty, so "loaded" is judged by the
+// branch being in `loadedBranches`, not by a non-empty list.
 // With `originals`, they also wait for the mock tests' own questions.
 export default function QuestionsGate({ children, originals = false }) {
   const hasQuestions = useAppStore(s => s.questions.length > 0 || s.loadedBranches.includes(s.branch))

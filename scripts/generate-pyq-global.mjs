@@ -21,9 +21,10 @@ import fs from 'fs'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 import { SYLLABUS_CHAPTERS_EC, SYLLABUS_CHAPTERS_ME, EXTRA_TOPICS } from '../shared/syllabusChaptersECME.js'
+import { SYLLABUS_CHAPTERS_CE, SYLLABUS_CHAPTERS_DA } from '../shared/syllabusChaptersCEDA.js'
 
 const OUT = 'shared/pyqGlobalTests.js'
-const BANKS = { CS: 'questions', EE: 'questions_ee', EC: 'questions_ec', ME: 'questions_me' }
+const BANKS = { CS: 'questions', EE: 'questions_ee', EC: 'questions_ec', ME: 'questions_me', CE: 'questions_ce', DA: 'questions_da' }
 
 const PAIRS = {
   CS: [
@@ -54,12 +55,25 @@ const PAIRS = {
     ['Fluid Mechanics', 'Heat Transfer'],
     ['Thermodynamics', 'Heat Transfer'],
     ['Manufacturing Engineering', 'Industrial Engineering']
+  ],
+  CE: [
+    ['Solid Mechanics', 'Structural Analysis'],
+    ['Concrete Structures', 'Steel Structures'],
+    ['Geotechnical Engineering', 'Fluid Mechanics and Hydraulics'],
+    ['Hydrology and Irrigation', 'Environmental Engineering'],
+    ['Transportation Engineering', 'Geomatics Engineering']
+  ],
+  DA: [
+    ['Probability and Statistics', 'Linear Algebra'],
+    ['Linear Algebra', 'Calculus and Optimization'],
+    ['Programming, Data Structures and Algorithms', 'Database Management and Warehousing'],
+    ['Machine Learning', 'Artificial Intelligence']
   ]
 }
 const COUNTS = { full: 4, subject: 2, pair: 2, aptitude: 4, topicBig: 25 } // topicBig: questions for a 2nd chapter paper
-const FULL_COUNTS = { EE: 10, EC: 10, ME: 10 } // full-length papers per branch, where not COUNTS.full
+const FULL_COUNTS = { EE: 10, EC: 10, ME: 10, CE: 10 } // full-length papers per branch, where not COUNTS.full
 
-// Chapters for EE, EC and ME (General Aptitude shared with CS, Engineering
+// Chapters for EE, EC, ME, CE and DA (General Aptitude shared with CS, Engineering
 // Mathematics with EE). Each question belongs to the chapter of its main topic,
 // or else of its first tag that maps to one.
 const EE_CHAPTERS = { 'General Aptitude': SYLLABUS_CHAPTERS['General Aptitude'], ...SYLLABUS_CHAPTERS_EE }
@@ -72,7 +86,10 @@ const SHARED = {
 const CHAPTER_MAPS = {
   EE: EE_CHAPTERS,
   EC: { ...SHARED, ...SYLLABUS_CHAPTERS_EC },
-  ME: { ...SHARED, ...SYLLABUS_CHAPTERS_ME }
+  ME: { ...SHARED, ...SYLLABUS_CHAPTERS_ME },
+  // CE shares GA and Engineering Mathematics; DA splits its maths into subjects of its own
+  CE: { ...SHARED, ...SYLLABUS_CHAPTERS_CE },
+  DA: { 'General Aptitude': SHARED['General Aptitude'], ...SYLLABUS_CHAPTERS_DA }
 }
 const chapterOf = (branch, q) => {
   const chapters = CHAPTER_MAPS[branch][q.subject] || []
@@ -174,7 +191,7 @@ for (const [branch, file] of Object.entries(BANKS)) {
   }
 
   // Topic-wise: one book chapter per paper (GATE CS, where questions carry chapter
-  // tags, and EE, EC and ME, where chapters group the topic tags)
+  // tags, and the other branches, where chapters group the topic tags)
   if (branch === 'CS' || CHAPTER_MAPS[branch]) {
     const chapterMap = branch === 'CS' ? SYLLABUS_CHAPTERS : CHAPTER_MAPS[branch]
     const inChapter = branch === 'CS'

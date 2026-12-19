@@ -1,7 +1,8 @@
 // Chapters per technical subject for GATE Civil (CE) and Data Science & AI (DA),
 // used to plan their original full mocks, sectionals and topic tests
-// (scripts/plan-ee-originals.mjs). Neither branch has a past-paper bank yet, so
-// each chapter carries its own weight `w` (its rough share of its subject in
+// (scripts/plan-ee-originals.mjs) and to group their past-paper questions into
+// chapters for the Global PYQ topic papers (scripts/generate-pyq-global.mjs).
+// Each chapter carries its own weight `w` (its rough share of its subject in
 // recent GATE papers) and `important` marks the chapters that get two topic
 // tests instead of one. `topics` are names from src/data/topics_<branch>.json.
 
