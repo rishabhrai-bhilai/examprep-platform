@@ -2,6 +2,7 @@ import { branchOfQuestionId } from '../../shared/practice.js'
 import { useLocation } from 'react-router-dom'
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import QuestionIdBadge from '../components/QuestionIdBadge'
+import { useStableSolutionOrder } from '../utils/useStableOrder'
 import { 
   MessageSquare, Search, BookOpen, Clock, Calendar, Award, ThumbsUp, ThumbsDown, 
   CornerDownRight, Send, Check, Bookmark, Play, X, HelpCircle, Layers, Brain, Target, Zap, BarChart2, Settings2, Sparkles,
@@ -639,12 +640,7 @@ export default function DiscussionPage() {
 
   // Active question solutions sorted by net upvotes descending
   const currentSolutions = selectedQuestion ? (discussions[selectedQuestion.id] || []) : []
-  const sortedSolutions = [...currentSolutions].sort((a, b) => {
-    const netA = (a.upvotes || 0) - (a.downvotes || 0)
-    const netB = (b.upvotes || 0) - (b.downvotes || 0)
-    if (netB !== netA) return netB - netA
-    return (b.timestamp || 0) - (a.timestamp || 0)
-  })
+  const sortedSolutions = useStableSolutionOrder(selectedQuestion?.id ?? null, currentSolutions)
 
   const hasMore = filteredQuestions.length > visibleCount
   useEffect(() => {

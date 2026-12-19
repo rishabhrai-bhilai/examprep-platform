@@ -121,6 +121,7 @@ const getInitialDiscussionCounts = () => {
 // Questions whose posts have come from the server (their counts come from the list)
 const loadedDiscussions = new Set()
 const discussionLoads = new Map() // questionId -> request in flight
+const votesInFlight = new Set() // solution ids with a vote request not yet answered
 
 const getInitialSolutionVotes = () => {
   try {
@@ -1052,6 +1053,10 @@ export const useAppStore = create((set, get) => ({
 
     const qId = String(questionId)
     const sId = String(solutionId)
+    // One vote per solution at a time: a quick second click before the first
+    // reply would read a vote that was not settled yet
+    if (votesInFlight.has(sId)) return
+    votesInFlight.add(sId)
     const currentVotes = { ...get().solutionVotes }
     const previousVote = currentVotes[sId]
 
@@ -1092,13 +1097,20 @@ export const useAppStore = create((set, get) => ({
     }
 
     discussionRequest('PUT', `${qId}/posts/${encodeURIComponent(sId)}/vote`, { vote: nextVote })
-      .then(({ upvotes, downvotes }) => {
+      .then(({ upvotes, downvotes, myVote }) => {
+        // The server's counts and record of this user's vote win
+        const votesNow = { ...get().solutionVotes }
+        const saved = myVote === undefined ? nextVote : myVote
+        if (saved) votesNow[sId] = saved
+        else delete votesNow[sId]
         const latest = { ...get().discussions }
         const idx = (latest[qId] || []).findIndex(item => String(item.id) === sId)
-        if (idx === -1) return
-        latest[qId] = [...latest[qId]]
-        latest[qId][idx] = { ...latest[qId][idx], upvotes, downvotes }
-        set({ discussions: latest })
+        if (idx !== -1 && Number.isFinite(upvotes) && Number.isFinite(downvotes)) {
+          latest[qId] = [...latest[qId]]
+          latest[qId][idx] = { ...latest[qId][idx], upvotes, downvotes }
+        }
+        set({ solutionVotes: votesNow, discussions: latest })
+        try { localStorage.setItem('solutionVotes', JSON.stringify(votesNow)) } catch { /* full */ }
       })
       .catch(() => {
         // Not saved: put the button and counts back as they were, so what is
@@ -1120,6 +1132,7 @@ export const useAppStore = create((set, get) => ({
         set({ solutionVotes: votesBack, discussions: latest })
         try { localStorage.setItem('solutionVotes', JSON.stringify(votesBack)) } catch { /* full */ }
       })
+      .finally(() => votesInFlight.delete(sId))
   },
 }))
 
