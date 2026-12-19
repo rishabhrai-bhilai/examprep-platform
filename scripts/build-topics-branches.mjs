@@ -18,7 +18,8 @@ const sorted = list => [...new Set(list)].sort((a, b) => a.localeCompare(b))
 const MATHS_ADD = {
   EC: ['Fourier Transform', 'Z Transform'],
   ME: ['Fourier Transform', 'Finite Difference Method'],
-  CE: ['Finite Difference Method', 'Sampling Theorem']
+  CE: ['Finite Difference Method', 'Sampling Theorem'],
+  DA: null // no Engineering Mathematics subject
 }
 
 const BRANCHES = {
@@ -176,13 +177,54 @@ const BRANCHES = {
       'Tacheometry', 'Curves in Surveying', 'Errors and Adjustments', 'Total Station', 'GPS', 'Photogrammetry',
       'Remote Sensing', 'GIS'
     ]
+  },
+  // Data Science & AI has no Engineering Mathematics: its maths is in the
+  // first three subjects below
+  DA: {
+    'Probability and Statistics': [
+      'Counting', 'Axioms of Probability', 'Conditional Probability', 'Bayes Theorem', 'Independence',
+      'Random Variables', 'Discrete Distributions', 'Continuous Distributions', 'Normal Distribution',
+      'Expectation and Variance', 'Joint Distributions', 'Correlation and Covariance', 'Central Limit Theorem',
+      'Descriptive Statistics', 'Sampling Distributions', 'Confidence Intervals', 'Hypothesis Testing',
+      'z-Test and t-Test', 'Chi-Squared Test'
+    ],
+    'Linear Algebra': [
+      'Vector Spaces', 'Subspaces', 'Linear Independence', 'Matrices', 'Determinants', 'Rank',
+      'Systems of Linear Equations', 'Gaussian Elimination', 'Eigenvalues and Eigenvectors', 'Orthogonality',
+      'Projection Matrices', 'Quadratic Forms', 'LU Decomposition', 'Singular Value Decomposition'
+    ],
+    'Calculus and Optimization': [
+      'Functions of a Single Variable', 'Limits', 'Continuity', 'Differentiability', 'Taylor Series',
+      'Maxima and Minima', 'Single Variable Optimization', 'Integration'
+    ],
+    'Programming, Data Structures and Algorithms': [
+      'Python Programming', 'Recursion', 'Stacks', 'Queues', 'Linked Lists', 'Trees', 'Binary Search Trees',
+      'Hash Tables', 'Heaps', 'Linear Search', 'Binary Search', 'Sorting Algorithms', 'Divide and Conquer',
+      'Graph Theory', 'Graph Traversal', 'Shortest Paths', 'Time Complexity'
+    ],
+    'Database Management and Warehousing': [
+      'ER Model', 'Relational Model', 'Relational Algebra', 'Tuple Calculus', 'SQL', 'Integrity Constraints',
+      'Normal Forms', 'File Organization', 'Indexing', 'Data Types', 'Data Transformation',
+      'Data Warehouse Modelling', 'Multidimensional Schemas', 'Concept Hierarchies', 'Measures'
+    ],
+    'Machine Learning': [
+      'Linear Regression', 'Ridge Regression', 'Logistic Regression', 'k-Nearest Neighbours', 'Naive Bayes',
+      'Linear Discriminant Analysis', 'Support Vector Machines', 'Decision Trees', 'Bias-Variance Trade-off',
+      'Cross Validation', 'Neural Networks', 'Multi-layer Perceptron', 'Clustering', 'k-Means',
+      'Hierarchical Clustering', 'Principal Component Analysis', 'Dimensionality Reduction'
+    ],
+    'Artificial Intelligence': [
+      'Uninformed Search', 'Informed Search', 'Adversarial Search', 'Propositional Logic', 'Predicate Logic',
+      'Reasoning under Uncertainty', 'Conditional Independence', 'Bayesian Networks', 'Exact Inference',
+      'Variable Elimination', 'Approximate Inference', 'Sampling Methods'
+    ]
   }
 }
 
 for (const [branch, subjects] of Object.entries(BRANCHES)) {
   const out = [
     { subject: 'General Aptitude', topics: eeList('General Aptitude') },
-    { subject: 'Engineering Mathematics', topics: sorted([...eeList('Engineering Mathematics'), ...MATHS_ADD[branch]]) },
+    ...(MATHS_ADD[branch] ? [{ subject: 'Engineering Mathematics', topics: sorted([...eeList('Engineering Mathematics'), ...MATHS_ADD[branch]]) }] : []),
     ...Object.entries(subjects).map(([subject, topics]) => ({ subject, topics: sorted(topics) }))
   ]
   const file = path.join(root, 'src', 'data', `topics_${branch.toLowerCase()}.json`)

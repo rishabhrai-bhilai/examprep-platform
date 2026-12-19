@@ -23,13 +23,13 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const clampSec = (v) => Math.max(0, Math.min(MAX_QUESTION_SECONDS, Math.round(num(v))))
 
 // A question's GATE branch from its id (see the import scripts): EE ids are
-// 3YYYYSSNN, EC 4.., ME 5.., CE 6..; everything below (GATE CS past papers and
+// 3YYYYSSNN, EC 4.., ME 5.., CE 6.., DA 7..; everything below (GATE CS past papers and
 // the original mock questions) is CS
-const BRANCH_BY_ID_DIGIT = { 3: 'EE', 4: 'EC', 5: 'ME', 6: 'CE' }
-export const BRANCHES = ['CS', 'EE', 'EC', 'ME', 'CE']
+const BRANCH_BY_ID_DIGIT = { 3: 'EE', 4: 'EC', 5: 'ME', 6: 'CE', 7: 'DA' }
+export const BRANCHES = ['CS', 'EE', 'EC', 'ME', 'CE', 'DA']
 export const branchOfQuestionId = (id) => {
   const n = Number(id)
-  return n >= 300000000 && n < 700000000 ? BRANCH_BY_ID_DIGIT[Math.floor(n / 100000000)] : 'CS'
+  return n >= 300000000 && n < 800000000 ? BRANCH_BY_ID_DIGIT[Math.floor(n / 100000000)] : 'CS'
 }
 const emptyCount = () => ({ attempts: 0, correct: 0, timeSec: 0 })
 const maxCount = (a = {}, b = {}) => ({

@@ -21,13 +21,14 @@
 //
 //   node scripts/plan-ee-originals.mjs topic > blueprint_topic.json
 //
-// BRANCH=EC or BRANCH=ME plans the same papers for GATE EC or ME (default EE).
+// BRANCH=EC, ME, CE or DA plans the same papers for that GATE branch (default EE).
 
 import fs from 'fs'
 import process from 'process'
 import { SYLLABUS_CHAPTERS } from '../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../shared/syllabusChaptersEE.js'
 import { SYLLABUS_CHAPTERS_EC, SYLLABUS_CHAPTERS_ME, EXTRA_TOPICS } from '../shared/syllabusChaptersECME.js'
+import { SYLLABUS_CHAPTERS_CE, SYLLABUS_CHAPTERS_DA, CE_MATH_IMPORTANT, CE_MATH_SKIP } from '../shared/syllabusChaptersCEDA.js'
 
 const MODE = process.argv[2] || 'full'
 const FIRST = Number(process.argv[3] || 1)
@@ -38,13 +39,24 @@ const BRANCH = process.env.BRANCH || 'EE'
 const GA = 'General Aptitude'
 const MATH = 'Engineering Mathematics'
 const withExtras = (subject, chapters) => chapters.map(c => ({ ...c, topics: [...c.topics, ...((EXTRA_TOPICS[subject] || {})[c.name] || [])] }))
+// CE and DA have no past papers, so their chapters carry fixed weights and an
+// `important` flag (see shared/syllabusChaptersCEDA.js); every GA chapter, and
+// CE's main maths chapters, also get two topic tests there.
 const CHAPTERS = BRANCH === 'EE'
   ? { [GA]: SYLLABUS_CHAPTERS[GA], ...SYLLABUS_CHAPTERS_EE }
-  : {
-      [GA]: withExtras(GA, SYLLABUS_CHAPTERS[GA]),
-      [MATH]: withExtras(MATH, SYLLABUS_CHAPTERS_EE[MATH]),
-      ...(BRANCH === 'EC' ? SYLLABUS_CHAPTERS_EC : SYLLABUS_CHAPTERS_ME)
-    }
+  : BRANCH === 'DA'
+    ? { [GA]: withExtras(GA, SYLLABUS_CHAPTERS[GA]).map(c => ({ ...c, important: true })), ...SYLLABUS_CHAPTERS_DA }
+    : BRANCH === 'CE'
+      ? {
+          [GA]: withExtras(GA, SYLLABUS_CHAPTERS[GA]).map(c => ({ ...c, important: true })),
+          [MATH]: withExtras(MATH, SYLLABUS_CHAPTERS_EE[MATH]).filter(c => !CE_MATH_SKIP.includes(c.name)).map(c => ({ ...c, important: CE_MATH_IMPORTANT.includes(c.name) })),
+          ...SYLLABUS_CHAPTERS_CE
+        }
+      : {
+          [GA]: withExtras(GA, SYLLABUS_CHAPTERS[GA]),
+          [MATH]: withExtras(MATH, SYLLABUS_CHAPTERS_EE[MATH]),
+          ...(BRANCH === 'EC' ? SYLLABUS_CHAPTERS_EC : SYLLABUS_CHAPTERS_ME)
+        }
 const CELLS = {
   ga: [['Easy', 1, 4], ['Easy', 2, 2], ['Medium', 1, 1], ['Medium', 2, 2], ['Hard', 2, 1]],
   tech: [['Easy', 1, 21], ['Easy', 2, 12], ['Medium', 1, 4], ['Medium', 2, 13], ['Hard', 2, 5]]
@@ -68,6 +80,17 @@ const SUBJECT_SHARES = {
     'Engineering Mathematics': 8, 'Engineering Mechanics': 4, 'Strength of Materials': 6, 'Theory of Machines': 6,
     'Machine Design': 5, 'Fluid Mechanics': 6, 'Heat Transfer': 4, Thermodynamics: 6,
     'Manufacturing Engineering': 8, 'Industrial Engineering': 2
+  },
+  CE: {
+    'Engineering Mathematics': 7, 'Solid Mechanics': 5, 'Structural Analysis': 4, 'Concrete Structures': 4,
+    'Steel Structures': 3, 'Construction Materials and Management': 3, 'Geotechnical Engineering': 8,
+    'Fluid Mechanics and Hydraulics': 6, 'Hydrology and Irrigation': 3, 'Environmental Engineering': 6,
+    'Transportation Engineering': 4, 'Geomatics Engineering': 2
+  },
+  DA: {
+    'Probability and Statistics': 10, 'Linear Algebra': 7, 'Calculus and Optimization': 5,
+    'Programming, Data Structures and Algorithms': 10, 'Database Management and Warehousing': 7,
+    'Machine Learning': 10, 'Artificial Intelligence': 6
   }
 }
 const SUBJECT_SHARE = SUBJECT_SHARES[BRANCH]
@@ -96,7 +119,7 @@ const chapterOf = (q) => {
 }
 const asked = {}
 bank.forEach(q => { const c = chapterOf(q); if (c) asked[`${q.subject}/${c}`] = (asked[`${q.subject}/${c}`] || 0) + 1 })
-const weightOf = (subject, ch) => subject === GA ? ch.pages : (asked[`${subject}/${ch.name}`] || 1)
+const weightOf = (subject, ch) => subject === GA ? ch.pages : (ch.w || asked[`${subject}/${ch.name}`] || 1)
 
 function chapterSlots (subject, total) {
   const chapters = CHAPTERS[subject].map(ch => ({ subject, chapter: ch.name, w: weightOf(subject, ch) }))
@@ -133,7 +156,7 @@ if (MODE === 'topic') {
   let t = 0
   for (const [subject, chapters] of Object.entries(CHAPTERS)) {
     for (const ch of chapters) {
-      const tests = (pool[`${subject}/${ch.name}`] || 0) >= 25 ? 2 : 1
+      const tests = ch.important || (pool[`${subject}/${ch.name}`] || 0) >= 25 ? 2 : 1
       for (let n = 1; n <= tests; n++) {
         t++
         const rand = rng(`${BRANCH.toLowerCase()}-topic-${subject}-${ch.name}-${n}`)

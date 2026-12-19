@@ -433,10 +433,12 @@ export default function PYQPage() {
       let practiceSubset = questions
       if (location.state?.bookmarkFolderQuestions) {
         // Load only questions present in the bookmark folder
-        practiceSubset = questions.filter(q => location.state.bookmarkFolderQuestions.includes(q.id))
+        // In the folder's order, the order they were saved
+        const byId = new Map(questions.map(q => [String(q.id), q]))
+        practiceSubset = location.state.bookmarkFolderQuestions.map(id => byId.get(String(id))).filter(Boolean)
       }
       
-      const targetIdx = practiceSubset.findIndex((q) => q.id === questionId)
+      const targetIdx = practiceSubset.findIndex((q) => String(q.id) === String(questionId))
       if (targetIdx !== -1) {
         setActiveQuestions(practiceSubset)
         setActiveQuestionIndex(targetIdx)

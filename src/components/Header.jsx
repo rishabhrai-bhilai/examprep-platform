@@ -75,7 +75,7 @@ export default function Header() {
         </button>
 
         <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight text-text-primary-light dark:text-text-primary-dark">
-          <BrandLogo size={30} textClass="text-base sm:text-lg" />
+          <BrandLogo size={30} textClass="max-[359px]:sr-only text-base sm:text-lg" />
         </Link>
       </div>
 
@@ -121,11 +121,12 @@ export default function Header() {
           {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
         </button>
 
-        {/* Fullscreen Button */}
+        {/* Fullscreen Button: not on phones, where the header has no room for it
+            and the browser bar already hides on scroll */}
         {canFullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="flex p-2 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="hidden sm:flex p-2 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
