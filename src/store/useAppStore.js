@@ -12,7 +12,10 @@ const BANK_LOADERS = {
   CS: () => import('../data/questions.json'),
   EE: () => import('../data/questions_ee.json'),
   EC: () => import('../data/questions_ec.json'),
-  ME: () => import('../data/questions_me.json')
+  ME: () => import('../data/questions_me.json'),
+  // No past papers yet for these two; they have original papers only
+  CE: () => import('../data/questions_ce.json'),
+  DA: () => import('../data/questions_da.json')
 }
 const bankPromises = {}
 const loadQuestionBank = (branch) => {

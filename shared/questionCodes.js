@@ -76,7 +76,15 @@ export const SUBJECT_CODES = {
   'Hydrology and Irrigation': 'HI',
   'Environmental Engineering': 'EV',
   'Transportation Engineering': 'TR',
-  'Geomatics Engineering': 'GM'
+  'Geomatics Engineering': 'GM',
+  // GATE DA
+  'Probability and Statistics': 'PB',
+  'Linear Algebra': 'LA',
+  'Calculus and Optimization': 'CL',
+  'Programming, Data Structures and Algorithms': 'PA',
+  'Database Management and Warehousing': 'DW',
+  'Machine Learning': 'ML',
+  'Artificial Intelligence': 'AI'
 }
 const SUBJECT_BY_CODE = Object.fromEntries(Object.entries(SUBJECT_CODES).map(([name, code]) => [code, name]))
 

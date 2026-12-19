@@ -14,7 +14,8 @@ export const EXAMS = [
       { id: 'EE', name: 'Electrical Engineering', short: 'EE' },
       { id: 'EC', name: 'Electronics & Communication', short: 'ECE' },
       { id: 'ME', name: 'Mechanical Engineering', short: 'ME' },
-      { id: 'CE', name: 'Civil Engineering', short: 'CE', comingSoon: true }
+      { id: 'CE', name: 'Civil Engineering', short: 'CE' },
+      { id: 'DA', name: 'Data Science & Artificial Intelligence', short: 'DA' }
     ]
   },
   {
