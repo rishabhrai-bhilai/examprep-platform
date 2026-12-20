@@ -7,7 +7,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import HeaderSearch from './HeaderSearch'
 import BrandLogo from './BrandLogo'
-import BrandMenuMark from './BrandMenuMark'
+import BrandMenuWordmark from './BrandMenuWordmark'
 
 export default function Header() {
   const navigate = useNavigate()
@@ -75,13 +75,13 @@ export default function Header() {
           aria-controls="app-menu"
           aria-expanded={sidebarOpen}
           aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
-          className="md:hidden flex items-center gap-2.5 max-[359px]:gap-2 -ml-1.5 pl-1.5 pr-2 h-12 rounded-btn select-none active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-primary"
+          className="md:hidden flex items-center -ml-1.5 pl-1.5 pr-2 h-12 rounded-btn select-none active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <BrandMenuMark open={sidebarOpen} size={34} dark={theme === 'dark'} />
-          <span className="font-display font-bold tracking-tight text-lg max-[359px]:text-base leading-none text-[#312E81] dark:text-white">Pareekshaa</span>
+          {/* Sized so the whole name fits beside the header's buttons, 320px and up */}
+          <BrandMenuWordmark open={sidebarOpen} dark={theme === 'dark'} className="h-[21px] min-[360px]:h-[25px] min-[390px]:h-[27px]" />
         </button>
         <Link to="/" className="hidden md:flex items-center">
-          <BrandLogo size={34} textClass="text-xl" />
+          <BrandLogo className="h-[30px]" />
         </Link>
       </div>
 
@@ -202,11 +202,11 @@ export default function Header() {
             to="/login"
             aria-label="Sign In"
             title="Sign In"
-            className="flex items-center justify-center gap-1.5 h-8 w-8 min-[400px]:w-auto min-[400px]:px-3 sm:h-auto sm:py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-btn transition-all shadow-xs active:scale-95"
+            className="flex items-center justify-center gap-1.5 h-8 w-8 min-[430px]:w-auto min-[430px]:px-3 sm:h-auto sm:py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-btn transition-all shadow-xs active:scale-95"
           >
             <LogIn size={15} />
             {/* On narrow phones the brand needs the room: the icon alone */}
-            <span className="max-[399px]:hidden">Sign In</span>
+            <span className="max-[429px]:hidden">Sign In</span>
           </Link>
         )}
       </div>

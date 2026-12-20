@@ -161,8 +161,8 @@ export default function SignupPage() {
 
         {/* Brand */}
         <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2 font-bold text-xl tracking-tight text-text-primary-light dark:text-text-primary-dark">
-            <BrandLogo size={34} />
+          <Link to="/" className="inline-flex items-center" aria-label="Pareekshaa home">
+            <BrandLogo label={null} className="h-9" />
           </Link>
           {step === 'details' ? (
             <>
