@@ -139,31 +139,6 @@ export default function BooksPage() {
         </section>
       ) : (
         <>
-          {ready.length > 0 && !picked && (
-            <section aria-labelledby="ready-heading">
-              <h2 id="ready-heading" className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Ready to read</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {ready.map(({ book, subject, chapters }) => (
-                  <Link
-                    key={book.id}
-                    to={`/books/${subject.slug}/${chapters[0].slug}`}
-                    className="group rounded-card p-4 md:p-5 bg-gradient-to-br from-primary to-indigo-800 text-white shadow-soft hover:shadow-lg transition-shadow flex flex-col gap-2"
-                  >
-                    <span className="text-xs text-white/80">{subject.subject} · {chapters.map(c => c.name).join(' + ')}</span>
-                    <span className="text-lg font-extrabold font-display leading-tight">{book.title}</span>
-                    <span className="text-sm text-white/85 leading-relaxed">{book.summary}</span>
-                    <span className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      {book.stats.map(x => <span key={x} className="px-2 py-0.5 rounded-full bg-white/15">{x}</span>)}
-                    </span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-sm font-bold">
-                      Start reading <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
           <div className="grid md:grid-cols-[minmax(0,260px)_minmax(0,1fr)] gap-4 md:gap-6 items-start">
             <nav aria-label="Subjects" className={`${picked ? 'hidden md:block' : ''} md:sticky md:top-4`}>
               <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
