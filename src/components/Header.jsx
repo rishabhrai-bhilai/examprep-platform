@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, X } from 'lucide-react'
+import { Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, X } from 'lucide-react'
 import { installMode, onInstallChange, promptInstall } from '../utils/installApp'
 import PlatformIcon from './PlatformIcon'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import HeaderSearch from './HeaderSearch'
 import BrandLogo from './BrandLogo'
+import BrandMenuMark from './BrandMenuMark'
 
 export default function Header() {
   const navigate = useNavigate()
-  const { theme, toggleTheme, setCalculatorOpen, calculatorOpen, toggleSidebar } = useAppStore()
+  const { theme, toggleTheme, setCalculatorOpen, calculatorOpen, toggleSidebar, sidebarOpen } = useAppStore()
   const { user, isAuthenticated, logout } = useAuthStore()
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -65,20 +66,22 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between gap-2 h-16 px-3 sm:px-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft transition-colors duration-200">
-      {/* Left side: Logo & Mobile Toggle */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      {/* Left side: the brand. On phones the logo is also the menu button (it
+          turns into a × while the menu is open); wider screens link it home. */}
+      <div className="flex items-center min-w-0">
         <button
+          type="button"
           onClick={toggleSidebar}
-          className="p-2 rounded-btn hover:bg-slate-100 dark:hover:bg-slate-800 text-text-secondary-light dark:text-text-secondary-dark md:hidden focus:outline-none"
-          aria-label="Toggle Sidebar"
+          aria-controls="app-menu"
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+          className="md:hidden flex items-center gap-2.5 max-[359px]:gap-2 -ml-1.5 pl-1.5 pr-2 h-12 rounded-btn select-none active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <Menu size={20} className="text-primary" />
+          <BrandMenuMark open={sidebarOpen} size={34} dark={theme === 'dark'} />
+          <span className="font-display font-bold tracking-tight text-lg max-[359px]:text-base leading-none text-[#312E81] dark:text-white">Pareekshaa</span>
         </button>
-
-        <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight text-text-primary-light dark:text-text-primary-dark">
-          {/* On narrow phones the name gives way to the header's buttons (signed out,
-              the Sign In button needs the room too); the mark stays */}
-          <BrandLogo size={30} textClass={`${isAuthenticated ? 'max-[379px]:sr-only' : 'max-[429px]:sr-only'} text-base sm:text-lg`} />
+        <Link to="/" className="hidden md:flex items-center">
+          <BrandLogo size={34} textClass="text-xl" />
         </Link>
       </div>
 
@@ -107,7 +110,7 @@ export default function Header() {
         {/* Scientific Calculator Button */}
         <button
           onClick={() => setCalculatorOpen(!calculatorOpen)}
-          className={`p-1.5 sm:p-2.5 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+          className={`max-[359px]:p-1 p-1.5 sm:p-2.5 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
             calculatorOpen ? 'text-primary bg-indigo-50 dark:bg-indigo-950/40' : 'text-slate-600 dark:text-slate-400'
           }`}
           title="Scientific Calculator"
@@ -118,7 +121,7 @@ export default function Header() {
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
-          className="p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="max-[359px]:p-1 p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
         >
           {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
@@ -128,7 +131,7 @@ export default function Header() {
         {canFullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="flex p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="flex max-[359px]:p-1 p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
@@ -197,10 +200,13 @@ export default function Header() {
         ) : (
           <Link
             to="/login"
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-btn transition-all shadow-xs active:scale-95"
+            aria-label="Sign In"
+            title="Sign In"
+            className="flex items-center justify-center gap-1.5 h-8 w-8 min-[400px]:w-auto min-[400px]:px-3 sm:h-auto sm:py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-btn transition-all shadow-xs active:scale-95"
           >
-            <LogIn size={14} />
-            <span>Sign In</span>
+            <LogIn size={15} />
+            {/* On narrow phones the brand needs the room: the icon alone */}
+            <span className="max-[399px]:hidden">Sign In</span>
           </Link>
         )}
       </div>
