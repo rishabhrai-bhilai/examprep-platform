@@ -141,10 +141,12 @@ export default function BooksPage() {
         <>
           <div className="grid md:grid-cols-[minmax(0,260px)_minmax(0,1fr)] gap-4 md:gap-6 items-start">
             <nav aria-label="Subjects" className={`${picked ? 'hidden md:block' : ''} md:sticky md:top-4`}>
-              <h2 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
-                <span className="md:hidden">Pick a subject</span>
-                <span className="hidden md:inline">Subjects</span>
-              </h2>
+              {/* On desktop this header copies the topic card's header (same padding, sizes and 1px border offset) so the two line up. */}
+              <h2 className="md:hidden text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Pick a subject</h2>
+              <div className="hidden md:block px-4 py-2.5 border-y border-transparent">
+                <h2 className="font-bold text-slate-900 dark:text-slate-100">Subjects</h2>
+                <p className="text-xs text-slate-500">{subjects.length} subjects</p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-2">
                 {subjects.map(s => {
                   const on = s === active
