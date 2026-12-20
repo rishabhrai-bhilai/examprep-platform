@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Pipelining for GATE</title>
+<meta name="description" content="A study book on instruction pipelining for GATE CS, in plain language: stages and the clock, time for n instructions, speedup, efficiency and throughput, splitting stages, stalls and CPI, Amdahl's law, structural, data and control hazards, RAW, WAR and WAW, operand forwarding, multi-cycle stages, branch penalties and delayed branches, the pipeline and memory, reservation tables and MAL, with diagrams, tricks, traps and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%88%9A%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Organization &amp; Architecture</p>
+   <h1>Pipelining, made simple</h1>
+   <p class="lead">How a processor works on several instructions at once, like an assembly line: the clock, the time and speedup formulas, the three kinds of hazard, and how forwarding and branch tricks cut the lost cycles, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>12</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE CS asks about pipelining almost every year, usually as a 2-mark numerical question. Most of those questions fall to three tools from this book: k + n − 1, CPI = 1 + stalls, and a carefully drawn timing table.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">4 instructions, 5 stages: <span style="white-space:nowrap">5 + 4 − 1 = 8 cycles</span></p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">The idea</a><a href="#timing">Timing</a><a href="#speedup">Speedup</a><a href="#split">Splitting stages</a><a href="#stalls">Stalls</a><a href="#hazards">Hazards</a><a href="#deps">Dependences</a><a href="#forward">Forwarding</a><a href="#multicycle">Long stages</a><a href="#branch">Branches</a><a href="#memory">Memory</a><a href="#resv">Reservation tables</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IDEA ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Pipelining: an assembly line for instructions</h2>
+ <div class="text">
+  <p>Think of the lunch line in a canteen. One person puts rice on your plate, the next adds dal, the next adds sabzi and the last adds a roti. While the dal person is serving you, the rice person is already serving the student behind you. Nobody gets a plate faster, but many more students are served every minute.</p>
+  <p>A processor can do the same with instructions. Running one instruction takes several steps. The usual split into five steps is:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Stage</th><th>Name</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>IF</td><td>Instruction fetch</td><td>Read the next instruction from memory (the instruction cache).</td></tr>
+   <tr><td>ID</td><td>Instruction decode</td><td>Work out what the instruction is, and read its source registers.</td></tr>
+   <tr><td>EX</td><td>Execute</td><td>The ALU does the operation, or works out a memory address.</td></tr>
+   <tr><td>MEM</td><td>Memory access</td><td>A load reads data memory, a store writes it. Other instructions do nothing here.</td></tr>
+   <tr><td>WB</td><td>Write back</td><td>The result is written into the destination register.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Without pipelining, the processor finishes all five steps of one instruction before it starts the next. With pipelining, each step becomes a <b>stage</b> with its own hardware, and the stages work on different instructions at the same time. While instruction 1 is in EX, instruction 2 is in ID and instruction 3 is being fetched.</p>
+ </div>
+ <figure>
+  <div id="fig-line"></div>
+  <figcaption>A 5-stage pipeline working on five instructions at once: I1 is in WB while I5 is being fetched. The gold bars are the pipeline registers (latches), which hold each instruction's partial results. On every clock tick, every instruction moves one stage to the right.</figcaption>
+ </figure>
+ <h3>The slowest stage sets the clock</h3>
+ <div class="text">
+  <p>All the stages hand their instructions forward together, on the same clock tick. So the clock cannot tick until the slowest stage has finished its work. After a stage finishes, its result must also be stored in the pipeline register that follows it, which takes a little extra time: the <b>latch delay</b> (also called the buffer delay or register delay).</p>
+ </div>
+ <p class="eq">clock cycle = slowest stage delay + latch delay</p>
+ <div class="text"><p>Take the pipeline in the picture: stages of 6, 5, 9, 8 and 4 ns, and 1 ns for each latch.</p></div>
+ <pre class="calc">Clock cycle = 9 + 1 = 10 ns
+No pipeline: 6+5+9+8+4 = 32 ns each
+In the pipeline: 5 × 10 = 50 ns each
+...but one finishes every 10 ns</pre>
+ <div class="text">
+  <p>Notice two things. First, a single instruction now takes <i>longer</i>: 50 ns instead of 32, because every stage is stretched to the 10 ns clock and the latches add time. Second, once the pipeline is full, one instruction comes out every 10 ns instead of every 32 ns. Pipelining does not make an instruction faster. It makes more instructions finish every second.</p>
+ </div>
+ <div class="box key"><b>Words you will meet all through this book</b>
+  <p><b>Stage:</b> one step of the work, with its own hardware. <b>k</b> is the number of stages.</p>
+  <p><b>Pipeline register</b> (latch, buffer): stores an instruction's partial results between two stages.</p>
+  <p><b>Clock cycle</b> (cycle time, t<sub>p</sub>): the time of one tick, the slowest stage plus the latch delay. <b>Clock frequency</b> = 1 ÷ cycle time.</p>
+  <p><b>Latency:</b> the time one instruction takes from start to finish (k cycles in a pipeline). <b>Throughput:</b> instructions finished per second (one per cycle once the pipeline is full).</p>
+  <p><b>Non-pipelined processor:</b> runs one instruction at a time. Unless the question says otherwise, its time per instruction is the <i>sum</i> of the stage delays, with no latches.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The clock only cares about the slowest stage. Making a fast stage even faster changes nothing; making the slowest stage faster (or splitting it, Chapter 4) speeds up the whole pipeline.</p></div>
+ <div class="box trap"><b>Trap</b><p>Two classic slips: using the <i>average</i> stage delay instead of the largest, and adding latch delays to the non-pipelined time. A non-pipelined processor has no pipeline registers, so its time per instruction is just the sum of the stage delays.</p></div>
+</div></section>
+
+<!-- ============ 2 TIMING ============ -->
+<section id="timing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>How long do n instructions take?</h2>
+ <div class="text">
+  <p>Draw time going to the right, one column per clock cycle, and one row per instruction. Write in each box the stage that the instruction is in during that cycle. This picture is called a <b>space-time diagram</b> or <b>timing table</b>, and it is the most useful tool in this whole book.</p>
+ </div>
+ <figure>
+  <div id="fig-st"></div>
+  <figcaption>Four instructions in a 5-stage pipeline. I1 finishes at the end of cycle 5. After that, one instruction finishes in every cycle, so I4 finishes in cycle 5 + 3 = 8.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The first instruction needs all k cycles to pass through the k stages. The others follow it, one cycle apart. So once the first instruction has finished, each of the other n − 1 instructions finishes exactly one cycle after the one before it.</p>
+ </div>
+ <p class="eq">cycles for n instructions = k + (n − 1)</p>
+ <p class="eq">time = (k + n − 1) × clock cycle</p>
+ <div class="text">
+  <p>During the first k − 1 cycles the pipeline is <b>filling</b> (some stages have no work yet), and during the last k − 1 cycles it is <b>draining</b>. In between, every stage is busy.</p>
+  <p>With the pipeline from Chapter 1 (k = 5, a 10 ns cycle), 100 instructions take:</p>
+ </div>
+ <pre class="calc">Pipelined: (5 + 99) × 10 = 1040 ns
+Not pipelined: 100 × 32 = 3200 ns</pre>
+ <h3>Mind the units</h3>
+ <div class="g16">
+  <div><small>TIME</small><b>1 µs = 1000 ns</b></div><div><small>TIME</small><b>1 ns = 1000 ps</b></div><div><small>FREQUENCY</small><b>f = 1 ÷ cycle</b></div><div><small>FOR EXAMPLE</small><b>2 GHz ↔ 0.5 ns</b></div>
+ </div>
+ <div class="text"><p>A 5-stage pipeline has stage delays of 210, 260, 180, 240 and 200 ns, and each latch adds 10 ns. How long do 1000 instructions take, in microseconds?</p></div>
+ <pre class="calc">Cycle: 260 + 10 = 270 ns
+Cycles: 5 + 999 = 1004
+Time: 1004 × 270 = 271,080 ns
+    = 271.08 µs</pre>
+ <div class="box trick"><b>Trick</b><p>k + n − 1: the first instruction pays for all k stages; every other instruction adds just one more cycle.</p></div>
+ <div class="box trap"><b>Trap</b><p>n × k cycles is the count <i>without</i> pipelining, not with it. And check the unit asked for: GATE 2025 wanted the answer in microseconds, rounded to two decimal places.</p></div>
+</div></section>
+
+<!-- ============ 3 SPEEDUP ============ -->
+<section id="speedup" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Speedup, efficiency and throughput</h2>
+ <div class="text"><p><b>Speedup</b> says how many times faster the pipelined processor is:</p></div>
+ <p class="eq">speedup = time without pipelining ÷ time with pipelining</p>
+ <div class="text"><p>Let T<sub>np</sub> be the time of one instruction without pipelining and t<sub>p</sub> the pipeline's clock cycle. For n instructions:</p></div>
+ <p class="eq">S = n × T<sub>np</sub> ÷ ((k + n − 1) × t<sub>p</sub>)</p>
+ <div class="text"><p>For a long program the k − 1 filling cycles hardly matter, and the speedup settles at:</p></div>
+ <p class="eq">S<sub>max</sub> = T<sub>np</sub> ÷ t<sub>p</sub></p>
+ <div class="text">
+  <p>If all k stages take the same time t and the latches cost nothing, then T<sub>np</sub> = k × t and t<sub>p</sub> = t, so the speedup approaches <b>k</b>: a k-stage pipeline can be at most k times faster. Real stages are not equal and latches do cost time, so real speedups stay below k.</p>
+ </div>
+ <figure>
+  <div id="fig-speed"></div>
+  <figcaption>Speedup of a 5-stage pipeline with equal stages and free latches: S = 5n ÷ (n + 4). It climbs towards 5 as the number of instructions grows, but never reaches it.</figcaption>
+ </figure>
+ <div class="text"><p>For the pipeline of Chapter 1: 100 instructions give S = 3200 ÷ 1040 = 3.08, and a very long program gives S = 32 ÷ 10 = 3.2.</p></div>
+ <h3>Efficiency and throughput</h3>
+ <div class="text"><p><b>Efficiency</b> is the share of stage-cycles that do useful work. For a pipeline with equal stages it is the speedup divided by k:</p></div>
+ <p class="eq">efficiency = S ÷ k = n ÷ (k + n − 1)</p>
+ <div class="text">
+  <p>With k = 5 and n = 100, efficiency = 100 ÷ 104 = 0.96: the stages are busy 96% of the time.</p>
+  <p><b>Throughput</b> is the number of instructions finished per second:</p>
+ </div>
+ <p class="eq">throughput = n ÷ ((k + n − 1) × t<sub>p</sub>) → 1 ÷ t<sub>p</sub></p>
+ <div class="text"><p>With a 10 ns clock, a long program finishes 1 ÷ 10 ns = 10<sup>8</sup> instructions per second, which is 100 MIPS (million instructions per second). For exactly 100 instructions it is 100 ÷ 1040 ns = 96.15 MIPS.</p></div>
+ <h3>When the two processors have different clocks</h3>
+ <div class="text"><p>Many GATE questions describe the processors by clock rate and CPI (cycles per instruction) instead of stage delays. Then compare the time per instruction:</p></div>
+ <p class="eq">time per instruction = CPI × cycle time = CPI ÷ frequency</p>
+ <div class="text"><p>A non-pipelined processor runs at 3 GHz and needs 6 cycles per instruction. It is rebuilt as a 6-stage pipeline, but the latches slow the clock to 2.4 GHz. With no stalls, the pipeline finishes one instruction per cycle.</p></div>
+ <pre class="calc">Old: 6 ÷ 3 GHz = 2 ns per instruction
+New: 1 ÷ 2.4 GHz = 0.4167 ns
+Speedup = 2 ÷ 0.4167 = 4.8</pre>
+ <div class="box trick"><b>Trick</b><p>For a long program, speedup = (time per instruction before) ÷ (time per instruction after). Write both as CPI × cycle time and divide.</p></div>
+ <div class="box trap"><b>Trap</b><p>When the stage delays are given, the non-pipelined time is their sum, so the speedup can never be more than k. A bigger answer means a slip: usually the filling cycles were forgotten, or the two times were swapped.</p></div>
+</div></section>
+
+<!-- ============ 4 SPLITTING STAGES ============ -->
+<section id="split" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Splitting and merging stages</h2>
+ <div class="text"><p>The slowest stage sets the clock, so the obvious way to speed up a pipeline is to cut the slowest stage into two shorter stages. The pipeline gets one stage longer, but its clock can tick faster.</p></div>
+ <div class="figs">
+  <div><div id="fig-split-a"></div><p class="cap">Before: the 700 ps stage sets the clock</p></div>
+  <div><div id="fig-split-b"></div><p class="cap">After the split: the 500 ps stage sets the clock</p></div>
+ </div>
+ <div class="text"><p>A 4-stage pipeline has stage delays of 700, 400, 500 and 300 ps. The first stage is replaced by two stages of 400 and 350 ps.</p></div>
+ <pre class="calc">Old clock: 700 ps  (1.43 GHz)
+New stages: 400, 350, 400, 500, 300
+New clock: 500 ps  (2 GHz)
+Throughput up: 700 ÷ 500 − 1 = 40%</pre>
+ <div class="text"><p>The new clock is 500 ps, not 400: after the split, the old 500 ps stage is the slowest. A pipeline finishes one instruction per cycle, so its throughput grows by the same factor as its clock frequency.</p></div>
+ <p class="eq">throughput gain = old cycle ÷ new cycle − 1</p>
+ <div class="text"><p>The same idea answers "which design has the highest peak clock frequency?": compare only the <i>largest</i> stage delay of each design. The smallest of these wins; the number of stages and the sum of the delays don't matter.</p></div>
+ <h3>When only ratios are given</h3>
+ <div class="text"><p>A 4-stage pipeline runs at 2 GHz, and its stage delays are in the ratio 3 : 5 : 4 : 2. The slowest stage is split into two equal halves. What is the new frequency?</p></div>
+ <pre class="calc">Slowest: 5 units = 1 ÷ 2 GHz = 0.5 ns
+So 1 unit = 0.1 ns
+After split: 3, 2.5, 2.5, 4, 2 units
+New clock: 4 units = 0.4 ns → 2.5 GHz</pre>
+ <h3>Two designs with latches</h3>
+ <div class="text"><p>The stages take 6, 5, 18, 9 and 4 ns, and each pipeline register adds 2 ns. Design NP pipelines them as they are. Design EP also splits the 18 ns stage into 10 + 8 ns. Compare them on 25 independent instructions.</p></div>
+ <pre class="calc">NP: clock 18 + 2 = 20 ns, k = 5
+    (5 + 24) × 20 = 580 ns
+EP: clock 10 + 2 = 12 ns, k = 6
+    (6 + 24) × 12 = 360 ns
+Speedup = 580 ÷ 360 = 1.61</pre>
+ <h3>Merging stages, and why deeper is not always better</h3>
+ <div class="text">
+  <p>Merging two neighbouring stages does the opposite: the new stage takes the sum of the two delays, one latch disappears and the pipeline gets one stage shorter. It only makes sense when both stages are fast.</p>
+  <p>Splitting cannot go on forever, for two reasons. Every new stage adds another latch delay, so after a point the clock hardly improves. And a longer pipeline has more instructions in flight, so every hazard costs more cycles: Chapter 10 shows that a branch costs more in a deeper pipeline.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>After any split or merge, find the new slowest stage; that plus the latch delay is the new clock. Then recount k.</p></div>
+ <div class="box trap"><b>Trap</b><p>After a split the pipeline has k + 1 stages. Use the new k in k + n − 1, and in any branch penalty that depends on stage numbers.</p></div>
+</div></section>
+
+<!-- ============ 5 STALLS ============ -->
+<section id="stalls" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Stalls and CPI</h2>
+ <div class="text">
+  <p>A perfect pipeline finishes one instruction every cycle, so its <b>CPI</b> (cycles per instruction) is 1. Sometimes an instruction cannot move on, for one of the reasons in the next chapters. It waits, and every instruction behind it waits too. These lost cycles are called <b>stalls</b> or <b>bubbles</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-bubble"></div>
+  <figcaption>I2 needs a value that I1 writes only in cycle 5, so I2 waits two cycles (red). I3 and I4 have to wait behind it. Four instructions now take 10 cycles instead of 8.</figcaption>
+ </figure>
+ <div class="text"><p>Every stall cycle pushes the end of the program back by one cycle. So for a long program:</p></div>
+ <p class="eq">CPI = 1 + average stall cycles per instruction</p>
+ <p class="eq">time = instructions × CPI × clock cycle</p>
+ <div class="text"><p>In a program, 25% of the instructions are loads that cause 1 stall cycle each, and 15% are branches that cause 2 stall cycles each.</p></div>
+ <pre class="calc">Stalls per instruction:
+  0.25 × 1 + 0.15 × 2 = 0.55
+CPI = 1 + 0.55 = 1.55</pre>
+ <div class="text"><p>For a pipeline with k equal stages and free latches, the non-pipelined processor needs k cycles per instruction of the same length, so:</p></div>
+ <p class="eq">speedup = k ÷ (1 + stalls per instruction)</p>
+ <div class="text"><p>With k = 5 and the program above, the speedup is 5 ÷ 1.55 = 3.23.</p></div>
+ <h3>Stalls with two different clocks</h3>
+ <div class="text"><p>A non-pipelined processor runs at 4 GHz and takes 5 cycles per instruction. Its 5-stage pipelined version runs at 3.2 GHz. In a program, 20% of the instructions are loads; 10% of the loads miss in the cache and stall the pipeline for 40 cycles. 15% are branches, and 40% of the branches stall for 3 cycles.</p></div>
+ <pre class="calc">Old time: 5 ÷ 4 GHz = 1.25 ns
+Load stalls: 0.2 × 0.1 × 40 = 0.8
+Branch stalls: 0.15 × 0.4 × 3 = 0.18
+CPI = 1 + 0.8 + 0.18 = 1.98
+New time: 1.98 ÷ 3.2 GHz = 0.619 ns
+Speedup = 1.25 ÷ 0.619 = 2.02</pre>
+ <div class="box trick"><b>Trick</b><p>Every kind of stall adds in the same way: (fraction of instructions it hits) × (its stall cycles). Add them all to 1 to get the CPI.</p></div>
+ <div class="box trap"><b>Trap</b><p>Watch for percentages of percentages: "10% of the loads", with 20% of instructions being loads, is 0.2 × 0.1 = 2% of all instructions. And stall cycles are cycles of the <i>pipelined</i> clock; never mix them with the old clock.</p></div>
+ <h3>Amdahl's law: speeding up only part of the work</h3>
+ <div class="text"><p>Often only part of a program can be made faster. If a fraction f of the running time is made s times faster and the rest stays the same:</p></div>
+ <p class="eq">overall speedup = 1 ÷ ((1 − f) + f ÷ s)</p>
+ <div class="text"><p>If 70% of the time is made 5 times faster: 1 ÷ (0.3 + 0.7 ÷ 5) = 1 ÷ 0.44 = 2.27. Even if that 70% took no time at all, the speedup could not pass 1 ÷ 0.3 = 3.33. The part that is not sped up limits everything.</p>
+ <p>GATE 2024 used the same idea with cores. A program takes 200 ns on one core. 80% of that time can be shared equally among cores, but every extra core adds 10 ns of overhead. With n cores the time is:</p></div>
+ <p class="eq">T(n) = 40 + 160 ÷ n + 10 × (n − 1)</p>
+ <pre class="calc">n = 1: 40 + 160 + 0   = 200 ns
+n = 2: 40 + 80 + 10   = 130 ns
+n = 3: 40 + 53.3 + 20 = 113.3 ns
+n = 4: 40 + 40 + 30   = 110 ns ← least
+n = 5: 40 + 32 + 40   = 112 ns</pre>
+ <div class="text"><p>Four cores give the shortest time. A quick way to guess: the best n is near √(shared time ÷ overhead per core) = √(160 ÷ 10) = 4. Then check the neighbours.</p></div>
+</div></section>
+
+<!-- ============ 6 HAZARDS ============ -->
+<section id="hazards" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Hazards: what stops the assembly line</h2>
+ <div class="text"><p>A <b>hazard</b> is anything that stops an instruction from moving to its next stage in the next cycle. There are exactly three kinds, and nearly every pipeline question is about one of them.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>What goes wrong</th><th>Example</th><th>Usual fixes</th></tr></thead>
+  <tbody>
+   <tr><td>Structural</td><td>Two instructions need the same hardware in the same cycle.</td><td>One memory for instructions and data: a load in MEM and a fetch in IF collide.</td><td>More hardware: separate instruction and data caches, extra or pipelined units. Otherwise stall.</td></tr>
+   <tr><td>Data</td><td>An instruction needs a value that an earlier instruction has not produced yet.</td><td><span class="m">ADD R1, R2, R3</span> then <span class="m">SUB R4, R1, R5</span></td><td>Forwarding (Chapter 8), reordering instructions. Otherwise stall.</td></tr>
+   <tr><td>Control</td><td>After a branch, the processor does not yet know which instruction comes next.</td><td>After <span class="m">BEQ R1, R2, L</span>: is the next instruction at L, or the one below?</td><td>Resolve branches early, predict them, delayed branch (Chapter 10). Otherwise stall.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Stalling always works: just wait until the problem is gone. Every other fix exists to save some of those wasted cycles.</p></div>
+ <h3>A structural hazard up close</h3>
+ <div class="text"><p>Suppose instructions and data come from the same memory, which can serve only one access per cycle. In cycle 4 below, the load LW is in MEM and reads its data, and in the same cycle I4 wants to be fetched. Only one of them can use the memory, so the fetch of I4 waits a cycle.</p></div>
+ <figure>
+  <div id="fig-struct"></div>
+  <figcaption>With one memory port, LW's data access in cycle 4 blocks the fetch of I4, which moves to cycle 5. Four instructions take 9 cycles instead of 8.</figcaption>
+ </figure>
+ <div class="text"><p>This is why almost every pipelined processor has separate level-1 caches for instructions and data: IF uses the instruction cache and MEM uses the data cache, so they never collide. The same kind of hazard appears when a unit takes several cycles and is not pipelined, such as a divider; Chapter 9 counts those stalls.</p></div>
+ <div class="box trick"><b>Trick</b><p>Structural: not enough hardware. Data: the value is not ready yet. Control: we don't know where to go next.</p></div>
+ <div class="box trap"><b>Trap</b><p>Forwarding does nothing for a structural hazard. Only more (or pipelined) hardware removes it; otherwise the pipeline must stall.</p></div>
+</div></section>
+
+<!-- ============ 7 DEPENDENCES ============ -->
+<section id="deps" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Data dependences: RAW, WAR and WAW</h2>
+ <div class="text"><p>Two instructions depend on each other when they use the same register and at least one of them writes it. The name says which operation comes first. Read "RAW" as "the later instruction <b>R</b>eads <b>A</b>fter the earlier one <b>W</b>rote".</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Name</th><th>Earlier instruction</th><th>Later instruction</th><th>Also called</th></tr></thead>
+  <tbody>
+   <tr><td>RAW (read after write)</td><td>writes R</td><td>reads R</td><td>true dependence or flow dependence</td></tr>
+   <tr><td>WAR (write after read)</td><td>reads R</td><td>writes R</td><td>anti-dependence</td></tr>
+   <tr><td>WAW (write after write)</td><td>writes R</td><td>writes R</td><td>output dependence</td></tr>
+   <tr><td>RAR (read after read)</td><td>reads R</td><td>reads R</td><td>not a dependence: reading twice changes nothing</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>In GATE questions, an instruction like <span class="m">ADD R1, R2, R3</span> usually means R1 ← R2 + R3: the first register is written and the other two are read. Always check the format line in the question. Here is a short piece of code to practise on:</p></div>
+ <pre class="calc">I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: MUL R5, R6, R7
+I4: ADD R1, R4, R8
+I5: OR  R6, R1, R2</pre>
+ <ol class="steps">
+  <li>For each instruction, note the register it writes and the registers it reads.</li>
+  <li><b>RAW:</b> for each register an instruction reads, find the <i>latest</i> earlier instruction that wrote it.</li>
+  <li><b>WAR:</b> for each register an instruction writes, find the earlier instructions that read it.</li>
+  <li><b>WAW:</b> for each register an instruction writes, find the earlier instructions that also wrote it.</li>
+ </ol>
+ <figure>
+  <div id="fig-deps"></div>
+  <figcaption>All seven dependences in the code, one column each: RAW in blue, WAR in gold and WAW in red. Each arrow runs from the earlier instruction to the later one. I5 reads the R1 written by I4, not the older one from I1.</figcaption>
+ </figure>
+ <div class="text"><p>RAW: I1→I2 (R1), I2→I4 (R4), I4→I5 (R1). WAR: I2→I3 (R5), I2→I4 (R1), I3→I5 (R6). WAW: I1→I4 (R1).</p></div>
+ <h3>Which ones cause stalls?</h3>
+ <div class="text">
+  <p>In the simple in-order pipeline of this book, <b>only RAW causes stalls</b>. Every instruction reads its registers early (in ID) and writes late (in WB), and instructions pass through the stages in program order. So a later instruction can never write a register before an earlier one has read it (no WAR problem) or written it (no WAW problem). GATE 2026 asked exactly this: of RAR, RAW, WAR and WAW, the one that causes data hazards is RAW.</p>
+  <p>WAR and WAW start to matter only when instructions can finish out of order, for example when a slow divide is followed by a quick add that writes the same register.</p>
+ </div>
+ <h3>Register renaming</h3>
+ <div class="text"><p>WAR and WAW are only <b>name dependences</b>: no value passes between the two instructions, they just happen to use the same register name. Give the later instruction a different, spare register and the dependence disappears. This is <b>register renaming</b>. In the example, if I4 writes R9 instead of R1 (and I5 reads R9), the WAR I2→I4 and the WAW I1→I4 are gone. RAW can never be renamed away, because the later instruction really needs the value.</p></div>
+ <div class="box key"><b>Facts GATE has tested</b>
+  <p>Register renaming is done to handle certain kinds of hazards: it removes WAR and WAW, never RAW.</p>
+  <p>An anti-dependence (WAR) does not always cause a stall. In an in-order pipeline it never does.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The first letter is what the <i>later</i> instruction does: RAW, it reads; WAR and WAW, it writes. The last letter is what the earlier instruction did.</p></div>
+ <div class="box trap"><b>Trap</b><p>RAR is not a dependence at all. And for RAW, link a reader only to the <i>latest</i> earlier writer: in the example, I5's R1 comes from I4, not I1.</p></div>
+</div></section>
+
+<!-- ============ 8 FORWARDING ============ -->
+<section id="forward" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Operand forwarding: using a result before it is written back</h2>
+ <div class="text"><p>Take two instructions, one right after the other:</p></div>
+ <pre class="calc">ADD R1, R2, R3
+SUB R4, R1, R5</pre>
+ <div class="text"><p>ADD has its result at the end of EX (cycle 3) but writes it into R1 only in WB (cycle 5). SUB wants to read R1 in its own ID stage, which would be cycle 3. Without help, SUB must wait.</p></div>
+ <h3>Without forwarding</h3>
+ <div class="text"><p>SUB can read R1 only once ADD has written it. GATE questions use one of two rules for this, so read the question carefully:</p>
+  <ul>
+   <li>If the register file is <b>written in the first half of a cycle and read in the second half</b>, SUB can read in the same cycle as ADD's WB. SUB reads in cycle 5: 2 stall cycles.</li>
+   <li>Otherwise the read comes in the <b>cycle after</b> the write. SUB reads in cycle 6: 3 stall cycles. When a question says nothing about it, GATE's official answers have used this rule (GATE 2021, for example).</li>
+  </ul>
+  <p>Every independent instruction placed between the two saves one stall cycle. In the table, d is the distance from the writer to the reader: d = 1 means the reader comes right after the writer.</p></div>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Stall cycles</th><th>d&nbsp;=&nbsp;1</th><th>d&nbsp;=&nbsp;2</th><th>d&nbsp;=&nbsp;3</th><th>d&nbsp;≥&nbsp;4</th></tr></thead>
+  <tbody>
+   <tr><td>No forwarding, read in the cycle after the write</td><td>3</td><td>2</td><td>1</td><td>0</td></tr>
+   <tr><td>No forwarding, write and read in one cycle</td><td>2</td><td>1</td><td>0</td><td>0</td></tr>
+   <tr><td>Forwarding, ALU result</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+   <tr><td>Forwarding, load result</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+  </tbody>
+ </table></div>
+ <h3>With forwarding</h3>
+ <div class="text"><p>The value SUB needs already exists at the end of ADD's EX stage, sitting in the pipeline register after EX. <b>Forwarding</b> (also called <b>bypassing</b>) adds wires and multiplexers that send it straight back to the ALU input, so SUB can use it in its own EX stage in cycle 4, with no stall at all.</p></div>
+ <div class="figs">
+  <div><div id="fig-fwd"></div><p class="cap">ADD then SUB: the result goes straight from the end of EX to the next EX. No stall.</p></div>
+  <div><div id="fig-load"></div><p class="cap">LW then ADD: the loaded value exists only at the end of MEM, so ADD waits one cycle even with forwarding.</p></div>
+ </div>
+ <div class="text"><p>In the 5-stage pipeline there are two forwarding paths into the ALU: from the register after EX (for the very next instruction) and from the register after MEM (for the instruction after that, or for a loaded value). Hardware spots a dependence by comparing register numbers, and the multiplexers pick the forwarded value instead of the stale register value.</p></div>
+ <h3>The load-use hazard</h3>
+ <div class="text"><p>A load gets its value from memory only at the end of MEM, one stage later than an ALU result. If the very next instruction uses that value, its EX must wait one cycle even with forwarding. This is the <b>load-use hazard</b>, and it is why forwarding cannot remove every stall. A compiler can often hide it by moving an independent instruction in between the load and its use.</p></div>
+ <h3>Counting stalls in a sequence</h3>
+ <div class="text"><p>Each instruction below uses the result of the one before it:</p></div>
+ <pre class="calc">I1: LW  R1, 0(R2)
+I2: ADD R3, R1, R4
+I3: SUB R5, R3, R6
+I4: SW  R5, 8(R2)</pre>
+ <pre class="calc">Without stalls: 5 + 4 − 1 = 8 cycles
+With forwarding:
+  I2 uses a load result: 1 stall
+  I3, I4 use ALU results: 0
+  8 + 1 = 9 cycles
+No forwarding, same-cycle read:
+  2 + 2 + 2 stalls: 8 + 6 = 14
+No forwarding, next-cycle read:
+  3 + 3 + 3 stalls: 8 + 9 = 17</pre>
+ <div class="box key"><b>What forwarding can and cannot do (GATE 2024)</b>
+  <p>It passes a result from a later stage of an earlier instruction straight to an earlier stage of a later instruction, for example from the output of MEM to the input of EX.</p>
+  <p>It needs extra hardware: multiplexers at the ALU inputs and comparators that detect the dependence.</p>
+  <p>It cannot remove every stall: a load followed at once by a use of its value still costs one cycle.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>With forwarding, only "load, then use it right away" costs a stall (1 cycle). Without forwarding, a back-to-back dependence costs 2 cycles (3 if the read cannot share the write's cycle), and each instruction of gap saves one.</p></div>
+ <div class="box trap"><b>Trap</b><p>Stalls do not always simply add up. Once an instruction has stalled, the ones behind it are pushed back too, so a dependence further down may already be satisfied. When the dependences are not all between neighbours, draw the timing table.</p></div>
+</div></section>
+
+<!-- ============ 9 LONG STAGES ============ -->
+<section id="multicycle" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>When a stage takes more than one cycle</h2>
+ <div class="text">
+  <p>So far every stage took exactly one cycle. Real processors also have slow operations, such as multiply, divide and floating-point arithmetic, that keep the EX stage busy for several cycles. If that unit is not pipelined itself, the next instruction cannot enter EX until the slow one has left. GATE asks about this often, and one careful rule handles all of it.</p>
+ </div>
+ <h3>The one rule</h3>
+ <div class="text"><p>An instruction can start a stage in a cycle only when all three of these are true:</p></div>
+ <ol class="steps">
+  <li>It has finished its previous stage.</li>
+  <li>The instruction ahead of it has finished with this stage. Each stage serves one instruction at a time, in program order.</li>
+  <li>The values it needs are ready (the rules of Chapter 8, with or without forwarding).</li>
+ </ol>
+ <div class="text">
+  <p>It starts in the <b>earliest</b> cycle where all three hold. Fill the timing table one instruction at a time, from top to bottom, and this rule gives every entry.</p>
+  <p>One convention matters. An instruction that has finished a stage but cannot start the next one yet waits in the pipeline register after that stage, so it does not block the stage it has just left: the instruction behind it may use that stage meanwhile. GATE's official answers follow this. In GATE 2009 it gives 23 cycles; blocking the stage instead would give 25.</p>
+ </div>
+ <h3>A worked example</h3>
+ <div class="text"><p>A 4-stage pipeline (IF, ID, EX, WB) forwards results from the end of EX. EX takes 3 cycles for MUL, 4 cycles for DIV and 1 cycle for ADD and SUB.</p></div>
+ <pre class="calc">MUL R3, R1, R2
+ADD R4, R3, R1
+DIV R5, R6, R7
+SUB R8, R5, R4</pre>
+ <figure>
+  <div id="fig-multi"></div>
+  <figcaption>MUL holds EX for 3 cycles and DIV for 4. The red cells are waits: ADD waits for MUL's result, DIV waits for the EX unit, and SUB waits for DIV's result. The four instructions take 12 cycles.</figcaption>
+ </figure>
+ <ol class="steps">
+  <li><b>MUL</b> goes straight through: EX in cycles 3 to 5, WB in cycle 6.</li>
+  <li><b>ADD</b> needs R3, which MUL produces at the end of cycle 5. So its EX is in cycle 6 at the earliest, and it waits in cycles 4 and 5.</li>
+  <li><b>DIV</b> needs nothing from the others, but EX is busy with MUL up to cycle 5 and with ADD in cycle 6. Its EX runs in cycles 7 to 10.</li>
+  <li><b>SUB</b> needs R5, which DIV produces at the end of cycle 10 (R4 from ADD was ready long before). Its EX is in cycle 11 and its WB in cycle 12.</li>
+ </ol>
+ <h3>The shortcut when the instructions are independent</h3>
+ <div class="text"><p>If no instruction depends on another and only one stage is ever longer than a cycle, every instruction that spends e cycles in that stage holds up everyone behind it by e − 1 cycles:</p></div>
+ <p class="eq">cycles = k + n − 1 + Σ (e − 1)</p>
+ <div class="text"><p>A 5-stage pipeline runs 60 independent instructions. In EX, 30 of them need 1 cycle, 20 need 2 cycles and 10 need 4 cycles.</p></div>
+ <pre class="calc">Extra: 20 × 1 + 10 × 3 = 50
+Cycles: 5 + 59 + 50 = 114</pre>
+ <div class="text"><p>The order of the instructions does not change the answer, because the long stage stays busy from the first instruction to the last. GATE 2018 asked exactly this, with 100 instructions.</p></div>
+ <h3>When the stage times are in nanoseconds</h3>
+ <div class="text"><p>First turn each time into whole cycles, always rounding <b>up</b>: work that takes t ns on a clock of c ns occupies the stage for ⌈t ÷ c⌉ cycles.</p>
+ <p>A 5-stage pipeline has a 0.8 ns clock. In a program of 100 independent instructions, 15 multiplies need 2.0 ns in EX, 5 divides need 3.0 ns, and the other 80 need 0.7 ns.</p></div>
+ <pre class="calc">MUL: ⌈2.0 ÷ 0.8⌉ = ⌈2.5⌉ = 3 cycles
+DIV: ⌈3.0 ÷ 0.8⌉ = ⌈3.75⌉ = 4 cycles
+Others: 1 cycle
+Stalls: 15 × 2 + 5 × 3 = 45
+Cycles: 5 + 99 + 45 = 149</pre>
+ <div class="text"><p>GATE 2026 asked for exactly this count of stall cycles, with seven kinds of instruction.</p></div>
+ <h3>When every instruction has its own stage times</h3>
+ <div class="text"><p>Some questions give a table of how many cycles each instruction spends in each stage. Use the same rule, one instruction at a time.</p></div>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Instruction</th><th>S1</th><th>S2</th><th>S3</th></tr></thead>
+  <tbody>
+   <tr><td>I1</td><td>1</td><td>2</td><td>1</td></tr>
+   <tr><td>I2</td><td>2</td><td>1</td><td>2</td></tr>
+   <tr><td>I3</td><td>1</td><td>3</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <pre class="calc">I1: S1 1,   S2 2–3, S3 4
+I2: S1 2–3, S2 4,   S3 5–6
+I3: S1 4,   S2 5–7, S3 8</pre>
+ <div class="text"><p>I2 enters S1 in cycle 2, right after I1 leaves it, and stays two cycles. So I3 cannot enter S1 before cycle 4. I3 then goes to S2 in cycle 5, since I2 left S2 at the end of cycle 4, and stays there three cycles. The three instructions take 8 cycles. If they run in a loop twice, carry on in the same table with I1, I2 and I3 again; that is what GATE 2009 asked.</p></div>
+ <div class="box trick"><b>Trick</b><p>For every entry, ask three questions: have I finished my last stage, is this stage free, is my data ready? The first cycle where all three answers are yes is the entry.</p></div>
+ <div class="box trap"><b>Trap</b><p>Round up, never to the nearest: 1.2 ns of work on a 1 ns clock needs 2 cycles, not 1. And a stage that takes e cycles adds e − 1 extra cycles, not e.</p></div>
+</div></section>
+
+<!-- ============ 10 BRANCHES ============ -->
+<section id="branch" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Branches: control hazards</h2>
+ <div class="text">
+  <p>A branch decides which instruction runs next. But the pipeline fetches a new instruction every cycle, long before the branch has worked out where to go. The simple plan is to keep fetching the instructions that follow the branch in memory. If the branch turns out to be taken, those were the wrong instructions: they are thrown away (<b>flushed</b>), and the cycles they used are lost. Those lost cycles are the <b>branch penalty</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-branch"></div>
+  <figcaption>I3 is a branch to I8, and the pipeline knows this only at the end of EX, in cycle 5. I4 and I5, fetched in cycles 4 and 5, are flushed (crossed out), and I8 is fetched in cycle 6. The branch costs 2 cycles.</figcaption>
+ </figure>
+ <div class="text"><p>If the branch's direction and target are known at the end of stage r (counting IF as stage 1), then r − 1 wrong instructions have been fetched behind it:</p></div>
+ <p class="eq">branch penalty = r − 1 cycles</p>
+ <div class="text"><p>In the 5-stage pipeline, deciding branches in ID costs 1 cycle, in EX 2 cycles and in MEM 3 cycles. That is why designers try hard to decide branches early.</p></div>
+ <h3>Branches in the CPI</h3>
+ <p class="eq">CPI = 1 + branch fraction × fraction that pays × penalty</p>
+ <div class="text"><p>If 20% of the instructions are branches and every branch stalls the pipeline for 2 cycles, CPI = 1 + 0.2 × 2 = 1.4.</p></div>
+ <h3>Timing a taken branch</h3>
+ <div class="text"><p>In the figure, a 5-stage pipeline with a 10 ns clock runs I1, I2 and I3, which branches to I8, and then I8, I9 and I10. Six instructions really run, and the taken branch adds 2 cycles:</p></div>
+ <pre class="calc">Cycles: 5 + 6 − 1 + 2 = 12
+Time: 12 × 10 = 120 ns</pre>
+ <div class="text"><p>Count only the instructions that complete. The flushed ones (I4 and I5) are not part of n in k + n − 1; their cost is the penalty. GATE 2013 asked this kind of question.</p></div>
+ <h3>Predict not taken</h3>
+ <div class="text"><p>Fetching the next instructions in memory order is really a guess that the branch is <b>not taken</b>. When the guess is right, nothing is flushed and nothing is lost, so only taken branches pay. With 20% branches, 60% of them taken, and a 2-cycle penalty:</p></div>
+ <pre class="calc">CPI = 1 + 0.2 × 0.6 × 2 = 1.24</pre>
+ <h3>Branch prediction</h3>
+ <div class="text"><p>A <b>branch predictor</b> remembers how each branch behaved recently and guesses its direction before it is decided. A right guess costs nothing; a wrong one costs the full penalty. Take 25% branches and a 3-cycle penalty:</p></div>
+ <pre class="calc">Stall on every branch:
+  CPI = 1 + 0.25 × 3 = 1.75
+Predictor right 90% of the time:
+  CPI = 1 + 0.25 × 0.1 × 3 = 1.075
+Speedup = 1.75 ÷ 1.075 = 1.63</pre>
+ <div class="text"><p>Even the best predictor is sometimes wrong, so prediction <b>reduces</b> the branch penalty but cannot remove it.</p></div>
+ <h3>Deeper pipelines pay more per branch</h3>
+ <div class="text"><p>Splitting stages (Chapter 4) makes the clock faster, but the branch is now decided more stages after IF, so the penalty grows. A design with a 2 ns clock and a 2-cycle branch penalty is rebuilt with a 1.1 ns clock, and the penalty grows to 4 cycles. 25% of the instructions are branches, and each pays the penalty.</p></div>
+ <pre class="calc">Old: (1 + 0.25 × 2) × 2 = 3.0 ns
+New: (1 + 0.25 × 4) × 1.1 = 2.2 ns
+Speedup = 3.0 ÷ 2.2 = 1.36</pre>
+ <div class="text"><p>The clock got 2 ÷ 1.1 = 1.82 times faster, but the extra branch stalls eat into that, and the real gain is only 1.36. GATE 2014 asked this kind of comparison.</p></div>
+ <h3>The delayed branch</h3>
+ <div class="text"><p>Another way out is to change the rules: the instruction just after the branch, in the <b>delay slot</b>, is <i>always</i> executed, whether the branch is taken or not. The compiler moves a useful instruction into the slot, one that must run either way, so the cycle is not wasted.</p></div>
+ <pre class="calc">I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: MUL R6, R7, R8
+I4: BEQZ R4, L</pre>
+ <div class="text"><p>The branch tests R4, which I2 writes, so I2 must stay before the branch. I2 reads R1, which I1 writes, so I1 must stay before I2. I3 has nothing to do with the branch or with the others, so it can move into the delay slot:</p></div>
+ <pre class="calc">I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I4: BEQZ R4, L
+I3: MUL R6, R7, R8 ← delay slot</pre>
+ <div class="text"><p>If no instruction can be moved, the compiler puts a NOP (an instruction that does nothing) in the slot, and the cycle is lost after all.</p></div>
+ <div class="box key"><b>Facts GATE has tested</b>
+  <p>With a delayed branch, the instruction that follows the branch in memory is always executed, taken or not.</p>
+  <p>An instruction can fill the delay slot only if it has no dependence (RAW, WAR or WAW) with the branch or with any instruction it moves past.</p>
+  <p>Dynamic branch prediction reduces control-hazard penalties but cannot eliminate them.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Penalty = (stage where the branch is decided) − 1. Then CPI = 1 + branch fraction × fraction that pays × penalty. The fraction that pays is the taken fraction for predict-not-taken, and the wrong-guess fraction for a predictor.</p></div>
+ <div class="box trap"><b>Trap</b><p>Compare a faster clock with a bigger penalty by time per instruction, CPI × cycle time, never by CPI alone. And in timing questions, do not count flushed instructions in n.</p></div>
+</div></section>
+
+<!-- ============ 11 MEMORY ============ -->
+<section id="memory" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>The pipeline and memory</h2>
+ <div class="text"><p>Two stages touch memory: IF reads every instruction, and MEM reads or writes data for loads and stores. Both must finish in one short cycle, so both work with fast caches rather than with main memory.</p></div>
+ <figure>
+  <div id="fig-mem"></div>
+  <figcaption>What each stage uses. IF reads the instruction cache. A load or store uses the data TLB and the data cache in MEM, only after EX has worked out its address.</figcaption>
+ </figure>
+ <h3>One memory port</h3>
+ <div class="text"><p>If instructions and data come through a single memory port, every load and store blocks one instruction fetch (Chapter 6). If 35% of the instructions are loads and stores:</p></div>
+ <pre class="calc">CPI = 1 + 0.35 × 1 = 1.35</pre>
+ <div class="text"><p>Separate instruction and data caches remove this stall completely.</p></div>
+ <h3>Cache misses stall the pipeline</h3>
+ <div class="text"><p>When IF or MEM misses in its cache, the whole pipeline waits out the miss penalty. Every instruction is fetched, so the instruction-cache miss rate applies to all instructions; only loads and stores can miss in the data cache.</p></div>
+ <p class="eq">stalls per instruction = (m<sub>I</sub> + f<sub>LS</sub> × m<sub>D</sub>) × miss penalty</p>
+ <div class="text"><p>Here m<sub>I</sub> and m<sub>D</sub> are the miss rates of the instruction and data caches, and f<sub>LS</sub> is the fraction of instructions that are loads or stores.</p>
+ <p>A program has 35% loads and stores, and its CPI without memory stalls is 1.2. The instruction cache misses 1% of the time and the data cache 6%, and every miss costs 60 cycles.</p></div>
+ <pre class="calc">Instruction misses: 0.01 × 60 = 0.6
+Data misses: 0.35 × 0.06 × 60 = 1.26
+CPI = 1.2 + 0.6 + 1.26 = 3.06
+Perfect caches: 3.06 ÷ 1.2 = 2.55</pre>
+ <div class="text"><p>With perfect caches, which never miss, the same program would run 2.55 times faster. GATE 2024 asked this with different numbers.</p></div>
+ <h3>Where the TLB fits</h3>
+ <div class="text"><p>A load or store usually gives its address as a register plus an offset, and EX adds them to get the <b>effective address</b>. Only then can the data TLB translate that address from virtual to physical, and only then can the data cache be searched. So the earliest the data TLB can be used is just after the effective address has been calculated (GATE 2008).</p></div>
+ <div class="box trick"><b>Trick</b><p>Instruction misses count for every instruction; data misses only for loads and stores. Add both to the CPI you start from.</p></div>
+ <div class="box trap"><b>Trap</b><p>Start from the CPI the question gives without memory stalls; it is not always 1. And "speedup with a perfect cache" is the CPI with misses divided by the CPI without them: the clock is the same in both.</p></div>
+</div></section>
+
+<!-- ============ 12 RESERVATION TABLES ============ -->
+<section id="resv" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Reservation tables: how often can a new task start?</h2>
+ <div class="text">
+  <p>Not every pipeline is a straight line. In some units, such as a floating-point adder, a task comes back to a stage it has already used, or uses a stage for two cycles in a row. Such a pipeline cannot always accept a new task every cycle. It is described by a <b>reservation table</b>: one row per stage, one column per clock cycle, and an X wherever a task uses that stage in that cycle.</p>
+ </div>
+ <div class="figs">
+  <div><div id="fig-resv-t"></div><p class="cap">A reservation table: S1 is used in cycles 1 and 5, S2 in cycles 2 and 3, S3 in cycle 4.</p></div>
+  <div><div id="fig-resv-s"></div><p class="cap">Its state diagram. Each arrow is a latency that is allowed from that state.</p></div>
+ </div>
+ <div class="text"><p>The number of cycles between the starts of two tasks is called a <b>latency</b>. If a second task starts L cycles after the first, it uses every stage exactly L cycles later. The two <b>collide</b> if some stage would be needed by both in the same cycle, and that happens exactly when two X's in the same row are L apart.</p></div>
+ <ol class="steps">
+  <li><b>Forbidden latencies:</b> in each row, take the difference between every pair of X's. Row S1: 5 − 1 = 4. Row S2: 3 − 2 = 1. Row S3 has only one X. So the forbidden latencies are 1 and 4.</li>
+  <li><b>Collision vector:</b> write one bit for each latency, from the largest forbidden one (m) down to 1, with 1 for forbidden. Here m = 4 and C = 1001: latencies 4 and 1 are forbidden, 3 and 2 are allowed. Any latency above m is always allowed.</li>
+  <li><b>States:</b> start in state C. Starting a new task after an allowed latency L leads to the state (current state shifted right by L bits) OR C. A latency above m always leads back to C.</li>
+  <li><b>Cycles:</b> follow the arrows until you come back to a state. The average of the latencies around such a cycle is how many cycles each task costs, on average, if the pipeline repeats that cycle forever.</li>
+ </ol>
+ <pre class="calc">From 1001:
+  L = 2: 0010 OR 1001 = 1011
+  L = 3: 0001 OR 1001 = 1001
+From 1011:
+  L = 3: 0001 OR 1001 = 1001
+Cycles and their average latency:
+  (3): 3        (5+): 5
+  (2, 3): (2 + 3) ÷ 2 = 2.5
+  (2, 5+): (2 + 5) ÷ 2 = 3.5
+MAL = 2.5</pre>
+ <div class="text"><p>The smallest average is the <b>MAL</b> (minimum average latency). At best, this pipeline accepts two new tasks every 5 cycles; with a 10 ns clock, that is one task every 25 ns on average. The <b>greedy</b> strategy, always taking the smallest allowed latency, picks 2 from 1001 and then 3 from 1011: the cycle (2, 3). Here greedy reaches the MAL, but it does not always, so check every cycle.</p></div>
+ <div class="box key"><b>Bounds that check your answer</b>
+  <p>MAL ≥ the largest number of X's in any one row, because that stage is busy that many cycles for every task. Here 2.</p>
+  <p>MAL ≤ the number of 1s in the collision vector + 1, because a greedy cycle never does worse. Here 2 + 1 = 3.</p>
+  <p>So 2 ≤ 2.5 ≤ 3. GATE 2015 asked for the MAL of a table like this.</p>
+ </div>
+ <h3>Two kinds of units, one after the other</h3>
+ <div class="text"><p>A related question (GATE 2016) gives several identical units for each step of a calculation. Say F(G(x)) must be worked out for 12 inputs. Each G unit takes 4 ns, and there are 3 of them; each F unit takes 6 ns, and there are 2.</p></div>
+ <pre class="calc">G: 3 results every 4 ns
+   (ready at 4, 8, 12 and 16 ns)
+F: 2 results every 6 ns
+F is slower; it can start at 4 ns
+F: 12 ÷ 2 = 6 rounds of 6 ns = 36 ns
+Total: 4 + 36 = 40 ns</pre>
+ <div class="text"><p>This simple sum works only because an F unit never has to wait for an input: at 4 ns there are already 3 results for the 2 F units, and G keeps producing faster than F uses them. When that is not true, draw a timeline of when each result is ready and when each unit becomes free, as in Q40.</p></div>
+ <div class="box trick"><b>Trick</b><p>Forbidden latencies are the gaps between X's in the same row. The allowed ones are the 0s of the collision vector, plus every latency bigger than m.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not forget latencies above m: they always lead back to the starting state, and a cycle such as (2, 5+) counts too. And the greedy cycle is not always the MAL.</p></div>
+</div></section>
+
+<!-- ============ 13 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Clock cycle</td><td>Slowest stage + latch delay. Never the average stage.</td></tr>
+   <tr><td>Non-pipelined time</td><td>The sum of the stage delays, with no latches.</td></tr>
+   <tr><td>Latency and throughput</td><td>One instruction takes k cycles; once the pipeline is full, one finishes every cycle.</td></tr>
+   <tr><td>n instructions</td><td>(k + n − 1) cycles × clock cycle.</td></tr>
+   <tr><td>Speedup</td><td>Time without ÷ time with. For a long program, T<sub>np</sub> ÷ t<sub>p</sub>.</td></tr>
+   <tr><td>Equal stages, free latches</td><td>S = nk ÷ (k + n − 1), which tends to k but never reaches it.</td></tr>
+   <tr><td>Efficiency</td><td>S ÷ k = n ÷ (k + n − 1).</td></tr>
+   <tr><td>Throughput</td><td>Tends to 1 ÷ t<sub>p</sub>. A 10 ns clock gives 100 MIPS.</td></tr>
+   <tr><td>Different clocks</td><td>Compare time per instruction: CPI × cycle time, or CPI ÷ frequency.</td></tr>
+   <tr><td>Splitting a stage</td><td>k + 1 stages; new clock = new slowest stage + latch. Throughput gain = old cycle ÷ new cycle − 1.</td></tr>
+   <tr><td>Highest peak frequency</td><td>The design whose largest stage delay is smallest. The number of stages does not matter.</td></tr>
+   <tr><td>Only ratios given</td><td>Find the size of one unit from the clock, then rebuild the stage delays.</td></tr>
+   <tr><td>CPI with stalls</td><td>1 + Σ (fraction of instructions hit × stall cycles). Watch for percentages of percentages.</td></tr>
+   <tr><td>Speedup with stalls</td><td>k ÷ (1 + stalls per instruction), for k equal stages and free latches.</td></tr>
+   <tr><td>Amdahl's law</td><td>1 ÷ ((1 − f) + f ÷ s). It can never pass 1 ÷ (1 − f).</td></tr>
+   <tr><td>Best number of cores</td><td>Try n near √(shared time ÷ overhead per core), then its neighbours.</td></tr>
+   <tr><td>Three hazards</td><td>Structural: not enough hardware. Data: value not ready. Control: next instruction unknown.</td></tr>
+   <tr><td>Structural hazard fix</td><td>More hardware: separate instruction and data caches, pipelined units. Forwarding does not help.</td></tr>
+   <tr><td>RAW, WAR, WAW</td><td>The first letter is what the later instruction does. RAR is not a dependence.</td></tr>
+   <tr><td>Which ones stall</td><td>In an in-order pipeline, only RAW.</td></tr>
+   <tr><td>Register renaming</td><td>Removes WAR and WAW, never RAW.</td></tr>
+   <tr><td>No forwarding</td><td>Back-to-back RAW costs 2 stalls (write and read in one cycle) or 3 (read the cycle after). Each instruction of gap saves one.</td></tr>
+   <tr><td>Forwarding</td><td>Only a load followed at once by a use of its value stalls, for 1 cycle. It needs extra hardware and cannot remove every stall.</td></tr>
+   <tr><td>The timing rule</td><td>Start a stage in the first cycle when: previous stage done, stage free, data ready.</td></tr>
+   <tr><td>Waiting</td><td>A waiting instruction sits in the buffer and does not block the stage it has left.</td></tr>
+   <tr><td>Long EX, no dependences</td><td>k + n − 1 + Σ (e − 1), in any order.</td></tr>
+   <tr><td>Times to cycles</td><td>⌈t ÷ c⌉: always round up.</td></tr>
+   <tr><td>Branch penalty</td><td>(Stage where the branch is decided) − 1.</td></tr>
+   <tr><td>Branch CPI</td><td>1 + branch fraction × fraction that pays × penalty.</td></tr>
+   <tr><td>Who pays</td><td>Predict-not-taken: taken branches. A predictor: wrong guesses. Prediction never removes the penalty completely.</td></tr>
+   <tr><td>Taken branch timing</td><td>Count only the instructions that complete, then add the penalty.</td></tr>
+   <tr><td>Deeper pipeline</td><td>Compare CPI × cycle time, not CPI.</td></tr>
+   <tr><td>Delay slot</td><td>Always executed. Fill it with an instruction that has no dependence with the branch or with anything it moves past.</td></tr>
+   <tr><td>Cache stalls</td><td>(m<sub>I</sub> + f<sub>LS</sub> × m<sub>D</sub>) × miss penalty, added to the base CPI.</td></tr>
+   <tr><td>Data TLB</td><td>Used only after the effective address has been calculated.</td></tr>
+   <tr><td>Forbidden latencies</td><td>Differences between X's in the same row. Collision vector: bits m down to 1, 1 = forbidden.</td></tr>
+   <tr><td>Next state</td><td>(State shifted right by L) OR C. A latency above m leads back to C.</td></tr>
+   <tr><td>MAL bounds</td><td>Most X's in one row ≤ MAL ≤ number of 1s in C + 1.</td></tr>
+   <tr><td>Two kinds of units</td><td>If the second step never waits for input: one round of the first step + all rounds of the second. Otherwise draw the timeline.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Clock frequency <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 5-stage pipeline has stage delays of 140, 175, 160, 120 and 150 ps, and each pipeline register adds 15 ps. The highest clock frequency it can run at, in GHz (rounded to two decimal places), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5.26</p>
+  <p>The clock must wait for the slowest stage and its latch: 175 + 15 = 190 ps. Frequency = 1 ÷ 190 ps = 1000 ÷ 190 GHz = 5.26 GHz.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Time in microseconds <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 4-stage pipeline has stage delays of 30, 45, 40 and 35 ns, and each latch adds 5 ns. The time to run 500 independent instructions, in microseconds, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 25.15</p>
+  <pre class="calc">Cycle: 45 + 5 = 50 ns
+Cycles: 4 + 500 − 1 = 503
+Time: 503 × 50 = 25,150 ns
+    = 25.15 µs</pre></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · What pipelining improves <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Compared with a non-pipelined processor built from the same stages, a pipelined processor:</p>
+  <ol class="op"><li>(A) makes each instruction finish sooner, from start to end</li><li>(B) finishes more instructions per second, though each instruction takes as long or longer</li><li>(C) makes the slowest stage faster</li><li>(D) needs no registers between the stages</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Pipelining overlaps instructions, so more of them finish every second. Each instruction still passes through every stage, and with the clock stretched to the slowest stage and the latches added, it takes as long as before or a little longer (Chapter 1: 50 ns instead of 32). The slowest stage is as slow as ever (C), and the registers between the stages are exactly what pipelining adds (D).</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Speedup with latches <span class="meta">NAT · 1 mark</span></h3>
+  <p>The stages of a pipeline take 8, 10, 6, 13 and 9 ns, and each latch adds 2 ns. For a very long program, the speedup over the non-pipelined processor (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.07</p>
+  <p>Non-pipelined: 8 + 10 + 6 + 13 + 9 = 46 ns per instruction, with no latches. Pipelined clock: 13 + 2 = 15 ns. For a long program, speedup = 46 ÷ 15 = 3.07.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Speedup for a short program <span class="meta">NAT · 2 marks</span></h3>
+  <p>A non-pipelined processor takes 12 ns per instruction. Its 6-stage pipelined version has a 2 ns clock. For a program of 30 independent instructions, the speedup (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5.14</p>
+  <pre class="calc">Without: 30 × 12 = 360 ns
+With: (6 + 30 − 1) × 2 = 70 ns
+Speedup = 360 ÷ 70 = 5.14</pre>
+  <p>A very long program would come close to 12 ÷ 2 = 6. With only 30 instructions, the 5 filling cycles still matter.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Efficiency <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-stage pipeline with equal stages runs 57 independent instructions. Its efficiency (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.89</p>
+  <p>Efficiency = n ÷ (k + n − 1) = 57 ÷ (8 + 56) = 57 ÷ 64 = 0.89.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Throughput <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 4-stage pipeline has stage delays of 1.6, 2.2, 1.9 and 2.0 ns, and each latch adds 0.3 ns. For a long program, its throughput in MIPS (million instructions per second) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 400</p>
+  <p>Clock = 2.2 + 0.3 = 2.5 ns. Once the pipeline is full, one instruction finishes every 2.5 ns: 1 ÷ 2.5 ns = 4 × 10<sup>8</sup> instructions per second = 400 MIPS.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Clock rate and CPI <span class="meta">NAT · 2 marks</span></h3>
+  <p>A non-pipelined processor runs at 3.2 GHz and takes 5 cycles per instruction. Its pipelined version runs at 2.5 GHz and, with no stalls, finishes one instruction per cycle. The speedup (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.91</p>
+  <pre class="calc">Before: 5 ÷ 3.2 GHz = 1.5625 ns
+After: 1 ÷ 2.5 GHz = 0.4 ns
+Speedup = 1.5625 ÷ 0.4 = 3.91</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Splitting a stage <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 4-stage pipeline has stage delays of 600, 500, 900 and 700 ps; latch delays are negligible. The 900 ps stage is split into two stages of 450 ps each. The throughput increases by ____ percent (rounded to two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28.57</p>
+  <p>Old clock: 900 ps. The new stages are 600, 500, 450, 450 and 700 ps, so the new clock is 700 ps: the 700 ps stage is now the slowest. Throughput rises by 900 ÷ 700 − 1 = 0.2857, which is 28.57%.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Stage ratios <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 3-stage pipeline runs at 2.4 GHz, and its stage delays are in the ratio 10 : 8 : 5; latch delays are negligible. The slowest stage is split into two equal stages. The new clock frequency, in GHz, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The slowest stage, 10 units, fills one cycle: 1 ÷ 2.4 GHz. After the split the stages are 5, 5, 8 and 5 units, so the slowest is now 8 units. The clock period shrinks in the ratio 8 : 10, so the frequency grows in the ratio 10 : 8: 2.4 × 10 ÷ 8 = 3 GHz.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Peak frequency <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Four pipeline designs have the stage delays below, in ns, and negligible latch delays. Which design has the highest peak clock frequency?</p>
+  <ol class="op"><li>(A) P1: 1.2, 0.8, 1.1, 0.9</li><li>(B) P2: 0.7, 0.9, 1.0, 1.15, 0.6</li><li>(C) P3: 0.5, 1.3, 0.4, 0.6, 0.5</li><li>(D) P4: 1.0, 1.05, 1.1, 0.95, 1.12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Only the largest stage delay of each design matters: 1.2, 1.15, 1.3 and 1.12 ns. The smallest of these, 1.12 ns, gives the fastest clock, so P4 wins, even though its stages are not the smallest on average.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Two designs <span class="meta">NAT · 2 marks</span></h3>
+  <p>The stages of a processor take 4, 7, 16, 9 and 5 ns, and each pipeline register adds 1 ns. Design NP pipelines them as they are. Design EP also splits the 16 ns stage into two stages of 9 ns and 7 ns. For 40 independent instructions, (time on NP) ÷ (time on EP), rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.66</p>
+  <pre class="calc">NP: clock 16 + 1 = 17 ns, k = 5
+    (5 + 39) × 17 = 748 ns
+EP: clock 9 + 1 = 10 ns, k = 6
+    (6 + 39) × 10 = 450 ns
+748 ÷ 450 = 1.66</pre></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Stalls and speedup <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-stage pipeline has equal stages and negligible latch delays. 20% of the instructions stall the pipeline for 3 cycles each; the rest cause no stalls. For a long program, the speedup over the non-pipelined processor is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>Stalls per instruction = 0.2 × 3 = 0.6, so CPI = 1.6. Speedup = k ÷ CPI = 8 ÷ 1.6 = 5.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Two kinds of stall <span class="meta">NAT · 2 marks</span></h3>
+  <p>A non-pipelined processor runs at 2 GHz and takes 6 cycles per instruction. Its pipelined version runs at 1.6 GHz with an ideal CPI of 1. In a program, 30% of the instructions are loads, and 8% of the loads miss in the cache and stall the pipeline for 30 cycles. 15% are branches, and 60% of the branches stall it for 2 cycles. The speedup (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.53 (2.52 to 2.53 accepted)</p>
+  <pre class="calc">Before: 6 ÷ 2 GHz = 3 ns
+Loads: 0.3 × 0.08 × 30 = 0.72
+Branches: 0.15 × 0.6 × 2 = 0.18
+CPI = 1 + 0.72 + 0.18 = 1.9
+After: 1.9 ÷ 1.6 GHz = 1.1875 ns
+Speedup = 3 ÷ 1.1875 = 2.53</pre></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Amdahl's law <span class="meta">NAT · 1 mark</span></h3>
+  <p>60% of a program's running time is spent in a part that is made 4 times faster. The overall speedup (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.82</p>
+  <p>Speedup = 1 ÷ ((1 − 0.6) + 0.6 ÷ 4) = 1 ÷ (0.4 + 0.15) = 1 ÷ 0.55 = 1.82.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · How many cores <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program takes 120 ns on one core. 75% of that time is spent in code that can be shared equally among any number of cores. Every additional core adds 5 ns of overhead. The number of cores that gives the shortest running time is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The shared part is 0.75 × 120 = 90 ns; the other 30 ns run on one core. So T(n) = 30 + 90 ÷ n + 5(n − 1).</p>
+  <pre class="calc">n = 2: 30 + 45 + 5 = 80
+n = 3: 30 + 30 + 10 = 70
+n = 4: 30 + 22.5 + 15 = 67.5
+n = 5: 30 + 18 + 20 = 68</pre>
+  <p>The shortest time is with 4 cores. The quick guess √(90 ÷ 5) = 4.2 points to the same place.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Naming the hazard <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A pipeline has one memory for both instructions and data. In some cycle, a load in its MEM stage and an instruction fetch in IF both need that memory, and only one of them can use it. This is:</p>
+  <ol class="op"><li>(A) a data hazard</li><li>(B) a structural hazard</li><li>(C) a control hazard</li><li>(D) a WAR dependence</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Two instructions need the same piece of hardware in the same cycle: that is a structural hazard. Nobody is waiting for a value (so it is not a data hazard or a dependence), and no branch is involved (so it is not a control hazard).</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · The forwarding path <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 5-stage pipeline has full forwarding. <span class="m">ADD R1, R2, R3</span> is followed at once by <span class="m">SUB R4, R1, R5</span>. When SUB is in EX, where does its value of R1 come from?</p>
+  <ol class="op"><li>(A) the pipeline register between EX and MEM</li><li>(B) the register file, read in ID</li><li>(C) the pipeline register between MEM and WB</li><li>(D) the data cache</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>ADD's result appears at the end of its EX stage and is stored in the EX/MEM pipeline register. In the next cycle SUB is in EX, and the forwarding multiplexer feeds that value straight into the ALU. The register file (B) still holds the old R1 until ADD's WB. The MEM/WB register (C) is the source when the producer is two instructions ahead, or when it is a load.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Finding dependences <span class="meta">MSQ · 2 marks</span></h3>
+  <p>In each instruction below, the first register is written and the other two are read.</p>
+  <pre class="calc">I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: MUL R5, R6, R7
+I4: ADD R1, R8, R9
+I5: OR  R2, R4, R1</pre>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) There is a WAR dependence on R5 between I2 and I3.</li><li>(B) There is a WAW dependence on R1 between I1 and I4.</li><li>(C) I5 has a RAW dependence on I1 through R1.</li><li>(D) There is a WAR dependence on R2 between I1 and I5.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(A) I2 reads R5, and the later I3 writes it: WAR. True. (B) I1 and I4 both write R1: WAW. True. (C) False: I5 reads the R1 written by I4, the latest writer before it; the value from I1 has already been overwritten. (D) I1 reads R2, and the later I5 writes it: WAR. True.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Register renaming <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Register renaming can remove which dependences?</p>
+  <ol class="op"><li>(A) RAW only</li><li>(B) WAR only</li><li>(C) WAR and WAW</li><li>(D) RAW, WAR and WAW</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>WAR and WAW are name dependences: no value passes between the two instructions, they only reuse a register name. Giving the later write a fresh register removes both. A RAW dependence carries a real value from one instruction to the other, so no renaming can remove it.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · No forwarding <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 5-stage pipeline (IF, ID, EX, MEM, WB) has no forwarding. Registers are read in ID; the register file is written in the first half of a cycle and read in the second half. The number of cycles to complete this code is ____.</p>
+  <pre class="calc">ADD R1, R2, R3
+SUB R4, R1, R5
+AND R6, R1, R7
+OR  R8, R4, R6</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>ADD writes R1 in cycle 5, so SUB can read it in ID in cycle 5 at the earliest: 2 stalls. AND also reads R1; it can do ID once SUB has left ID, in cycle 6. OR reads R4 (SUB's WB is in cycle 8) and R6 (AND's WB is in cycle 9), so its ID is in cycle 9.</p>
+  <pre class="calc">     IF ID EX MEM WB
+ADD  1  2  3  4   5
+SUB  2  5  6  7   8
+AND  3  6  7  8   9
+OR   4  9  10 11  12</pre>
+  <p>With full forwarding there would be no stalls at all: 8 cycles.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Load-use stalls <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 5-stage pipeline (IF, ID, EX, MEM, WB) has full forwarding, and a loaded value can be forwarded from the end of MEM. The number of cycles to complete this code is ____.</p>
+  <pre class="calc">LW  R1, 0(R2)
+ADD R3, R1, R4
+LW  R5, 4(R2)
+SUB R6, R5, R3
+SW  R6, 8(R2)</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>Without stalls: 5 + 5 − 1 = 9 cycles. ADD uses R1 straight after the load that brings it: 1 stall. SUB uses R5 straight after the second load: 1 stall. SUB's R3 comes from ADD, an ALU result two instructions back, and SW's R6 is an ALU result too; forwarding covers both. Total: 9 + 2 = 11.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Forwarding facts <span class="meta">MSQ · 1 mark</span></h3>
+  <p>For the 5-stage in-order pipeline of this book, which statements are true?</p>
+  <ol class="op"><li>(A) With forwarding, a load followed at once by an instruction that uses the loaded value still costs a stall.</li><li>(B) Forwarding needs no extra hardware, only a change in the clock.</li><li>(C) WAR and WAW dependences never cause stalls in this pipeline.</li><li>(D) Forwarding also removes structural hazards.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>(A) True: the loaded value exists only at the end of MEM, one cycle too late for the next instruction's EX. (B) False: forwarding needs multiplexers at the ALU inputs and comparators that spot the dependence. (C) True: registers are read early (ID) and written late (WB), always in program order. (D) False: only more hardware removes a structural hazard.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Long EX stages <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 6-stage pipeline (IF, ID, OF, EX, MEM, WB) takes 1 cycle in every stage except EX. It runs 80 independent instructions: in EX, 50 of them need 1 cycle, 20 need 2 cycles and 10 need 4 cycles. The number of cycles to complete them is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 135</p>
+  <p>Only EX is ever longer than a cycle, and nothing depends on anything, so cycles = k + n − 1 + Σ (e − 1).</p>
+  <pre class="calc">Extra: 20 × 1 + 10 × 3 = 50
+Cycles: 6 + 79 + 50 = 135</pre></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Stalls from times <span class="meta">NAT · 2 marks</span></h3>
+  <p>A pipeline has a 0.5 ns clock and negligible latch delays. In a program of 100 instructions, 40 need 1.2 ns in the EX stage, 20 need 1.8 ns, and the rest need at most 0.5 ns. Ignoring all other hazards, the number of stall cycles caused by the EX stage is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 140</p>
+  <pre class="calc">1.2 ns: ⌈1.2 ÷ 0.5⌉ = 3 cycles
+1.8 ns: ⌈1.8 ÷ 0.5⌉ = 4 cycles
+Stalls: 40 × 2 + 20 × 3 = 140</pre>
+  <p>The other instructions fit in one cycle and add nothing.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · MUL and DIV with forwarding <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 5-stage pipeline (IF, ID, OF, EX, WB) takes 1 cycle in every stage except EX, which takes 3 cycles for MUL, 5 for DIV, and 1 for ADD and SUB. A result can be forwarded from the end of EX to the start of a later EX. In each instruction the first register is written. The number of cycles to complete this code is ____.</p>
+  <pre class="calc">MUL R3, R1, R2
+DIV R6, R4, R5
+ADD R7, R3, R6
+SUB R8, R7, R1</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <pre class="calc">     IF ID OF EX    WB
+MUL  1  2  3  4–6   7
+DIV  2  3  4  7–11  12
+ADD  3  4  5  12    13
+SUB  4  5  6  13    14</pre>
+  <p>DIV is ready for EX in cycle 5, but MUL holds EX until the end of cycle 6, so DIV runs EX in cycles 7 to 11. ADD needs R3 (ready after cycle 6) and R6 (ready after cycle 11), so its EX is in cycle 12. SUB needs R7 from ADD, forwarded: EX in cycle 13, WB in cycle 14.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · With and without forwarding <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 5-stage pipeline (IF, ID, EX, MEM, WB) reads its registers in EX; ID only decodes. EX takes 1 cycle for ADD and 3 cycles for MUL; every other stage takes 1 cycle. The program is ADD, MUL, ADD, MUL, ADD, MUL, and each instruction uses the result of the one just before it. With forwarding, an EX result can be used by the next EX in the following cycle. Without forwarding, a register written in WB can be read only from the next cycle on. The speedup, (time without forwarding) ÷ (time with forwarding), rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.63 (1.62 to 1.63 accepted)</p>
+  <p>Track the EX cycles of the six instructions:</p>
+  <pre class="calc">         With   Without
+ADD      3      3
+MUL      4–6    6–8
+ADD      7      11
+MUL      8–10   14–16
+ADD      11     19
+MUL      12–14  22–24
+Last WB  16     26</pre>
+  <p>Without forwarding, each instruction waits for the previous WB, two cycles after that instruction's EX ends, and reads in the cycle after. Speedup = 26 ÷ 16 = 1.625.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A stage table, run twice <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4-stage pipeline runs I1, I2, I3 and then I1, I2, I3 again. The table gives the cycles each instruction needs in each stage. Each stage handles one instruction at a time, in program order, and there are buffers between the stages, so an instruction that has finished a stage never blocks it. The number of cycles needed is:</p>
+  <div class="scroll tbl"><table>
+   <thead><tr><th>Instruction</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th></tr></thead>
+   <tbody>
+    <tr><td>I1</td><td>1</td><td>2</td><td>1</td><td>1</td></tr>
+    <tr><td>I2</td><td>2</td><td>1</td><td>3</td><td>1</td></tr>
+    <tr><td>I3</td><td>1</td><td>2</td><td>1</td><td>2</td></tr>
+   </tbody>
+  </table></div>
+  <ol class="op"><li>(A) 13</li><li>(B) 15</li><li>(C) 16</li><li>(D) 22</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Apply the rule of Chapter 9 to each instruction in turn: start each stage at the first cycle when the instruction has finished its previous stage and the instruction ahead has left this stage.</p>
+  <pre class="calc">     S1   S2     S3     S4
+I1   1    2–3    4      5
+I2   2–3  4      5–7    8
+I3   4    5–6    8      9–10
+I1   5    7–8    9      11
+I2   6–7  9      10–12  13
+I3   8    10–11  13     14–15</pre>
+  <p>For example, the second I1 finishes S1 in cycle 5 but must wait for S2 until cycle 7; meanwhile it sits in the buffer, and the second I2 uses S1 in cycles 6 and 7. If a waiting instruction blocked its stage instead, you would get 16, option (C).</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Branch CPI <span class="meta">NAT · 1 mark</span></h3>
+  <p>In a program, 18% of the instructions are branches, and each branch stalls the pipeline for 3 cycles. There are no other stalls. The CPI is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.54</p>
+  <p>CPI = 1 + 0.18 × 3 = 1.54.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Predict not taken <span class="meta">NAT · 1 mark</span></h3>
+  <p>A pipeline always predicts branches as not taken, and a wrong prediction costs 2 cycles. In a program, 20% of the instructions are branches and 65% of the branches are taken. The CPI (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.26</p>
+  <p>Only taken branches pay: CPI = 1 + 0.2 × 0.65 × 2 = 1.26.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Branch predictor <span class="meta">NAT · 2 marks</span></h3>
+  <p>25% of a program's instructions are branches. Without prediction, every branch stalls the pipeline for 3 cycles. A predictor is added that guesses right 85% of the time; a right guess costs nothing and a wrong one costs 3 cycles. The speedup from adding the predictor (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.57</p>
+  <pre class="calc">Without: 1 + 0.25 × 3 = 1.75
+With: 1 + 0.25 × 0.15 × 3 = 1.1125
+Speedup = 1.75 ÷ 1.1125 = 1.57</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Timing a taken branch <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 6-stage pipeline has stage delays of 4, 6, 5, 7, 5 and 3 ns, and each latch adds 1 ns. A program has 14 instructions, I1 to I14. I5 is its only branch; its target is I11, and the branch is taken. The branch is decided at the end of stage 4, and there is no branch prediction. The time to complete the program, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 136</p>
+  <pre class="calc">Clock: 7 + 1 = 8 ns
+Run: I1–I5 and I11–I14 = 9
+Penalty: 4 − 1 = 3 cycles
+Cycles: 6 + 9 − 1 + 3 = 17
+Time: 17 × 8 = 136 ns</pre>
+  <p>I6 to I10 are never completed; their cost is already in the penalty.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Deeper pipeline <span class="meta">NAT · 2 marks</span></h3>
+  <p>Design P has 5 stages of 1.0, 1.8, 1.6, 1.0 and 0.8 ns, and a branch penalty of 2 cycles. Design Q has 8 stages of 1.0, 0.6, 0.6, 0.6, 0.8, 0.8, 1.0 and 0.8 ns, and a branch penalty of 5 cycles. Latch delays are negligible. 20% of the instructions are branches, and every branch pays the penalty. (Time per instruction on P) ÷ (time per instruction on Q), rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.26</p>
+  <pre class="calc">P: clock 1.8 ns
+   CPI = 1 + 0.2 × 2 = 1.4
+   1.4 × 1.8 = 2.52 ns
+Q: clock 1.0 ns
+   CPI = 1 + 0.2 × 5 = 2.0
+   2.0 × 1.0 = 2.0 ns
+P ÷ Q = 2.52 ÷ 2.0 = 1.26</pre>
+  <p>Q's clock is 1.8 times faster, but its bigger branch penalty brings the gain down to 1.26.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · The delay slot <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A processor has one branch delay slot. In each instruction below, the first register is written and the others are read; the branch reads R6.</p>
+  <pre class="calc">I1: ADD R1, R2, R3
+I2: SUB R5, R6, R7
+I3: MUL R8, R1, R9
+I4: AND R6, R1, R2
+    BEQZ R6, L</pre>
+  <p>Which instruction can be moved into the delay slot, just after the branch, without changing what the program does?</p>
+  <ol class="op"><li>(A) I1</li><li>(B) I2</li><li>(C) I3</li><li>(D) I4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>An instruction can move only if it has no dependence with the branch or with any instruction it moves past. I4 writes R6, which the branch tests. I1 writes R1, which I3 and I4 read. I2 is the trap: it reads R6, and I4 overwrites R6; moved after I4, it would read the new value (a WAR dependence). I3 writes R8, which nothing else uses, and reads R1 and R9, which neither I4 nor the branch changes. So only I3 can fill the slot.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · The data TLB <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A load instruction finds its memory address as R2 + 8. In the 5-stage pipeline, the earliest stage in which the data TLB can look up this address is:</p>
+  <ol class="op"><li>(A) IF</li><li>(B) ID</li><li>(C) EX</li><li>(D) MEM</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The address R2 + 8 does not exist until EX has added the two. The TLB needs that address, so it can be used only after EX: in MEM, just before the data cache. In ID, R2 is only being read.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · One memory port <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 5-stage pipeline uses one memory port for both instruction fetch and data access, so an instruction fetch must wait one cycle whenever a load or store is in MEM. 30% of the instructions are loads or stores. Ignoring all other stalls, the CPI is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.3</p>
+  <p>Each load or store costs one lost fetch cycle: CPI = 1 + 0.3 × 1 = 1.3. Separate instruction and data caches would bring it back to 1.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Perfect caches <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program has 20% loads and stores, and its CPI without memory stalls is 1.5. The instruction cache misses 3% of the time and the data cache 10%, and every miss costs 50 cycles. The speedup that perfect caches, which never miss, would give (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.67</p>
+  <pre class="calc">Instruction: 0.03 × 50 = 1.5
+Data: 0.2 × 0.1 × 50 = 1.0
+CPI = 1.5 + 1.5 + 1.0 = 4.0
+Speedup = 4.0 ÷ 1.5 = 2.67</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Collision vector <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A pipeline's reservation table uses stage S1 in cycles 1, 4 and 6, stage S2 in cycles 2 and 3, and stage S3 in cycle 5. Its collision vector, written from the largest forbidden latency down to latency 1, is:</p>
+  <ol class="op"><li>(A) 10110</li><li>(B) 111</li><li>(C) 10111</li><li>(D) 11101</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>S1: 4 − 1 = 3, 6 − 4 = 2 and 6 − 1 = 5. S2: 3 − 2 = 1. Forbidden latencies: 1, 2, 3 and 5, so m = 5. The bits for latencies 5, 4, 3, 2, 1 are 1, 0, 1, 1, 1: 10111. (A) misses latency 1 from S2, (B) forgets the gap between the first and last X of S1 (take every pair, not only neighbours), and (D) has the right bits in the wrong order.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Minimum average latency <span class="meta">NAT · 2 marks</span></h3>
+  <p>A pipeline's reservation table uses stage S1 in cycles 1 and 6, stage S2 in cycles 2 and 3, and stage S3 in cycles 4 and 5. Its minimum average latency (MAL) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>Forbidden latencies: 6 − 1 = 5 from S1, and 1 from S2 and from S3. So the collision vector is 10001.</p>
+  <pre class="calc">From 10001:
+  L = 2: 00100 OR 10001 = 10101
+From 10101:
+  L = 2: 00101 OR 10001 = 10101</pre>
+  <p>So after the first task, a new one can start every 2 cycles forever: the cycle (2) has average latency 2. Each row has 2 X's, so the MAL cannot be below 2. Hence MAL = 2.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Two kinds of units <span class="meta">NAT · 2 marks</span></h3>
+  <p>H(K(x)) must be computed for 9 inputs. There are 2 identical K units, each taking 2 ns, and 3 identical H units, each taking 5 ns. Ignoring all other delays, the minimum time to finish, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 19</p>
+  <p>The K units produce 2 results every 2 ns: at 2, 4, 6 and 8 ns, and the last one at 10 ns. At 2 ns only two results exist, so only two H units can start; the third starts at 4 ns.</p>
+  <pre class="calc">H1: 2–7, 7–12, 12–17
+H2: 2–7, 7–12, 12–17
+H3: 4–9, 9–14, 14–19</pre>
+  <p>Each H unit must do 3 of the 9 jobs, 15 ns of work, and one of them cannot start before 4 ns, so 19 ns is the least possible. The tempting 2 + 3 × 5 = 17 assumes all three H units start at 2 ns.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (clock cycles and frequencies, run times, speedups, efficiency and throughput, CPIs and stall counts, every timing table, the dependences, branch penalties, cache stalls, reservation-table states and MALs, and the schedules for two kinds of units) was checked by computer, by simulating the pipeline cycle by cycle or by direct calculation. The simulator was first tested on past GATE questions and gave their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,blk,node,edge,loop}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const strong='opacity:1;font-weight:600';
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:400';
+
+/* stage colours shared by every timing chart */
+const SC={IF:'var(--tb)',ID:'var(--tn)',OF:'var(--tn)',EX:'var(--tg)',MEM:'var(--tr)',WB:'var(--be)'};
+/* A timing chart. rows = [[name, 'IF ID - EX . …'], …], one word per cycle:
+   '.' nothing, '-' a stall cycle (red), a word ending in * a flushed stage (crossed out). */
+const chart=(rows,o={})=>{
+ const cw=o.cw||40,rh=o.rh||28,gap=o.gap||0,lw=o.lw||52,top=24,n=Math.max(...rows.map(r=>r[1].split(' ').length));
+ const x=c=>lw+c*cw,y=r=>top+r*(rh+gap);
+ let s='';
+ for(let c=0;c<n;c++)s+=tx(x(c)+cw/2,15,c+1,'middle','sm');
+ rows.forEach(([name,str],r)=>{
+  s+=tx(lw-8,y(r)+rh/2+5,name,'end','lab');
+  str.split(' ').forEach((v,c)=>{
+   const fl=v.endsWith('*'),t=fl?v.slice(0,-1):v;
+   if(t==='.'){s+=`<rect x="${x(c)}" y="${y(r)}" width="${cw}" height="${rh}" class="cl" style="stroke-opacity:.14"/>`;return;}
+   const f=fl?'var(--bg)':t==='-'?'var(--bs)':(SC[t]||'var(--bg)');
+   s+=`<rect x="${x(c)}" y="${y(r)}" width="${cw}" height="${rh}" class="cl" style="fill:${f}"/>`;
+   s+=tx(x(c)+cw/2,y(r)+rh/2+5,t==='-'?'–':t,'middle','sm',fl?'opacity:.45':'opacity:1');
+   if(fl)s+=`<line x1="${x(c)+5}" y1="${y(r)+rh-5}" x2="${x(c)+cw-5}" y2="${y(r)+5}" style="stroke:var(--red);stroke-width:1.8"/>`;
+  });
+ });
+ return {s,W:x(n)+6,H:y(rows.length-1)+rh+6,x,y,cw,rh};
+};
+/* an outline around the cells in columns c0..c1 and rows r0..r1 */
+const box=(c,c0,c1,r0,r1,col,dash)=>`<rect x="${c.x(c0)-2}" y="${c.y(r0)-2}" width="${c.x(c1+1)-c.x(c0)+4}" height="${c.y(r1)+c.rh-c.y(r0)+4}" rx="4" style="fill:none;stroke:${col};stroke-width:2.2${dash?';stroke-dasharray:5 4':''}"/>`;
+/* a bracket under columns c0..c1, with a note */
+const brk=(c,c0,c1,yy,t)=>`<path d="M${c.x(c0)+3} ${yy}v6H${c.x(c1+1)-3}v-6" class="w" style="stroke-width:1.4"/>`+tx((c.x(c0)+c.x(c1+1))/2,yy+24,t,'middle','sm','opacity:1');
+/* a forwarding arrow from the bottom of one cell to the top of a cell in a lower row */
+const fwd=(c,ca,ra,cb,rb)=>arrow(c.x(ca)+c.cw/2,c.y(ra)+c.rh,c.x(cb)+c.cw/2,c.y(rb),'var(--blue)');
+
+/* hero: 4 instructions in a 5-stage pipeline */
+{let b='';const gold='#ffd166',cw=40,rh=30,lw=40,top=22,st=['IF','ID','EX','MEM','WB'];
+ for(let c=0;c<8;c++)b+=tx(lw+c*cw+cw/2,14,c+1,'middle','sm','opacity:.8');
+ for(let r=0;r<4;r++){
+  b+=tx(lw-8,top+r*rh+rh/2+5,'I'+(r+1),'end','lab');
+  for(let c=0;c<8;c++){const k=c-r,on=k>=0&&k<5;
+   b+=`<rect x="${lw+c*cw+1}" y="${top+r*rh+1}" width="${cw-2}" height="${rh-2}" rx="4" class="bl" style="stroke-width:1.2${on?'':';stroke-opacity:.22;fill-opacity:0'}"/>`;
+   if(on)b+=tx(lw+c*cw+cw/2,top+r*rh+rh/2+5,st[k],'middle','sm',`opacity:1;font-weight:600${k===4?';fill:'+gold:''}`);}}
+ put('hero',svg(`0 0 ${lw+8*cw+4} ${top+4*rh+4}`,'A timing chart of 4 instructions in a 5-stage pipeline with stages IF, ID, EX, MEM and WB. Each instruction starts one cycle after the one before, so I1 finishes in cycle 5 and I4 in cycle 8.',b,420));
+ {const s=$('hero')?.firstChild;if(s)s.style.margin='0 auto';}}
+
+/* chapter 1: five stages with latches between them */
+{let b='';const d=[6,5,9,8,4],n=['IF','ID','EX','MEM','WB'],bw=60,gap=34,x0=12,y0=40,bh=54,cy=y0+bh/2;
+ n.forEach((t,i)=>{const x=x0+i*(bw+gap);
+  b+=tx(x+bw/2,24,'I'+(5-i),'middle','sm',strong);
+  b+=blk(x,y0,bw,bh,t,d[i]+' ns',i===2?'fill:var(--tg)':'');
+  if(i<4){const lx=x+bw+gap/2-4;
+   b+=w([x+bw,cy],[lx,cy])+`<rect x="${lx}" y="${y0-6}" width="8" height="${bh+12}" rx="2" style="fill:var(--gold)"/>`+arrow(lx+8,cy,x+bw+gap,cy);}});
+ b+=tx(x0+bw+gap/2,y0+bh+24,'latch 1 ns','middle','sm','opacity:1');
+ b+=tx(x0+2*(bw+gap)+bw/2,y0+bh+24,'slowest','middle','sm',strong);
+ b+=tx(x0+(5*bw+4*gap)/2,y0+bh+58,'clock cycle = 9 + 1 = 10 ns','middle','lab');
+ put('fig-line',svg(`0 0 ${2*x0+5*bw+4*gap} ${y0+bh+70}`,'A 5-stage pipeline: IF 6 ns, ID 5 ns, EX 9 ns, MEM 8 ns and WB 4 ns, with a 1 ns latch between each pair of stages. I5 is in IF, I4 in ID, I3 in EX, I2 in MEM and I1 in WB. EX is the slowest stage, so the clock cycle is 9 + 1 = 10 ns.',b,500));}
+
+/* chapter 2: space-time diagram */
+{const c=chart([['I1','IF ID EX MEM WB . . .'],['I2','. IF ID EX MEM WB . .'],['I3','. . IF ID EX MEM WB .'],['I4','. . . IF ID EX MEM WB']]);
+ const yy=c.y(3)+c.rh+10;
+ put('fig-st',svg(`0 0 ${c.W} ${yy+34}`,'Space-time diagram of 4 instructions in a 5-stage pipeline. I1 passes through IF, ID, EX, MEM and WB in cycles 1 to 5; each later instruction starts one cycle later, so I4 finishes in cycle 8. The first 5 cycles are k = 5 cycles for I1, and the last 3 are n − 1 = 3 more.',c.s+brk(c,0,4,yy,'k = 5 cycles for I1')+brk(c,5,7,yy,'n − 1 = 3 more'),c.W));}
+
+/* chapter 3: speedup S = 5n ÷ (n + 4) */
+{let b='';const X0=50,X1=440,Y0=212,Y1=36,nx=n=>X0+(X1-X0)*n/50,sy=s=>Y0-(Y0-Y1)*s/5,S=n=>5*n/(n+4);
+ for(let s=1;s<5;s++)b+=`<line x1="${X0}" y1="${r1(sy(s))}" x2="${X1}" y2="${r1(sy(s))}" class="wg"/>`;
+ b+=w([X0,Y1-10],[X0,Y0],[X1+6,Y0]);
+ for(let s=0;s<=5;s++)b+=tx(X0-9,sy(s)+5,s,'end','sm');
+ for(let n=0;n<=50;n+=10)b+=tx(nx(n),Y0+20,n,'middle','sm');
+ b+=tx((X0+X1)/2,Y0+42,'number of instructions, n','middle','sm','opacity:1');
+ b+=tx(X0-9,Y1-18,'speedup','start','sm','opacity:1');
+ b+=`<line x1="${X0}" y1="${sy(5)}" x2="${X1}" y2="${sy(5)}" style="stroke:var(--red);stroke-width:1.5;stroke-dasharray:6 5"/>`+tx(X1,sy(5)-8,'limit: k = 5','end','sm',strong);
+ let p='';for(let n=1;n<=50;n+=0.5)p+=`${r1(nx(n))},${r1(sy(S(n)))} `;
+ b+=`<polyline points="${p.trim()}" style="fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round"/>`;
+ [[1,'1.00'],[5,'2.78'],[10,'3.57'],[20,'4.17'],[50,'4.63']].forEach(([n,v])=>{const x=nx(n),y=sy(S(n)),e=n===50;
+  b+=`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:var(--blue);stroke:var(--bg);stroke-width:2"/>`;
+  b+=tx(x+(e?-4:8),y+19,v,e?'end':'start','sm',strong);
+  b+=`<circle cx="${r1(x)}" cy="${r1(y)}" r="13" style="fill:transparent"><title>n = ${n}: speedup ${v}</title></circle>`;});
+ put('fig-speed',svg('0 0 460 262','Speedup of a 5-stage pipeline with equal stages, S = 5n ÷ (n + 4), for n from 1 to 50. It is 1.00 at n = 1, 2.78 at n = 5, 3.57 at n = 10, 4.17 at n = 20 and 4.63 at n = 50, climbing towards the limit of 5 without reaching it.',b,500));}
+
+/* chapter 4: stage delays before and after the split, drawn on the same scale */
+const bars=(id,ds,names,lab)=>{let b='';const clk=Math.max(...ds),sc=0.2,base=172,bw=34,gp=12,x0=58,W=310,cy=base-clk*sc;
+ ds.forEach((d,i)=>{const x=x0+i*(bw+gp),h=d*sc,hot=d===clk;
+  b+=`<rect x="${x}" y="${base-h}" width="${bw}" height="${h}" rx="3" style="fill:${hot?'var(--bs)':'var(--be)'}"/>`;
+  b+=tx(x+bw/2,base-h-7,d,'middle','sm','opacity:1'+(hot?';font-weight:700':''))+tx(x+bw/2,base+18,names[i],'middle','sm','opacity:1');});
+ b+=`<line x1="${x0-6}" y1="${cy}" x2="${W-6}" y2="${cy}" style="stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4"/>`+tx(x0-10,cy+5,'clock','end','sm',strong);
+ b+=w([x0-6,base],[W-6,base]);
+ put(id,svg(`0 0 ${W} ${base+28}`,lab,b,W));};
+bars('fig-split-a',[700,400,500,300],['S1','S2','S3','S4'],'Before the split: stage delays of 700, 400, 500 and 300 ps. The 700 ps stage is the slowest and sets the clock at 700 ps.');
+bars('fig-split-b',[400,350,400,500,300],['S1a','S1b','S2','S3','S4'],'After the first stage is split into 400 and 350 ps: stage delays of 400, 350, 400, 500 and 300 ps. The 500 ps stage is now the slowest and sets the clock at 500 ps.');
+
+/* chapter 5: two stall cycles */
+{const c=chart([['I1','IF ID EX MEM WB . . . . .'],['I2','. IF - - ID EX MEM WB . .'],['I3','. . IF - - ID EX MEM WB .'],['I4','. . . IF - - ID EX MEM WB']]);
+ put('fig-bubble',svg(`0 0 ${c.W} ${c.H}`,'Timing chart with stalls. I1 runs IF to WB in cycles 1 to 5. I2 is fetched in cycle 2, waits in cycles 3 and 4, and reads its registers in ID in cycle 5, the cycle in which I1 writes them. I3 and I4 are held back by the same two cycles, so I4 finishes in cycle 10.',c.s+box(c,4,4,0,1,'var(--blue)'),c.W));}
+
+/* chapter 6: one memory port for instructions and data */
+{const c=chart([['LW','IF ID EX MEM WB . . . .'],['I2','. IF ID EX MEM WB . . .'],['I3','. . IF ID EX MEM WB . .'],['I4','. . . - IF ID EX MEM WB']]);
+ const b=c.s+box(c,3,3,0,3,'var(--red)',1)+tx(c.x(3)+c.cw/2,c.H+16,'cycle 4: one memory, two users','middle','sm',strong);
+ put('fig-struct',svg(`0 0 ${c.W} ${c.H+24}`,'Timing chart with a single memory port. In cycle 4 the load LW reads data in MEM, so I4 cannot be fetched then; its fetch moves to cycle 5, and the four instructions finish in cycle 9.',b,c.W));}
+
+/* chapter 7: every dependence in the code, one column each */
+{let b='';const code=['I1: ADD R1, R2, R3','I2: SUB R4, R1, R5','I3: MUL R5, R6, R7','I4: ADD R1, R4, R8','I5: OR  R6, R1, R2'],Y=i=>68+i*38;
+ const L=[['RAW','R1',0,1,'var(--blue)',204],['RAW','R4',1,3,'var(--blue)',240],['RAW','R1',3,4,'var(--blue)',276],['WAR','R5',1,2,'var(--gold)',326],['WAR','R1',1,3,'var(--gold)',362],['WAR','R6',2,4,'var(--gold)',398],['WAW','R1',0,3,'var(--red)',448]];
+ code.forEach((t,i)=>{b+=`<line x1="180" y1="${Y(i)}" x2="464" y2="${Y(i)}" class="wg"/>`+tx(6,Y(i)+5,t.replace(/ /g,'\u00a0'),'start','lab',mono);});
+ [['RAW',204,276],['WAR',326,398],['WAW',448,448]].forEach(([k,a,z])=>{b+=tx((a+z)/2,16,k,'middle','sm','opacity:1;font-weight:700')+`<line x1="${a-12}" y1="24" x2="${z+12}" y2="24" class="w" style="stroke-width:1;opacity:.5"/>`;});
+ L.forEach(([k,r,a,z,c,x])=>{
+  b+=tx(x,42,r,'middle','sm','opacity:1');
+  b+=`<circle cx="${x}" cy="${Y(a)}" r="5" style="fill:${c}"/>`+arrow(x,Y(a)+5,x,Y(z)-5,c)+`<circle cx="${x}" cy="${Y(z)}" r="5" style="fill:var(--bg);stroke:${c};stroke-width:2"/>`;});
+ put('fig-deps',svg('0 0 470 234','The five instructions with one column per dependence. RAW on R1 from I1 to I2, RAW on R4 from I2 to I4, RAW on R1 from I4 to I5; WAR on R5 from I2 to I3, WAR on R1 from I2 to I4, WAR on R6 from I3 to I5; WAW on R1 from I1 to I4.',b,500));}
+
+/* chapter 8: forwarding, and the load-use stall */
+{const c=chart([['ADD','IF ID EX MEM WB . .'],['SUB','. IF ID EX MEM WB .']],{gap:18});
+ put('fig-fwd',svg(`0 0 ${c.W} ${c.H}`,'ADD and SUB with forwarding. ADD computes R1 in EX in cycle 3, and the value goes straight to SUB, which uses it in EX in cycle 4. No stall.',c.s+fwd(c,2,0,3,1),c.W));}
+{const c=chart([['LW','IF ID EX MEM WB . .'],['ADD','. IF ID - EX MEM WB']],{gap:18});
+ put('fig-load',svg(`0 0 ${c.W} ${c.H}`,'A load followed at once by an instruction that uses its value. LW has the value only at the end of MEM in cycle 4, so ADD waits in cycle 4 and runs EX in cycle 5 with the forwarded value.',c.s+fwd(c,3,0,4,1),c.W));}
+
+/* chapter 9: MUL and DIV hold EX for several cycles */
+{const c=chart([['MUL','IF ID EX EX EX WB . . . . . .'],['ADD','. IF ID - - EX WB . . . . .'],['DIV','. . IF ID - - EX EX EX EX WB .'],['SUB','. . . IF ID - - - - - EX WB']],{cw:30,lw:44,gap:12});
+ put('fig-multi',svg(`0 0 ${c.W} ${c.H}`,'Timing chart with long EX stages and forwarding. MUL is in EX in cycles 3 to 5 and WB in 6. ADD waits in cycles 4 and 5 for MUL’s result, then EX in 6 and WB in 7. DIV waits in cycles 5 and 6 for the EX unit, then EX in 7 to 10 and WB in 11. SUB waits in cycles 6 to 10 for DIV’s result, then EX in 11 and WB in 12.',c.s+fwd(c,4,0,5,1)+fwd(c,9,2,10,3),c.W));}
+
+/* chapter 10: a taken branch */
+{const c=chart([['I1','IF ID EX MEM WB . . . . . . .'],['I2','. IF ID EX MEM WB . . . . . .'],['I3','. . IF ID EX MEM WB . . . . .'],['I4','. . . IF* ID* . . . . . . .'],['I5','. . . . IF* . . . . . . .'],['I8','. . . . . IF ID EX MEM WB . .'],['I9','. . . . . . IF ID EX MEM WB .'],['I10','. . . . . . . IF ID EX MEM WB']],{cw:36,lw:44,rh:26});
+ let b=c.s+box(c,4,4,2,2,'var(--blue)')+box(c,5,5,5,5,'var(--blue)');
+ [3,4].forEach(r=>{b+=tx(c.x(5)+6,c.y(r)+c.rh/2+5,'flushed','start','sm',strong);});
+ put('fig-branch',svg(`0 0 ${c.W} ${c.H}`,'Timing chart of a taken branch. I1, I2 and I3 run normally; I3 is a branch to I8, decided at the end of its EX stage in cycle 5. I4, fetched in cycle 4, and I5, fetched in cycle 5, are flushed. I8 is fetched in cycle 6, and I10 finishes in cycle 12.',b,c.W));}
+
+/* chapter 11: what each stage uses */
+{let b='';const S=['IF','ID','EX','MEM','WB'],Y=i=>10+i*60,bx=10,bw=64,rx=118,rw=112,h=44;
+ const R=[['I-cache','instructions','var(--tb)'],['Registers','read','var(--tn)'],['ALU','address','var(--tg)'],['Data TLB','translate','var(--tg)'],['Registers','write','var(--tn)']];
+ S.forEach((t,i)=>{b+=blk(bx,Y(i),bw,h,t);if(i<4)b+=arrow(bx+bw/2,Y(i)+h,bx+bw/2,Y(i+1));
+  b+=arrow(bx+bw,Y(i)+h/2,rx,Y(i)+h/2)+blk(rx,Y(i),rw,h,R[i][0],R[i][1],'fill:'+R[i][2]);});
+ b+=arrow(rx+rw/2,Y(2)+h,rx+rw/2,Y(3));
+ b+=arrow(rx+rw,Y(3)+h/2,rx+rw+40,Y(3)+h/2)+blk(rx+rw+40,Y(3),rw,h,'D-cache','data','fill:var(--tb)');
+ put('fig-mem',svg('0 0 396 304','What each pipeline stage uses. IF reads the instruction cache. ID reads the registers. EX uses the ALU, which also works out the address of a load or store; that address goes to the data TLB in MEM, which translates it, and then to the data cache. WB writes the registers.',b,420));}
+
+/* chapter 12: a reservation table and its state diagram */
+{let b='';const X=[[1,5],[2,3],[4]],lw=44,cw=40,rh=32,top=26;
+ for(let c=0;c<5;c++)b+=tx(lw+c*cw+cw/2,16,c+1,'middle','sm');
+ X.forEach((xs,r)=>{b+=tx(lw-8,top+r*rh+rh/2+5,'S'+(r+1),'end','lab');
+  for(let c=0;c<5;c++){const on=xs.includes(c+1);
+   b+=`<rect x="${lw+c*cw}" y="${top+r*rh}" width="${cw}" height="${rh}" class="cl"${on?' style="fill:var(--be)"':''}/>`;
+   if(on)b+=tx(lw+c*cw+cw/2,top+r*rh+rh/2+6,'X','middle','lab');}});
+ put('fig-resv-t',svg(`0 0 ${lw+5*cw+8} ${top+3*rh+8}`,'Reservation table with stages S1 to S3 and cycles 1 to 5. S1 is used in cycles 1 and 5, S2 in cycles 2 and 3, and S3 in cycle 4.',b,300));}
+{let b='';const A=[86,118],B=[236,118],r=30;
+ b+=node(A[0],A[1],'1001',{r})+node(B[0],B[1],'1011',{r});
+ b+=edge(A,B,'2',{r,bend:-24})+edge(B,A,'3, 5+',{r,bend:-24})+loop(A,'3, 5+',{r,a:-90});
+ b+=arrow(8,A[1],A[0]-r,A[1])+tx(8,A[1]-10,'start','start','sm');
+ put('fig-resv-s',svg('0 0 282 186','State diagram with two states. From 1001, latency 2 leads to 1011, and latency 3 or anything above 4 leads back to 1001. From 1011, latency 3 or anything above 4 leads to 1001.',b,320));}
+}
+</script>
+</body>
+</html>
