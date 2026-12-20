@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Memory and caches for GATE</title>
+<meta name="description" content="A study book on memory organisation for GATE CS, in plain language: the memory hierarchy and locality, address fields, direct-mapped, set-associative and fully associative caches, tag directories, replacement and the three kinds of miss, write policies, average access time, two-level caches, CPI, loops over arrays, memory chips, interleaving and DRAM refresh, with diagrams, shortcuts and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8B%AE&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Organization &amp; Architecture</p>
+   <h1>Memory and caches, made simple</h1>
+   <p class="lead">How a small, fast cache makes a big, slow memory feel fast: address fields, mapping, replacement, write policies, access-time formulas and how main memory is built from chips, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>12</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">Every year from 2007 to 2026, GATE CS has asked at least one question on this chapter, most often a 2-mark cache question. Powers of 2 and binary-to-hex conversion, used all through this book, are in the Number systems book.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Average access: <span style="white-space:nowrap">1 + 0.05 × 100 = 6 ns</span></p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#hierarchy">Hierarchy</a><a href="#address">Addresses</a><a href="#direct">Direct mapping</a><a href="#assoc">Associative</a><a href="#tagdir">Tag bits</a><a href="#replace">Replacement</a><a href="#write">Writes</a><a href="#amat">Access time</a><a href="#multilevel">Two levels</a><a href="#cpi">CPI</a><a href="#arrays">Arrays</a><a href="#mainmem">Main memory</a><a href="#tricks">Tricks</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 HIERARCHY ============ -->
+<section id="hierarchy" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Why a small memory can make a big one feel fast</h2>
+ <div class="text">
+  <p>A processor can add two numbers in well under a nanosecond, but main memory needs something like 50 to 100 ns to hand over a word. If every instruction had to wait that long, the processor would sit idle almost all the time.</p>
+  <p>We cannot simply build all of memory from the fastest parts: fast memory costs far more per byte, and it cannot be made as large. So a computer uses several levels of memory. Each level is bigger, slower and cheaper per byte than the one above it. This arrangement is called the <b>memory hierarchy</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-pyr"></div>
+  <figcaption>Going up the pyramid, memory gets faster, smaller and costlier per byte. The times on the right are rough; they only show how big the gaps are.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Level</th><th>Built from</th><th>Typical size</th><th>Who moves data in and out</th></tr></thead>
+  <tbody>
+   <tr><td>Registers</td><td>Flip-flops inside the processor</td><td>Under a kilobyte</td><td>The compiler (it decides which values live in registers)</td></tr>
+   <tr><td>Cache (L1, L2, L3)</td><td>SRAM</td><td>Kilobytes to tens of megabytes</td><td>Hardware, automatically</td></tr>
+   <tr><td>Main memory</td><td>DRAM</td><td>Gigabytes</td><td>The operating system (virtual memory)</td></tr>
+   <tr><td>Secondary storage</td><td>SSD or magnetic disk</td><td>Hundreds of gigabytes and more</td><td>The operating system</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The <b>cache</b> sits between the processor and main memory. It keeps copies of the parts of main memory that the program is using right now. Every time the processor wants a byte, it looks in the cache first.</p>
+ </div>
+ <div class="box key"><b>Words you will meet all through this book</b>
+  <p><b>Hit:</b> the wanted data is in the cache. <b>Miss:</b> it is not, so it must be fetched from the level below.</p>
+  <p><b>Hit ratio</b> h = hits ÷ total accesses. <b>Miss ratio</b> = 1 − h. If 950 of 1000 accesses hit, h = 0.95 and the miss ratio is 0.05.</p>
+  <p><b>Block</b> (also called a <b>line</b>): the fixed-size chunk copied between main memory and the cache, for example 64 bytes. On a miss the whole block holding the wanted byte is copied, not just that byte.</p>
+  <p><b>Hit time:</b> the time to get data from the cache. <b>Miss penalty:</b> the extra time a miss costs, mostly the time to bring the block from memory.</p>
+ </div>
+ <h3>Locality: why caches work at all</h3>
+ <div class="text">
+  <p>A cache holds only a tiny part of memory, yet it usually serves more than 90% of all accesses. This works because programs do not touch memory at random. They show <b>locality of reference</b>, of two kinds.</p>
+  <ul>
+   <li><b>Temporal locality</b> (locality in time): a location used now is likely to be used again soon. The loop counter <span class="m">i</span>, a running total <span class="m">sum</span> and the instructions of a loop body are used over and over.</li>
+   <li><b>Spatial locality</b> (locality in space): locations near the one used now are likely to be used soon. The elements <span class="m">a[0]</span>, <span class="m">a[1]</span>, <span class="m">a[2]</span>, … of an array sit next to each other, and so do the instructions of a program.</li>
+  </ul>
+  <p>A cache uses both. Keeping recently used blocks takes care of temporal locality. Bringing a whole block on every miss takes care of spatial locality: the neighbours arrive for free.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Temporal = the <i>same</i> thing again. Spatial = the thing <i>next door</i>. A cache keeps what you used (temporal) and brings its neighbours along (spatial).</p></div>
+ <div class="box trap"><b>Trap</b><p>In the loop <span class="m">for (i = 0; i &lt; n; i++) sum += a[i];</span> the variable <span class="m">sum</span> shows temporal locality, but each element <span class="m">a[i]</span> is used only once. The array accesses show spatial locality, not temporal.</p></div>
+</div></section>
+
+<!-- ============ 2 ADDRESSES ============ -->
+<section id="address" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Addresses, words and blocks</h2>
+ <div class="text">
+  <p>Memory is a long row of numbered cells, and the number of a cell is its <b>address</b>. With n address bits we can name 2<sup>n</sup> cells. Turned around: to name N cells we need log<sub>2</sub> N address bits.</p>
+  <p>What is a cell? In a <b>byte-addressable</b> memory every byte has its own address. Real processors, and almost every GATE question, work this way. In a <b>word-addressable</b> memory each address names a whole word of, say, 2 or 4 bytes, so the same memory has fewer addresses.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Memory</th><th>Things with an address</th><th>Address bits</th></tr></thead>
+  <tbody>
+   <tr><td>4 GB, byte-addressable</td><td>2<sup>32</sup> bytes</td><td>32</td></tr>
+   <tr><td>4 GB, 2-byte words</td><td>2<sup>32</sup> ÷ 2 = 2<sup>31</sup> words</td><td>31</td></tr>
+   <tr><td>1 GB, 4-byte words</td><td>2<sup>30</sup> ÷ 4 = 2<sup>28</sup> words</td><td>28</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Every size in these questions is a power of 2, so turn it into one first. Then every log is just an exponent.</p></div>
+ <div class="g16">
+  <div><small>KILO</small><b>K = 2<sup>10</sup></b></div><div><small>MEGA</small><b>M = 2<sup>20</sup></b></div><div><small>GIGA</small><b>G = 2<sup>30</sup></b></div><div><small>TERA</small><b>T = 2<sup>40</sup></b></div>
+ </div>
+ <div class="text"><p>For example, 64 KB = 2<sup>6</sup> × 2<sup>10</sup> = 2<sup>16</sup> bytes, and 512 MB = 2<sup>9</sup> × 2<sup>20</sup> = 2<sup>29</sup> bytes.</p></div>
+ <h3>Blocks and offsets</h3>
+ <div class="text">
+  <p>Memory is also cut into equal <b>blocks</b>. The block size B is a power of 2, say B = 2<sup>b</sup> bytes. Block 0 holds bytes 0 to B − 1, block 1 the next B bytes, and so on. So every address splits into two parts:</p>
+  <ul>
+   <li>the <b>block number</b> = address ÷ B, dropping the remainder. These are the high bits of the address.</li>
+   <li>the <b>offset</b> = address mod B, the position of the byte inside its block. These are the last b bits.</li>
+  </ul>
+  <p>No division is needed: write the address in binary and cut off the last b bits.</p>
+ </div>
+ <figure>
+  <div id="fig-blocks"></div>
+  <figcaption>With 16-byte blocks, address 0x1A2B is byte 0xB (11, counting from 0) of block 0x1A2 (418). Check: 418 × 16 + 11 = 6699 = 0x1A2B.</figcaption>
+ </figure>
+ <div class="bits" data-bits="000110100010 1011" data-f="fe fm" data-hex></div>
+ <p class="legend"><span class="fe">block number 0x1A2</span><span class="fm">offset 0xB</span></p>
+ <div class="box trick"><b>Trick</b><p>Hex does the cutting for you. With 16-byte blocks the offset is the last hex digit; with 256-byte blocks it is the last two. 0x1A2B: block 0x1A2, offset 0xB.</p></div>
+ <div class="text"><p>Questions often give the block size in words: "a block holds 8 words of 32 bits". Turn it into bytes first: 8 × 4 = 32 bytes, so 5 offset bits. Of these, 3 bits choose the word and 2 bits choose the byte inside the word.</p></div>
+ <div class="box trap"><b>Trap</b><p>If the memory is word-addressable, count everything in words: a block of 8 words then has only 3 offset bits. And keep bits and bytes apart: 1 KB (kilobyte) is 8 Kb (kilobits).</p></div>
+</div></section>
+
+<!-- ============ 3 DIRECT MAPPING ============ -->
+<section id="direct" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Direct mapping: every block has exactly one place</h2>
+ <div class="text">
+  <p>A cache is divided into <b>lines</b>, each able to hold one block. A cache of C bytes with B-byte blocks has L = C ÷ B lines. Main memory has far more blocks than the cache has lines, so we need a rule that says where each block may go.</p>
+  <p>The simplest rule is <b>direct mapping</b>: block number j may go only into line</p>
+ </div>
+ <p class="eq">line = j mod L</p>
+ <figure>
+  <div id="fig-dmap"></div>
+  <figcaption>A cache with 4 lines. Draw the memory blocks in rows of 4: each column then shares one line. Blocks 0, 4, 8 and 12 all compete for line 0.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Because L is a power of 2, "j mod L" is just the last log<sub>2</sub> L bits of the block number. So the address splits into three fields:</p>
+ </div>
+ <p class="eq">Tag | Line | Offset</p>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Field</th><th>Number of bits</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>Offset</td><td>log<sub>2</sub>(block size)</td><td>Picks the byte inside the block</td></tr>
+   <tr><td>Line (also called index)</td><td>log<sub>2</sub>(number of lines)</td><td>Picks the one line this block may use</td></tr>
+   <tr><td>Tag</td><td>All the remaining bits</td><td>Tells which of the many blocks that share the line is there now</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Why store a tag? Many memory blocks share each line (blocks 0, 4, 8 and 12 in the picture). So next to each line the cache keeps the tag of the block that is there now. A <b>valid bit</b> says whether the line holds a block at all; when the computer starts, every valid bit is 0.</p>
+  <p>Looking up an address:</p>
+  <ol class="steps">
+   <li>The line field picks one line.</li>
+   <li>The tag stored in that line is compared with the tag field of the address. One comparator is enough.</li>
+   <li>If they are equal and the valid bit is 1, it is a <b>hit</b>, and the offset picks the wanted byte out of the block.</li>
+   <li>Otherwise it is a <b>miss</b>. The block is fetched from memory into that line (throwing out whatever was there), its tag is stored, and the valid bit is set to 1.</li>
+  </ol>
+ </div>
+ <figure>
+  <div id="fig-dhw"></div>
+  <figcaption>Looking up address 0xB3A7 in the example below. The line field (29) picks line 29, its stored tag is compared with the address tag, and the offset picks one byte of the 32-byte block.</figcaption>
+ </figure>
+ <h3>A worked example</h3>
+ <div class="text"><p>Main memory is 64 KB (byte-addressable), the cache is 2 KB and a block is 32 bytes. Find the fields, then split the address 0xB3A7.</p></div>
+ <pre class="calc">Address: 64 KB = 2<sup>16</sup>       → 16 bits
+Offset: 32 = 2<sup>5</sup>             → 5 bits
+Lines: 2 KB ÷ 32 B = 64 = 2<sup>6</sup> → 6 bits
+Tag: 16 − 6 − 5               → 5 bits</pre>
+ <div class="bits" data-bits="10110 011101 00111" data-f="fs fe fm" data-hex></div>
+ <p class="legend"><span class="fs">tag 10110 = 22</span><span class="fe">line 011101 = 29</span><span class="fm">offset 00111 = 7</span></p>
+ <div class="text"><p>So 0xB3A7 is byte 7 of a block that can only live in line 29, with tag 22. Check it another way: its block number is 0xB3A7 ÷ 32 = 1437, and 1437 mod 64 = 29, while 1437 ÷ 64 = 22 (dropping the remainder).</p></div>
+ <div class="box trick"><b>Trick: the tag without the block size</b><p>For a direct-mapped cache, tag bits = log<sub>2</sub>(memory size ÷ cache size). The line bits and offset bits always add up to log<sub>2</sub>(cache size), whatever the block size. A 2<sup>32</sup>-byte memory with a 32 KB cache has a 32 − 15 = 17-bit tag. And 2<sup>tag</sup> memory blocks share each line.</p></div>
+ <div class="text">
+  <p><b>The weakness of direct mapping.</b> Two blocks with the same line number throw each other out, even when the rest of the cache is empty. If a loop uses blocks 0 and 64 of this example in turn (both belong in line 0), every single access misses. These are called <b>conflict misses</b> (Chapter 6).</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Two neighbouring bytes can be in different blocks, and so in different lines. With 32-byte blocks, the byte at 0x…1F is the last one of its block, and 0x…20 is the first byte of the next block.</p></div>
+ <h3>Working backwards from the fields</h3>
+ <div class="text"><p>Some questions give the fields and ask for the sizes. A direct-mapped cache with a 6-bit tag, a 10-bit line field and 4-byte blocks (2 offset bits) uses 6 + 10 + 2 = 18-bit addresses, so main memory is 2<sup>18</sup> bytes = 256 KB. The cache holds 2<sup>10</sup> lines × 4 bytes = 4 KB.</p></div>
+</div></section>
+
+<!-- ============ 4 ASSOCIATIVE ============ -->
+<section id="assoc" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Fully associative and set-associative mapping</h2>
+ <div class="text"><p>Direct mapping is fast and cheap, but rigid: a block has exactly one place. The other extreme lets a block go anywhere.</p></div>
+ <h3>Fully associative</h3>
+ <div class="text">
+  <p>In a <b>fully associative</b> cache, any block may sit in <b>any</b> line. There is no line field, so the address has only two parts, <b>Tag | Offset</b>, and the tag is the whole block number. To find a block, the cache must compare its tag with the tags of all L lines at the same time, so it needs L comparators. There are never any conflict misses, but the hardware is costly and slower, so only small caches (such as the TLB) are built this way.</p>
+ </div>
+ <h3>Set-associative: the middle way</h3>
+ <div class="text"><p>A <b>k-way set-associative</b> cache groups its lines into <b>sets</b> of k lines each. The number of sets is</p></div>
+ <p class="eq">S = L ÷ k = cache size ÷ (block size × k)</p>
+ <div class="text">
+  <p>Block j may go only into set <b>j mod S</b>, but inside that set it may use <b>any</b> of the k lines. The address becomes <b>Tag | Set | Offset</b>, with log<sub>2</sub> S set bits. To look up a block, the set field picks a set and the k tags of that set are compared at the same time (k comparators). A k-to-1 multiplexer then passes on the data of the line that matched.</p>
+ </div>
+ <figure>
+  <div id="fig-smap"></div>
+  <figcaption>A 2-way set-associative cache with 4 sets (8 lines). Block j goes to set j mod 4 and may use either line of the set. In a direct-mapped cache of the same size (8 lines), blocks 0 and 8 would fight over line 0; here both stay in set 0.</figcaption>
+ </figure>
+ <div class="text"><p>The two older schemes are special cases. Direct mapping is 1-way set-associative: S = L sets of one line each. Fully associative is L-way: a single set that holds every line.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Direct-mapped</th><th>k-way set-associative</th><th>Fully associative</th></tr></thead>
+  <tbody>
+   <tr><td>Where block j may go</td><td>Only line j mod L</td><td>Any line of set j mod (L ÷ k)</td><td>Any line</td></tr>
+   <tr><td>Index field</td><td>log<sub>2</sub> L bits</td><td>log<sub>2</sub>(L ÷ k) bits</td><td>None</td></tr>
+   <tr><td>Tag comparators</td><td>1</td><td>k</td><td>L</td></tr>
+   <tr><td>Replacement policy needed?</td><td>No: there is no choice</td><td>Yes, inside the set</td><td>Yes, over the whole cache</td></tr>
+   <tr><td>Conflict misses</td><td>Most</td><td>Fewer</td><td>None</td></tr>
+   <tr><td>Speed and cost</td><td>Fastest, cheapest</td><td>In between</td><td>Slowest, costliest</td></tr>
+  </tbody>
+ </table></div>
+ <h3>A worked example</h3>
+ <div class="text"><p>32-bit byte addresses, a 64 KB, 4-way set-associative cache, 64-byte blocks. Find the fields, then split the address 0x12345678.</p></div>
+ <pre class="calc">Offset: 64 = 2<sup>6</sup>          → 6 bits
+Lines: 64 KB ÷ 64 B = 1024
+Sets: 1024 ÷ 4 = 256 = 2<sup>8</sup> → 8 bits
+Tag: 32 − 8 − 6            → 18 bits</pre>
+ <div class="text"><p>0x12345678 in binary is 0001 0010 0011 0100 0101 0110 0111 1000. Cut it 18 | 8 | 6 from the left:</p></div>
+ <pre class="calc">Tag    000100100011010001 = 0x48D1
+Set    01011001           = 89
+Offset 111000             = 56</pre>
+ <div class="box trick"><b>Trick: doubling the ways</b><p>Each time the number of ways doubles (cache size and block size fixed), the number of sets halves. The set field loses one bit and the tag gains it. So a k-way cache has the direct-mapped tag plus log<sub>2</sub> k bits:</p></div>
+ <p class="eq">tag bits = address bits − log<sub>2</sub>(cache size) + log<sub>2</sub> k</p>
+ <div class="text"><p>(with sizes in bytes, for byte-addressable memory). A direct-mapped tag of 10 bits becomes 14 bits in a 16-way cache of the same size. For a fully associative cache, k = L and the formula gives address bits − offset bits, as it should.</p></div>
+ <div class="box trap"><b>Trap</b><p>Sets = lines ÷ k. A common slip is to divide the cache size by k and forget to divide by the block size first.</p></div>
+ <div class="box trap"><b>Trap: words in the question</b><p>If the question gives the word size and the block size in words, turn the block size into bytes first. With a 2<sup>P</sup>-byte memory, a 2<sup>N</sup>-byte cache and K ways, the tag is P − N + log<sub>2</sub> K bits: the block size and word size cancel out.</p></div>
+ <div class="text"><p><b>Which lines?</b> If the lines are numbered set by set (set 0 holds lines 0 to k − 1, set 1 holds lines k to 2k − 1, and so on), block j may sit in lines (j mod S) × k up to (j mod S) × k + k − 1.</p></div>
+</div></section>
+
+<!-- ============ 5 TAG BITS ============ -->
+<section id="tagdir" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Counting bits: tags, the tag directory and comparators</h2>
+ <div class="text"><p>Here is the whole family of caches side by side. Keep the cache size and block size fixed and raise the number of ways: the boundary between tag and index slides to the right, one bit at a time.</p></div>
+ <figure>
+  <div id="fig-slide"></div>
+  <figcaption>16-bit addresses, a 1 KB cache and 16-byte blocks (64 lines). The offset never changes. Each doubling of the ways halves the number of sets, and one bit moves from the index into the tag.</figcaption>
+ </figure>
+ <h3>The tag directory</h3>
+ <div class="text">
+  <p>Besides the data, every line keeps a few bookkeeping bits, stored in a separate small memory called the <b>tag directory</b> (or tag memory):</p>
+  <ul>
+   <li>the <b>tag</b>;</li>
+   <li>a <b>valid bit</b>: does this line hold a block at all?</li>
+   <li>a <b>dirty bit</b> (or modified bit), only in a write-back cache (Chapter 7);</li>
+   <li><b>replacement bits</b> that track the order of use for LRU or FIFO, only in an associative cache. For example, 2 bits per line can rank the 4 lines of a 4-way set.</li>
+  </ul>
+ </div>
+ <p class="eq">tag directory = lines × (tag + extra bits per line)</p>
+ <div class="text">
+  <p>The data part is simply the cache size × 8 bits, and the total storage of the cache is the data part plus the tag directory.</p>
+  <p><b>Example.</b> A write-back, 2-way set-associative cache of 128 KB with 32-byte blocks and 32-bit addresses keeps 1 valid bit, 1 dirty bit and 1 LRU bit per line.</p>
+ </div>
+ <pre class="calc">Lines: 128 KB ÷ 32 B = 4096
+Sets: 4096 ÷ 2 = 2048   → 11 bits
+Offset: 32 = 2<sup>5</sup>       → 5 bits
+Tag: 32 − 11 − 5        → 16 bits
+Per line: 16 + 1 + 1 + 1 = 19 bits
+Directory: 4096 × 19 = 77,824 bits
+         = 9728 bytes = 9.5 KB</pre>
+ <h3>Comparators and multiplexers</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Cache</th><th>Tag comparators</th><th>Each compares</th><th>Data multiplexer</th></tr></thead>
+  <tbody>
+   <tr><td>Direct-mapped</td><td>1</td><td>tag bits</td><td>None needed to choose a line</td></tr>
+   <tr><td>k-way set-associative</td><td>k</td><td>tag bits</td><td>k-to-1, to pass on the line that matched</td></tr>
+   <tr><td>Fully associative</td><td>L, one per line</td><td>tag bits</td><td>L-to-1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The 4-way cache of Chapter 4 needs 4 comparators of 18 bits each. In every kind of cache, the outputs of the comparators are ORed together to give the hit signal.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bits per line in the tag directory = tag + valid + (dirty, if write-back) + (replacement bits, if associative). If the question lists the extra bits, use exactly those and invent no others.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check whether extra bits are given per line or per set. One LRU bit per set is enough for a 2-way cache; it is multiplied by the number of sets, not the number of lines.</p></div>
+</div></section>
+
+<!-- ============ 6 REPLACEMENT ============ -->
+<section id="replace" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>When the set is full: replacement, and the three kinds of miss</h2>
+ <div class="text"><p>In a direct-mapped cache there is no choice: a new block simply replaces whatever is in its line. In a set-associative or fully associative cache, the block's set may already be full, and the cache must pick a <b>victim</b> to throw out. The rule it uses is the <b>replacement policy</b>.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Policy</th><th>Throws out</th><th>Notes</th></tr></thead>
+  <tbody>
+   <tr><td>LRU (least recently used)</td><td>The block whose last use is the oldest</td><td>Follows temporal locality. A hit makes a block "most recent" again.</td></tr>
+   <tr><td>FIFO (first in, first out)</td><td>The block that was brought in earliest</td><td>Hits do not change the order: a block used a moment ago can still be thrown out.</td></tr>
+   <tr><td>Random</td><td>Any block of the set</td><td>Cheapest to build, and works surprisingly well.</td></tr>
+   <tr><td>Optimal (Belady)</td><td>The block whose next use is farthest in the future</td><td>Needs to know the future, so it cannot be built. Used as a yardstick: no policy has fewer misses.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>The one difference between LRU and FIFO</b><p>A hit updates LRU's order but not FIFO's. LRU remembers when a block was last <i>used</i>; FIFO only remembers when it <i>arrived</i>.</p></div>
+ <h3>Working through a sequence</h3>
+ <div class="text"><p>A 2-way set-associative cache has 4 sets (8 lines) and starts empty. The processor asks for memory blocks 0, 8, 0, 3, 16, 0, 7, 3, 8, 11. Each block goes to set (block mod 4). The table shows each set after every access: for LRU, most recently used first; for FIFO, newest first.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Block</th><th>Set</th><th>LRU</th><th>LRU set after</th><th>FIFO</th><th>FIFO set after</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0</td><td>miss</td><td>0</td><td>miss</td><td>0</td></tr>
+   <tr><td>8</td><td>0</td><td>miss</td><td>8, 0</td><td>miss</td><td>8, 0</td></tr>
+   <tr><td>0</td><td>0</td><td><b>hit</b></td><td>0, 8</td><td><b>hit</b></td><td>8, 0</td></tr>
+   <tr><td>3</td><td>3</td><td>miss</td><td>3</td><td>miss</td><td>3</td></tr>
+   <tr><td>16</td><td>0</td><td>miss, 8 out</td><td>16, 0</td><td>miss, 0 out</td><td>16, 8</td></tr>
+   <tr><td>0</td><td>0</td><td><b>hit</b></td><td>0, 16</td><td>miss, 8 out</td><td>0, 16</td></tr>
+   <tr><td>7</td><td>3</td><td>miss</td><td>7, 3</td><td>miss</td><td>7, 3</td></tr>
+   <tr><td>3</td><td>3</td><td><b>hit</b></td><td>3, 7</td><td><b>hit</b></td><td>7, 3</td></tr>
+   <tr><td>8</td><td>0</td><td>miss, 16 out</td><td>8, 0</td><td>miss, 16 out</td><td>8, 0</td></tr>
+   <tr><td>11</td><td>3</td><td>miss, 7 out</td><td>11, 3</td><td>miss, 3 out</td><td>11, 7</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The access to block 16 shows the difference. LRU throws out 8, because 0 was used more recently. FIFO throws out 0, because 0 arrived first, even though it was just used, so FIFO misses on the very next access. In the end LRU has 3 hits and FIFO 2.</p></div>
+ <div class="box trick"><b>Trick: one set at a time</b><p>Never simulate the whole cache at once. Split the sequence by set first: here set 0 sees 0, 8, 0, 16, 0, 8 and set 3 sees 3, 7, 3, 11. Then run each set on its own as a short list of k blocks. Sets never affect each other.</p></div>
+ <div class="box trick"><b>Trick: the quick LRU test</b><p>When a block comes back, count the <i>different</i> other blocks of the same set used since its last use. If there are fewer than k (the number of ways), LRU still has it: hit. Otherwise: miss. In set 0 above, the second 0 has only 8 in between (1 &lt; 2): hit. The last 8 has 0 and 16 in between (2, not fewer than 2): miss. This works for LRU only, never for FIFO.</p></div>
+ <h3>The three kinds of miss</h3>
+ <div class="text"><p>Every miss has one of three causes, often called the three Cs. Knowing which one tells you what would fix it.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>When it happens</th><th>How to spot it</th></tr></thead>
+  <tbody>
+   <tr><td>Compulsory (cold) miss</td><td>The very first access to a block. No cache can avoid it.</td><td>The block has never been used before.</td></tr>
+   <tr><td>Capacity miss</td><td>The program uses more blocks than the whole cache can hold, so blocks are thrown out and come back.</td><td>It would miss even in a fully associative cache of the same size.</td></tr>
+   <tr><td>Conflict miss</td><td>The cache had room, but too many blocks map to the same set.</td><td>It would hit in a fully associative cache of the same size.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Two small examples. A direct-mapped cache with 4 lines sees blocks 0, 4, 8, 0, 12, 4, 0. All of them belong in line 0, so every access misses. The first uses of 0, 4, 8 and 12 are compulsory misses. The other three (0, 4 and 0 again) are conflict misses: a fully associative cache with 4 lines could hold all four blocks at once and would hit on them.</p>
+  <p>Now a fully associative LRU cache with 4 lines runs a loop over 5 blocks: 0, 1, 2, 3, 4, 0, 1, 2, 3, 4. The first five accesses are compulsory misses. After that, every block has been thrown out just before it is needed again, so the second round misses five more times. These are capacity misses: the cache is one line too small for the loop.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Change</th><th>Compulsory</th><th>Capacity</th><th>Conflict</th><th>Price paid</th></tr></thead>
+  <tbody>
+   <tr><td>Bigger cache</td><td>No change</td><td>Fewer</td><td>Fewer</td><td>Slower hit time, higher cost</td></tr>
+   <tr><td>More ways</td><td>No change</td><td>No change</td><td>Fewer</td><td>More comparators, slower hit time</td></tr>
+   <tr><td>Bigger blocks</td><td>Fewer (more neighbours per miss)</td><td>Can rise: fewer blocks fit</td><td>Can rise</td><td>Longer miss penalty</td></tr>
+   <tr><td>Prefetching</td><td>Fewer</td><td>No change</td><td>No change</td><td>May push out useful blocks</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>A bigger block is not always better. Up to a point it lowers the miss rate, because more neighbours arrive with every miss. But each miss takes longer, and with a fixed cache size fewer blocks fit, so beyond that point the miss rate rises again.</p></div>
+</div></section>
+
+<!-- ============ 7 WRITES ============ -->
+<section id="write" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Writes: write-through, write-back and allocation</h2>
+ <div class="text"><p>Reading is easy: if the block is in the cache, read it. Writing is harder. Once the processor changes a byte in the cache, main memory holds an old copy. So a cache must decide two things: what to do on a write <b>hit</b>, and what to do on a write <b>miss</b>.</p></div>
+ <h3>On a write hit</h3>
+ <div class="text"><ul>
+  <li><b>Write-through:</b> every write updates the cache <i>and</i> main memory. Memory is never out of date and the design is simple, but every store costs a memory write. A small <b>write buffer</b> usually holds the pending writes so the processor need not wait for each one.</li>
+  <li><b>Write-back</b> (copy-back): a write updates only the cache and sets the line's <b>dirty bit</b> to 1. The block goes back to memory only when it is thrown out, and only if it is dirty. A block written 100 times costs one memory write instead of 100.</li>
+ </ul></div>
+ <div class="figs">
+  <div><div id="fig-wt"></div><p class="cap">Write-through</p></div>
+  <div><div id="fig-wb"></div><p class="cap">Write-back</p></div>
+ </div>
+ <h3>On a write miss</h3>
+ <div class="text"><ul>
+  <li><b>Write-allocate</b> (fetch on write): bring the block into the cache, then write it there. The natural partner of write-back: later writes to the same block then hit.</li>
+  <li><b>No-write-allocate</b> (write-around): write straight to main memory and leave the cache alone. The natural partner of write-through.</li>
+ </ul>
+ <p>These pairings are usual, not compulsory: any write-hit policy can be combined with any write-miss policy.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>Write-through</th><th>Write-back</th></tr></thead>
+  <tbody>
+   <tr><td>Is memory always up to date?</td><td>Yes</td><td>No, only after a dirty block is written back</td></tr>
+   <tr><td>Dirty bit needed?</td><td>No</td><td>Yes, one per line</td></tr>
+   <tr><td>Memory writes</td><td>One for every store</td><td>One for every dirty block thrown out</td></tr>
+   <tr><td>Can a read miss cause a memory write?</td><td>No: no line is ever dirty</td><td>Yes: a dirty victim is written back first</td></tr>
+   <tr><td>Usual write-miss partner</td><td>No-write-allocate</td><td>Write-allocate</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Asked again and again</b><p>In a write-back cache, even a <i>read</i> miss can cause a write to memory, because the block thrown out to make room may be dirty. In a write-through cache, a read miss never causes a write-back.</p></div>
+ <h3>Timing with writes</h3>
+ <div class="text"><p><b>Write-back miss penalty.</b> If a fraction d of the blocks thrown out are dirty, a miss sometimes has to write the old block back before it can fetch the new one. If writing a block back takes as long as fetching one (questions usually say so):</p></div>
+ <p class="eq">miss penalty = block fetch time × (1 + d)</p>
+ <div class="text">
+  <p>With a block fetch time of 80 ns and 25% dirty victims: 80 + 0.25 × 80 = 100 ns.</p>
+  <p><b>Write-through with no write buffer.</b> Every write waits for memory, hit or miss. Say 70% of accesses are reads and 30% are writes, the cache takes 2 ns, memory takes 50 ns, and reads hit 90% of the time:</p>
+ </div>
+ <pre class="calc">Read:  0.9 × 2 + 0.1 × (2 + 50) = 7 ns
+Write: 50 ns, always
+Average: 0.7 × 7 + 0.3 × 50 = 19.9 ns</pre>
+ <div class="box trick"><b>Trick</b><p>Write-back = lazy, with a dirty flag. Write-through = every store goes to memory. For an average time, find the read time and the write time separately, then weight them by the share of reads and writes.</p></div>
+ <div class="box trap"><b>Trap</b><p>In a write-through cache without a buffer, the hit ratio does not save write time: memory is written on hits too. And a write-through cache has no dirty bit, so never count one in its tag directory.</p></div>
+</div></section>
+
+<!-- ============ 8 AMAT ============ -->
+<section id="amat" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Average memory access time</h2>
+ <div class="text"><p>Every access tries the cache first. A hit finishes in the cache's time; a miss takes longer. The average over all accesses is the <b>average memory access time</b> (AMAT), also called the effective access time. The one formula to remember:</p></div>
+ <p class="eq">AMAT = hit time + miss rate × miss penalty</p>
+ <div class="text"><p>Every access pays the hit time; only the misses pay the penalty on top. Questions describe the miss in one of two ways.</p></div>
+ <figure>
+  <div id="fig-amat"></div>
+  <figcaption>Look-through: memory is asked only after the cache says "miss", so a miss costs t<sub>c</sub> + t<sub>m</sub>. Simultaneous: both start together, so a miss costs only t<sub>m</sub>. (The bars are not to scale.)</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>How memory is accessed</th><th>Time of a miss</th><th>AMAT</th></tr></thead>
+  <tbody>
+   <tr><td>Look-through (hierarchical), the usual case</td><td>t<sub>c</sub> + t<sub>m</sub></td><td>h·t<sub>c</sub> + (1 − h)(t<sub>c</sub> + t<sub>m</sub>) = t<sub>c</sub> + (1 − h)·t<sub>m</sub></td></tr>
+   <tr><td>Simultaneous (look-aside)</td><td>t<sub>m</sub></td><td>h·t<sub>c</sub> + (1 − h)·t<sub>m</sub></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>With t<sub>c</sub> = 4 ns, t<sub>m</sub> = 80 ns and h = 0.95: look-through gives 4 + 0.05 × 80 = 8 ns, and simultaneous gives 0.95 × 4 + 0.05 × 80 = 7.8 ns.</p></div>
+ <div class="box trick"><b>Reading the question</b>
+  <p>"The miss penalty is X": AMAT = hit time + miss rate × X.</p>
+  <p>"A request takes X on a hit and Y on a miss": AMAT = h × X + (1 − h) × Y. The numbers already include everything, so use them as given. With 75% hits, 3 ns and 60 ns: 0.75 × 3 + 0.25 × 60 = 17.25 ns.</p>
+  <p>"Cache access time t<sub>c</sub>, memory access time t<sub>m</sub>", and nothing more: take look-through, unless the question says the two are accessed at the same time.</p></div>
+ <h3>The miss penalty of a whole block</h3>
+ <div class="text"><p>On a miss the whole block comes from memory. Memory usually takes a while to deliver the first word, then sends the others one after another:</p></div>
+ <p class="eq">penalty = first word time + (words − 1) × time per next word</p>
+ <div class="text"><p>A 128-byte block of 8-byte words has 16 words. If the first word takes 40 ns and each next one 4 ns, the penalty is 40 + 15 × 4 = 100 ns. With a 2 ns cache and 96% hits: AMAT = 2 + 0.04 × 100 = 6 ns.</p></div>
+ <h3>Memory bandwidth in clock cycles</h3>
+ <div class="text"><p>Some questions count the steps of a block transfer in memory clock cycles. Say memory runs at 200 MHz (5 ns per cycle), a block holds 8 words of 4 bytes, and memory takes 2 cycles to accept the address and 6 cycles to get the block ready, then sends 1 word per cycle:</p></div>
+ <pre class="calc">Cycles per block: 2 + 6 + 8 = 16
+Time per block: 16 × 5 ns = 80 ns
+Bandwidth: 32 bytes ÷ 80 ns
+         = 400 × 10<sup>6</sup> bytes per second</pre>
+ <h3>Working backwards</h3>
+ <div class="text"><p>"Is a bigger but slower cache worth it?" Cache A takes 5 ns, hits 90% of the time and has a 120 ns miss penalty: AMAT = 5 + 0.1 × 120 = 17 ns. Cache B is bigger but takes 8 ns, with the same penalty. For B to be at least as good, 8 + (1 − h) × 120 ≤ 17, so 1 − h ≤ 0.075. B needs a hit ratio of at least <b>0.925</b>.</p></div>
+ <div class="box trap"><b>Trap</b><p>A hit ratio of 0.9 means a miss ratio of 0.1, not 0.9. And when the question already says "a miss takes 50 ns", do not add the cache time to it again.</p></div>
+</div></section>
+
+<!-- ============ 9 TWO LEVELS ============ -->
+<section id="multilevel" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Two levels of cache</h2>
+ <div class="text"><p>One cache faces a dilemma: a small cache is fast but misses often, and a big one misses less but is slower. The answer is to use two. A small, fast <b>L1</b> cache sits next to the processor (often split into an instruction cache and a data cache), and a bigger, slower <b>L2</b> cache catches most of L1's misses. Only L2's misses go to main memory.</p></div>
+ <figure>
+  <div id="fig-funnel"></div>
+  <figcaption>Out of 1000 accesses, L1 serves 950. The 50 misses go to L2, which serves 40 of them. Only 10 reach main memory.</figcaption>
+ </figure>
+ <p class="eq">AMAT = t<sub>1</sub> + m<sub>1</sub> × (t<sub>2</sub> + m<sub>2</sub> × t<sub>m</sub>)</p>
+ <div class="text">
+  <p>Here t<sub>1</sub> and t<sub>2</sub> are the hit times of L1 and L2, t<sub>m</sub> is the memory time (L2's miss penalty), m<sub>1</sub> is L1's miss rate, and m<sub>2</sub> is L2's <b>local</b> miss rate.</p>
+  <ul>
+   <li><b>Local miss rate</b> of L2 = L2 misses ÷ accesses that reach L2. In the picture: 10 ÷ 50 = 20%.</li>
+   <li><b>Global miss rate</b> of L2 = L2 misses ÷ all accesses = m<sub>1</sub> × m<sub>2</sub>. In the picture: 10 ÷ 1000 = 1%.</li>
+  </ul>
+  <p>With t<sub>1</sub> = 1 ns, t<sub>2</sub> = 10 ns and t<sub>m</sub> = 100 ns: AMAT = 1 + 0.05 × (10 + 0.2 × 100) = 1 + 0.05 × 30 = <b>2.5 ns</b>. Without L2 it would be 1 + 0.05 × 100 = 6 ns.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Work down the chain. Every access pays t<sub>1</sub>; the fraction m<sub>1</sub> also pays t<sub>2</sub>; the fraction m<sub>1</sub> × m<sub>2</sub> also pays t<sub>m</sub>. So AMAT = t<sub>1</sub> + m<sub>1</sub>t<sub>2</sub> + m<sub>1</sub>m<sub>2</sub>t<sub>m</sub>.</p></div>
+ <div class="box trap"><b>Trap</b><p>The formula needs L2's <i>local</i> miss rate. If the question gives the global rate, divide it by m<sub>1</sub> first. If it says the levels are searched at the same time, the same idea gives h<sub>1</sub>t<sub>1</sub> + (1 − h<sub>1</sub>)h<sub>2</sub>t<sub>2</sub> + (1 − h<sub>1</sub>)(1 − h<sub>2</sub>)t<sub>m</sub>.</p></div>
+ <h3>Misses per 1000 instructions</h3>
+ <div class="text"><p>Some questions count misses per 1000 instructions instead of per access. Convert with the number of memory accesses per instruction. Say an instruction makes 1.5 memory accesses on average and L1 misses 4% of them, while L2 has 6 misses per 1000 instructions:</p></div>
+ <pre class="calc">Accesses per 1000 instructions: 1500
+L1 misses: 1500 × 0.04 = 60
+L2 local miss rate:  6 ÷ 60 = 0.1
+L2 global miss rate: 6 ÷ 1500 = 0.004</pre>
+ <h3>Separate instruction and data caches</h3>
+ <div class="text"><p>When L1 is split, weight each part by its share of the accesses. Suppose every instruction makes 1 fetch and, on average, 0.25 data accesses. Then 1 ÷ 1.25 = 80% of accesses go to the instruction cache and 20% to the data cache. Take hit ratios 0.95 and 0.9, both caches at 1 ns, L2 at 5 ns with a local hit ratio of 0.9, and memory at 60 ns:</p></div>
+ <pre class="calc">L1 miss rate = 0.8 × 0.05 + 0.2 × 0.1
+             = 0.06
+AMAT = 1 + 0.06 × (5 + 0.1 × 60)
+     = 1 + 0.06 × 11 = 1.66 ns</pre>
+ <h3>Different block sizes at each level</h3>
+ <div class="text"><p>L2 blocks are often bigger than L1 blocks. Then an L1 miss brings up only an L1-sized block from L2, but an L2 miss first brings a whole L2 block from memory. Say L1 blocks are 4 words and L2 blocks 16 words, memory sends one word to L2 every 20 ns, L2 sends one word to L1 every 2 ns, and the two transfers happen one after the other:</p></div>
+ <pre class="calc">L1 miss, L2 hit: 4 × 2 = 8 ns
+Both miss: 16 × 20 + 4 × 2 = 328 ns</pre>
+ <h3>Inclusive and exclusive caches</h3>
+ <div class="text"><p>In an <b>inclusive</b> hierarchy every block in L1 is also in L2. That needs L2 to be at least as big as L1, and when L2 throws a block out it must remove it from L1 too. The write policies and the number of ways of the two levels do not decide inclusion. An <b>exclusive</b> hierarchy keeps each block in only one level, so together the two caches hold more different blocks.</p></div>
+</div></section>
+
+<!-- ============ 10 CPI ============ -->
+<section id="cpi" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>How misses slow the processor: CPI and speedup</h2>
+ <div class="text">
+  <p>The run time of a program = instructions × CPI × clock period, where CPI is the average number of clock cycles per instruction. With a perfect cache (every access hits) the CPI has some base value. Every miss <b>stalls</b> the processor for the miss penalty, which adds cycles to every instruction on average:</p>
+ </div>
+ <p class="eq">CPI = base CPI + memory stall cycles per instruction</p>
+ <div class="text"><p>Every instruction is fetched, so each one makes one instruction-cache access. Only loads and stores make a data access. So:</p></div>
+ <p class="eq">stalls per instruction = (m<sub>I</sub> + f × m<sub>D</sub>) × penalty</p>
+ <div class="text">
+  <p>Here m<sub>I</sub> and m<sub>D</sub> are the miss rates of the instruction and data caches, and f is the fraction of instructions that are loads or stores.</p>
+  <p><b>Example.</b> Base CPI 1.5, 30% loads and stores, instruction-cache miss rate 2%, data-cache miss rate 5%, and a miss penalty of 80 cycles:</p>
+ </div>
+ <pre class="calc">Fetch stalls: 0.02 × 80       = 1.6
+Data stalls:  0.3 × 0.05 × 80 = 1.2
+CPI = 1.5 + 1.6 + 1.2         = 4.3
+Speedup of a perfect cache:
+  4.3 ÷ 1.5 = 2.87</pre>
+ <figure>
+  <div id="fig-cpi"></div>
+  <figcaption>Almost two thirds of this processor's cycles are spent waiting for memory.</figcaption>
+ </figure>
+ <h3>A faster clock does not make memory faster</h3>
+ <div class="text"><p>A miss penalty is really a time in nanoseconds; in cycles it depends on the clock. 50 ns at 2 GHz (0.5 ns per cycle) is 100 cycles. If the clock of the processor above is doubled, its 80-cycle penalty becomes 160 cycles. With T the old clock period:</p></div>
+ <pre class="calc">Stalls: (0.02 + 0.015) × 160 = 5.6
+New CPI = 1.5 + 5.6 = 7.1
+Old time per instruction: 4.3 × T
+New: 7.1 × T/2 = 3.55 × T
+Speedup: 4.3 ÷ 3.55 = 1.21, not 2</pre>
+ <div class="box trick"><b>Trick</b><p>Count misses per instruction first: 1 fetch × m<sub>I</sub>, plus f × m<sub>D</sub>. Then multiply by the penalty. The speedup of a perfect cache = real CPI ÷ base CPI.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not multiply the instruction-cache miss rate by the load/store fraction. Every instruction is fetched; only the data accesses come from loads and stores.</p></div>
+</div></section>
+
+<!-- ============ 11 ARRAYS ============ -->
+<section id="arrays" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Loops over arrays: counting misses</h2>
+ <div class="text">
+  <p>Many GATE questions give a loop and ask how many misses it makes. Everything follows from where the elements sit in memory.</p>
+  <p>C stores a 2-D array <b>row by row</b> (row-major order): first all of row 0, then all of row 1, and so on. For an array with C columns and elements of s bytes:</p>
+ </div>
+ <p class="eq">address of A[i][j] = base + (i × C + j) × s</p>
+ <div class="figs">
+  <div><div id="fig-row"></div><p class="cap">Row by row: through memory in order</p></div>
+  <div><div id="fig-col"></div><p class="cap">Column by column: a jump of a row each time</p></div>
+ </div>
+ <div class="text"><p>The number in each cell is its position in memory, and each shaded or plain pair is one block (2 elements per block here). A loop that goes row by row walks through memory in order, so each block misses once and its other elements hit. A loop that goes column by column jumps a whole row at every step, so one access after another falls in a different block.</p></div>
+ <div class="box key"><b>Two rules for counting</b>
+  <p><b>Row by row</b> (inner loop over j): misses = array size ÷ block size, if the array starts at a block boundary. Each block misses once, on its first element.</p>
+  <p><b>Column by column</b> (inner loop over i): every access touches a different block. If the cache can keep one block for every row until the loop comes back for the next column, the misses are the same as row by row. If it cannot, every single access misses.</p></div>
+ <h3>An array too big for the cache</h3>
+ <div class="text"><p><span class="m">int A[256][256]</span> (4-byte ints, 256 KB in all, starting at address 0) is read once by a loop. The cache is 16 KB, direct-mapped, with 32-byte blocks: 512 lines, 8 ints per block.</p></div>
+ <pre class="calc">Row by row:
+  256 KB ÷ 32 B = 8192 misses
+  (per block: 1 miss, then 7 hits)
+Column by column:
+  65,536 misses (every access)</pre>
+ <div class="text"><p>Why every access, column by column? One row is 1024 bytes = 32 blocks, so going down a column jumps 32 blocks at each step. Block numbers 0, 32, 64, … land on lines 0, 32, 64, …, 480 and then wrap round to line 0 again: only 16 different lines serve all 256 rows of a column. Each of those lines is used by 16 rows within a single column, so when the loop comes back for the next column, the block it needs is long gone.</p></div>
+ <h3>An array that fits</h3>
+ <div class="text"><p>Same cache, but <span class="m">int A[64][64]</span>: 16 KB, exactly the size of the cache. Its 512 blocks fit into the 512 lines, one each. Both loop orders make only the 512 compulsory misses. When everything fits, the loop order does not matter.</p></div>
+ <h3>Two arrays that collide</h3>
+ <div class="text">
+  <p><span class="m">float a[1024], b[1024];</span> with a at address 0 and b right after it at 4096. The cache is 4 KB, direct-mapped, with 16-byte blocks (256 lines). The loop below reads a[i] and b[i] in turn:</p>
+ </div>
+ <pre class="calc">for (i = 0; i &lt; 1024; i++)
+    s += a[i] * b[i];</pre>
+ <div class="text">
+  <p>a[i] is in block i/4 and b[i] in block 256 + i/4 (dropping remainders). These two always map to the <b>same line</b>, because they differ by 256, the number of lines. So a[i] throws out b's block and b[i] throws out a's: all 2048 accesses miss.</p>
+  <p>Now move b by just one block, to address 4112. Then a[i] and b[i] land on neighbouring lines and never fight. Only the compulsory misses remain: 256 for a and 256 for b, 512 in all. Compilers add such <b>padding</b> for exactly this reason. A 2-way cache of the same size would also give 512.</p>
+ </div>
+ <h3>A few words used over and over</h3>
+ <div class="text"><p>A 1 KB direct-mapped cache with 16-byte blocks (64 lines) and 16-bit addresses. Four words P = 0x1234, Q = 0x1634, R = 0x2248 and S = 0x9AF0 are read in the order P, Q, R, S, P, Q, R, S, …, ten times each. First find each line number = (address ÷ 16) mod 64:</p></div>
+ <pre class="calc">P: 0x123 = 291  → 291 mod 64 = 35
+Q: 0x163 = 355  → 355 mod 64 = 35
+R: 0x224 = 548  → 548 mod 64 = 36
+S: 0x9AF = 2479 → 2479 mod 64 = 47</pre>
+ <div class="text"><p>P and Q share line 35, so they throw each other out every time: 20 misses. R and S miss only once each. In total: 22 misses and 18 hits out of 40. In a 2-way cache of the same size, P and Q would share a set of two lines and both stay: only the 4 compulsory misses.</p></div>
+ <div class="box trick"><b>Trick</b><p>Find the line (or set) number of every address first. Only addresses that share a line can hurt each other; all the others miss once and then always hit.</p></div>
+ <div class="box trap"><b>Trap</b><p>An array that does not start at a block boundary touches one block more than you might expect. 64 bytes starting at address 0x38, with 16-byte blocks, cover bytes 0x38 to 0x77: blocks 3, 4, 5, 6 and 7. That is 5 blocks, not 64 ÷ 16 = 4.</p></div>
+ <div class="box trap"><b>Trap</b><p>Fortran and MATLAB store arrays column by column. If a question says column-major order, swap the roles of the two loops.</p></div>
+</div></section>
+
+<!-- ============ 12 MAIN MEMORY ============ -->
+<section id="mainmem" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Main memory: chips, decoders, interleaving and refresh</h2>
+ <h3>Building memory from chips</h3>
+ <div class="text">
+  <p>A memory chip is described as <b>m × n</b>: m locations, each n bits wide. A 1K × 4 chip holds 1024 locations of 4 bits. It has log<sub>2</sub> m address pins (10 here), n data pins (4 here), and a <b>chip select</b> (CS) pin that switches it on.</p>
+  <p>Chips are combined in two ways:</p>
+  <ul>
+   <li><b>Side by side</b>, for wider words. The chips share the address lines, and each one supplies part of every word. Two 1K × 4 chips make 1K × 8.</li>
+   <li><b>In rows</b>, for more words. A <b>decoder</b> on the high address bits switches on one row at a time through the CS pins.</li>
+  </ul>
+ </div>
+ <p class="eq">chips needed = total bits ÷ bits per chip</p>
+ <figure>
+  <div id="fig-chips"></div>
+  <figcaption>A 4K × 8 memory from eight 1K × 4 chips. The two chips of a row make each byte, and four rows make 4K addresses. The decoder turns A11 A10 into one chip-select line per row, and A9–A0 go to every chip.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Another example: a 64K × 16 memory from 16K × 4 chips needs (64K × 16) ÷ (16K × 4) = 16 chips, 4 side by side to make 16 bits, in 4 rows. The address has 16 bits. 14 of them go to every chip, and the top 2 go to a 2-to-4 decoder that picks the row.</p>
+  <p>With the decoder on the top bits, as in the figure, each row of chips holds one solid range of addresses: row 0 holds 0x000–0x3FF, row 1 holds 0x400–0x7FF, and so on.</p>
+ </div>
+ <div class="box trap"><b>Trap: a decoder on lower bits</b><p>If the decoder is driven by lower address bits, the chips share out the addresses in small chunks instead. Say four 1K × 8 chips make a 4 KB memory and the decoder is driven by A4 A3. Then bits 4 and 3 choose the chip, so the memory is handed out 8 bytes at a time: 0x000–0x007 in chip 0, 0x008–0x00F in chip 1, 0x010–0x017 in chip 2, 0x018–0x01F in chip 3, 0x020–0x027 in chip 0 again, and so on. Address 0x6B5 = 0110 1011 0101 has A4 A3 = 1 0, so it is in chip 2.</p></div>
+ <h3>Interleaving: several modules working at once</h3>
+ <div class="text">
+  <p>Main memory is often split into several <b>modules</b> (or banks) that can work at the same time. Which address goes to which module?</p>
+  <ul>
+   <li><b>High-order interleaving:</b> the high address bits pick the module. Consecutive addresses are in the same module, so a program walking through memory keeps one module busy and leaves the rest idle.</li>
+   <li><b>Low-order interleaving:</b> the low address bits pick the module. Consecutive words go to consecutive modules, so while one module is still busy, the next one can start. Their access times overlap.</li>
+  </ul>
+ </div>
+ <div class="figs">
+  <div><div id="fig-hi"></div><p class="cap">High-order: words 0–3 all in M0</p></div>
+  <div><div id="fig-lo"></div><p class="cap">Low-order: words 0–3 in four modules</p></div>
+ </div>
+ <div class="text"><p>How fast can low-order interleaving go? A module can take a new request only after it finishes the last one, and the shared bus carries one word at a time. So the rate is the smaller of two limits:</p></div>
+ <p class="eq">words per second = min(modules ÷ module busy time, 1 ÷ bus time per word)</p>
+ <div class="text"><p>With 4 modules, each busy for 200 ns per access, and a bus that needs 40 ns per word: the modules allow 4 words per 200 ns (one every 50 ns) and the bus one every 40 ns. The modules are the bottleneck, so the rate is 20 × 10<sup>6</sup> words per second. With only 2 modules it would be 10 × 10<sup>6</sup>.</p></div>
+ <h3>SRAM, DRAM and refresh</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>SRAM</th><th>DRAM</th></tr></thead>
+  <tbody>
+   <tr><td>One bit is stored in</td><td>A flip-flop (about 6 transistors)</td><td>A tiny capacitor with 1 transistor</td></tr>
+   <tr><td>Speed</td><td>Fast</td><td>Slower</td></tr>
+   <tr><td>Bits per chip, cost per bit</td><td>Fewer bits, costly</td><td>Many bits, cheap</td></tr>
+   <tr><td>Refresh</td><td>Not needed: keeps its data while powered</td><td>Needed: the charge leaks away within milliseconds</td></tr>
+   <tr><td>Used for</td><td>Caches</td><td>Main memory</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Both lose their contents when the power goes off (they are <b>volatile</b>). ROM, PROM, EPROM (erased by ultraviolet light), EEPROM and flash keep their data without power.</p>
+  <p>A DRAM chip is a grid of rows and columns of cells. One <b>refresh operation</b> reads a whole row and writes it back, which restores the charge of every cell in that row. Every row must be refreshed once in each <b>refresh period</b> of a few milliseconds. All the chips of a memory refresh at the same time, so:</p>
+ </div>
+ <p class="eq">refresh time = rows per chip × time for one row</p>
+ <figure>
+  <div id="fig-refresh"></div>
+  <figcaption>Chips with 8192 rows, 60 ns per row refresh and a 4 ms refresh period. Refreshing takes 8192 × 60 ns = 491.52 µs of every 4 ms, which is 12.29% of the time. The other 87.71% is left for reads and writes.</figcaption>
+ </figure>
+ <div class="text"><p>The rows can be refreshed all in one go (<b>burst</b> refresh) or one at a time, spread evenly over the period (<b>distributed</b> refresh): here one row every 4 ms ÷ 8192 ≈ 488 ns. The total time spent is the same; distributed refresh just avoids one long pause.</p></div>
+ <div class="box trick"><b>Trick</b><p>Fraction of time lost to refresh = rows × row refresh time ÷ refresh period. Only the rows of one chip matter.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not multiply by the number of chips: all chips refresh together. The memory size and the chip count in such questions are usually there only to distract you. And refresh works a row at a time, never a cell at a time.</p></div>
+</div></section>
+
+<!-- ============ 13 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Locality</td><td>Temporal: the same item again soon. Spatial: its neighbours soon. Caches keep used blocks (temporal) and fetch whole blocks (spatial).</td></tr>
+   <tr><td>Address bits</td><td>log<sub>2</sub>(memory size ÷ size of one addressable unit). 4 GB of 2-byte words: 31 bits.</td></tr>
+   <tr><td>Offset</td><td>log<sub>2</sub>(block size). With 16-byte blocks it is the last hex digit of the address.</td></tr>
+   <tr><td>Direct mapping</td><td>line = block mod lines. Address = tag | line | offset.</td></tr>
+   <tr><td>Direct-mapped tag</td><td>log<sub>2</sub>(memory size ÷ cache size), whatever the block size.</td></tr>
+   <tr><td>Set-associative</td><td>sets = lines ÷ k, and set = block mod sets. Address = tag | set | offset.</td></tr>
+   <tr><td>Doubling the ways</td><td>The set field loses a bit and the tag gains it. k-way tag = direct-mapped tag + log<sub>2</sub> k.</td></tr>
+   <tr><td>Fully associative</td><td>No index: tag = address bits − offset bits. One comparator per line.</td></tr>
+   <tr><td>General tag formula</td><td>2<sup>P</sup>-byte memory, 2<sup>N</sup>-byte cache, K ways: tag = P − N + log<sub>2</sub> K.</td></tr>
+   <tr><td>Comparators</td><td>Direct: 1. k-way: k, each as wide as the tag, plus a k-to-1 multiplexer. Fully associative: one per line.</td></tr>
+   <tr><td>Tag directory</td><td>lines × (tag + valid + dirty if write-back + replacement bits if associative).</td></tr>
+   <tr><td>LRU or FIFO</td><td>A hit refreshes a block in LRU, never in FIFO.</td></tr>
+   <tr><td>Simulating a cache</td><td>Split the accesses by set, then run each set on its own.</td></tr>
+   <tr><td>Quick LRU test</td><td>A returning block hits if fewer than k different blocks of its set were used since its last use.</td></tr>
+   <tr><td>Three kinds of miss</td><td>First use: compulsory. Would also miss in a fully associative cache of the same size: capacity. Otherwise: conflict.</td></tr>
+   <tr><td>Bigger blocks</td><td>Fewer compulsory misses, but a longer miss penalty; too big and the miss rate rises again.</td></tr>
+   <tr><td>Write-through</td><td>Every store goes to memory. No dirty bit. A read miss never writes anything back.</td></tr>
+   <tr><td>Write-back</td><td>Dirty bit; memory is written only when a dirty block is thrown out. A read miss can cause a write-back.</td></tr>
+   <tr><td>Write-back penalty</td><td>block fetch time × (1 + fraction of dirty victims).</td></tr>
+   <tr><td>AMAT</td><td>hit time + miss rate × miss penalty.</td></tr>
+   <tr><td>Look-through or simultaneous</td><td>A miss costs t<sub>c</sub> + t<sub>m</sub> or just t<sub>m</sub>. Take look-through unless told otherwise.</td></tr>
+   <tr><td>Hit and miss times given</td><td>h × hit time + (1 − h) × miss time, with nothing added.</td></tr>
+   <tr><td>Penalty of a block</td><td>first word time + (words − 1) × time per next word.</td></tr>
+   <tr><td>Two levels</td><td>t<sub>1</sub> + m<sub>1</sub>(t<sub>2</sub> + m<sub>2</sub>t<sub>m</sub>), with L2's local miss rate. Global rate = m<sub>1</sub> × m<sub>2</sub>.</td></tr>
+   <tr><td>Misses per 1000 instructions</td><td>L1 misses per 1000 instructions = 1000 × accesses per instruction × m<sub>1</sub>.</td></tr>
+   <tr><td>CPI with misses</td><td>base CPI + (m<sub>I</sub> + f × m<sub>D</sub>) × penalty. Speedup of a perfect cache = real CPI ÷ base CPI.</td></tr>
+   <tr><td>Faster clock</td><td>The same nanoseconds become more cycles, so the penalty in cycles grows.</td></tr>
+   <tr><td>Loops over arrays</td><td>Row by row: one miss per block. Column by column: every access misses, unless one block per row fits.</td></tr>
+   <tr><td>Two arrays</td><td>In a direct-mapped cache, arrays a multiple of the cache size apart collide on every access; pad one of them.</td></tr>
+   <tr><td>Memory chips</td><td>chips = total bits ÷ bits per chip. Decoder on high bits: solid ranges; on low bits: chunks in turn.</td></tr>
+   <tr><td>Interleaving</td><td>words per second = min(modules ÷ module busy time, 1 ÷ bus time per word).</td></tr>
+   <tr><td>DRAM refresh</td><td>Time lost = rows × row refresh time ÷ refresh period. Ignore the chip count.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Locality <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the loop below, which kind of locality do the accesses to <span class="m">sum</span> and to <span class="m">a[i]</span> mainly show?</p>
+  <pre class="calc">for (i = 0; i &lt; 1000; i++)
+    sum = sum + a[i];</pre>
+  <ol class="op"><li>(A) sum: spatial; a[i]: temporal</li><li>(B) sum: temporal; a[i]: spatial</li><li>(C) both temporal</li><li>(D) both spatial</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p><span class="m">sum</span> is the same location, used in every pass of the loop: temporal locality. Each <span class="m">a[i]</span> is used only once, but <span class="m">a[i + 1]</span> sits right next to it and is used next: spatial locality.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Address bits <span class="meta">NAT · 1 mark</span></h3>
+  <p>A processor supports up to 16 GB of word-addressable memory with 4-byte words. The minimum width of its address, in bits, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>16 GB = 2<sup>34</sup> bytes. Each address names a 4-byte word, so there are 2<sup>34</sup> ÷ 2<sup>2</sup> = 2<sup>32</sup> addresses, which need 32 bits. (Byte addressing would need 34.)</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Direct-mapped tag <span class="meta">NAT · 1 mark</span></h3>
+  <p>A byte-addressable memory has 2<sup>30</sup> bytes. A direct-mapped cache of 64 KB uses 128-byte blocks. The tag field has ____ bits.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>Shortcut: tag = log<sub>2</sub>(memory ÷ cache) = log<sub>2</sub>(2<sup>30</sup> ÷ 2<sup>16</sup>) = 14. The long way agrees: offset 7 bits, 64 KB ÷ 128 B = 512 lines so 9 line bits, and 30 − 9 − 7 = 14.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Set-associative tag <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 1 MB, 16-way set-associative cache uses 64-byte blocks, and physical addresses are 48 bits long. The tag field has ____ bits.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>Lines = 2<sup>20</sup> ÷ 2<sup>6</sup> = 2<sup>14</sup>; sets = 2<sup>14</sup> ÷ 16 = 2<sup>10</sup>, so 10 set bits; offset 6 bits. Tag = 48 − 10 − 6 = 32. With the formula: 48 − log<sub>2</sub>(2<sup>20</sup>) + log<sub>2</sub> 16 = 48 − 20 + 4 = 32.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Ways from the tag <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 4 KB cache with 32-byte blocks is used with 32-bit byte addresses. Its tag field is 24 bits wide. The cache is a k-way set-associative cache with k = ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>A direct-mapped cache of this size would have a tag of 32 − log<sub>2</sub>(4096) = 20 bits. Every doubling of the ways adds one tag bit, and 24 − 20 = 4 doublings, so k = 2<sup>4</sup> = 16. Check: 128 lines ÷ 16 = 8 sets (3 bits), offset 5 bits, tag 32 − 3 − 5 = 24.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Fully associative fields <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A fully associative cache of 32 KB has 32-byte blocks and is used with 32-bit byte addresses. The widths of the tag and index fields are</p>
+  <ol class="op"><li>(A) 27 and 0</li><li>(B) 17 and 10</li><li>(C) 22 and 5</li><li>(D) 15 and 12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A fully associative cache has no index: any block may go anywhere. The tag is everything except the 5 offset bits: 32 − 5 = 27. Option (B) is the split of a direct-mapped cache of the same size.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Splitting an address <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A machine has 16-bit byte addresses and a direct-mapped cache with 128 lines of 16 bytes. For the address 0x7A6D, the tag and the line number (in hex) are</p>
+  <ol class="op"><li>(A) tag F, line 26</li><li>(B) tag 7, line A6</li><li>(C) tag 1E, line 26</li><li>(D) tag F, line A6</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Offset 4 bits, line 7 bits, tag 16 − 7 − 4 = 5 bits. Write 0x7A6D in binary and cut it 5 | 7 | 4:</p>
+  <pre class="calc">0111 1010 0110 1101
+Tag    01111   = 0xF
+Line   0100110 = 0x26
+Offset 1101    = 0xD</pre>
+  <p>Cutting at hex-digit boundaries, as in (B) and (D), is wrong here because the line field is 7 bits, not 8.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The same set <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A byte-addressable main memory of 16 MB has a 32 KB, 4-way set-associative cache with 128-byte blocks. Which two of these addresses map to the same set? A1 = 0x3A5C40, A2 = 0x7D1E00, A3 = 0x3A5E40, A4 = 0x125D7F.</p>
+  <ol class="op"><li>(A) A1 and A3</li><li>(B) A2 and A3</li><li>(C) A1 and A4</li><li>(D) A2 and A4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Addresses have 24 bits. Offset 7 bits; 32 KB ÷ 128 B = 256 lines, ÷ 4 = 64 sets, so 6 set bits: bits 12 to 7. Keep the last 13 bits (the last hex digits up to 0x1FFF) and divide by 128, dropping the remainder:</p>
+  <pre class="calc">A1: 0x1C40 = 7232 → set 56
+A2: 0x1E00 = 7680 → set 60
+A3: 0x1E40 = 7744 → set 60
+A4: 0x1D7F = 7551 → set 58</pre>
+  <p>Only A2 and A3 share a set. A1 and A3 look alike, but they differ in bit 9, which is a set bit.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Tag directory <span class="meta">NAT · 2 marks</span></h3>
+  <p>A write-back, 4-way set-associative cache of 256 KB uses 64-byte blocks and 36-bit physical addresses. Each line keeps its tag, 1 valid bit, 1 dirty bit and 2 replacement bits. The size of the tag directory in Kbits (1 K = 1024) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 96</p>
+  <pre class="calc">Lines: 256 KB ÷ 64 B = 4096
+Sets: 4096 ÷ 4 = 1024 → 10 bits
+Offset: 64 = 2<sup>6</sup>       → 6 bits
+Tag: 36 − 10 − 6      → 20 bits
+Per line: 20 + 1 + 1 + 2 = 24 bits
+4096 × 24 = 98,304 bits
+          = 96 Kbits</pre></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Storing all the tags <span class="meta">NAT · 2 marks</span></h3>
+  <p>Main memory is 4 MB and byte-addressable. A direct-mapped cache of 64 KB uses 32-byte blocks. The number of bits needed to store all the tags (tags only) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12288</p>
+  <p>Tag = log<sub>2</sub>(4 MB ÷ 64 KB) = log<sub>2</sub> 64 = 6 bits. Lines = 64 KB ÷ 32 B = 2048. All tags: 2048 × 6 = 12,288 bits.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · From fields to sizes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A direct-mapped cache splits a byte address into a 7-bit tag, a 9-bit line field and a 4-bit offset. The sizes of main memory and of the cache are</p>
+  <ol class="op"><li>(A) 1 MB and 8 KB</li><li>(B) 1 MB and 512 bytes</li><li>(C) 128 KB and 8 KB</li><li>(D) 2 MB and 16 KB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The address has 7 + 9 + 4 = 20 bits, so memory is 2<sup>20</sup> bytes = 1 MB. The cache has 2<sup>9</sup> lines of 2<sup>4</sup> bytes = 8 KB. Option (B) counts the lines but forgets that each holds 16 bytes.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · More ways <span class="meta">NAT · 1 mark</span></h3>
+  <p>A cache built as direct-mapped has a 12-bit tag. It is rebuilt as an 8-way set-associative cache with the same size and block size. The new tag has ____ bits.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15</p>
+  <p>8 ways = 3 doublings, and each doubling moves one bit from the set field into the tag: 12 + 3 = 15.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · What doubling changes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The number of ways of a cache is doubled while its size and block size stay the same. Which of these is sure NOT to change?</p>
+  <ol class="op"><li>(A) the width of the tag</li><li>(B) the number of sets</li><li>(C) the width of the offset field</li><li>(D) the number of tag comparators</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The offset depends only on the block size, which is unchanged. The sets halve, the tag gains one bit, and the comparators double (one per way).</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Counting LRU misses <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 2-way set-associative cache with 4 sets uses LRU replacement and starts empty. The processor asks for memory blocks 0, 5, 8, 13, 0, 16, 5, 8, 21, 13, 0, 8. The number of misses is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>Split by set (block mod 4). Set 0 sees 0, 8, 0, 16, 8, 0, 8 and set 1 sees 5, 13, 5, 21, 13. Each list shows the set after the access, most recent first.</p>
+  <pre class="calc">Set 0: 0 M [0]    8 M [8 0]
+       0 H [0 8]  16 M [16 0]
+       8 M [8 16] 0 M [0 8]
+       8 H [8 0]
+       → 5 misses
+Set 1: 5 M [5]    13 M [13 5]
+       5 H [5 13] 21 M [21 5]
+       13 M [13 21]
+       → 4 misses</pre>
+  <p>Total: 5 + 4 = 9 misses (and 3 hits).</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Who is left <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4-way set-associative cache has 16 lines (4 sets), uses LRU and starts empty. Memory blocks are requested in the order 2, 17, 6, 34, 13, 21, 2, 45, 10, 25, 38, 9, 17, 29, 41. Which of these blocks is NOT in the cache at the end?</p>
+  <ol class="op"><li>(A) 17</li><li>(B) 34</li><li>(C) 21</li><li>(D) 10</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Set = block mod 4. Set 2 gets 2, 6, 34, 2, 10, 38; set 1 gets 17, 13, 21, 45, 25, 9, 17, 29, 41.</p>
+  <p><b>Set 2:</b> 2, 6, 34 fill three lines; 2 hits; 10 fills the fourth; 38 throws out the least recently used, which is 6 (2 was used again). It ends with 38, 10, 2, 34.</p>
+  <p><b>Set 1:</b> 17, 13, 21, 45 fill it. Then 25 throws out 17, 9 throws out 13, 17 comes back and throws out 21, 29 throws out 45, and 41 throws out 25. It ends with 41, 29, 17, 9.</p>
+  <p>So 21 is gone, while 17 was thrown out and came back.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · LRU against FIFO <span class="meta">MCQ · 2 marks</span></h3>
+  <p>One set of a 2-way cache starts empty and sees the blocks A, B, A, C, A, D, B, A (all of which map to this set). How many hits do LRU and FIFO give?</p>
+  <ol class="op"><li>(A) LRU 2, FIFO 1</li><li>(B) LRU 2, FIFO 2</li><li>(C) LRU 3, FIFO 1</li><li>(D) LRU 1, FIFO 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">LRU:  A M, B M, A H,
+      C M (B out), A H,
+      D M (C out), B M (A out),
+      A M (D out)    → 2 hits
+FIFO: A M, B M, A H,
+      C M (A out), A M (B out),
+      D M (C out), B M (A out),
+      A M (D out)    → 1 hit</pre>
+  <p>The difference is at C: LRU keeps A because it was just used, while FIFO throws A out because it arrived first.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Conflict misses <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 2-way set-associative cache with 64 lines (32 sets) uses LRU and starts empty. The processor asks for blocks 0, 32, 64, 0, 32, 96, 64, 0. How many of the misses are conflict misses?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>All these blocks are multiples of 32, so they all go to set 0, which has room for two. Each block comes back only after two other blocks have been used, so every access misses: 8 misses. The first uses of 0, 32, 64 and 96 are 4 compulsory misses. Only 4 different blocks are used in a 64-line cache, so a fully associative cache would have kept them all: there are no capacity misses. The remaining <b>4</b> are conflict misses.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Block size <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For a cache of fixed size, which statement about the block size is correct?</p>
+  <ol class="op"><li>(A) Larger blocks always lower the miss rate.</li><li>(B) Smaller blocks have a smaller miss penalty.</li><li>(C) In a direct-mapped cache, larger blocks need a wider tag.</li><li>(D) The block size does not change the number of lines.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A smaller block has less to bring from memory, so each miss is shorter. (A) is false: beyond a point, fewer blocks fit and the miss rate rises. (C) is false: a direct-mapped tag is log<sub>2</sub>(memory ÷ cache), whatever the block size. (D) is false: lines = cache size ÷ block size.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Write policies <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are TRUE?</p>
+  <ol class="op"><li>(A) In a write-back cache, a read miss can cause a block to be written to main memory.</li><li>(B) In a write-through cache, a read miss can cause a block to be written to main memory.</li><li>(C) A write-through cache needs a dirty bit in every line.</li><li>(D) In a write-back cache, a write hit sets the dirty bit of the line it writes.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (D)</p>
+  <p>(A) True: the block thrown out to make room may be dirty and must be written back first. (B) False: in a write-through cache memory is always up to date, so a victim never needs writing back. (C) False: for the same reason, it has no use for a dirty bit. (D) True: that is exactly how a write-back cache remembers that memory is out of date.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Dirty victims <span class="meta">NAT · 2 marks</span></h3>
+  <p>A write-back cache has a hit time of 2 ns and a miss rate of 5%. Fetching a block from memory takes 60 ns. 40% of the blocks thrown out are dirty and must first be written back, which also takes 60 ns. The average memory access time, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6.2</p>
+  <p>Miss penalty = 60 + 0.4 × 60 = 84 ns. AMAT = 2 + 0.05 × 84 = 2 + 4.2 = 6.2 ns.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Reads and writes <span class="meta">NAT · 2 marks</span></h3>
+  <p>A read takes 1 ns on a cache hit and 8 ns on a miss; a write takes 3 ns on a hit and 12 ns on a miss. A program makes 200 instruction fetches, 50 data reads and 30 data writes, and the hit ratio is 0.95 for every kind of access. The average access time in ns, to three decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.575</p>
+  <p>Instruction fetches are reads, so there are 250 reads and 30 writes, 280 accesses in all.</p>
+  <pre class="calc">Read:  0.95 × 1 + 0.05 × 8  = 1.35
+Write: 0.95 × 3 + 0.05 × 12 = 3.45
+(250 × 1.35 + 30 × 3.45) ÷ 280
+  = 441 ÷ 280 = 1.575 ns</pre></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Hit and miss times given <span class="meta">NAT · 1 mark</span></h3>
+  <p>A read takes 4 ns on a cache hit and 40 ns on a miss, and 85% of reads hit. The average read time, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9.4</p>
+  <p>The miss time is given in full, so nothing is added to it: 0.85 × 4 + 0.15 × 40 = 3.4 + 6 = 9.4 ns.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Simultaneous access <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A cache takes 5 ns and main memory 100 ns, and the hit ratio is 0.9. If the cache and main memory are accessed at the same time, the average access time is</p>
+  <ol class="op"><li>(A) 14.5 ns</li><li>(B) 15 ns</li><li>(C) 10.5 ns</li><li>(D) 9.5 ns</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Simultaneous: a miss costs only the memory time. 0.9 × 5 + 0.1 × 100 = 4.5 + 10 = 14.5 ns. Option (B), 5 + 0.1 × 100, is the look-through answer.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The penalty of a block <span class="meta">NAT · 2 marks</span></h3>
+  <p>A cache has an access time of 2 ns and a hit rate of 95%. Blocks are 64 bytes and words are 4 bytes. On a miss, memory delivers the first word of the block in 30 ns and each following word in 6 ns. With look-through access, the average memory access time in ns is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>A block has 64 ÷ 4 = 16 words. Penalty = 30 + 15 × 6 = 120 ns. AMAT = 2 + 0.05 × 120 = 8 ns.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Is the slower cache worth it? <span class="meta">NAT · 2 marks</span></h3>
+  <p>Cache A has a hit time of 8 ns, a hit ratio of 0.9 and a miss penalty of 150 ns. Cache B has a hit time of 11 ns and the same miss penalty. The smallest hit ratio of B for which its average access time is no worse than A's is ____ (two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.92</p>
+  <p>A: 8 + 0.1 × 150 = 23 ns. B: 11 + (1 − h) × 150 ≤ 23 gives 1 − h ≤ 12 ÷ 150 = 0.08, so h ≥ 0.92.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Bandwidth <span class="meta">NAT · 2 marks</span></h3>
+  <p>A memory runs at 400 MHz. A block holds 8 words of 8 bytes. To send a block, the memory takes 1 cycle to accept the address and 7 cycles to access the block, then sends one word per cycle. When blocks are read one after another, the bandwidth is ____ × 10<sup>6</sup> bytes per second.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1600</p>
+  <p>Cycles per block: 1 + 7 + 8 = 16. One cycle is 1 ÷ 400 MHz = 2.5 ns, so a block takes 40 ns. 64 bytes ÷ 40 ns = 1.6 bytes per ns = 1600 × 10<sup>6</sup> bytes per second.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Two levels <span class="meta">NAT · 1 mark</span></h3>
+  <p>L1 has a hit time of 1 ns and a hit ratio of 0.92. L2 has a hit time of 6 ns and a local hit ratio of 0.75. Main memory takes 80 ns. With look-through access, the average memory access time in ns is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.08</p>
+  <p>1 + 0.08 × (6 + 0.25 × 80) = 1 + 0.08 × 26 = 1 + 2.08 = 3.08 ns.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Misses per 1000 instructions <span class="meta">NAT · 1 mark</span></h3>
+  <p>A program makes 1.2 memory accesses per instruction. The miss rate of L1 is 0.05, and L2 has 15 misses per 1000 instructions. The local miss rate of L2 is ____ (two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.25</p>
+  <p>Per 1000 instructions: 1200 accesses, of which 1200 × 0.05 = 60 miss in L1 and go to L2. L2 misses 15 of those 60: 15 ÷ 60 = 0.25.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Two levels, backwards <span class="meta">NAT · 2 marks</span></h3>
+  <p>L1 takes 1 cycle and L2 takes 10 cycles; an L2 miss costs 50 more cycles. The miss rate of L1 is three times the local miss rate of L2, and the average memory access time is 1.66 cycles. The miss rate of L1 is ____ (two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.06</p>
+  <p>Let L2's local miss rate be m, so L1's is 3m.</p>
+  <pre class="calc">1.66 = 1 + 3m × (10 + 50m)
+0.66 = 30m + 150m²
+150m² + 30m − 0.66 = 0
+m = (−30 + √(900 + 396)) ÷ 300
+  = (−30 + 36) ÷ 300 = 0.02</pre>
+  <p>So L1's miss rate is 3 × 0.02 = 0.06. Check: 1 + 0.06 × (10 + 0.02 × 50) = 1 + 0.06 × 11 = 1.66.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Split L1 <span class="meta">NAT · 2 marks</span></h3>
+  <p>The instruction cache takes 1 ns with hit ratio 0.9, and the data cache takes 1 ns with hit ratio 0.8. L2 takes 5 ns with a local hit ratio of 0.9, and main memory takes 50 ns. 75% of all accesses are instruction fetches. With look-through access, the average memory access time in ns is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.25</p>
+  <pre class="calc">L1 miss = 0.75 × 0.1 + 0.25 × 0.2
+        = 0.125
+AMAT = 1 + 0.125 × (5 + 0.1 × 50)
+     = 1 + 0.125 × 10 = 2.25 ns</pre></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Inclusion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>For a two-level cache to be inclusive (every block in L1 is also in L2), which of these is necessary?</p>
+  <ol class="op"><li>(A) L1 must be write-through.</li><li>(B) L2 must be at least as large as L1.</li><li>(C) L2 must have more ways than L1.</li><li>(D) L1 and L2 must use the same block size.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>L2 must be able to hold a copy of everything L1 holds, so it cannot be smaller. Write policies and the number of ways do not decide inclusion (the hardware keeps it by removing a block from L1 whenever L2 throws it out), and L2 blocks may be bigger than L1 blocks.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · A perfect cache <span class="meta">NAT · 2 marks</span></h3>
+  <p>A processor has a base CPI of 1.2 with a perfect cache. 40% of its instructions are loads or stores. The instruction cache misses 1% of the time and the data cache 5%, and the miss penalty is 60 cycles. The speedup of a perfect cache over this one is ____ (two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.50</p>
+  <pre class="calc">Fetch: 0.01 × 60 = 0.6
+Data: 0.4 × 0.05 × 60 = 1.2
+CPI = 1.2 + 0.6 + 1.2 = 3.0
+Speedup = 3.0 ÷ 1.2 = 2.5</pre></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Column order that fits <span class="meta">NAT · 2 marks</span></h3>
+  <p><span class="m">int A[32][32]</span> (4-byte ints, row-major, starting at address 0) is summed by the loop below. The data cache is 8 KB, direct-mapped, with 64-byte blocks, and starts empty. Only the accesses to A go through it. The number of misses is ____.</p>
+  <pre class="calc">for (j = 0; j &lt; 32; j++)
+    for (i = 0; i &lt; 32; i++)
+        s += A[i][j];</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 64</p>
+  <p>A is 32 × 32 × 4 = 4 KB = 64 blocks, and the cache has 128 lines. Blocks 0 to 63 go to lines 0 to 63, one each, so nothing is ever thrown out. Only the 64 compulsory misses happen, even though the loop goes column by column. (A row is 128 bytes = 2 blocks, so the first column brings in block 0 of every row, and the column j = 16 brings in the second block of every row.)</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Four words, again and again <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A 2 KB direct-mapped cache with 32-byte blocks is used with 16-bit byte addresses and starts empty. The words at P = 0x0A40, Q = 0x2A44, R = 0x1B80 and S = 0x3BA0 are read in the order P, Q, R, S, and this is repeated 8 times (32 reads). Which statements are TRUE?</p>
+  <ol class="op"><li>(A) P and Q map to the same cache line.</li><li>(B) R and S map to the same cache line.</li><li>(C) There are exactly 18 misses.</li><li>(D) A 2-way set-associative LRU cache of the same size and block size would have only 4 misses.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C), (D)</p>
+  <p>The cache has 64 lines; line = (address ÷ 32) mod 64.</p>
+  <pre class="calc">P: 0x0A40 ÷ 32 = 82  → line 18
+Q: 0x2A44 ÷ 32 = 338 → line 18
+R: 0x1B80 ÷ 32 = 220 → line 28
+S: 0x3BA0 ÷ 32 = 477 → line 29</pre>
+  <p>P and Q throw each other out on every round: 16 misses. R and S miss only the first time: 2 misses. Total 18. With 2 ways there are 32 sets: P and Q both go to set 18 (82 mod 32 = 338 mod 32 = 18) and fit side by side, so only the 4 compulsory misses remain.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · An array off the block boundary <span class="meta">NAT · 1 mark</span></h3>
+  <p>An array of 192 bytes starts at byte address 500. Blocks are 32 bytes. The number of blocks the array touches is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The array covers bytes 500 to 691. Byte 500 is in block 15 (500 ÷ 32 = 15.6) and byte 691 in block 21 (691 ÷ 32 = 21.6), so it touches blocks 15 to 21: 7 blocks, one more than 192 ÷ 32 = 6.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Counting chips <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of 64K × 4 memory chips needed to build a 1 MB byte-addressable memory is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>Total bits: 2<sup>20</sup> × 8 = 2<sup>23</sup>. Bits per chip: 2<sup>16</sup> × 4 = 2<sup>18</sup>. Chips: 2<sup>23</sup> ÷ 2<sup>18</sup> = 32. That is 2 chips side by side for each byte, in 1M ÷ 64K = 16 rows.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A decoder on low bits <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4 KB memory is built from four 1 KB chips, with 12-bit addresses A11–A0. A 2-to-4 decoder driven by A3 A2 (A3 the higher bit) selects the chip: output k enables chip k. The other ten address lines go to every chip. The byte at address 0x5DE is in</p>
+  <ol class="op"><li>(A) chip 0</li><li>(B) chip 1</li><li>(C) chip 2</li><li>(D) chip 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>0x5DE = 0101 1101 1110. Bits 3 and 2 are the first two bits of the last hex digit E = 1110: A3 = 1, A2 = 1, so the decoder enables chip 3. With the decoder on A3 A2, the chips take turns every 4 bytes: 0x000–0x003 in chip 0, 0x004–0x007 in chip 1, and so on.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Interleaved modules <span class="meta">NAT · 2 marks</span></h3>
+  <p>Main memory has 8 low-order interleaved modules on a one-word bus. A read keeps the bus busy for 25 ns and its module busy for 250 ns, both counted from the start of the read. The highest rate of reads, in millions of words per second, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>The modules allow 8 reads per 250 ns = 32 × 10<sup>6</sup> per second. The bus allows one read per 25 ns = 40 × 10<sup>6</sup> per second. The smaller limit wins: 32.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Time left after refresh <span class="meta">NAT · 1 mark</span></h3>
+  <p>A main memory is built from 512M × 4 DRAM chips, each with 2<sup>15</sup> rows. One row refresh takes 40 ns, and the refresh period is 8 ms. The percentage of time available for reads and writes is ____ (two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 83.62 (83.61 to 83.62 accepted)</p>
+  <p>All chips refresh together. Refresh time = 2<sup>15</sup> × 40 ns = 32,768 × 40 ns = 1.31072 ms out of every 8 ms, which is 16.384%. The rest, 83.616%, is available.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Refreshing the whole memory <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An 8 MB memory is built from 4M × 1 DRAM chips, each a grid of 2K rows and 2K columns. One row refresh takes 50 ns. The time to refresh the whole memory once is</p>
+  <ol class="op"><li>(A) 2<sup>11</sup> × 50 ns</li><li>(B) 2<sup>22</sup> × 50 ns</li><li>(C) 16 × 2<sup>11</sup> × 50 ns</li><li>(D) 50 ns</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>There are 2<sup>26</sup> ÷ 2<sup>22</sup> = 16 chips, but they all refresh at the same time, and each one refreshes a row at a time: 2<sup>11</sup> rows × 50 ns ≈ 102 µs. (C) wrongly adds up the chips, and (B) counts cells instead of rows.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (address fields, tag and directory sizes, hit and miss sequences under LRU and FIFO, the kinds of miss, access times, CPI, the misses of every loop, chip counts, decoder and interleaving maps, and refresh times) was checked by computer, by simulating the caches access by access or by direct calculation.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,dot,head,arrow,blk,fields,grid}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+/* text with subscripts: sb('t','c') → t with a small c below */
+const sb=(...p)=>{let s='',d=0;for(let i=0;i<p.length;i+=2){s+=`<tspan dy="${-d}">${p[i]}</tspan>`;d=0;if(p[i+1]){s+=`<tspan dy="4" style="font-size:72%">${p[i+1]}</tspan>`;d=4;}}return s;};
+const strong='opacity:1;font-weight:600';
+const tints=['var(--tb)','var(--tr)','var(--tg)','var(--tn)'];
+
+/* hero: CPU, cache, memory */
+{let b='';const gold='#ffd166';
+ b+=blk(6,52,78,58,'CPU')+blk(150,52,104,58,'Cache','1 ns')+blk(328,52,86,58,'Memory','100 ns');
+ b+=arrow(84,81,150,81)+arrow(254,81,328,81);
+ b+=tx(117,71,'all','middle','sm','opacity:1')+tx(291,71,'5%','middle','sm',`opacity:1;font-weight:600;fill:${gold}`);
+ b+=tx(202,136,'95% of accesses','middle','sm',`opacity:1;font-weight:600;fill:${gold}`)+tx(202,153,'end here','middle','sm',`opacity:1;font-weight:600;fill:${gold}`);
+ b+=tx(371,136,'only misses','middle','sm','opacity:.9')+tx(371,153,'come here','middle','sm','opacity:.9');
+ put('hero',svg('0 0 420 166','The processor reads through a cache that takes 1 nanosecond. 95% of accesses end at the cache; only the 5% that miss go on to the 100 nanosecond main memory.',b,440));
+ {const s=$('hero')?.firstChild;if(s)s.style.margin='0 auto';}}
+
+/* chapter 1: the memory hierarchy */
+{let b='';const cx=210,T=20,B=230,ht=40,hb=160,hw=y=>ht+(y-T)*(hb-ht)/(B-T);
+ const lv=[['Registers','under 1 ns','var(--be)'],['Cache (SRAM)','about 1 to 10 ns','var(--tb)'],['Main memory (DRAM)','about 50 to 100 ns','var(--tg)'],['SSD and disk','0.1 to 10 ms','var(--tn)']];
+ lv.forEach(([n,t,f],i)=>{const y0=T+i*53,y1=y0+49,h0=hw(y0),h1=hw(y1);
+  b+=`<path d="M${r1(cx-h0)} ${y0}H${r1(cx+h0)}L${r1(cx+h1)} ${y1}H${r1(cx-h1)}Z" class="fd" style="fill:${f}"/>`;
+  b+=tx(cx,y0+30,n,'middle','lab')+tx(392,y0+30,t,'start','sm','opacity:.9');});
+ b+=arrow(18,222,18,26)+tx(28,36,'faster, costlier','start','sm','opacity:.9')+tx(28,52,'per byte','start','sm','opacity:.9')+tx(8,252,'bigger, cheaper per byte','start','sm','opacity:.9');
+ put('fig-pyr',svg('0 0 540 262','Memory hierarchy pyramid. From the top: registers (under 1 ns), cache built from SRAM (about 1 to 10 ns), main memory built from DRAM (about 50 to 100 ns), SSD and disk (0.1 to 10 ms). Higher levels are faster and costlier per byte; lower levels are bigger and cheaper.',b,560));}
+
+/* chapter 2: blocks and offset */
+{let b='';
+ [[10,'block 0','bytes 0–15'],[96,'block 1','bytes 16–31'],[182,'block 2','bytes 32–47']].forEach(([x,t,s])=>{b+=blk(x,14,82,48,t,s);});
+ b+=tx(292,42,'…','middle','lab')+blk(320,14,128,48,'block 418','0x1A20–0x1A2F','fill:var(--be)')+tx(482,42,'…','middle','lab');
+ b+=`<path d="M320 62L20 104M448 62L532 104" class="w" style="stroke-dasharray:4 4;opacity:.6"/>`;
+ for(let i=0;i<16;i++){const x=20+i*32;b+=`<rect x="${x}" y="104" width="32" height="36" class="cl"${i===11?' style="fill:var(--bm)"':''}/>`+tx(x+16,127,i.toString(16).toUpperCase(),'middle','sm','opacity:1'+(i===11?';font-weight:700':''));}
+ b+=tx(276,166,'offset 0xB picks byte 11 of block 418: address 0x1A2B','middle','sm','opacity:1');
+ put('fig-blocks',svg('0 0 552 178','Memory cut into 16-byte blocks: block 0 holds bytes 0 to 15, block 1 bytes 16 to 31, and so on. Block 418 holds addresses 0x1A20 to 0x1A2F, and inside it offset 0xB picks address 0x1A2B.',b,560));}
+
+/* chapters 3 and 4: memory blocks drawn in rows of four */
+const memGrid=()=>{let b='';const X=96,cw=60,rh=30;
+ for(let r=0;r<4;r++)for(let c=0;c<4;c++){b+=`<rect x="${X+c*cw}" y="${20+r*rh}" width="${cw}" height="${rh}" class="cl" style="fill:${tints[c]}"/>`+tx(X+c*cw+cw/2,20+r*rh+20,'block '+(r*4+c),'middle','sm','opacity:1');}
+ b+=tx(86,72,'Main','end','lab')+tx(86,90,'memory','end','lab');
+ for(let c=0;c<4;c++)b+=arrow(X+c*cw+cw/2,144,X+c*cw+cw/2,182);
+ return b;};
+{let b=memGrid();
+ for(let c=0;c<4;c++)b+=`<rect x="${96+c*60}" y="186" width="60" height="34" class="fd" style="fill:${tints[c]}"/>`+tx(126+c*60,208,'line '+c,'middle','lab');
+ b+=tx(86,208,'Cache','end','lab');
+ put('fig-dmap',svg('0 0 350 230','Direct mapping with 4 cache lines. Memory blocks 0 to 15 are drawn in rows of four; each column falls into one line: blocks 0, 4, 8 and 12 into line 0, blocks 1, 5, 9 and 13 into line 1, and so on.',b,380));}
+{let b=memGrid();
+ for(let c=0;c<4;c++){b+=tx(126+c*60,199,'set '+c,'middle','sm',strong);
+  b+=grid(96+c*60,206,[[c===0?'block 0':''],[c===0?'block 8':'']],{cw:60,rh:30,fill:()=>tints[c]});}
+ b+=tx(86,226,'way 0','end','sm','opacity:1')+tx(86,256,'way 1','end','sm','opacity:1')+tx(86,199,'Cache','end','lab');
+ put('fig-smap',svg('0 0 350 276','A 2-way set-associative cache with 4 sets. Memory blocks 0 to 15 are drawn in rows of four; each column falls into one set of two lines. Blocks 0 and 8 are both held in set 0.',b,380));}
+
+/* chapter 3: direct-mapped lookup */
+{let b='';
+ b+=fields(150,28,360,[{t:'Tag',b:5,c:'var(--bs)'},{t:'Line',b:6,c:'var(--be)'},{t:'Offset',b:5,c:'var(--bm)'}]);
+ b+=tx(165,104,'V','middle','sm',strong)+tx(221,104,'Tag','middle','sm',strong)+tx(386,104,'Data: one 32-byte block','middle','sm',strong);
+ b+=grid(150,110,[['1','00011','block 192'],['0','',''],['⋮','⋮','⋮'],['1','10110','block 1437']],{cw:[30,82,248],rh:26,fill:r=>r===3?'var(--tg)':''});
+ ['line 0','line 1','','line 29'].forEach((t,i)=>{if(t)b+=tx(140,110+i*26+18,t,'end','sm','opacity:1');});
+ b+=w([330,72],[330,84],[40,84],[40,201])+arrow(40,201,88,201)+tx(48,150,'picks','start','sm')+tx(48,166,'the line','start','sm');
+ b+=w([150,50],[20,50],[20,262])+arrow(20,262,205,262);
+ b+=arrow(221,214,221,246)+`<circle cx="221" cy="262" r="16" class="bl"/>`+tx(221,268,'=','middle','lab');
+ b+=arrow(221,278,221,302)+tx(221,320,'hit if equal','middle','sm','opacity:1')+tx(221,336,'and V = 1','middle','sm','opacity:1');
+ b+=`<path d="M330 240H500L470 280H360Z" class="bl"/>`+tx(415,265,'pick 1 byte','middle','sm','opacity:1');
+ b+=arrow(415,214,415,240)+w([510,50],[540,50],[540,260])+arrow(540,260,487,260);
+ b+=arrow(415,280,415,302)+tx(415,320,'the byte','middle','sm','opacity:1')+tx(415,336,'that was asked for','middle','sm','opacity:1');
+ put('fig-dhw',svg('0 0 560 346','Direct-mapped lookup. The address is split into a 5-bit tag, a 6-bit line field and a 5-bit offset. The line field picks line 29 of the cache; the tag stored there is compared with the address tag, giving a hit if they are equal and the valid bit is 1; the offset picks one byte out of the 32-byte block.',b,580));}
+
+/* chapter 5: the tag and index boundary for each number of ways */
+{let b='';
+ [['Direct',6,6,'Line','64 lines'],['2-way',7,5,'Set','32 sets'],['4-way',8,4,'Set','16 sets'],['8-way',9,3,'Set','8 sets'],['Fully',12,0,'','1 set']].forEach(([n,t,i,nm,note],k)=>{const y=26+k*48;
+  b+=fields(96,y,400,[{t:'Tag '+t,b:t,c:'var(--bs)'},{t:nm+' '+i,b:i,c:'var(--be)'},{t:'Offset 4',b:4,c:'var(--bm)'}],{h:34,bits:false,nums:k===0});
+  b+=tx(88,y+22,n,'end','lab')+tx(506,y+22,note,'start','sm','opacity:.9');});
+ put('fig-slide',svg('0 0 570 262','Address fields of a 1 KB cache with 16-byte blocks and 16-bit addresses. Direct-mapped: tag 6, line 6, offset 4. 2-way: tag 7, set 5. 4-way: tag 8, set 4. 8-way: tag 9, set 3. Fully associative: tag 12 and no index. The offset is always 4 bits.',b,580));}
+
+/* chapter 7: write-through and write-back */
+const wfig=back=>{let b='';
+ b+=blk(40,8,100,40,'CPU')+blk(20,94,140,50,'Cache',back?'line marked dirty':'')+blk(20,190,140,50,'Memory');
+ b+=arrow(90,48,90,94)+tx(100,76,'store x = 5','start','sm','opacity:1');
+ if(!back)b+=arrow(90,144,90,190)+tx(100,164,'the same store,','start','sm','opacity:1')+tx(100,180,'at once','start','sm','opacity:1');
+ else b+=`<line x1="90" y1="144" x2="90" y2="183" class="w" style="stroke-dasharray:5 4"/>`+head(90,190,Math.PI/2)+tx(100,164,'only when the line','start','sm','opacity:1')+tx(100,180,'is thrown out','start','sm','opacity:1');
+ return b;};
+put('fig-wt',svg('0 0 250 248','Write-through: a store from the processor updates the cache and, at once, main memory.',wfig(false),280));
+put('fig-wb',svg('0 0 250 248','Write-back: a store updates only the cache and marks the line dirty; memory is updated only when the line is thrown out.',wfig(true),280));
+
+/* chapter 8: time of a hit and of a miss */
+{let b='';const X=170,tc=60,tm=260;
+ const bar=(x,y,wd,f,t)=>`<rect x="${x}" y="${y}" width="${wd}" height="30" rx="4" class="fd" style="fill:${f}"/>`+tx(x+wd/2,y+20,t,'middle','sm','opacity:1');
+ b+=tx(160,40,'Hit','end','lab')+bar(X,20,tc,'var(--be)','cache')+tx(X+tc+8,40,sb('= t','c'),'start','sm',strong);
+ b+=tx(160,90,'Miss, look-through','end','lab')+bar(X,70,tc,'var(--be)','cache')+bar(X+tc,70,tm,'var(--bs)','memory')+tx(X+tc+tm+8,90,sb('= t','c',' + t','m'),'start','sm',strong);
+ b+=tx(160,140,'Miss, simultaneous','end','lab')+bar(X,120,tm,'var(--bs)','memory')+tx(X+tm+8,140,sb('= t','m'),'start','sm',strong);
+ put('fig-amat',svg('0 0 560 166','Time of an access. A hit takes the cache time t c. A look-through miss takes the cache time plus the memory time. A simultaneous miss takes only the memory time.',b,560));}
+
+/* chapter 9: 1000 accesses through two levels */
+{let b='';
+ b+=blk(4,40,70,54,'CPU')+blk(130,40,90,54,'L1','1 ns')+blk(290,40,90,54,'L2','10 ns')+blk(450,40,104,54,'Memory','100 ns');
+ b+=arrow(74,67,130,67)+arrow(220,67,290,67)+arrow(380,67,450,67);
+ b+=tx(102,58,'1000','middle','sm',strong)+tx(255,58,'50','middle','sm',strong)+tx(415,58,'10','middle','sm',strong);
+ b+=tx(175,116,'950 hits','middle','sm','opacity:1')+tx(175,134,'miss rate 5%','middle','sm')+tx(335,116,'40 hits','middle','sm','opacity:1')+tx(335,134,'local miss rate 20%','middle','sm')+tx(502,116,'10 accesses','middle','sm','opacity:1');
+ put('fig-funnel',svg('0 0 560 146','1000 accesses reach L1, which serves 950. Its 50 misses go to L2, which serves 40. Only 10 go on to main memory. L1 miss rate 5 percent; L2 local miss rate 20 percent.',b,560));}
+
+/* chapter 10: where the cycles go */
+{let b='';const X=20,s=100;let x=X;
+ [[1.5,'base 1.5','var(--bx)'],[1.6,'fetch misses 1.6','var(--bs)'],[1.2,'data misses 1.2','var(--be)']].forEach(([v,t,f])=>{b+=`<rect x="${x}" y="40" width="${v*s}" height="40" class="fd" style="fill:${f}"/>`+tx(x+v*s/2,65,t,'middle','sm','opacity:1');x+=v*s;});
+ b+=tx(X,28,'CPI = 4.3','start','lab')+`<line x1="${X+150}" y1="34" x2="${X+150}" y2="88" style="stroke:currentColor;stroke-width:2;stroke-dasharray:4 3"/>`+tx(X+150,104,'perfect cache: CPI 1.5','middle','sm','opacity:1');
+ put('fig-cpi',svg('0 0 470 112','Stacked bar of the CPI: base 1.5, plus 1.6 cycles of instruction-fetch misses, plus 1.2 cycles of data misses, giving 4.3. A perfect cache would give 1.5.',b,480));}
+
+/* chapter 11: row-major order, row by row and column by column */
+const mat=col=>{let b='';const X=50,Y=34,cw=40,rh=36;
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){const n=i*4+j;b+=`<rect x="${X+j*cw}" y="${Y+i*rh}" width="${cw}" height="${rh}" class="cl"${Math.floor(n/2)%2===0?' style="fill:var(--tb)"':''}/>`+tx(X+j*cw+(col?16:cw/2),Y+i*rh+19,n,'middle','sm','opacity:1');}
+ for(let j=0;j<4;j++)b+=tx(X+j*cw+cw/2,Y-9,'j = '+j,'middle','sm');
+ for(let i=0;i<4;i++)b+=tx(X-8,Y+i*rh+23,'i = '+i,'end','sm');
+ for(let k=0;k<4;k++)b+=col?arrow(X+k*cw+32,Y+4,X+k*cw+32,Y+4*rh-4,'var(--red)'):arrow(X+4,Y+k*rh+29,X+4*cw-4,Y+k*rh+29,'var(--blue)');
+ return b;};
+put('fig-row',svg('0 0 222 186','A 4 by 4 array stored row by row; cells numbered 0 to 15 in memory order, pairs shaded as blocks. Arrows go along each row: memory is visited in order.',mat(false),250));
+put('fig-col',svg('0 0 222 186','The same array visited column by column: arrows go down each column, jumping a whole row in memory at each step.',mat(true),250));
+
+/* chapter 12: memory from chips */
+{let b='';
+ b+=tx(285,24,'D7–D4','middle','sm',strong)+tx(435,24,'D3–D0','middle','sm',strong);
+ b+=blk(70,40,80,260,'2-to-4','decoder');
+ b+=w([44,150],[70,150])+tx(40,155,'A11','end','sm','opacity:1')+w([44,190],[70,190])+tx(40,195,'A10','end','sm','opacity:1');
+ for(let r=0;r<4;r++){const y=40+r*70;
+  b+=blk(230,y,110,50,'1K × 4','row '+r)+blk(380,y,110,50,'1K × 4','row '+r)+tx(144,y+30,r,'end','sm','opacity:1');
+  b+=w([150,y+25],[230,y+25])+dot(200,y+25)+w([200,y+25],[200,y+60],[360,y+60],[360,y+25],[380,y+25]);}
+ b+=tx(110,320,'A9–A0 go to all 8 chips','middle','sm','opacity:1');
+ put('fig-chips',svg('0 0 510 332','A 4K by 8 memory from eight 1K by 4 chips in four rows of two. The left chip of each row gives data bits D7 to D4, the right chip D3 to D0. A 2-to-4 decoder driven by A11 and A10 sends one chip-select line to each row; A9 to A0 go to every chip.',b,520));}
+
+/* chapter 12: high-order and low-order interleaving */
+const inter=low=>{let b='';const X=14,cw=46,gap=10,rh=28,Y=34;
+ for(let m=0;m<4;m++){const x=X+m*(cw+gap);b+=tx(x+cw/2,24,'M'+m,'middle','lab');
+  b+=grid(x,Y,[0,1,2,3].map(k=>[String(low?k*4+m:m*4+k)]),{cw,rh,fill:(r,c,v)=>+v<4?'var(--tg)':''});}
+ return b;};
+put('fig-hi',svg('0 0 236 154','High-order interleaving: module M0 holds words 0 to 3, M1 words 4 to 7, M2 words 8 to 11, M3 words 12 to 15.',inter(false),260));
+put('fig-lo',svg('0 0 236 154','Low-order interleaving: module M0 holds words 0, 4, 8 and 12, M1 holds 1, 5, 9 and 13, and so on, so words 0 to 3 are in four different modules.',inter(true),260));
+
+/* chapter 12: share of time spent refreshing */
+{let b='';const X=20,W=480,f=0.12288;
+ b+=`<rect x="${X}" y="24" width="${W}" height="36" class="fd"/><rect x="${X}" y="24" width="${r1(W*f)}" height="36" class="fd" style="fill:var(--bs)"/>`;
+ b+=tx(X+W*f/2,47,'12.3%','middle','sm',strong)+tx(X+W*f+W*(1-f)/2,47,'free for reads and writes: 87.7%','middle','sm','opacity:1');
+ b+=tx(X+W*f/2,16,'refresh','middle','sm')+tx(X,80,'0','middle','sm')+tx(X+W,80,'4 ms','middle','sm');
+ put('fig-refresh',svg('0 0 520 90','A 4 millisecond refresh period: the first 12.3 percent is spent refreshing all rows, the other 87.7 percent is free for reads and writes.',b,520));}
+}
+</script>
+</body>
+</html>

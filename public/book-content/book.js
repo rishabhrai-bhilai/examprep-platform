@@ -198,8 +198,45 @@
     return s + '</svg>'
   }
 
+  /* ---------- a bar of bit fields (an address or an instruction format) ----------
+     fs = [{ t: name, b: width in bits, c: fill, s: note under the field }]. Bit numbers run from the
+     left end (highest, o.top or total − 1) down to 0; o.nums = false hides them, o.bits = false hides "n bits". */
+  const fields = (x, y, wd, fs, o = {}) => {
+    const tot = fs.reduce((a, f) => a + f.b, 0), h = o.h || 44, nb = o.bits !== false
+    let s = '', cx = x, hi = o.top ?? tot - 1
+    for (const f of fs) {
+      if (!f.b) continue
+      const fw = wd * f.b / tot
+      s += `<rect x="${r1(cx)}" y="${y}" width="${r1(fw)}" height="${h}" class="fd"${f.c ? ` style="fill:${f.c}"` : ''}/>`
+      if (f.t) s += tx(cx + fw / 2, y + h / 2 + (nb ? -2 : 5), f.t, 'middle', 'lab')
+      if (nb) s += tx(cx + fw / 2, y + h / 2 + 15, f.b + (f.b === 1 ? ' bit' : ' bits'), 'middle', 'sm')
+      if (o.nums !== false) { s += tx(cx + 3, y - 6, hi, 'start', 'sm'); if (f.b > 1) s += tx(cx + fw - 3, y - 6, hi - f.b + 1, 'end', 'sm') }
+      if (f.s) s += tx(cx + fw / 2, y + h + 18, f.s, 'middle', 'sm')
+      cx += fw; hi -= f.b
+    }
+    return s
+  }
+
+  /* ---------- a table of cells drawn in SVG (cache lines, pipeline charts): rows of strings ----------
+     o.cw: column width (a number, or one per column), o.rh: row height, o.fill(r, c, v): a fill colour or '',
+     o.bold(r, c, v): true for bold text */
+  const grid = (x, y, rows, o = {}) => {
+    const rh = o.rh || 28, cw = c => (Array.isArray(o.cw) ? o.cw[c] : o.cw) || 40
+    let s = ''
+    rows.forEach((row, r) => {
+      let cx = x
+      row.forEach((v, c) => {
+        const f = o.fill ? o.fill(r, c, v) : ''
+        s += `<rect x="${r1(cx)}" y="${r1(y + r * rh)}" width="${cw(c)}" height="${rh}" class="cl"${f ? ` style="fill:${f}"` : ''}/>`
+        if (v !== '' && v != null) s += tx(cx + cw(c) / 2, y + r * rh + rh / 2 + 5, v, 'middle', 'sm', 'opacity:1' + (o.bold && o.bold(r, c, v) ? ';font-weight:700' : ''))
+        cx += cw(c)
+      })
+    })
+    return s
+  }
+
   window.BK = {
-    esc, svg, tx, w, wc, dot, head, arrow, blk, gt, pin, out, mux, ff, wave, bits, node, edge, loop, kmap,
+    esc, svg, tx, w, wc, dot, head, arrow, blk, gt, pin, out, mux, ff, wave, bits, node, edge, loop, kmap, fields, grid,
     red: 'var(--red)', blue: 'var(--blue)', gold: 'var(--gold)', green: 'var(--green)', vio: 'var(--vio)'
   }
 

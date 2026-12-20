@@ -43,5 +43,15 @@ export const BOOKS = [
     chapters: { 'Sequential Circuits': '' },
     summary: 'Latches and flip-flops, excitation tables and conversions, analysing clocked circuits, shift registers, ring and Johnson counters, ripple and synchronous counters, Moore and Mealy machines, state minimisation and timing, in plain words with diagrams.',
     stats: ['11 chapters', 'Trick sheet', '34 solved questions']
+  },
+  {
+    id: 'cs-coa-memory',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'Memory and caches, made simple',
+    file: '/book-content/cs/coa/memory.html',
+    chapters: { 'Memory Organization': '' },
+    summary: 'The memory hierarchy, splitting an address into tag, index and offset, direct, set-associative and fully associative mapping, tag directories, replacement and the three kinds of miss, write policies, average access time, two-level caches, CPI, loops over arrays, building memory from chips, interleaving and DRAM refresh, in plain words with diagrams.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
