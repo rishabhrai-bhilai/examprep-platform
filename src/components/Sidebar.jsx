@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown, LogOut, LogIn, BookOpenText } from 'lucide-react'
+import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown, LogOut, LogIn, BookOpenText } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { findBranch } from '../utils/exams'
@@ -36,6 +36,42 @@ export default function Sidebar() {
   React.useEffect(() => {
     setManualOverride(null)
   }, [location.pathname, isPracticeActive])
+
+  // Phones: the menu closes on a new page and on Escape
+  useEffect(() => { setSidebarOpen(false) }, [location.pathname, setSidebarOpen])
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKey = (e) => { if (e.key === 'Escape') setSidebarOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sidebarOpen, setSidebarOpen])
+
+  // Phones: swiping the open menu to the left closes it
+  const swipe = useRef(null)
+  const [swipeX, setSwipeX] = useState(0)
+  const onTouchStart = (e) => {
+    if (!sidebarOpen || !window.matchMedia('(max-width: 767px)').matches) return
+    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, sideways: null }
+  }
+  const onTouchMove = (e) => {
+    const s = swipe.current
+    if (!s) return
+    const dx = e.touches[0].clientX - s.x
+    const dy = e.touches[0].clientY - s.y
+    if (s.sideways === null && Math.abs(dx) + Math.abs(dy) > 8) s.sideways = Math.abs(dx) > Math.abs(dy)
+    if (s.sideways) { s.dx = Math.min(0, dx); setSwipeX(s.dx) }
+  }
+  const onTouchEnd = () => {
+    if (swipe.current?.sideways && swipe.current.dx < -70) setSidebarOpen(false)
+    swipe.current = null
+    setSwipeX(0)
+  }
+
+  // Phones: the menu's rows come in one after another as it opens
+  const cascade = (i) => ({
+    style: { '--d': sidebarOpen ? `${90 + i * 28}ms` : '0ms' },
+    className: `max-md:[transition-delay:var(--d)] max-md:duration-300 ${sidebarOpen ? '' : 'max-md:opacity-0 max-md:-translate-x-4'}`
+  })
 
   // If in practice or discussion mode, default to collapsed (icons only)
   // All tabs start in collapsed mode by default
@@ -110,22 +146,28 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile Drawer Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm transition-opacity duration-300 md:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      {/* Phones: the page dims under the open menu (the header stays clear, so
+          its logo, now a ×, can close the menu) */}
+      <div
+        aria-hidden="true"
+        onClick={() => setSidebarOpen(false)}
+        className={`md:hidden fixed inset-x-0 top-16 bottom-0 z-50 bg-slate-950/45 backdrop-blur-[2px] transition-opacity duration-300 ${sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      />
 
-      {/* Phones: a full-height drawer. Wider screens: a plain column that fills the
-          row under the header (it used to be sticky 64px down, which left a gap at
-          the top whenever that row got scrolled) */}
+      {/* Phones: a drawer that slides out under the header. Wider screens: a plain
+          column that fills the row under the header (it used to be sticky 64px
+          down, which left a gap at the top whenever that row got scrolled) */}
       <aside
-        className={`fixed md:relative top-0 left-0 z-50 h-dvh md:h-full flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 overflow-visible ${
+        id="app-menu"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        style={swipeX ? { transform: `translateX(${swipeX}px)`, transition: 'none' } : undefined}
+        className={`fixed md:relative top-16 md:top-0 left-0 z-50 h-[calc(100dvh-4rem)] md:h-full flex-shrink-0 flex flex-col border-r border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] overflow-visible ${
           isCollapsed ? 'md:w-20' : 'md:w-64'
         } ${
-          sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-none md:transform-none'
+          sidebarOpen ? 'translate-x-0 w-72 max-w-[85vw] max-md:shadow-2xl max-md:rounded-r-modal md:max-w-none' : '-translate-x-full w-72 max-w-[85vw] md:max-w-none md:translate-none md:transform-none'
         }`}
       >
         {/* Toggle Button for collapsing/expanding desktop sidebar */}
@@ -136,19 +178,8 @@ export default function Sidebar() {
           {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
         </button>
 
-        {/* Mobile Close Button in Sidebar Header */}
-        <div className="flex items-center justify-between p-4 md:hidden border-b border-border-light dark:border-border-dark">
-          <span className="font-bold text-text-primary-light dark:text-text-primary-dark">Menu</span>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="p-1 rounded-btn hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
         {/* Exam / branch switcher */}
-        <div className="px-3 pt-4">
+        <div style={cascade(0).style} className={`px-3 pt-4 transition-all ${cascade(0).className}`}>
           <NavLink
             to="/exams"
             onClick={handleLinkClick}
@@ -180,7 +211,7 @@ export default function Sidebar() {
 
         {/* Sidebar Links */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto overflow-x-hidden no-scrollbar">
-          {navItems.map((item) => {
+          {navItems.map((item, index) => {
             const Icon = item.icon
             const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/')
 
@@ -193,8 +224,9 @@ export default function Sidebar() {
                 onMouseLeave={handleItemMouseLeave}
                 aria-label={item.badge > 0 ? `${item.name} (${item.badge})` : item.name}
                 title={isCollapsed ? `${item.name}${item.badge !== undefined && item.badge > 0 ? ` (${item.badge})` : ''}` : undefined}
+                style={cascade(index + 1).style}
                 className={({ isActive }) =>
-                  `${item.phoneOnly ? 'md:hidden ' : ''}group relative flex items-center gap-3 px-4 py-3 rounded-btn text-sm font-medium transition-all ${
+                  `${item.phoneOnly ? 'md:hidden ' : ''}${cascade(index + 1).className} group relative flex items-center gap-3 px-4 py-3 rounded-btn text-sm font-medium transition-all ${
                     isCollapsed ? 'md:justify-center md:px-0' : ''
                   } ${
                     isActive
