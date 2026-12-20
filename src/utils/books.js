@@ -3,23 +3,26 @@ import { hasTag } from './topics'
 import { SYLLABUS_CHAPTERS } from '../../shared/syllabusChapters.js'
 import { SYLLABUS_CHAPTERS_EE } from '../../shared/syllabusChaptersEE.js'
 import { SYLLABUS_CHAPTERS_EC, SYLLABUS_CHAPTERS_ME, EXTRA_TOPICS } from '../../shared/syllabusChaptersECME.js'
+import { SYLLABUS_CHAPTERS_CE, SYLLABUS_CHAPTERS_DA, CE_MATH_SKIP } from '../../shared/syllabusChaptersCEDA.js'
 import { BOOKS } from '../data/books'
 
 // The Books section: one written explanation per chapter, in the order of a
 // standard GATE book. Chapters come from the same lists the topic papers use
 // (shared/syllabusChapters*.js). General Aptitude is shared by every branch
-// (CS list) and EC/ME take Engineering Mathematics from EE, as their banks do.
+// (CS list); EC, ME and CE take Engineering Mathematics from EE, as their
+// papers do (CE without Complex Variables, which its syllabus leaves out).
 // A chapter with no book in src/data/books.js shows "Explanation coming soon".
 
 export const slugify = (s) => String(s).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
-const OWN_CHAPTERS = { CS: SYLLABUS_CHAPTERS, EE: SYLLABUS_CHAPTERS_EE, EC: SYLLABUS_CHAPTERS_EC, ME: SYLLABUS_CHAPTERS_ME }
+const OWN_CHAPTERS = { CS: SYLLABUS_CHAPTERS, EE: SYLLABUS_CHAPTERS_EE, EC: SYLLABUS_CHAPTERS_EC, ME: SYLLABUS_CHAPTERS_ME, CE: SYLLABUS_CHAPTERS_CE, DA: SYLLABUS_CHAPTERS_DA }
 
 function chaptersFor(branch, subject) {
   const own = OWN_CHAPTERS[branch]?.[subject]
   if (own) return own
   if (subject === 'General Aptitude') return SYLLABUS_CHAPTERS[subject]
   if (subject === 'Engineering Mathematics' && (branch === 'EC' || branch === 'ME')) return SYLLABUS_CHAPTERS_EE[subject]
+  if (subject === 'Engineering Mathematics' && branch === 'CE') return SYLLABUS_CHAPTERS_EE[subject].filter(c => !CE_MATH_SKIP.includes(c.name))
   return null
 }
 

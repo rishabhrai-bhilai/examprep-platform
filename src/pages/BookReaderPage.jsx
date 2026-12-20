@@ -95,6 +95,7 @@ export default function BookReaderPage() {
   const branch = useAppStore(s => s.branch)
   const theme = useAppStore(s => s.theme)
   const questions = useAppStore(s => s.questions)
+  const bankLoaded = useAppStore(s => s.loadedBranches.includes(s.branch))
   const subjects = useMemo(() => bookSubjects(branch), [branch])
   const subject = subjects.find(s => s.slug === subjectSlug)
   const index = subject ? subject.chapters.findIndex(c => c.slug === chapterSlug) : -1
@@ -104,7 +105,8 @@ export default function BookReaderPage() {
 
   const [sheetOpen, setSheetOpen] = useState(false)
   const closeSheet = useCallback(() => setSheetOpen(false), [])
-  const pyqs = useMemo(() => (chapter && questions?.length ? chapterQuestions(questions, chapter).length : null), [chapter, questions])
+  // null until the branch's bank has loaded (CE and DA have no past papers yet: 0)
+  const pyqs = useMemo(() => (chapter && bankLoaded ? chapterQuestions(questions, chapter).length : null), [chapter, questions, bankLoaded])
 
   // The frame keeps its page while only the section changes (Boolean Algebra and
   // K-Maps are one book), so moving between them scrolls instead of reloading
@@ -212,13 +214,17 @@ export default function BookReaderPage() {
               <h2 className="mt-3 text-lg font-extrabold text-slate-900 dark:text-slate-100">Explanation coming soon</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                 The plain-words explanation of <span className="font-semibold text-slate-700 dark:text-slate-200">{chapter.name}</span> is being written.
-                {canPractise ? ' Till then, practise its previous-year questions with full solutions.' : ''}
+                {canPractise ? ' Till then, practise its previous-year questions with full solutions.' : ' Till then, test yourself on it in a topic test.'}
               </p>
               <div className="mt-5 flex flex-col sm:flex-row gap-2 justify-center">
-                {canPractise && (
+                {canPractise ? (
                   <button type="button" onClick={practise} className="h-12 px-5 rounded-btn bg-primary hover:bg-primary-hover text-white font-bold inline-flex items-center justify-center gap-2 active:scale-95 transition">
                     <Target size={18} /> Practise PYQs{pyqs ? ` (${pyqs})` : ''}
                   </button>
+                ) : (
+                  <Link to="/mock-tests" className="h-12 px-5 rounded-btn bg-primary hover:bg-primary-hover text-white font-bold inline-flex items-center justify-center gap-2 active:scale-95 transition">
+                    <Target size={18} /> Topic tests
+                  </Link>
                 )}
                 <button type="button" onClick={() => setSheetOpen(true)} className="h-12 px-5 rounded-btn border border-border-light dark:border-border-dark font-semibold text-slate-700 dark:text-slate-200 hover:border-primary inline-flex items-center justify-center gap-2">
                   <ListTree size={18} /> Other topics

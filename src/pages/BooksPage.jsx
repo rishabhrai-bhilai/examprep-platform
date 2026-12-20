@@ -42,6 +42,8 @@ export default function BooksPage() {
   const exam = useAppStore(s => s.exam)
   const branch = useAppStore(s => s.branch)
   const questions = useAppStore(s => s.questions)
+  // CE and DA have no past papers yet: their bank loads empty
+  const bankLoaded = useAppStore(s => s.loadedBranches.includes(s.branch))
   const branchName = findBranch(exam, branch)?.short || branch
   const subjects = useMemo(() => bookSubjects(branch), [branch])
   const ready = useMemo(() => readyBooks(branch), [branch])
@@ -55,10 +57,10 @@ export default function BooksPage() {
   // PYQs per topic, once the question bank has loaded
   const pyqCounts = useMemo(() => {
     const m = new Map()
-    if (!questions?.length) return m
+    if (!bankLoaded) return m
     for (const s of subjects) for (const c of s.chapters) m.set(`${s.slug}/${c.slug}`, chapterQuestions(questions, c).length)
     return m
-  }, [questions, subjects])
+  }, [questions, subjects, bankLoaded])
 
   const pick = (slug) => setParams(slug ? { subject: slug } : {})
 
