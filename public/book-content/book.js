@@ -79,7 +79,7 @@
   const ff = (x, y, o = {}) => {
     const W = 64, H = 84, ins = o.ins || ['D'], pins = []
     let s = `<rect class="bl" x="${x}" y="${y}" width="${W}" height="${H}" rx="4"/>`
-    const ys = ins.length === 1 ? [y + 20] : [y + 18, y + 66]
+    const ys = ins.length === 1 ? [y + 18] : [y + 18, y + 66]
     ins.forEach((l, i) => { s += tx(x + 7, ys[i] + 5, l, 'start', 'sm', 'opacity:1;font-weight:600'); pins.push([x, ys[i]]) })
     const cy = ins.length === 1 ? y + 58 : y + 42
     s += `<polyline points="${x},${cy - 7} ${x + 10},${cy} ${x},${cy + 7}" class="w"/>`
@@ -96,8 +96,9 @@
     const foot = o.foot ? 22 : 4, W = L + len * u + 12, H = 10 + o.sigs.length * (hh + g) - g + 10 + foot
     let s = ''
     if (o.grid) {
-      const d = o.sigs[0].d
-      for (let i = 1; i < d.length; i++) if (d[i] === '1' && d[i - 1] === '0') s += `<line x1="${L + i * u}" y1="4" x2="${L + i * u}" y2="${H - foot}" class="wg"/>`
+      // a dashed line at every rising edge of the first signal, or every falling edge with grid: 'fall'
+      const d = o.sigs[0].d, rise = o.grid !== 'fall'
+      for (let i = 1; i < d.length; i++) if (d[i] !== d[i - 1] && (d[i] === '1') === rise) s += `<line x1="${L + i * u}" y1="4" x2="${L + i * u}" y2="${H - foot}" class="wg"/>`
     }
     if (o.shade) o.shade.forEach(([a, b, c]) => { s += `<rect x="${L + a * u}" y="2" width="${(b - a) * u}" height="${H - foot - 2}" style="fill:${c || 'var(--gold)'};fill-opacity:.14"/>` })
     o.sigs.forEach((sg, k) => {
@@ -145,7 +146,8 @@
     const cx = mx + nx * bend * 2, cy = my + ny * bend * 2
     const s = toward(x1, y1, cx, cy, r), e = toward(x2, y2, cx, cy, r + 1)
     const ang = Math.atan2(e[1] - cy, e[0] - cx)
-    const lx = mx + nx * (bend + (o.lo ?? (bend >= 0 ? 13 : -13))), ly = my + ny * (bend + (o.lo ?? (bend >= 0 ? 13 : -13)))
+    // the label sits beside the middle of the curve; a bent edge bulges a little past its bend, so its label sits further out
+    const lo = o.lo ?? (bend >= 0 ? 1 : -1) * (bend ? 19 : 13), lx = mx + nx * (bend + lo), ly = my + ny * (bend + lo)
     return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(e[0] - Math.cos(ang) * 6)} ${r1(e[1] - Math.sin(ang) * 6)}" class="w" style="stroke:${c}"/>` +
       head(e[0], e[1], ang, c) + (t ? tx(lx, ly + 5, t, 'middle', 'sm', 'opacity:1;font-weight:600' + (o.c ? `;fill:${o.c}` : '')) : '')
   }
@@ -153,7 +155,8 @@
     const r = o.r || 24, a = (o.a ?? -90) * Math.PI / 180, sp = 0.55, k = r * 2.6, c = o.c || 'currentColor'
     const s = [p[0] + r * Math.cos(a - sp), p[1] + r * Math.sin(a - sp)], e = [p[0] + r * Math.cos(a + sp), p[1] + r * Math.sin(a + sp)]
     const c1 = [p[0] + k * Math.cos(a - sp * 1.5), p[1] + k * Math.sin(a - sp * 1.5)], c2 = [p[0] + k * Math.cos(a + sp * 1.5), p[1] + k * Math.sin(a + sp * 1.5)]
-    const ang = Math.atan2(e[1] - c2[1], e[0] - c2[0]), lr = r * 2.45 + 10
+    // the loop reaches about 1.54 r from the centre; the label goes just beyond it
+    const ang = Math.atan2(e[1] - c2[1], e[0] - c2[0]), lr = r * 1.54 + 11 + 7 * Math.abs(Math.cos(a))
     return `<path d="M${r1(s[0])} ${r1(s[1])}C${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(e[0] - Math.cos(ang) * 6)} ${r1(e[1] - Math.sin(ang) * 6)}" class="w" style="stroke:${c}"/>` +
       head(e[0], e[1], ang, c) + (t ? tx(p[0] + lr * Math.cos(a), p[1] + lr * Math.sin(a) + 5, t, 'middle', 'sm', 'opacity:1;font-weight:600' + (o.c ? `;fill:${o.c}` : '')) : '')
   }

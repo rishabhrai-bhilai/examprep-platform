@@ -33,5 +33,15 @@ export const BOOKS = [
     chapters: { 'Combinational Circuits': '' },
     summary: 'Reading gate circuits, adders and subtractors, ripple-carry and carry look-ahead adders, multiplexers and functions built with them, decoders, encoders, ROM and PLA, memory chip selection and hazards, in plain words with diagrams.',
     stats: ['10 chapters', 'Trick sheet', '32 solved questions']
+  },
+  {
+    id: 'cs-sequential-circuits',
+    branch: 'CS',
+    subject: 'Digital Logic',
+    title: 'Sequential circuits, made simple',
+    file: '/book-content/cs/digital-logic/sequential-circuits.html',
+    chapters: { 'Sequential Circuits': '' },
+    summary: 'Latches and flip-flops, excitation tables and conversions, analysing clocked circuits, shift registers, ring and Johnson counters, ripple and synchronous counters, Moore and Mealy machines, state minimisation and timing, in plain words with diagrams.',
+    stats: ['11 chapters', 'Trick sheet', '34 solved questions']
   }
 ]

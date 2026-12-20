@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Sequential circuits for GATE</title>
+<meta name="description" content="A study book on sequential circuits for GATE CS, in plain language: latches, flip-flops, excitation tables and conversions, analysing clocked circuits, shift registers, ring and Johnson counters, ripple and synchronous counters, Moore and Mealy machines, state minimisation and timing, with diagrams, shortcuts and 34 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8A%95%E2%8A%99&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Digital Logic</p>
+   <h1>Sequential circuits, made simple</h1>
+   <p class="lead">Circuits with memory: latches, flip-flops, registers, counters and state machines, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>11</b>chapters</div><div><b>1</b>trick sheet</div><div><b>34</b>solved questions</div></div>
+   <p class="note">Builds on the Combinational circuits book (gates, adders, multiplexers and decoders). K-maps, which we use to simplify flip-flop inputs, are in the Boolean algebra book.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Output 1 after every 101</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#latches">Latches</a><a href="#flipflops">Flip-flops</a><a href="#excitation">Excitation</a><a href="#analysis">Analysis</a><a href="#registers">Registers</a><a href="#ringjohnson">Ring &amp; Johnson</a><a href="#ripple">Ripple counters</a><a href="#sync">Synchronous counters</a><a href="#fsm">State machines</a><a href="#minimise">Minimising</a><a href="#timing">Timing</a><a href="#tricks">Tricks</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 LATCHES ============ -->
+<section id="latches" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Memory from a loop: the SR latch and the D latch</h2>
+ <div class="text">
+  <p>A <b>sequential circuit</b> has memory. Its output depends on the inputs right now <i>and</i> on what happened before. Inside, it is ordinary gates plus a few <b>memory elements</b>, each storing one bit. The bits stored at any moment are called the <b>state</b> of the circuit.</p>
+  <p>How can gates remember anything? By feeding an output back into an input. Join two NOR gates so that each one's output goes into the other one. If Q is 1, it holds the other gate's output at 0, and that 0 holds Q at 1. The loop keeps itself going. This circuit is the <b>SR latch</b>: S for set (store 1), R for reset (store 0).</p>
+ </div>
+ <figure>
+  <div class="figs">
+   <div><div id="fig-sr"></div><p class="cap">SR latch made of two NOR gates</p></div>
+   <div><div id="fig-dl"></div><p class="cap">D latch: S = D and R = D′, passed only while C = 1</p></div>
+  </div>
+  <figcaption>Left: each NOR output feeds the other gate, and this loop stores the bit. Right: the two AND gates pass S and R only while C = 1, and the NOT gate makes sure S and R are never 1 together.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>How the NOR latch works</h3>
+  <p>Keep one fact about NOR in mind: <b>a 1 on any input forces the output to 0</b>. A NOR gives 1 only when all its inputs are 0. Now try the four input combinations:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>S</th><th>R</th><th>Next Q</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0</td><td>Q (no change)</td><td><b>Hold.</b> Nothing forces either gate, so the loop keeps the old value.</td></tr>
+   <tr><td>0</td><td>1</td><td>0</td><td><b>Reset.</b> R = 1 forces Q to 0. Then Q′ becomes 1.</td></tr>
+   <tr><td>1</td><td>0</td><td>1</td><td><b>Set.</b> S = 1 forces Q′ to 0. Then Q becomes 1.</td></tr>
+   <tr><td>1</td><td>1</td><td>0, and Q′ = 0 too</td><td><b>Not allowed.</b> Both outputs are 0, so Q′ is no longer the opposite of Q.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trap"><b>Trap: why S = R = 1 is forbidden</b><p>While S = R = 1, both outputs are 0. That is already wrong, but the real trouble comes next. If S and R both go back to 0 at the same instant, each gate sees 0 and 0 and tries to output 1. Whichever gate is a little faster wins, so the latch ends at 0 or at 1, and you cannot say which. This is a <b>race</b>. GATE asks it as "the next state is unpredictable".</p></div>
+  <h3>The NAND latch: everything is the other way round</h3>
+  <p>Build the same loop from NAND gates. A 0 on any NAND input forces its output to 1, so now the inputs work when they are <b>0</b>. They are called <b>active-low</b> and written S′ and R′.</p>
+ </div>
+ <div class="figs">
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>S</th><th>R</th><th>Next Q</th></tr></thead>
+   <tbody>
+    <tr><td>0</td><td>0</td><td class="o">Q (hold)</td></tr>
+    <tr><td>0</td><td>1</td><td class="o">0 (reset)</td></tr>
+    <tr><td>1</td><td>0</td><td class="o">1 (set)</td></tr>
+    <tr><td>1</td><td>1</td><td class="r">not allowed</td></tr>
+   </tbody>
+  </table></div><p class="cap">NOR latch: a 1 does the work, 11 is forbidden</p></div>
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>S′</th><th>R′</th><th>Next Q</th></tr></thead>
+   <tbody>
+    <tr><td>1</td><td>1</td><td class="o">Q (hold)</td></tr>
+    <tr><td>1</td><td>0</td><td class="o">0 (reset)</td></tr>
+    <tr><td>0</td><td>1</td><td class="o">1 (set)</td></tr>
+    <tr><td>0</td><td>0</td><td class="r">not allowed</td></tr>
+   </tbody>
+  </table></div><p class="cap">NAND latch: a 0 does the work, 00 is forbidden</p></div>
+ </div>
+ <div class="text">
+  <div class="box trick"><b>Trick: NOR → 1 acts, NAND → 0 acts</b><p>In a NOR latch an input does something when it is 1, and the forbidden input is S = R = 1 (both outputs become 0). In a NAND latch an input does something when it is 0, and the forbidden input is S′ = R′ = 0 (both outputs become 1).</p></div>
+  <h3>Adding an enable: the gated SR latch and the D latch</h3>
+  <p>Usually we want the latch to listen only at certain times. Put an AND gate in front of S and another in front of R, both controlled by an enable input C (often the clock). While C = 0 the AND gates output 0, so the latch holds. While C = 1, S and R pass through. This is the <b>gated SR latch</b>.</p>
+  <p>The gated latch still has the forbidden input. The <b>D latch</b> removes it: it has a single data input D, with S = D and R = D′. S and R are now always opposite, so S = R = 1 can never happen.</p>
+  <p class="eq">C = 1: Q = D (Q follows D) &nbsp;&nbsp;&nbsp; C = 0: Q holds its last value</p>
+  <p>While C = 1 the D latch is called <b>transparent</b>: any change on D goes straight through to Q. When C falls to 0, the latch keeps whatever D was at that moment.</p>
+  <div class="box key"><b>A multiplexer with feedback is a D latch</b><p>Feed the output of a 2:1 MUX back into its input 0, put D on input 1 and C on the select line. Then Q = C·D + C′·Q: Q follows D while C = 1 and keeps its value while C = 0. That is exactly a D latch (level-triggered), <b>not</b> a flip-flop. GATE 2023 asked this.</p></div>
+  <h3>Level-triggered or edge-triggered?</h3>
+  <p>A latch is <b>level-triggered</b>: it listens for the whole time the clock is at the active level. A <b>flip-flop</b> is <b>edge-triggered</b>: it looks at its input only at the instant the clock changes, and ignores it for the rest of the time. A <b>positive-edge</b> flip-flop acts when the clock rises from 0 to 1. A <b>negative-edge</b> flip-flop acts when the clock falls from 1 to 0.</p>
+ </div>
+ <figure>
+  <div id="fig-lvf"></div>
+  <figcaption>The same D drives a D latch (transparent while CLK = 1) and a positive-edge D flip-flop. The latch catches the short pulse at step 3 and copies every change of D while the clock is high. The flip-flop only takes D at the rising edges (dashed lines) and holds it for a full clock period.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trick"><b>How to read a latch or flip-flop waveform</b><p><b>Latch:</b> while the clock is high, copy D; while it is low, draw a flat line at the last value. <b>Flip-flop:</b> mark the active edges, read D just before each edge, and draw that value until the next edge. Changes of D between two edges never reach a flip-flop's output.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 2 FLIP-FLOPS ============ -->
+<section id="flipflops" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Flip-flops: memory that changes only on a clock edge</h2>
+ <div class="text">
+  <p>A <b>clock</b> is a square wave that keeps going 0, 1, 0, 1. Every flip-flop in a circuit gets the same clock, so they all change together, at the edges. Between two edges the circuit has time to work out the next values.</p>
+  <p>We write <b>Q</b> for the <b>present state</b> (stored now) and <b>Q<sup>+</sup></b> for the <b>next state</b> (stored after the next active edge). Books also write Q(t + 1) or Q<sub>n+1</sub>. A flip-flop's behaviour is given by its <b>characteristic table</b> (inputs and Q give Q<sup>+</sup>) or, in one line, by its <b>characteristic equation</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-ffs"></div>
+  <figcaption>The four flip-flops. The small triangle on the clock input means edge-triggered. A bubble before the triangle (as on the JK here) means it acts on the falling edge.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Flip-flop</th><th>What the inputs do</th><th>Characteristic equation</th></tr></thead>
+  <tbody>
+   <tr><td><b>D</b> (data, delay)</td><td>Stores D. The output is the input, one clock later.</td><td>Q<sup>+</sup> = D</td></tr>
+   <tr><td><b>T</b> (toggle)</td><td>T = 0: hold. T = 1: flip (0 becomes 1, 1 becomes 0).</td><td>Q<sup>+</sup> = T ⊕ Q = TQ′ + T′Q</td></tr>
+   <tr><td><b>SR</b> (set-reset)</td><td>00 hold, 01 reset, 10 set, 11 not allowed.</td><td>Q<sup>+</sup> = S + R′Q, with SR = 0</td></tr>
+   <tr><td><b>JK</b></td><td>00 hold, 01 reset, 10 set, 11 toggle.</td><td>Q<sup>+</sup> = JQ′ + K′Q</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The JK flip-flop is the SR flip-flop with the forbidden input put to good use: J = K = 1 makes it toggle. It is the most flexible of the four, which is why GATE uses it so often.</p>
+ </div>
+ <div class="figs">
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>J</th><th>K</th><th>Q<sup>+</sup></th><th>Action</th></tr></thead>
+   <tbody>
+    <tr><td>0</td><td>0</td><td class="o">Q</td><td>hold</td></tr>
+    <tr><td>0</td><td>1</td><td class="o">0</td><td>reset</td></tr>
+    <tr><td>1</td><td>0</td><td class="o">1</td><td>set</td></tr>
+    <tr><td>1</td><td>1</td><td class="o">Q′</td><td>toggle</td></tr>
+   </tbody>
+  </table></div><p class="cap">JK flip-flop</p></div>
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>T</th><th>Q<sup>+</sup></th><th>Action</th></tr></thead>
+   <tbody>
+    <tr><td>0</td><td class="o">Q</td><td>hold</td></tr>
+    <tr><td>1</td><td class="o">Q′</td><td>toggle</td></tr>
+   </tbody>
+  </table></div><p class="cap">T flip-flop</p></div>
+ </div>
+ <div class="text">
+  <div class="box trick"><b>Trick: write the equation by talking, not by K-map</b><p>JK: "Q<sup>+</sup> is 1 if Q is 0 and J sets it, or if Q is 1 and K does not reset it." That is Q<sup>+</sup> = JQ′ + K′Q. SR: "Q<sup>+</sup> is 1 if S sets it, or if it was 1 and R does not reset it." That is Q<sup>+</sup> = S + R′Q. Check any formula with J = K = 1: it must give Q′.</p></div>
+  <div class="box key"><b>A toggling flip-flop divides the frequency by 2</b><p>A T flip-flop with T = 1, a JK with J = K = 1, or a D flip-flop with Q′ wired back to D all flip on every active edge. Q then completes one cycle for every two clock cycles: f<sub>out</sub> = f<sub>clock</sub> / 2, with a 50% duty cycle. Chain k of them and you divide by 2<sup>k</sup>. This is the whole idea of a ripple counter (Chapter 7).</p></div>
+  <h3>The race-around problem of the JK latch</h3>
+  <p>Picture a JK made from latches, so it listens for the whole time the clock is high. Put J = K = 1. The output toggles, and the new output feeds back into the gates while the clock is still high, so it toggles again, and again. When the clock finally falls, Q could be 0 or 1. This is the <b>race-around condition</b>.</p>
+  <p class="eq">Race-around happens when J = K = 1 and t<sub>pw</sub> &gt; t<sub>pd</sub></p>
+  <p>Here t<sub>pw</sub> is how long the clock stays high (the pulse width) and t<sub>pd</sub> is the flip-flop's propagation delay. If the pulse ends before the output can change and come back (t<sub>pw</sub> &lt; t<sub>pd</sub> &lt; T, the clock period), only one toggle happens. Such narrow pulses are hard to make, so in practice we use one of these cures:</p>
+  <ol class="steps">
+   <li><b>Master–slave JK:</b> two latches in a row. The master listens while the clock is high, the slave copies the master while the clock is low. The output changes only once per clock, when the clock falls. Weakness: while the clock is high, the master can catch a short unwanted 1 on J or K and keep it. This is called <b>ones catching</b>.</li>
+   <li><b>Edge-triggered JK:</b> the inputs are looked at only at the edge, so nothing can loop round. Modern flip-flops are built this way.</li>
+  </ol>
+  <div class="box trick"><b>Two latches make one flip-flop</b><p>Put two D latches in a row, with opposite enables (the first transparent while CLK = 1, the second while CLK = 0). The pair changes its output only when the clock falls, so together they act as a negative-edge D flip-flop. Swap the enables and you get a positive-edge one.</p></div>
+  <h3>Preset and clear: inputs that do not wait for the clock</h3>
+  <p>Most flip-flops also have <b>asynchronous</b> inputs: <b>preset</b> (PR, forces Q = 1) and <b>clear</b> (CLR, forces Q = 0). They act at once, whatever the clock is doing, and they override D, T, J and K. They are usually active-low (a 0 does the work). We use them to start a circuit in a known state, for example to load 1000 into a ring counter or to reset a ripple counter in Chapter 7.</p>
+ </div>
+</div></section>
+
+<!-- ============ 3 EXCITATION ============ -->
+<section id="excitation" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Excitation tables: which input gives the change I want?</h2>
+ <div class="text">
+  <p>The characteristic table answers: <i>"With these inputs, what is the next state?"</i> That is what you need to <b>analyse</b> a circuit. To <b>design</b> one you need the opposite question: <i>"I want Q to go from this value to that value. What must the inputs be?"</i> The answer is the <b>excitation table</b>.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Q → Q<sup>+</sup></th><th>D</th><th>T</th><th>J K</th><th>S R</th></tr></thead>
+  <tbody>
+   <tr><td>0 → 0</td><td class="o">0</td><td class="o">0</td><td class="o">0 x</td><td class="o">0 x</td></tr>
+   <tr><td>0 → 1</td><td class="o">1</td><td class="o">1</td><td class="o">1 x</td><td class="o">1 0</td></tr>
+   <tr><td>1 → 0</td><td class="o">0</td><td class="o">1</td><td class="o">x 1</td><td class="o">0 1</td></tr>
+   <tr><td>1 → 1</td><td class="o">1</td><td class="o">0</td><td class="o">x 0</td><td class="o">x 0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>An <b>x</b> is a don't-care: either value works. Take 0 → 0 on a JK. J must be 0, or the flip-flop would set. K can be 0 (hold, stays 0) or 1 (reset, stays 0), so K = x. These don't-cares are what make JK designs so cheap: the K-maps get lots of free cells.</p>
+  <div class="box trick"><b>Trick: you never need to memorise this table</b><p><b>D</b> = Q<sup>+</sup>: just copy the next state.</p><p><b>T</b> = Q ⊕ Q<sup>+</sup>: 1 when the bit changes, 0 when it stays.</p><p><b>JK:</b> when Q = 0 only J matters, and J = Q<sup>+</sup> (K = x). When Q = 1 only K matters, and K is the opposite of Q<sup>+</sup> (J = x).</p><p><b>SR:</b> like JK, but 0 → 1 needs R = 0 and 1 → 0 needs S = 0, because S = R = 1 is not allowed.</p></div>
+  <h3>Turning one flip-flop into another</h3>
+  <p>Suppose you have a D flip-flop but need a T flip-flop. The recipe always works:</p>
+  <ol class="steps">
+   <li>List every combination of the <b>wanted</b> flip-flop's inputs and Q.</li>
+   <li>Find Q<sup>+</sup> from the wanted flip-flop's characteristic table.</li>
+   <li>From the excitation table of the flip-flop you <b>have</b>, find the input that makes Q go to that Q<sup>+</sup>.</li>
+   <li>Simplify that input with a K-map. That is the logic to add in front.</li>
+  </ol>
+  <p>Example: T from D. A D flip-flop needs D = Q<sup>+</sup>, and a T flip-flop must give Q<sup>+</sup> = T ⊕ Q. So <b>D = T ⊕ Q</b>: one XOR gate.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Wanted</th><th>Made from</th><th>Connect</th></tr></thead>
+  <tbody>
+   <tr><td>T</td><td>JK</td><td>J = K = T (tie J and K together)</td></tr>
+   <tr><td>D</td><td>JK</td><td>J = D, K = D′</td></tr>
+   <tr><td>T</td><td>D</td><td>D = T ⊕ Q</td></tr>
+   <tr><td>D</td><td>T</td><td>T = D ⊕ Q</td></tr>
+   <tr><td>JK</td><td>D</td><td>D = JQ′ + K′Q</td></tr>
+   <tr><td>JK</td><td>T</td><td>T = JQ′ + KQ</td></tr>
+   <tr><td>JK</td><td>SR</td><td>S = JQ′, R = KQ</td></tr>
+   <tr><td>D</td><td>SR</td><td>S = D, R = D′</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Shortcut for D and T flip-flops</b><p>If you have a <b>D</b> flip-flop, its input is simply the wanted characteristic equation (JK from D: D = JQ′ + K′Q). If you have a <b>T</b> flip-flop, its input is Q ⊕ (wanted Q<sup>+</sup>). For JK from T: T = Q ⊕ (JQ′ + K′Q). When Q = 0 this is J, and when Q = 1 it is K, so T = JQ′ + KQ.</p></div>
+  <div class="box trap"><b>Trap: J = K = T is not the only right answer</b><p>J = TQ′ and K = TQ also give a T flip-flop. When Q = 0 only J matters, and J = T. When Q = 1 only K matters, and K = T. In MSQ questions, check each option row by row instead of looking for the textbook form.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 4 ANALYSIS ============ -->
+<section id="analysis" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Analysing a clocked circuit: from wires to a state diagram</h2>
+ <div class="text">
+  <p>Many GATE questions show a few flip-flops and gates and ask "starting from 000, what are the next three states?" or "which state is never reached?". The method is always the same.</p>
+  <ol class="steps">
+   <li><b>Write the input equation of every flip-flop</b> by reading the wires: D<sub>A</sub> = …, T<sub>B</sub> = …, J<sub>C</sub> = …, K<sub>C</sub> = ….</li>
+   <li><b>Make the state table.</b> For each present state (and each input value, if the circuit has an input), work out the flip-flop inputs, then the next state from the characteristic tables.</li>
+   <li><b>Draw the state diagram:</b> one circle per state and one arrow per row of the table.</li>
+   <li><b>Read off the answer:</b> the sequence, how many states it goes through (its modulus), the states it never reaches, and where the unused states lead.</li>
+  </ol>
+  <div class="box trick"><b>Trick: the next state, fast, for each kind of flip-flop</b><p><b>D:</b> the next state is the D input. Nothing to look up.</p><p><b>T:</b> flip the bits whose T is 1 (Q<sup>+</sup> = Q ⊕ T).</p><p><b>JK:</b> 00 keep, 01 → 0, 10 → 1, 11 flip. If K = J′, the JK is simply a D flip-flop with D = J.</p></div>
+  <h3>A worked example</h3>
+  <p>Two D flip-flops A and B share a clock. D<sub>A</sub> = B, and D<sub>B</sub> = (A + B)′ from a NOR gate.</p>
+ </div>
+ <figure>
+  <div id="fig-an"></div>
+  <figcaption>The circuit. A copies B, and B becomes 1 only when A and B are both 0. Both flip-flops get the same clock.</figcaption>
+ </figure>
+ <div class="figs">
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>A B</th><th>D<sub>A</sub> = B</th><th>D<sub>B</sub> = (A + B)′</th><th>Next A B</th></tr></thead>
+   <tbody>
+    <tr><td>0 0</td><td>0</td><td>1</td><td class="o">0 1</td></tr>
+    <tr><td>0 1</td><td>1</td><td>0</td><td class="o">1 0</td></tr>
+    <tr><td>1 0</td><td>0</td><td>0</td><td class="o">0 0</td></tr>
+    <tr><td>1 1</td><td>1</td><td>0</td><td class="o">1 0</td></tr>
+   </tbody>
+  </table></div><p class="cap">State table: for D flip-flops, next state = D</p></div>
+  <div><div id="fig-and"></div><p class="cap">State diagram (11 is unused)</p></div>
+ </div>
+ <div class="text">
+  <p>From 00 the circuit goes 00 → 01 → 10 → 00 and repeats, so it is a <b>mod-3 counter</b>. State 11 is not in the loop (it is <b>unused</b>), but if the circuit ever lands there, for example when the power comes on, the next clock takes it to 10, which is inside the loop.</p>
+  <div class="box key"><b>Self-starting and lockout</b><p>A counter is <b>self-starting</b> if every unused state leads into the main loop after a few clocks. If some unused states only lead to each other (or to themselves), the circuit can get stuck there forever. This is called <b>lockout</b>. GATE likes to hide a lockout state or a self-loop, so always work out the unused states too.</p></div>
+  <div class="box trap"><b>Trap: follow the start state you are given</b><p>"Which state is never reached from 000?" is about the loop that 000 belongs to. A state can be unused and still have its own arrow, even an arrow back to itself. Work forward from the given start until a state repeats, and only then look at the others.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 5 REGISTERS ============ -->
+<section id="registers" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Registers and shift registers</h2>
+ <div class="text">
+  <p>A <b>register</b> is a row of n flip-flops on the same clock. It stores an n-bit word. If all the D inputs are loaded at once and all the outputs are read at once, it is a plain storage register.</p>
+  <p>In a <b>shift register</b>, each flip-flop's output feeds the next flip-flop's input. On every clock edge every bit moves one place along: a new bit comes in at one end, and the bit at the other end drops out.</p>
+ </div>
+ <figure>
+  <div id="fig-shift"></div>
+  <figcaption>A 4-bit shift register that shifts right. On each clock edge the serial input goes into Q<sub>3</sub>, Q<sub>3</sub> moves to Q<sub>2</sub>, Q<sub>2</sub> to Q<sub>1</sub>, Q<sub>1</sub> to Q<sub>0</sub>, and the old Q<sub>0</sub> leaves as the serial output. All four outputs can also be read at once (the arrows on top).</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>After clock</th><th>Serial input</th><th>Q<sub>3</sub> Q<sub>2</sub> Q<sub>1</sub> Q<sub>0</sub></th></tr></thead>
+  <tbody>
+   <tr><td>start</td><td>–</td><td>0 0 0 0</td></tr>
+   <tr><td>1</td><td>1</td><td class="o">1 0 0 0</td></tr>
+   <tr><td>2</td><td>0</td><td class="o">0 1 0 0</td></tr>
+   <tr><td>3</td><td>0</td><td class="o">0 0 1 0</td></tr>
+   <tr><td>4</td><td>1</td><td class="o">1 0 0 1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>After 4 clocks the register holds the 4 input bits. The <b>first</b> bit that went in has travelled to the far end (Q<sub>0</sub>), and the last one sits at the input end (Q<sub>3</sub>).</p>
+  <div class="box trick"><b>Trick: read the answer without making the table</b><p>After n shifts, an n-bit register holds the last n input bits, whatever was in it before. In a right shift, Q<sub>0</sub>, Q<sub>1</sub>, Q<sub>2</sub>, Q<sub>3</sub> are the input bits in the order they arrived.</p></div>
+  <h3>The four kinds of shift register</h3>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Type</th><th>Data goes in</th><th>Data comes out</th><th>Used for</th></tr></thead>
+  <tbody>
+   <tr><td>SISO (serial in, serial out)</td><td>one bit per clock</td><td>one bit per clock</td><td>delaying a stream of bits by n clocks</td></tr>
+   <tr><td>SIPO (serial in, parallel out)</td><td>one bit per clock</td><td>all n bits at once</td><td>serial to parallel, when receiving data</td></tr>
+   <tr><td>PISO (parallel in, serial out)</td><td>all n bits at once</td><td>one bit per clock</td><td>parallel to serial, when sending data</td></tr>
+   <tr><td>PIPO (parallel in, parallel out)</td><td>all n bits at once</td><td>all n bits at once</td><td>plain storage</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box key"><b>Counting clocks and time</b><p>Loading n bits one at a time takes <b>n clocks</b>, which is n / f seconds at clock frequency f. For example, 16 bits at 8 MHz take 16 × 0.125 µs = 2 µs.</p><p>In an n-bit SISO register, the first bit reaches the serial output on the n-th clock. So once the n clocks that load a word are over, its first bit is already at the output, and the other n − 1 bits come out on the next n − 1 clocks: <b>2n − 1 clocks</b> in all to put a word in and get all of it out.</p></div>
+  <h3>Shifting is multiplying and dividing by 2</h3>
+  <p>Shifting a binary number one place left multiplies it by 2 (as long as no 1 falls off the left end). Shifting right divides it by 2 and throws away the remainder. For a signed number in 2's complement, an <b>arithmetic</b> right shift copies the sign bit into the empty place, so −8 = 11000 becomes 11100 = −4.</p>
+  <h3>The universal shift register</h3>
+  <p>A universal shift register can hold, shift right, shift left or load in parallel. In front of each flip-flop's D input sits a 4:1 multiplexer, and two control lines S<sub>1</sub>S<sub>0</sub> pick what reaches D:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>S<sub>1</sub> S<sub>0</sub></th><th>Action</th><th>D of bit i gets</th></tr></thead>
+  <tbody>
+   <tr><td>0 0</td><td>hold</td><td>Q<sub>i</sub>, its own output</td></tr>
+   <tr><td>0 1</td><td>shift right</td><td>Q<sub>i+1</sub>, the bit on its left (the end bit gets the serial input)</td></tr>
+   <tr><td>1 0</td><td>shift left</td><td>Q<sub>i−1</sub>, the bit on its right (the end bit gets the serial input)</td></tr>
+   <tr><td>1 1</td><td>parallel load</td><td>the input line I<sub>i</sub></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Self-loops in a shift register</b><p>Draw the state diagram of a shift register with a serial input. A state goes back to itself only if shifting leaves it unchanged, and that happens only for all 0s (with input 0) and all 1s (with input 1). So whatever its length, it has exactly <b>two</b> states with an arrow back to themselves (GATE 2018).</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 6 RING AND JOHNSON ============ -->
+<section id="ringjohnson" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Ring and Johnson counters: shift registers that go round in a circle</h2>
+ <div class="text">
+  <p>Connect the last output of a shift register back to its first input, and the bits go round forever. Done in two different ways, this gives two useful counters.</p>
+  <h3>Ring counter: Q fed back</h3>
+  <p>Feed the last Q straight back to the first D. Start the register with a single 1, such as 1000 (using preset and clear). The 1 travels round: 1000 → 0100 → 0010 → 0001 → 1000. With n flip-flops there are <b>n states</b>, so it is a mod-n counter.</p>
+  <p>Exactly one flip-flop is 1 at a time (this is called <b>one-hot</b>), so each flip-flop's output already says which state we are in, and no decoding gates are needed. The price is flip-flops: n of them for only n of the 2<sup>n</sup> possible states, leaving 2<sup>n</sup> − n unused.</p>
+  <div class="box trap"><b>Trap: a ring counter has to be started</b><p>If a ring counter starts at 0000, there is no 1 to move round, so it stays at 0000 forever. 1111 also stays 1111. That is why a ring counter is preset to a one-hot state before it is used.</p></div>
+  <h3>Johnson counter: Q′ fed back</h3>
+  <p>Now feed the last Q′ (the inverted output) back to the first D. This is the <b>Johnson counter</b>, also called the twisted-ring or switch-tail ring counter. Starting from 0000, 1s fill up from one end, and then 0s fill up:</p>
+ </div>
+ <figure>
+  <div id="fig-jc"></div>
+  <figcaption>A 4-bit Johnson counter: the shift register of Chapter 5 with Q<sub>0</sub>′ fed back to the input. Feed back Q<sub>0</sub> instead and it becomes a ring counter.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Clock</th><th>Q<sub>3</sub> Q<sub>2</sub> Q<sub>1</sub> Q<sub>0</sub></th><th>Decimal</th><th>Decoded by</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0 0 0 0</td><td>0</td><td class="o">Q<sub>3</sub>′Q<sub>0</sub>′</td></tr>
+   <tr><td>1</td><td>1 0 0 0</td><td>8</td><td class="o">Q<sub>3</sub>Q<sub>2</sub>′</td></tr>
+   <tr><td>2</td><td>1 1 0 0</td><td>12</td><td class="o">Q<sub>2</sub>Q<sub>1</sub>′</td></tr>
+   <tr><td>3</td><td>1 1 1 0</td><td>14</td><td class="o">Q<sub>1</sub>Q<sub>0</sub>′</td></tr>
+   <tr><td>4</td><td>1 1 1 1</td><td>15</td><td class="o">Q<sub>3</sub>Q<sub>0</sub></td></tr>
+   <tr><td>5</td><td>0 1 1 1</td><td>7</td><td class="o">Q<sub>3</sub>′Q<sub>2</sub></td></tr>
+   <tr><td>6</td><td>0 0 1 1</td><td>3</td><td class="o">Q<sub>2</sub>′Q<sub>1</sub></td></tr>
+   <tr><td>7</td><td>0 0 0 1</td><td>1</td><td class="o">Q<sub>1</sub>′Q<sub>0</sub></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>With n flip-flops a Johnson counter has <b>2n states</b>, twice as many as a ring counter. Only one bit changes per clock, as in a Gray code. Each state is picked out by a <b>2-input AND gate</b> on one pair of bits (last column), so decoding is cheap and free of glitches.</p>
+  <div class="box trick"><b>Trick: the decimal sequence of a 4-bit Johnson counter</b><p>Shifting right from 0000: 0, 8, 12, 14, 15, 7, 3, 1, 0. Shifting left (Q<sub>3</sub>′ fed into Q<sub>0</sub>): 0, 1, 3, 7, 15, 14, 12, 8, 0. Both are Johnson counters, so check in the figure which way the bits move.</p></div>
+  <h3>The lockout loop of a Johnson counter</h3>
+  <p>A 4-bit Johnson counter uses 8 of the 16 states. The other 8 form a second loop of their own: 0100 → 1010 → 1101 → 0110 → 1011 → 0101 → 0010 → 1001 → 0100. If the counter powers up in any of them, it goes round this wrong loop forever and never reaches the proper sequence. So a plain Johnson counter is <b>not self-starting</b>. It must be cleared to 0000 first, or given extra logic that steers the bad states back.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Ring counter</th><th>Johnson counter</th></tr></thead>
+  <tbody>
+   <tr><td>Fed back to the first D</td><td>Q of the last flip-flop</td><td>Q′ of the last flip-flop</td></tr>
+   <tr><td>States with n flip-flops</td><td>n</td><td>2n</td></tr>
+   <tr><td>Unused states</td><td>2<sup>n</sup> − n</td><td>2<sup>n</sup> − 2n</td></tr>
+   <tr><td>Start state</td><td>one-hot, such as 1000 (needs a preset)</td><td>usually 0000 (clear)</td></tr>
+   <tr><td>Decoding a state</td><td>no gates: each Q is one state</td><td>one 2-input AND gate per state</td></tr>
+   <tr><td>Frequency of each output</td><td>f / n</td><td>f / 2n</td></tr>
+   <tr><td>Each output is high for</td><td>1 clock out of n</td><td>n clocks out of 2n (a 50% duty cycle)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box key"><b>Counter + decoder = ring counter</b><p>An n-bit binary counter feeding an n-to-2<sup>n</sup> decoder makes exactly one decoder output 1 at a time, and that 1 moves on by one place every clock. So it behaves as a 2<sup>n</sup>-bit ring counter (GATE 2014), with far fewer flip-flops.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 7 RIPPLE COUNTERS ============ -->
+<section id="ripple" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Ripple counters: each flip-flop clocks the next one</h2>
+ <div class="text">
+  <p>Take flip-flops that toggle on every clock edge (T = 1, or J = K = 1). Give the clock only to the first one, and clock each of the others with the output of the flip-flop before it. Each flip-flop halves the frequency, and together they count in binary. This is a <b>ripple counter</b>. It is also called an <b>asynchronous counter</b>, because its flip-flops do not change at the same moment.</p>
+ </div>
+ <figure>
+  <div id="fig-ripple"></div>
+  <figcaption>A 3-bit ripple counter made of negative-edge T flip-flops with T = 1. The clock drives the first flip-flop, Q<sub>0</sub> clocks the second and Q<sub>1</sub> clocks the third.</figcaption>
+ </figure>
+ <figure>
+  <div id="fig-ripwave"></div>
+  <figcaption>Its waveforms. Q<sub>0</sub> flips at every falling clock edge (dashed lines), Q<sub>1</sub> flips each time Q<sub>0</sub> falls, and Q<sub>2</sub> each time Q<sub>1</sub> falls. The count Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> (bottom row) goes 0, 1, 2, … 7 and back to 0.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Up or down?</h3>
+  <p>When counting up, bit k + 1 must flip each time bit k goes from 1 to 0 (that is a carry). A negative-edge flip-flop clocked by Q<sub>k</sub> does exactly this, so the counter counts <b>up</b>. Change the edge, or take Q′ instead of Q, and it counts <b>down</b>.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Flip-flops act on the</th><th>Next one clocked by Q</th><th>Next one clocked by Q′</th></tr></thead>
+  <tbody>
+   <tr><td>falling edge</td><td class="o">up</td><td class="r">down</td></tr>
+   <tr><td>rising edge</td><td class="r">down</td><td class="o">up</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Trick: falling edge + Q counts up</b><p>Remember just this one case. Change one thing (the edge, or Q to Q′) and it counts down. Change both and it counts up again.</p></div>
+  <h3>Frequency and speed</h3>
+  <p>Each stage halves the frequency: Q<sub>0</sub> runs at f/2, Q<sub>1</sub> at f/4, and the last of n flip-flops at <b>f / 2<sup>n</sup></b>. An n-bit ripple counter is a mod-2<sup>n</sup> counter.</p>
+  <p>Its weakness is speed. When the count goes from 0111 to 1000, the change has to ripple through every flip-flop, one after another, and each one takes t<sub>pd</sub>. The count is correct only after <b>n · t<sub>pd</sub></b>. To read the count correctly, the clock period must be at least that long:</p>
+  <p class="eq">T<sub>clock</sub> ≥ n · t<sub>pd</sub> &nbsp;&nbsp;&nbsp; f<sub>max</sub> = 1 / (n · t<sub>pd</sub>)</p>
+  <p>Example: a 4-bit ripple counter with t<sub>pd</sub> = 10 ns has f<sub>max</sub> = 1 / 40 ns = 25 MHz. If the count also passes through a decoding gate, add that gate's delay to the total.</p>
+  <div class="box trap"><b>Trap: false counts while the change ripples</b><p>Going up from 0111, the outputs pass through 0110, 0100 and 0000 before they settle at 1000. A gate that decodes the count can give short spikes (glitches) at these moments. Synchronous counters (Chapter 8) do not have this problem.</p></div>
+  <h3>Mod-N ripple counters with a clear</h3>
+  <p>To count 0 to N − 1 instead of all the way to 2<sup>n</sup> − 1, watch for the count N and clear every flip-flop as soon as it appears. The clear is asynchronous and acts at once, so N appears for only a few nanoseconds and the counter then reads 0.</p>
+  <p>Which bits should the gate watch? <b>The bits that are 1 in N.</b> Counting up from 0, the first count with all of those bits equal to 1 is N itself. For a decade (mod-10) counter, N = 10 = 1010, so a NAND of Q<sub>3</sub> and Q<sub>1</sub> drives the active-low clear. The counter goes 0, 1, …, 9, shows 10 for an instant, and returns to 0.</p>
+  <div class="box key"><b>Does the clear decode N or N − 1?</b><p><b>Asynchronous clear:</b> decode N. The clear acts at once, so N only flashes by. <b>Synchronous clear</b>, which waits for the next clock edge: decode N − 1, because the counter must be cleared on the edge that would have taken it to N.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 8 SYNCHRONOUS COUNTERS ============ -->
+<section id="sync" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Synchronous counters: every flip-flop on the same clock</h2>
+ <div class="text">
+  <p>In a <b>synchronous counter</b> every flip-flop gets the same clock, so they all change at the same moment. Gates in front of each flip-flop decide whether it should flip on the next edge. Nothing ripples, so it is faster than a ripple counter and never shows false counts.</p>
+  <h3>The binary up counter</h3>
+  <p>Look at binary counting: 000, 001, 010, 011, 100, … Bit 0 flips every time. Bit 1 flips when bit 0 is 1. Bit 2 flips when bits 1 and 0 are both 1. In general, <b>a bit flips when all the bits below it are 1</b>, because that is when a carry reaches it. With T flip-flops:</p>
+  <p class="eq">T<sub>0</sub> = 1 &nbsp;&nbsp; T<sub>1</sub> = Q<sub>0</sub> &nbsp;&nbsp; T<sub>2</sub> = Q<sub>1</sub>Q<sub>0</sub> &nbsp;&nbsp; T<sub>3</sub> = Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub></p>
+  <p>A <b>down</b> counter flips a bit when all the bits below it are 0 (a borrow reaches it): T<sub>1</sub> = Q<sub>0</sub>′, T<sub>2</sub> = Q<sub>1</sub>′Q<sub>0</sub>′, and so on.</p>
+ </div>
+ <figure>
+  <div id="fig-sync"></div>
+  <figcaption>A 3-bit synchronous up counter: T<sub>0</sub> = 1, T<sub>1</sub> = Q<sub>0</sub> and T<sub>2</sub> = Q<sub>1</sub>Q<sub>0</sub>. All three flip-flops share one clock.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box key"><b>The speed of a synchronous counter</b><p>After a clock edge, the flip-flop outputs change after t<sub>cq</sub> (clock to Q), the AND gates add t<sub>AND</sub>, and the new T values must be steady for t<sub>su</sub> (the setup time) before the next edge:</p><p class="eq" style="margin:.4em 0">f<sub>max</sub> = 1 / (t<sub>cq</sub> + t<sub>AND</sub> + t<sub>su</sub>)</p><p>Example: 4 + 6 + 2 = 12 ns, so f<sub>max</sub> = 1 / 12 ns = 83.3 MHz. With one AND gate per flip-flop (with as many inputs as needed), this does not grow with the number of bits. A chain of 2-input AND gates, each feeding the next, would add one gate delay per bit.</p></div>
+  <h3>Designing a counter for any sequence</h3>
+  <ol class="steps">
+   <li><b>Count the states</b> and choose the number of flip-flops: the smallest n with 2<sup>n</sup> ≥ number of states.</li>
+   <li>Write the <b>present state → next state</b> table.</li>
+   <li>For each flip-flop, use the <b>excitation table</b> (Chapter 3) to fill in its inputs on every row.</li>
+   <li>Put <b>don't-cares</b> in the rows of the unused states and simplify each input with a K-map.</li>
+   <li><b>Check the unused states:</b> work out where they go, to see whether the counter is self-starting.</li>
+  </ol>
+  <p><b>Example:</b> a mod-3 counter 00 → 01 → 10 → 00 with JK flip-flops, state Q<sub>1</sub>Q<sub>0</sub>.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Q<sub>1</sub> Q<sub>0</sub></th><th>Q<sub>1</sub><sup>+</sup> Q<sub>0</sub><sup>+</sup></th><th>J<sub>1</sub> K<sub>1</sub></th><th>J<sub>0</sub> K<sub>0</sub></th></tr></thead>
+  <tbody>
+   <tr><td>0 0</td><td>0 1</td><td class="o">0 x</td><td class="o">1 x</td></tr>
+   <tr><td>0 1</td><td>1 0</td><td class="o">1 x</td><td class="o">x 1</td></tr>
+   <tr><td>1 0</td><td>0 0</td><td class="o">x 1</td><td class="o">0 x</td></tr>
+   <tr><td>1 1</td><td>x x</td><td class="o">x x</td><td class="o">x x</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Read each input column, using the x's as free cells. J<sub>1</sub> is 0 in row 00 and 1 in row 01, and free elsewhere, so <b>J<sub>1</sub> = Q<sub>0</sub></b>. K<sub>1</sub> is 1 wherever it matters, so <b>K<sub>1</sub> = 1</b>. J<sub>0</sub> is 1 in row 00 and 0 in row 10, so <b>J<sub>0</sub> = Q<sub>1</sub>′</b>. And <b>K<sub>0</sub> = 1</b>.</p>
+  <p>Now check the unused state 11. J<sub>1</sub> = K<sub>1</sub> = 1 makes Q<sub>1</sub> toggle to 0, and J<sub>0</sub> = 0, K<sub>0</sub> = 1 resets Q<sub>0</sub>. So 11 → 00, and the counter is self-starting.</p>
+  <div class="box trick"><b>Trick: with D flip-flops, the next-state column is the answer</b><p>D = Q<sup>+</sup>, so each next-state column is its D input. Take a saturating counter 00 → 01 → 10 → 11 → 11 (it stops at 11). The Q<sub>1</sub><sup>+</sup> column reads 0, 1, 1, 1, so D<sub>1</sub> = Q<sub>1</sub> + Q<sub>0</sub>. The Q<sub>0</sub><sup>+</sup> column reads 1, 0, 1, 1, so D<sub>0</sub> = Q<sub>1</sub> + Q<sub>0</sub>′. With T flip-flops, first write T = Q ⊕ Q<sup>+</sup> for every row.</p></div>
+  <h3>How many flip-flops?</h3>
+  <p>A counter with N states needs at least <b>⌈log<sub>2</sub> N⌉</b> flip-flops. A mod-100 counter needs 7 (2<sup>7</sup> = 128 ≥ 100), and a mod-258 counter needs 9.</p>
+  <div class="box trap"><b>Trap: repeated values are separate states</b><p>A counter for the sequence 0, 1, 1, 2, 3 (then repeat) must tell the first 1 from the second 1, because they are followed by different values. So it has 5 states, not 4, and needs ⌈log<sub>2</sub> 5⌉ = 3 flip-flops, even though the largest value, 3, fits in 2 bits. Gates after the flip-flops turn each state into its output value. Count the length of the cycle, not the number of different values.</p></div>
+  <div class="box key"><b>Other ways to set the modulus</b><p><b>Cascading:</b> a mod-m counter that clocks a mod-n counter gives a mod-(m·n) counter, with output frequency f / (m·n). A mod-5 counter followed by a mod-2 counter is a decade counter.</p><p><b>Loading:</b> a counter with a synchronous LOAD input can jump to a start value. If it loads K whenever it reaches the count M, it cycles through K, K + 1, …, M, which is M − K + 1 states.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 9 STATE MACHINES ============ -->
+<section id="fsm" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>State machines: Moore and Mealy</h2>
+ <div class="text">
+  <p>A <b>finite state machine</b> (FSM) is a sequential circuit described by its states. It has a fixed set of states, an input and an output. At every clock edge it moves to a next state that depends on the present state and the input. A counter is an FSM with no input. There are two ways of producing the output:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Moore machine</th><th>Mealy machine</th></tr></thead>
+  <tbody>
+   <tr><td>The output depends on</td><td>the present state only</td><td>the present state and the input</td></tr>
+   <tr><td>Where the output is written</td><td>inside the circle, like S3/1</td><td>on the arrow, as input/output, like 1/0</td></tr>
+   <tr><td>When the output changes</td><td>only after a clock edge</td><td>as soon as the input changes</td></tr>
+   <tr><td>States for the same job</td><td>usually more (often one extra)</td><td>usually fewer</td></tr>
+   <tr><td>Glitches</td><td>a glitch on the input cannot reach the output</td><td>a glitch on the input can pass to the output</td></tr>
+   <tr><td>Spotting a pattern</td><td>output 1 from the next clock period</td><td>output 1 in the same clock period as the last bit</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Every Mealy machine can be turned into a Moore machine and the other way round. The Moore version may need extra states, because a Moore state can have only one output value.</p>
+  <h3>Sequence detectors</h3>
+  <p>This is GATE's favourite FSM question. The machine reads one bit per clock and outputs 1 when the latest bits match a pattern, such as 101. There are two kinds:</p>
+  <p><b>Overlapping:</b> the end of one match can be the start of the next. In 10101 the pattern 101 is found twice (bits 1–3 and bits 3–5).</p>
+  <p><b>Non-overlapping:</b> after a match, start again from nothing. In 10101 it is found only once.</p>
+  <p>To design one, make <b>one state for each amount of the pattern seen so far</b>. For 101: S0 = nothing useful yet, S1 = seen "1", S2 = seen "10". Then, for every state and every input bit, ask one question: <i>what is the longest ending of the bits so far that is also a beginning of the pattern?</i> That is the next state.</p>
+ </div>
+ <figure>
+  <div class="figs">
+   <div><div id="fig-mealy"></div><p class="cap">Mealy: 3 states, output on the arrows</p></div>
+   <div><div id="fig-moore"></div><p class="cap">Moore: 4 states, output inside the states</p></div>
+  </div>
+  <figcaption>Two overlapping detectors for 101, both starting in S0. The red marks show where the output is 1. In the Moore machine, S3 means "just seen 101" and is the only state with output 1.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Check a few arrows of the Mealy machine with the question above. In S2 (seen "10"), input 1 completes 101, so the output is 1. The last 1 can start a new match, so the machine goes to S1, not S0. In S2, input 0 gives "100": no ending of it begins 101, so it goes back to S0. In S1, input 1 gives "11": its ending "1" is still a good start, so it stays in S1.</p>
+  <p>Here are both machines on the input 0101101, which contains 101 twice (the two matches share the middle 1):</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Input bit</th><th>0</th><th>1</th><th>0</th><th>1</th><th>1</th><th>0</th><th>1</th></tr></thead>
+  <tbody>
+   <tr><td>Mealy output, during that bit</td><td>0</td><td>0</td><td>0</td><td class="o">1</td><td>0</td><td>0</td><td class="o">1</td></tr>
+   <tr><td>Moore state after the edge</td><td>S0</td><td>S1</td><td>S2</td><td>S3</td><td>S1</td><td>S2</td><td>S3</td></tr>
+   <tr><td>Moore output, in the next period</td><td>0</td><td>0</td><td>0</td><td class="o">1</td><td>0</td><td>0</td><td class="o">1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The values are the same, but not the timing. The Mealy machine gives its 1 while the last bit of 101 is still at its input. The Moore machine gives its 1 only after the clock edge has taken it into S3, one clock period later.</p>
+  <div class="box key"><b>How many states does a detector need?</b><p>For a pattern of n bits: a <b>Mealy</b> machine needs <b>n</b> states and a <b>Moore</b> machine needs <b>n + 1</b>, for overlapping and non-overlapping detection alike (only the arrows differ). For 101: Mealy 3, Moore 4. For 1011: Mealy 4, Moore 5.</p></div>
+  <div class="box trap"><b>Trap: after a match, do not always go back to S0</b><p>In overlapping detection, after a match go to the state for the longest ending of the pattern that is also its beginning. For 101 and for 1011 that is S1 (the last 1). For 111 it is S2 (the last two 1s). For 110 it is S0. Only non-overlapping detectors always restart from S0.</p></div>
+  <h3>A Mealy machine as a circuit</h3>
+  <p>Problem: output 1 whenever the input bit differs from the bit one clock earlier. The only thing to remember is the previous bit, so one D flip-flop is enough. Call its state s (the previous bit, 0 at the start) and the new input bit b:</p>
+  <p class="eq">next state = b &nbsp;&nbsp;&nbsp; output y = s ⊕ b</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Input b</th><th>0</th><th>1</th><th>1</th><th>0</th><th>1</th><th>1</th><th>1</th></tr></thead>
+  <tbody>
+   <tr><td>State s (previous bit)</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr>
+   <tr><td>Output y = s ⊕ b</td><td>0</td><td class="o">1</td><td>0</td><td class="o">1</td><td class="o">1</td><td>0</td><td>0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The circuit is one D flip-flop (D = b) and one XOR gate. The output uses the input b directly, so this is a Mealy machine.</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 MINIMISING ============ -->
+<section id="minimise" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Fewer states: finding states that behave the same</h2>
+ <div class="text">
+  <p>Two states are <b>equivalent</b> if, for every possible input sequence, they produce the same output sequence. From the outside you cannot tell them apart, so they can be merged into one. Fewer states can mean fewer flip-flops and less logic.</p>
+  <h3>Quick check: identical rows</h3>
+  <p>If two states have the same outputs and the same next states, for every input, they are equivalent. Delete one and send its arrows to the other. Repeat, because one merge can make two more rows identical.</p>
+  <h3>The partition method (always works)</h3>
+  <ol class="steps">
+   <li><b>Split by output:</b> put states with the same outputs (for every input) in the same group.</li>
+   <li><b>Split by next state:</b> inside each group, look at which group each state goes to, for each input. If two states of a group go to different groups, split them apart.</li>
+   <li><b>Repeat</b> step 2 with the new groups until nothing splits. Each final group becomes one state.</li>
+  </ol>
+  <p><b>Example</b> (next state and output, for input x = 0 and x = 1):</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>State</th><th>Next, x = 0</th><th>Next, x = 1</th><th>Output, x = 0</th><th>Output, x = 1</th></tr></thead>
+  <tbody>
+   <tr><td>a</td><td>b</td><td>c</td><td>0</td><td>0</td></tr>
+   <tr><td>b</td><td>d</td><td>e</td><td>0</td><td>0</td></tr>
+   <tr><td>c</td><td>d</td><td>e</td><td>0</td><td>0</td></tr>
+   <tr><td>d</td><td>a</td><td>d</td><td>0</td><td class="o">1</td></tr>
+   <tr><td>e</td><td>a</td><td>e</td><td>0</td><td class="o">1</td></tr>
+  </tbody>
+ </table></div>
+ <pre class="calc">By output:     {a, b, c}  {d, e}
+Next states:   a → b, c   groups 1, 1
+               b → d, e   groups 2, 2
+               c → d, e   groups 2, 2
+               d → a, d   groups 1, 2
+               e → a, e   groups 1, 2
+Split a off:   {a}  {b, c}  {d, e}
+Check again:   nothing splits
+Answer:        3 states</pre>
+ <div class="text">
+  <p>So the 5 states shrink to 3: a, then b and c together, then d and e together. Three states need ⌈log<sub>2</sub> 3⌉ = 2 flip-flops instead of 3.</p>
+  <div class="box trap"><b>Trap: the identical-rows check can miss pairs</b><p>b and c have identical rows, so the quick check finds them. d and e do not: on x = 1, d goes to d and e goes to e. Their rows only look different. Once you treat d and e as one state, the rows match. The partition method finds such pairs; the quick check alone would stop at 4 states.</p></div>
+  <div class="box trick"><b>Trick: states with different outputs can never merge</b><p>Group by output first, and after that only ever split. A Moore state with output 1 can never merge with one whose output is 0. In a Mealy table, compare the output for each input separately.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 11 TIMING ============ -->
+<section id="timing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Timing: setup time, hold time and the fastest clock</h2>
+ <div class="text">
+  <p>A real flip-flop needs a little time around each clock edge. Three numbers describe it:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Name</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td>Setup time t<sub>su</sub></td><td>D must be steady for at least this long <b>before</b> the clock edge.</td></tr>
+   <tr><td>Hold time t<sub>h</sub></td><td>D must stay steady for at least this long <b>after</b> the clock edge.</td></tr>
+   <tr><td>Clock-to-Q delay t<sub>cq</sub></td><td>After the edge, Q takes this long to show the new value. It is also called the flip-flop's propagation delay, t<sub>pd</sub>.</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-setup"></div>
+  <figcaption>D must not change inside the shaded window, from t<sub>su</sub> before the rising edge to t<sub>h</sub> after it. Q shows the new value t<sub>cq</sub> after the edge.</figcaption>
+ </figure>
+ <div class="text">
+  <p>If D changes inside that window, the flip-flop may become <b>metastable</b>: Q hangs between 0 and 1 for a while and then falls to either side at random.</p>
+  <h3>The fastest clock: the setup condition</h3>
+  <p>Follow one bit along a path. It leaves flip-flop 1 at a clock edge, passes through the combinational logic, and must reach flip-flop 2 at least t<sub>su</sub> before the <i>next</i> edge. So one clock period must cover all three delays, along the <b>slowest</b> (longest) path through the logic:</p>
+ </div>
+ <figure>
+  <div id="fig-path"></div>
+  <figcaption>One path from flip-flop to flip-flop. Within one clock period the signal must get out of FF1 (t<sub>cq</sub>), through the logic (t<sub>logic</sub>) and into FF2 in time (t<sub>su</sub>).</figcaption>
+ </figure>
+ <div class="text">
+  <p class="eq">T<sub>clock</sub> ≥ t<sub>cq</sub> + t<sub>logic(max)</sub> + t<sub>su</sub> &nbsp;&nbsp;&nbsp; f<sub>max</sub> = 1 / T<sub>min</sub></p>
+  <p>Example: t<sub>cq</sub> = 3 ns, the logic takes 10 ns and t<sub>su</sub> = 2 ns. T must be at least 15 ns, so f<sub>max</sub> = 1 / 15 ns = 66.7 MHz.</p>
+  <h3>The hold condition</h3>
+  <p>The danger here is the opposite: a new value that arrives <b>too soon</b>. Right after an edge, FF2 still needs its old D for t<sub>h</sub>. The new value from FF1 must not arrive before that, even along the <b>fastest</b> (shortest) path:</p>
+  <p class="eq">t<sub>cq</sub> + t<sub>logic(min)</sub> ≥ t<sub>h</sub></p>
+  <div class="box trap"><b>Trap: a slower clock does not fix a hold problem</b><p>The clock period appears in the setup condition, not in the hold condition. A setup violation is fixed by slowing the clock (or speeding up the logic). A hold violation happens at the same edge whatever the clock speed, so it is fixed only by adding delay, such as buffers, in the short path.</p></div>
+  <div class="box key"><b>With clock skew</b><p>If the clock reaches FF2 later than FF1, by t<sub>skew</sub>, FF2's edge comes later. That gives the signal extra time, but it also makes the hold check harder:</p><p class="eq" style="margin:.4em 0">T ≥ t<sub>cq</sub> + t<sub>logic(max)</sub> + t<sub>su</sub> − t<sub>skew</sub> &nbsp;&nbsp; t<sub>cq</sub> + t<sub>logic(min)</sub> ≥ t<sub>h</sub> + t<sub>skew</sub></p></div>
+ </div>
+</div></section>
+
+<!-- ============ 12 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Latch or flip-flop</td><td>Latch: level-triggered, transparent while enabled. Flip-flop: edge-triggered, takes D only at the clock edge.</td></tr>
+   <tr><td>NOR SR latch</td><td>A 1 acts. 00 hold, 01 reset, 10 set, 11 not allowed (Q = Q′ = 0, then a race).</td></tr>
+   <tr><td>NAND S′R′ latch</td><td>A 0 acts. 11 hold, 00 not allowed (Q = Q′ = 1).</td></tr>
+   <tr><td>D latch</td><td>S = D, R = D′. Also a 2:1 MUX with its output fed back: Q = CD + C′Q.</td></tr>
+   <tr><td>Characteristic equations</td><td>D: Q<sup>+</sup> = D. T: Q<sup>+</sup> = T ⊕ Q. SR: Q<sup>+</sup> = S + R′Q. JK: Q<sup>+</sup> = JQ′ + K′Q.</td></tr>
+   <tr><td>JK in one line</td><td>00 hold, 01 reset, 10 set, 11 toggle. With K = J′ it is a D flip-flop.</td></tr>
+   <tr><td>Excitation without the table</td><td>D = Q<sup>+</sup>. T = Q ⊕ Q<sup>+</sup>. JK: Q = 0 → J = Q<sup>+</sup>, K = x. Q = 1 → J = x, K = (Q<sup>+</sup>)′.</td></tr>
+   <tr><td>Conversions</td><td>T from JK: J = K = T. D from JK: J = D, K = D′. T from D: D = T ⊕ Q. D from T: T = D ⊕ Q. JK from D: D = JQ′ + K′Q.</td></tr>
+   <tr><td>Toggling</td><td>T = 1, J = K = 1, or Q′ wired to D: the output runs at f / 2.</td></tr>
+   <tr><td>Race-around</td><td>Level-triggered JK, J = K = 1 and t<sub>pw</sub> &gt; t<sub>pd</sub>. Cure: master–slave or edge triggering.</td></tr>
+   <tr><td>Analysing a circuit</td><td>Input equations → state table → state diagram. Follow the given start, then check the unused states.</td></tr>
+   <tr><td>Self-starting and lockout</td><td>Every unused state must lead into the main loop. If not, the circuit can get stuck (lockout).</td></tr>
+   <tr><td>Shift register</td><td>After n shifts it holds the last n input bits. Serial loading: n clocks, n / f seconds. SISO in and out: 2n − 1 clocks.</td></tr>
+   <tr><td>Shift register self-loops</td><td>Only all 0s and all 1s: exactly two.</td></tr>
+   <tr><td>Ring counter</td><td>Q fed back. n states, one-hot, needs a preset, each output at f / n, 2<sup>n</sup> − n unused.</td></tr>
+   <tr><td>Johnson counter</td><td>Q′ fed back. 2n states, 2-input AND decoding, each output at f / 2n with 50% duty, 2<sup>n</sup> − 2n unused, not self-starting.</td></tr>
+   <tr><td>4-bit Johnson sequence</td><td>Right shift: 0, 8, 12, 14, 15, 7, 3, 1. Left shift: 0, 1, 3, 7, 15, 14, 12, 8.</td></tr>
+   <tr><td>Counter + decoder</td><td>An n-bit counter into an n-to-2<sup>n</sup> decoder = a 2<sup>n</sup>-bit ring counter.</td></tr>
+   <tr><td>Ripple counter direction</td><td>Falling edge + Q = up. Change one (edge, or Q to Q′) = down. Change both = up.</td></tr>
+   <tr><td>Ripple counter timing</td><td>Settles after n · t<sub>pd</sub>, so f<sub>max</sub> = 1 / (n · t<sub>pd</sub>). The last output runs at f / 2<sup>n</sup>.</td></tr>
+   <tr><td>Mod-N with a clear</td><td>Asynchronous clear: NAND the bits that are 1 in N (decade: Q<sub>3</sub> and Q<sub>1</sub>). Synchronous clear: decode N − 1.</td></tr>
+   <tr><td>Synchronous up counter</td><td>T<sub>k</sub> = AND of all lower Q (down: of all lower Q′). f<sub>max</sub> = 1 / (t<sub>cq</sub> + t<sub>AND</sub> + t<sub>su</sub>).</td></tr>
+   <tr><td>Minimum flip-flops</td><td>⌈log<sub>2</sub>(number of states)⌉. Mod-100: 7. Repeated values in a sequence are separate states.</td></tr>
+   <tr><td>Cascading counters</td><td>Mod-m into mod-n = mod-mn, output at f / (mn).</td></tr>
+   <tr><td>Moore or Mealy</td><td>Moore: output in the state, one clock later, often one more state. Mealy: output on the arrow, depends on the input too.</td></tr>
+   <tr><td>Sequence detector states</td><td>n-bit pattern: Mealy n, Moore n + 1, overlapping or not.</td></tr>
+   <tr><td>After a match (overlapping)</td><td>Go to the longest ending of the pattern that is also its beginning: 101 → S1, 111 → S2, 110 → S0.</td></tr>
+   <tr><td>State minimisation</td><td>Group by output, split groups whose next states fall in different groups, repeat until nothing splits.</td></tr>
+   <tr><td>Fastest clock</td><td>T ≥ t<sub>cq</sub> + t<sub>logic(max)</sub> + t<sub>su</sub>, minus t<sub>skew</sub> if the clock reaches the second flip-flop later.</td></tr>
+   <tr><td>Hold check</td><td>t<sub>cq</sub> + t<sub>logic(min)</sub> ≥ t<sub>h</sub>, plus t<sub>skew</sub>. A slower clock does not fix it.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 13 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>34 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · SR latch <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In an SR latch made of two NOR gates, S = 1 and R = 1 are applied, and then both inputs are changed to 0 at the same instant. The output Q is then</p>
+  <ol class="op"><li>(A) 0</li><li>(B) 1</li><li>(C) the complement of its value before S = R = 1</li><li>(D) unpredictable: it may settle at 0 or at 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>While S = R = 1, each NOR gate has a 1 on an input, so Q = Q′ = 0. When both inputs drop to 0 together, each gate sees 0 and 0 and starts to change its output to 1. The faster gate wins and pushes the other one back to 0. Which gate is faster depends on tiny differences in delay, so the final state cannot be predicted. This race is why S = R = 1 is not allowed.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Latch or flip-flop <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A D latch (transparent while the clock is 1) and a positive-edge-triggered D flip-flop get the same clock and the same D input, and both start with Q = 0. The clock is 1 from t = 0 to 4, 0 from 4 to 8 and 1 from 8 to 12. D is 0 until t = 2, 1 from 2 to 6, 0 from 6 to 10 and 1 after that. What are the outputs of the latch and of the flip-flop at t = 7?</p>
+  <figure><div id="fig-q2"></div></figure>
+  <ol class="op"><li>(A) latch 1, flip-flop 0</li><li>(B) latch 0, flip-flop 0</li><li>(C) latch 1, flip-flop 1</li><li>(D) latch 0, flip-flop 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><b>Latch:</b> it is transparent from t = 0 to 4, so it follows D and becomes 1 at t = 2. At t = 4 the clock falls and the latch keeps that 1. D falls at t = 6, but the latch is closed then, so at t = 7 its output is still <b>1</b>.</p>
+  <p><b>Flip-flop:</b> it changes only at the rising edges, t = 0 and t = 8. At t = 0, D = 0, so Q stays 0, and nothing changes it before t = 8. At t = 7 its output is <b>0</b>. The 1 on D from t = 2 to 6 came and went between two rising edges, so the flip-flop never saw it.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · JK equation <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The characteristic equation of a JK flip-flop is</p>
+  <ol class="op"><li>(A) Q<sup>+</sup> = JQ + K′Q′</li><li>(B) Q<sup>+</sup> = JQ′ + K′Q</li><li>(C) Q<sup>+</sup> = J′Q + KQ′</li><li>(D) Q<sup>+</sup> = J + K′Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>In words: Q<sup>+</sup> is 1 if Q is 0 and J sets it (JQ′), or if Q is 1 and K does not reset it (K′Q).</p>
+  <p>The other options each fail one row. Hold (J = K = 0) must give Q, but (A) gives Q′. Set (J = 1, K = 0) must give 1, but (C) gives 0. Toggle (J = K = 1) must give Q′, but (D) gives 1.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Race-around <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The race-around condition in a level-triggered JK flip-flop occurs when</p>
+  <ol class="op"><li>(A) J = K = 0 and the clock pulse is longer than the propagation delay</li><li>(B) J = K = 1 and the clock pulse is longer than the propagation delay</li><li>(C) J = K = 1 and the clock pulse is shorter than the propagation delay</li><li>(D) J ≠ K and the flip-flop is edge-triggered</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Only J = K = 1 makes the output toggle. If the clock stays high longer than the flip-flop takes to respond (t<sub>pw</sub> &gt; t<sub>pd</sub>), the new output comes back to the gates while the clock is still high and toggles it again, many times over. If the pulse is shorter than the delay, as in (C), only one toggle happens: that is one of the cures. Edge triggering, as in (D), removes the problem altogether.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Toggling <span class="meta">NAT · 1 mark</span></h3>
+  <p>A JK flip-flop with J = K = 1 is clocked by a 10 MHz square wave. The frequency of its Q output, in MHz, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>J = K = 1 makes the flip-flop toggle on every active edge. Q goes up on one edge and down on the next, so one cycle of Q takes two clock cycles: 10 / 2 = 5 MHz.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Excitation <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A JK flip-flop is in state Q = 1. To make it 0 on the next clock edge, its inputs must be</p>
+  <ol class="op"><li>(A) J = 0, K = 1 only</li><li>(B) J = 1, K = 1 only</li><li>(C) J = x (anything), K = 1</li><li>(D) J = 1, K = x (anything)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Two input pairs take Q from 1 to 0: J = 0, K = 1 (reset) and J = 1, K = 1 (toggle). K is 1 in both, and J does not matter. That is the 1 → 0 row of the excitation table: J = x, K = 1. Shortcut: when Q = 1 only K matters, and K is the opposite of the next state.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Conversion <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A D flip-flop is to be built from a T flip-flop and some gates. The T input must be connected to</p>
+  <ol class="op"><li>(A) D</li><li>(B) D′</li><li>(C) D ⊕ Q</li><li>(D) D · Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A D flip-flop must give Q<sup>+</sup> = D. A T flip-flop changes state when T = 1. So T must be 1 exactly when D differs from the present Q: T = Q ⊕ Q<sup>+</sup> = D ⊕ Q.</p>
+  <p>Check: Q = 0, D = 1 gives T = 1, so Q toggles to 1 ✓. Q = 1, D = 1 gives T = 0, so Q stays 1 ✓.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · JK as T <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which connections make a JK flip-flop behave exactly like a T flip-flop with input T?</p>
+  <ol class="op"><li>(A) J = K = T</li><li>(B) J = T, K = 1</li><li>(C) J = TQ′, K = TQ</li><li>(D) J = T, K = T′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>(A): T = 0 gives J = K = 0, which holds. T = 1 gives J = K = 1, which toggles ✓.</p>
+  <p>(C): when Q = 0 only J matters, and J = T. T = 1 sets Q to 1 (a toggle) and T = 0 holds ✓. When Q = 1 only K matters, and K = T. T = 1 resets Q to 0 (a toggle) and T = 0 holds ✓.</p>
+  <p>(B) fails: T = 0 gives J = 0, K = 1, which resets instead of holding. (D) fails: J = T, K = T′ gives Q<sup>+</sup> = T, which is a D flip-flop.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · D and T together <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A circuit has a D flip-flop A and a T flip-flop B on the same clock, with D<sub>A</sub> = B′ and T<sub>B</sub> = A. Starting from AB = 00, the next four states are</p>
+  <ol class="op"><li>(A) 10, 11, 00, 10</li><li>(B) 10, 01, 11, 00</li><li>(C) 01, 11, 10, 00</li><li>(D) 10, 11, 01, 10</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Use A<sup>+</sup> = D<sub>A</sub> = B′ and B<sup>+</sup> = B ⊕ T<sub>B</sub> = B ⊕ A.</p>
+  <pre class="calc">AB   A+ = B′   B+ = B ⊕ A   next
+00   1         0 ⊕ 0 = 0    10
+10   1         0 ⊕ 1 = 1    11
+11   0         1 ⊕ 1 = 0    00
+00   again                  10</pre>
+  <p>The circuit repeats 00 → 10 → 11 → 00. State 01 is not in this loop: there A<sup>+</sup> = 0 and B<sup>+</sup> = 1 ⊕ 0 = 1, so 01 goes back to itself, and a circuit that powers up in 01 is stuck there.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Two JK flip-flops <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Two JK flip-flops A and B share a clock, with J<sub>A</sub> = B, K<sub>A</sub> = B′, J<sub>B</sub> = A′ and K<sub>B</sub> = A. Starting from AB = 00, the next four states are</p>
+  <ol class="op"><li>(A) 01, 11, 10, 00</li><li>(B) 10, 11, 01, 00</li><li>(C) 01, 10, 11, 00</li><li>(D) 11, 10, 01, 00</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Spot the pattern first: in both flip-flops K is the complement of J, and a JK with K = J′ acts as a D flip-flop with D = J. So A<sup>+</sup> = B and B<sup>+</sup> = A′.</p>
+  <pre class="calc">00 → A+ = 0, B+ = 1 → 01
+01 → A+ = 1, B+ = 1 → 11
+11 → A+ = 1, B+ = 0 → 10
+10 → A+ = 0, B+ = 0 → 00</pre>
+  <p>This is a 2-bit Johnson counter, and its states follow the Gray code.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · The missing state <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Two D flip-flops A and B have D<sub>A</sub> = A ⊕ B and D<sub>B</sub> = A′. If the circuit starts at AB = 00, which state is never reached?</p>
+  <ol class="op"><li>(A) 01</li><li>(B) 10</li><li>(C) 11</li><li>(D) Every state is reached</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <pre class="calc">00 → A+ = 0 ⊕ 0 = 0, B+ = 1 → 01
+01 → A+ = 0 ⊕ 1 = 1, B+ = 1 → 11
+11 → A+ = 1 ⊕ 1 = 0, B+ = 0 → 00</pre>
+  <p>The circuit loops through 00, 01 and 11, so 10 is never reached. In 10 itself, A<sup>+</sup> = 1 ⊕ 0 = 1 and B<sup>+</sup> = 0, so 10 goes back to itself: if the circuit ever starts there, it stays there.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Counter with a NOR gate <span class="meta">NAT · 2 marks</span></h3>
+  <p>Three D flip-flops Q<sub>2</sub>, Q<sub>1</sub>, Q<sub>0</sub> share a clock, with D<sub>2</sub> = Q<sub>1</sub>, D<sub>1</sub> = Q<sub>0</sub> and D<sub>0</sub> = (Q<sub>2</sub> + Q<sub>1</sub>)′. Starting from Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> = 000, the number of different states the circuit goes through before it returns to 000, counting 000 itself, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>This is a shift register (Q<sub>0</sub> → Q<sub>1</sub> → Q<sub>2</sub>) whose new bit is the NOR of Q<sub>2</sub> and Q<sub>1</sub>.</p>
+  <pre class="calc">000 → new bit (0 + 0)′ = 1 → 001
+001 → new bit (0 + 0)′ = 1 → 011
+011 → new bit (0 + 1)′ = 0 → 110
+110 → new bit (1 + 1)′ = 0 → 100
+100 → new bit (1 + 0)′ = 0 → 000</pre>
+  <p>The states are 000, 001, 011, 110 and 100: <b>5</b> states, so this is a mod-5 counter.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Shift register contents <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 4-bit shift register Q<sub>3</sub>Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> shifts right on each clock: the serial input goes into Q<sub>3</sub>, Q<sub>3</sub> moves to Q<sub>2</sub>, Q<sub>2</sub> to Q<sub>1</sub>, Q<sub>1</sub> to Q<sub>0</sub>, and Q<sub>0</sub> is lost. It holds 0110 at first. The serial input bits 1, 0, 1, 1 are applied on the next four clocks, in that order. Afterwards, Q<sub>3</sub>Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> read as a decimal number is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <pre class="calc">start      0110
+input 1 →  1011
+input 0 →  0101
+input 1 →  1010
+input 1 →  1101 = 13</pre>
+  <p><b>Shortcut:</b> after 4 shifts the old contents are gone. The first input bit ends in Q<sub>0</sub> and the last one in Q<sub>3</sub>, so Q<sub>3</sub>Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> is the input read backwards: 1, 1, 0, 1 = 1101 = 13.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Serial loading <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-bit serial-in, parallel-out shift register is clocked at 2 MHz. The time needed to load one full byte into it, in microseconds, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Serial loading takes one clock per bit, so 8 clocks. One clock period at 2 MHz is 1 / 2 MHz = 0.5 µs, so the time is 8 × 0.5 = 4 µs.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Johnson sequence <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 3-bit Johnson counter Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> shifts right (Q<sub>2</sub> → Q<sub>1</sub> → Q<sub>0</sub>), and Q<sub>0</sub>′ is fed back into Q<sub>2</sub>. Starting from 000, the decimal values of Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> on the next six clocks are</p>
+  <ol class="op"><li>(A) 4, 6, 7, 3, 1, 0</li><li>(B) 1, 3, 7, 6, 4, 0</li><li>(C) 4, 2, 1, 4, 2, 1</li><li>(D) 1, 2, 4, 1, 2, 4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">000 → Q0′ = 1 enters Q2 → 100 = 4
+100 → Q0′ = 1           → 110 = 6
+110 → Q0′ = 1           → 111 = 7
+111 → Q0′ = 0           → 011 = 3
+011 → Q0′ = 0           → 001 = 1
+001 → Q0′ = 0           → 000 = 0</pre>
+  <p>That is 2n = 6 states, as expected. Option (B) is a Johnson counter that shifts the other way, and (C) is the pattern of a ring counter holding a single 1. Neither matches this circuit.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Johnson lockout <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the 3-bit Johnson counter of Q15, the number of states that are not in its counting sequence and from which it never returns to that sequence is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>The counting sequence uses 6 of the 8 states, leaving 010 and 101.</p>
+  <pre class="calc">010 → Q0′ = 1 enters → 101
+101 → Q0′ = 0 enters → 010</pre>
+  <p>The two unused states form a loop of their own. A counter that starts in either of them swings between them forever, so both are lockout states.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Unused states <span class="meta">NAT · 1 mark</span></h3>
+  <p>A Johnson counter is built with 5 flip-flops. The number of unused states is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 22</p>
+  <p>5 flip-flops have 2<sup>5</sup> = 32 states. A Johnson counter uses 2n = 10 of them, so 32 − 10 = 22 are unused. (A 5-bit ring counter would use only 5, leaving 27.)</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Ring and Johnson facts <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements are TRUE for counters made of n flip-flops?</p>
+  <ol class="op"><li>(A) A ring counter has n states.</li><li>(B) A Johnson counter has 2n states.</li><li>(C) Decoding one state of a Johnson counter needs an n-input AND gate.</li><li>(D) A ring counter that starts with every flip-flop at 0 never leaves that state.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(A) and (B): the single 1 of a ring counter visits n places, and a Johnson counter fills with n 1s and then n 0s, which takes 2n clocks.</p>
+  <p>(C) is false. Each Johnson state is fixed by one pair of neighbouring bits, so a 2-input AND gate is enough, whatever n is.</p>
+  <p>(D) is true. With all 0s there is no 1 to move round, so every shift gives all 0s again.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Ripple counter direction <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Three negative-edge-triggered T flip-flops with T = 1 form a ripple counter Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub>. The clock drives the first flip-flop, Q<sub>0</sub>′ clocks the second, and Q<sub>1</sub>′ clocks the third. Starting from 000, the next three states are</p>
+  <ol class="op"><li>(A) 001, 010, 011</li><li>(B) 111, 110, 101</li><li>(C) 001, 000, 001</li><li>(D) 100, 010, 001</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The rule: falling edge with Q counts up, so falling edge with Q′ counts <b>down</b>. Counting down from 0 gives 7, 6, 5. Step by step:</p>
+  <pre class="calc">000: Q0 0→1, so Q0′ falls
+     Q1 0→1, so Q1′ falls
+     Q2 0→1            → 111
+111: Q0 1→0, Q0′ rises
+     nothing else      → 110
+110: Q0 0→1, Q0′ falls
+     Q1 1→0, Q1′ rises
+     Q2 stays          → 101</pre></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Ripple counter frequency <span class="meta">NAT · 1 mark</span></h3>
+  <p>In a 5-bit ripple counter, the output of the last flip-flop is a 31.25 kHz square wave. The frequency of the input clock, in MHz, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>Each flip-flop divides by 2, so the last of 5 divides by 2<sup>5</sup> = 32. Clock = 31.25 kHz × 32 = 1000 kHz = 1 MHz.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Ripple counter speed <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 6-bit ripple counter uses flip-flops with a propagation delay of 25 ns each. The highest clock frequency at which every count can still be read correctly, in MHz (to two decimal places), is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6.67 (6.60 to 6.70 accepted)</p>
+  <p>In the worst case, such as 011111 → 100000, the change ripples through all 6 flip-flops: 6 × 25 = 150 ns. The clock period must be at least that long, so f<sub>max</sub> = 1 / 150 ns = 6.67 MHz.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Counter with a clear <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4-bit ripple up counter Q<sub>3</sub>Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub> has an asynchronous, active-low CLEAR driven by a 2-input NAND gate whose inputs are Q<sub>3</sub> and Q<sub>1</sub>. Starting from 0000, the counter</p>
+  <ol class="op"><li>(A) counts 0 to 9 and then returns to 0</li><li>(B) counts 0 to 10 and then returns to 0</li><li>(C) counts 0 to 11 and then returns to 0</li><li>(D) counts 0 to 15 and then returns to 0</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The NAND output goes to 0, clearing the counter, when Q<sub>3</sub> = Q<sub>1</sub> = 1. Counting up, the first such count is 1010 = 10. The clear acts at once, so 10 appears only for a few nanoseconds before the counter reads 0000. The steady counts are 0 to 9: a decade counter.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Gray code counter <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 2-bit synchronous counter Q<sub>1</sub>Q<sub>0</sub> must follow the Gray sequence 00 → 01 → 11 → 10 → 00, using T flip-flops. The inputs are</p>
+  <ol class="op"><li>(A) T<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub>, T<sub>0</sub> = (Q<sub>1</sub> ⊕ Q<sub>0</sub>)′</li><li>(B) T<sub>1</sub> = Q<sub>0</sub>, T<sub>0</sub> = Q<sub>1</sub></li><li>(C) T<sub>1</sub> = Q<sub>1</sub>′Q<sub>0</sub>, T<sub>0</sub> = Q<sub>1</sub>Q<sub>0</sub>′</li><li>(D) T<sub>1</sub> = (Q<sub>1</sub> ⊕ Q<sub>0</sub>)′, T<sub>0</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>T = Q ⊕ Q<sup>+</sup>: a T input is 1 when its bit changes.</p>
+  <pre class="calc">Q1Q0 → next   T1  T0
+ 00  →  01    0   1
+ 01  →  11    1   0
+ 11  →  10    0   1
+ 10  →  00    1   0</pre>
+  <p>T<sub>1</sub> is 1 in rows 01 and 10, so T<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub>. T<sub>0</sub> is 1 in rows 00 and 11, so T<sub>0</sub> = (Q<sub>1</sub> ⊕ Q<sub>0</sub>)′. In a Gray sequence exactly one bit changes per step, so T<sub>1</sub> and T<sub>0</sub> are always opposite. (B), (C) and (D) already fail in the first row: from 00 they do not go to 01.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Up/down counter <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 2-bit synchronous counter Q<sub>1</sub>Q<sub>0</sub> counts up when M = 0 and down when M = 1, using D flip-flops. Which input equations are correct?</p>
+  <ol class="op"><li>(A) D<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub> ⊕ M, D<sub>0</sub> = Q<sub>0</sub>′</li><li>(B) D<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub>, D<sub>0</sub> = Q<sub>0</sub>′ ⊕ M</li><li>(C) D<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub>M, D<sub>0</sub> = Q<sub>0</sub>′</li><li>(D) D<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub> ⊕ M, D<sub>0</sub> = Q<sub>0</sub> ⊕ M</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Bit 0 flips on every count, up or down, so D<sub>0</sub> = Q<sub>0</sub>′. That rules out (B) and (D), whose bit 0 stops flipping for one value of M.</p>
+  <p>Bit 1 flips when Q<sub>0</sub> = 1 while counting up (a carry), and when Q<sub>0</sub> = 0 while counting down (a borrow). So it flips when Q<sub>0</sub> ⊕ M = 1, which gives D<sub>1</sub> = Q<sub>1</sub> ⊕ Q<sub>0</sub> ⊕ M. In (C), D<sub>1</sub> = Q<sub>1</sub> when M = 0, so bit 1 would never flip while counting up.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Mod-100 <span class="meta">NAT · 1 mark</span></h3>
+  <p>The minimum number of flip-flops needed to build a mod-100 counter is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>We need 2<sup>n</sup> ≥ 100. 2<sup>6</sup> = 64 is too small and 2<sup>7</sup> = 128 is enough, so n = 7. (Two decade counters in a row, a common way to count 00 to 99 in BCD, use 8 flip-flops, but that is not the minimum.)</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Repeated values <span class="meta">NAT · 2 marks</span></h3>
+  <p>A synchronous counter must output the sequence 1, 3, 3, 5, 5, 5 and then repeat it, one value per clock. Gates may be added after the flip-flops to form the output. The minimum number of flip-flops needed is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The two 3s are different states: the first 3 is followed by another 3, and the second by 5. In the same way the three 5s are three different states. So the cycle has 6 states, and ⌈log<sub>2</sub> 6⌉ = <b>3</b> flip-flops. The gates turn each of the 6 states into its output value.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Synchronous counter inputs <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a 4-bit synchronous binary up counter built with T flip-flops, the input of the most significant flip-flop, T<sub>3</sub>, is</p>
+  <ol class="op"><li>(A) Q<sub>3</sub>Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub></li><li>(B) Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub></li><li>(C) Q<sub>2</sub> + Q<sub>1</sub> + Q<sub>0</sub></li><li>(D) Q<sub>0</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A bit flips when all the bits below it are 1 (a carry arrives), so T<sub>3</sub> = Q<sub>2</sub>Q<sub>1</sub>Q<sub>0</sub>. For example, 0111 → 1000 flips Q<sub>3</sub> because Q<sub>2</sub>, Q<sub>1</sub> and Q<sub>0</sub> are all 1. (A) wrongly includes Q<sub>3</sub> itself: then T<sub>3</sub> would be 0 whenever Q<sub>3</sub> = 0, and Q<sub>3</sub> could never become 1.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Synchronous counter speed <span class="meta">NAT · 2 marks</span></h3>
+  <p>A synchronous counter uses flip-flops with a clock-to-Q delay of 10 ns and a setup time of 5 ns. The logic in front of each flip-flop is one AND gate with a delay of 5 ns. The highest clock frequency, in MHz, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 50</p>
+  <p>In one clock period the outputs must change (10 ns), pass through the AND gate (5 ns) and be steady before the next edge (5 ns): T ≥ 10 + 5 + 5 = 20 ns, so f<sub>max</sub> = 1 / 20 ns = 50 MHz. Unlike a ripple counter, this does not depend on the number of bits.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Detector states <span class="meta">NAT · 1 mark</span></h3>
+  <p>The minimum number of states of a Mealy machine that outputs 1 each time the last four input bits are 1011, with overlapping allowed, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>One state for each amount of the pattern seen so far: nothing, "1", "10" and "101". On the arrow that completes 1011 the Mealy machine outputs 1 and goes to the state for "1", since the last 1 can start a new match. That is 4 states. A Moore machine would need a fifth state, "just seen 1011", whose output is 1.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Designing a Mealy machine <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A Mealy machine reads one bit b per clock and must output y = 1 only for the first 1 of every run of consecutive 1s. For example, the input 0110111 gives the output 0100100. It uses one D flip-flop holding s, the previous input bit (s = 0 at the start). Its next state t and output y are</p>
+  <ol class="op"><li>(A) t = b, y = s′b</li><li>(B) t = b, y = s ⊕ b</li><li>(C) t = s′b, y = b</li><li>(D) t = s + b, y = s′b</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A 1 is the first of its run when the bit before it was 0. So y = 1 exactly when b = 1 and s = 0: y = s′b. To use this on the next clock, the flip-flop must store the current bit: t = b.</p>
+  <p>Check on 0110111: the previous bits are 0, 0, 1, 1, 0, 1, 1, and s′b gives 0, 1, 0, 0, 1, 0, 0 ✓.</p>
+  <p>(B) also gives a 1 at the end of each run, because it marks every change. (C) outputs every 1. (D) never forgets a 1: after the first 1, s stays 1 and the output stays 0 for ever.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Shortest input <span class="meta">NAT · 2 marks</span></h3>
+  <p>A Mealy machine starts in state 00. Each entry of its table gives next state/output. The length of the shortest input string that produces an output of 1 is ______.</p>
+  <div class="scroll tbl"><table class="tt">
+   <thead><tr><th>Present state</th><th>x = 0</th><th>x = 1</th></tr></thead>
+   <tbody>
+    <tr><td>00</td><td>01/0</td><td>00/0</td></tr>
+    <tr><td>01</td><td>01/0</td><td>10/0</td></tr>
+    <tr><td>10</td><td>00/0</td><td>11/0</td></tr>
+    <tr><td>11</td><td>01/1</td><td>00/0</td></tr>
+   </tbody>
+  </table></div>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The only output of 1 in the table is in state 11 with x = 0. So find the shortest way to reach 11, then add one more bit. Work backwards:</p>
+  <pre class="calc">11 ← only from 10, x = 1
+10 ← only from 01, x = 1
+01 ← from 00, x = 0</pre>
+  <p>The shortest route is 00 →(0) 01 →(1) 10 →(1) 11, and then x = 0 gives the output 1. The string is 0110, of length <b>4</b>.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · State minimisation <span class="meta">NAT · 2 marks</span></h3>
+  <p>The minimum number of states of a machine equivalent to this Mealy machine (entries are next state/output) is ______.</p>
+  <div class="scroll tbl"><table class="tt">
+   <thead><tr><th>Present state</th><th>x = 0</th><th>x = 1</th></tr></thead>
+   <tbody>
+    <tr><td>A</td><td>B/0</td><td>F/0</td></tr>
+    <tr><td>B</td><td>D/0</td><td>E/0</td></tr>
+    <tr><td>C</td><td>E/0</td><td>D/0</td></tr>
+    <tr><td>D</td><td>A/1</td><td>C/0</td></tr>
+    <tr><td>E</td><td>A/1</td><td>B/0</td></tr>
+    <tr><td>F</td><td>G/0</td><td>A/1</td></tr>
+    <tr><td>G</td><td>F/0</td><td>A/1</td></tr>
+   </tbody>
+  </table></div>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <pre class="calc">Outputs: {A,B,C} {D,E} {F,G}
+A → B, F   groups 1, 3
+B → D, E   groups 2, 2
+C → E, D   groups 2, 2
+D → A, C   groups 1, 1
+E → A, B   groups 1, 1
+F → G, A   groups 3, 1
+G → F, A   groups 3, 1
+New: {A} {B,C} {D,E} {F,G}
+Again: nothing splits
+Answer: 4 states</pre>
+  <p>No two rows are identical, so the quick check finds nothing here. Yet B and C go to the same pair of states in a different order, D and E differ only in C against B, and F and G go to each other. The partition method shows that all three pairs merge.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Maximum clock frequency <span class="meta">NAT · 2 marks</span></h3>
+  <p>A path goes from one flip-flop, through combinational logic, to another flip-flop on the same clock. The clock-to-Q delay is 4 ns, the longest logic delay is 12 ns, the setup time is 3 ns and the hold time is 2 ns, with no clock skew. The highest clock frequency, in MHz (to one decimal place), is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 52.6 (52.5 to 52.7 accepted)</p>
+  <p>T ≥ t<sub>cq</sub> + t<sub>logic(max)</sub> + t<sub>su</sub> = 4 + 12 + 3 = 19 ns, so f<sub>max</sub> = 1 / 19 ns = 52.6 MHz.</p>
+  <p>The hold time is a distractor: it does not limit the clock frequency. It is checked against the shortest path instead: t<sub>cq</sub> + t<sub>logic(min)</sub> ≥ t<sub>h</sub>.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Setup and hold <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements about flip-flop timing are TRUE?</p>
+  <ol class="op"><li>(A) A hold-time violation can be fixed by lowering the clock frequency.</li><li>(B) A setup-time violation can be fixed by lowering the clock frequency.</li><li>(C) To avoid hold violations, t<sub>cq</sub> + t<sub>logic(min)</sub> must be at least the hold time.</li><li>(D) The setup time is how long the input must stay steady after the clock edge.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>(B): the setup condition is T ≥ t<sub>cq</sub> + t<sub>logic(max)</sub> + t<sub>su</sub>, so a longer clock period fixes it ✓. (C) is the hold condition ✓.</p>
+  <p>(A) is false: the clock period does not appear in the hold condition, so no change of frequency can fix it. (D) describes the hold time. The setup time is measured <b>before</b> the edge.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (latch and flip-flop behaviour, excitation tables and conversions, state sequences, shift register contents, ring, Johnson and ripple counter sequences, counter designs, sequence detectors, state minimisation and timing) was checked by computer, by simulating the circuits clock by clock or by direct calculation.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,dot,arrow,blk,gt,pin,out,ff,wave,node,edge,loop,red,blue,gold}=BK;
+const $=id=>document.getElementById(id);
+/* text with subscripts: sb('Q','0') → Q₀ */
+const sb=(...p)=>{let s='',d=0;for(let i=0;i<p.length;i+=2){s+=`<tspan dy="${-d}">${p[i]}</tspan>`;d=0;if(p[i+1]){s+=`<tspan dy="4" style="font-size:72%">${p[i+1]}</tspan>`;d=4;}}return s;};
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+
+/* the Mealy machine that outputs 1 after every 101, overlaps allowed (hero and chapter 9) */
+const mealy101=hi=>{const r=26,A=[90,72],B=[230,72],C=[370,72];
+ return arrow(20,72,A[0]-r,72)+tx(22,94,'start','start','sm')
+  +loop(A,'0/0',{r})+loop(B,'1/0',{r})
+  +edge(A,B,'1/0',{r,lo:-13})+edge(B,C,'0/0',{r,bend:-14})+edge(C,B,'1/1',{r,bend:-14,c:hi})+edge(C,A,'0/0',{r,bend:-60})
+  +node(...A,'S0',{r})+node(...B,'S1',{r})+node(...C,'S2',{r});};
+const mealyLabel='Mealy machine with states S0, S1 and S2. S0: input 0 stays with output 0, input 1 goes to S1. S1: input 1 stays, input 0 goes to S2. S2: input 1 goes to S1 with output 1, input 0 goes back to S0.';
+
+/* hero */
+put('hero',svg('0 0 410 166',mealyLabel,mealy101('#ffd166'),420));
+{const s=$('hero')?.firstChild;if(s)s.style.margin='0 auto';}
+
+/* chapter 1: SR latch from two NOR gates */
+{let b='';
+ b+=w([24,32],pin('NOR',140,20,0))+w([24,138],pin('NOR',140,110,1));
+ b+=w(out('NOR',140,20),[250,40])+dot(214,40)+w(out('NOR',140,110),[250,130])+dot(214,130);
+ b+=w([214,40],[214,64],[118,98],[118,122],pin('NOR',140,110,0));
+ b+=w([214,130],[214,106],[118,72],[118,48],pin('NOR',140,20,1));
+ b+=gt('NOR',140,20)+gt('NOR',140,110);
+ b+=tx(8,37,'R')+tx(8,143,'S')+tx(256,45,'Q')+tx(256,135,'Q′');
+ put('fig-sr',svg('0 0 280 160','SR latch: R goes into the NOR gate that makes Q, S into the NOR gate that makes Q complement, and each output is fed back into the other gate',b,330));}
+
+/* chapter 1: D latch = gated SR latch with S = D and R = D′ */
+{let b='';
+ b+=w([20,26],pin('AND',100,14,0))+dot(30,26)+w([30,26],[30,132],pin('NOT',40,112))+w(out('NOT',40,112),pin('AND',100,104,1));
+ b+=w([20,80],[88,80])+dot(88,80)+w([88,80],[88,42],pin('AND',100,14,1))+w([88,80],[88,116],pin('AND',100,104,0));
+ b+=gt('AND',100,14)+gt('AND',100,104)+gt('NOT',40,112);
+ b+=blk(170,10,90,140,'SR latch')+w(out('AND',100,14),[170,34])+w(out('AND',100,104),[170,124]);
+ b+=tx(177,39,'S','start','sm','opacity:1')+tx(177,129,'R','start','sm','opacity:1')+tx(253,39,'Q','end','sm','opacity:1')+tx(253,129,'Q′','end','sm','opacity:1');
+ b+=w([260,34],[290,34])+w([260,124],[290,124]);
+ b+=tx(6,31,'D')+tx(6,85,'C')+tx(296,39,'Q')+tx(296,129,'Q′');
+ put('fig-dl',svg('0 0 320 160','D latch: D reaches S through an AND gate, D complement reaches R through another AND gate, and both AND gates are enabled by C',b,360));}
+
+/* chapter 1: latch and flip-flop on the same D */
+put('fig-lvf',wave({sigs:[{n:'CLK',d:'00110011001100110011'},{n:'D',d:'00011000111000011111'},{n:'Latch Q',d:'00011100001000011111',c:blue},{n:'Flip-flop Q',d:'00000000001111000011',c:red}],u:18,lw:96,grid:true,foot:[[0,'0'],[4,'4'],[8,'8'],[12,'12'],[16,'16'],[20,'20']],label:'Waveforms: the latch output follows D while the clock is high; the flip-flop output changes only at rising clock edges',mw:480}));
+
+/* chapter 2: the four flip-flops */
+{let b='';
+ [['D',['D'],false],['T',['T'],false],['SR',['S','R'],false],['JK',['J','K'],true]].forEach(([nm,ins,neg],k)=>{
+  const x=44+k*124,y=14,f=ff(x,y,{ins,neg});b+=f.s;
+  f.ins.forEach(p=>{b+=w([p[0]-16,p[1]],p);});
+  b+=w([f.clk[0]-16,f.clk[1]],f.clk)+w(f.q,[f.q[0]+16,f.q[1]])+w(f.qn,[f.qn[0]+16,f.qn[1]]);
+  b+=tx(x+32,y+114,nm+' flip-flop','middle','sm','opacity:1');});
+ put('fig-ffs',svg('0 0 520 138','Symbols of the D, T, SR and JK flip-flops; the JK has a bubble on its clock input, so it acts on the falling edge',b,560));}
+
+/* chapter 4: D_A = B, D_B = (A + B)′ */
+{let b='';const A=ff(200,24,{name:'A'}),B=ff(200,156,{name:'B'});b+=A.s+B.s;
+ b+=w(A.q,[330,42])+dot(290,42)+w([290,42],[290,126],[96,126],[96,166],pin('NOR',110,154,0));
+ b+=w(B.q,[330,174])+dot(300,174)+w([300,174],[300,250],[60,250],[60,42],A.ins[0])+dot(60,182)+w([60,182],pin('NOR',110,154,1));
+ b+=w(out('NOR',110,154),B.ins[0])+gt('NOR',110,154);
+ b+=w([178,A.clk[1]],A.clk)+tx(174,A.clk[1]+5,'CLK','end','sm')+w([178,B.clk[1]],B.clk)+tx(174,B.clk[1]+5,'CLK','end','sm');
+ b+=tx(336,47,'A')+tx(336,179,'B');
+ put('fig-an',svg('0 0 360 262','Two D flip-flops A and B: the output B goes to the D input of A, and a NOR gate of A and B drives the D input of B',b,400));}
+
+/* chapter 4: its state diagram */
+{let b='';const P={'00':[60,50],'01':[220,50],'10':[140,160],'11':[300,160]};
+ b+=edge(P['00'],P['01'],'')+edge(P['01'],P['10'],'')+edge(P['10'],P['00'],'')+edge(P['11'],P['10'],'',{c:gold});
+ for(const k in P)b+=node(...P[k],k,k==='11'?{c:gold}:{});
+ put('fig-and',svg('0 0 340 200','State diagram: 00 goes to 01, 01 to 10 and 10 back to 00; the unused state 11 goes to 10',b,340));}
+
+/* chapter 5: 4-bit shift register, shifting right */
+{let b='';const xs=[70,180,290,400];
+ xs.forEach((x,k)=>{const f=ff(x,40,{qn:false});b+=f.s;
+  b+=w([x-14,150],[x-14,f.clk[1]],f.clk)+(k<3?dot(x-14,150):'');
+  b+=w(f.q,[k<3?xs[k+1]:520,58])+dot(x+80,58)+arrow(x+80,58,x+80,18)+tx(x+86,26,sb('Q',String(3-k)),'start','lab');});
+ b+=w([44,150],[386,150])+tx(38,155,'CLK','end','sm');
+ b+=w([8,58],[70,58])+tx(8,50,'in','start','sm')+tx(520,50,'out','end','sm');
+ put('fig-shift',svg('0 0 540 170','Four D flip-flops in a row; the serial input enters on the left and each output feeds the next flip-flop; all share one clock',b,560));}
+
+/* chapter 6: 4-bit Johnson counter */
+{let b='';const xs=[70,180,290,400];
+ xs.forEach((x,k)=>{const f=ff(x,54,{name:sb('Q',String(3-k))});b+=f.s;
+  b+=w([x-14,164],[x-14,f.clk[1]],f.clk)+(k<3?dot(x-14,164):'');
+  if(k<3)b+=w(f.q,[xs[k+1],72]);
+  else b+=w(f.qn,[490,120],[490,26],[40,26],[40,72],[70,72]);});
+ b+=w([44,164],[386,164])+tx(38,169,'CLK','end','sm');
+ b+=tx(265,18,'Q′ of the last flip-flop is fed back to the first D','middle','sm');
+ put('fig-jc',svg('0 0 510 180','Johnson counter: four D flip-flops in a row, with the complement output of the last one fed back to the D input of the first',b,560));}
+
+/* chapter 7: 3-bit ripple counter of negative-edge T flip-flops */
+{let b='';const xs=[60,190,320];
+ xs.forEach((x,k)=>{const f=ff(x,40,{ins:['T'],neg:true,qn:false});b+=f.s;
+  b+=w([x-16,58],[x,58])+tx(x-20,63,'1','end','lab');
+  b+=w(f.q,[k<2?x+92:x+78,58])+(k<2?dot(x+78,58):'')+arrow(x+78,58,x+78,20)+tx(x+84,28,sb('Q',String(k)),'start','lab');
+  if(k<2)b+=w([x+92,58],[x+92,98],[xs[k+1]-10,98]);});
+ b+=w([8,98],[50,98])+tx(8,90,'CLK','start','sm');
+ put('fig-ripple',svg('0 0 430 140','Ripple counter: three T flip-flops with T = 1; the clock drives the first, Q0 clocks the second and Q1 clocks the third',b,470));}
+
+/* chapter 7: ripple counter waveforms */
+{const sigs=[{n:'CLK',d:'1010101010101010'},{n:sb('Q','0'),d:'0110011001100110'},{n:sb('Q','1'),d:'0001111000011110'},{n:sb('Q','2'),d:'0000000111111110'}];
+ const H=10+sigs.length*44-20+10+22;
+ put('fig-ripwave',wave({sigs,u:26,grid:'fall',foot:[[0.5,'0'],[2,'1'],[4,'2'],[6,'3'],[8,'4'],[10,'5'],[12,'6'],[14,'7'],[15.5,'0']],label:'Ripple counter waveforms: Q0 toggles at each falling clock edge, Q1 when Q0 falls, Q2 when Q1 falls; the count runs 0 to 7',mw:500}).replace('</svg>',tx(50,H-5,'count','end','sm')+'</svg>'));}
+
+/* chapter 8: 3-bit synchronous up counter */
+{let b='';const xs=[80,230,400];
+ xs.forEach((x,k)=>{const f=ff(x,50,{ins:['T'],name:sb('Q',String(k)),qn:false});b+=f.s;
+  b+=w([x-14,170],[x-14,f.clk[1]],f.clk)+(k<2?dot(x-14,170):'');});
+ b+=w([40,170],[386,170])+tx(34,175,'CLK','end','sm');
+ b+=w([60,68],[80,68])+tx(56,73,'1','end','lab');
+ b+=w([144,68],[230,68])+dot(180,68)+w([180,68],[180,22],[316,22],[316,52],pin('AND',334,40,0));
+ b+=w([294,68],pin('AND',334,40,1))+gt('AND',334,40)+w(out('AND',334,40),[388,60],[388,68],[400,68]);
+ b+=w([464,68],[490,68])+tx(496,73,sb('Q','2'));
+ put('fig-sync',svg('0 0 520 190','Synchronous counter: three T flip-flops on one clock; T0 = 1, T1 = Q0, and an AND gate makes T2 = Q1 Q0',b,560));}
+
+/* chapter 9: Mealy and Moore detectors for 101 */
+put('fig-mealy',svg('0 0 410 166',mealyLabel,mealy101(red),410));
+{const r=26,Y=88,S=[[50,Y],[180,Y],[310,Y],[440,Y]];let b='';
+ b+=loop(S[0],'0',{r})+loop(S[1],'1',{r});
+ b+=edge(S[0],S[1],'1',{r,lo:-13})+edge(S[1],S[2],'0',{r,lo:-13})+edge(S[2],S[3],'1',{r,bend:-12})+edge(S[3],S[2],'0',{r,bend:-12});
+ b+=edge(S[2],S[0],'0',{r,bend:-40})+edge(S[3],S[1],'1',{r,bend:52});
+ b+=node(...S[0],'S0/0',{r})+node(...S[1],'S1/0',{r})+node(...S[2],'S2/0',{r})+node(...S[3],'S3/1',{r,c:red});
+ put('fig-moore',svg('0 0 480 160','Moore machine with states S0 to S3; only S3 has output 1. S0: 0 stays, 1 to S1. S1: 1 stays, 0 to S2. S2: 1 to S3, 0 to S0. S3: 0 to S2, 1 to S1.',b,480));}
+
+/* chapter 11: setup and hold window */
+{const L=60,u=24;
+ const s=wave({sigs:[{n:'CLK',d:'000000001111111111'},{n:'D',d:'000111111111110000'},{n:'Q',d:'000000000001111111'}],u,lw:L,grid:true,shade:[[5,8,gold],[8,10,blue]],foot:[[6.5,'setup'],[9,'hold']],label:'D is steady from the setup time before the rising clock edge until the hold time after it; Q changes a clock-to-Q delay after the edge',mw:520});
+ put('fig-setup',s.replace('</svg>',arrow(L+8*u+2,113,L+11*u-2,113)+tx(L+9.5*u,106,sb('t','cq'),'middle','sm','opacity:1')+'</svg>'));}
+
+/* chapter 11: one path from flip-flop to flip-flop */
+{let b='';const F1=ff(40,30,{name:'FF1',qn:false}),F2=ff(330,30,{name:'FF2',qn:false});b+=F1.s+F2.s;
+ b+=blk(150,20,120,56,'logic',sb('t','logic'));
+ b+=w([20,48],F1.ins[0])+w(F1.q,[150,48])+w([270,48],F2.ins[0])+w(F2.q,[414,48]);
+ b+=w([8,140],[316,140])+dot(26,140)+w([26,140],[26,F1.clk[1]],F1.clk)+w([316,140],[316,F2.clk[1]],F2.clk)+tx(8,158,'CLK','start','sm');
+ b+=tx(127,40,sb('t','cq'),'middle','sm','opacity:1')+tx(300,40,sb('t','su'),'middle','sm','opacity:1');
+ put('fig-path',svg('0 0 430 166','Flip-flop FF1, then combinational logic, then flip-flop FF2, both on the same clock',b,470));}
+
+/* Q2: clock and D, with t = 7 marked */
+{const s=wave({sigs:[{n:'CLK',d:'11110000111100'},{n:'D',d:'00111100001111'}],u:26,foot:[[0,'0'],[2,'2'],[4,'4'],[6,'6'],[7,'7'],[8,'8'],[10,'10'],[12,'12'],[14,'14']],label:'Clock high from 0 to 4 and from 8 to 12; D high from 2 to 6 and after 10; t = 7 is marked'});
+ const x=60+7*26,H=10+2*44-20+10+22;
+ put('fig-q2',s.replace('</svg>',`<line x1="${x}" y1="2" x2="${x}" y2="${H-22}" style="stroke:var(--red);stroke-width:2;stroke-dasharray:5 4"/></svg>`));}
+}
+</script>
+</body>
+</html>
