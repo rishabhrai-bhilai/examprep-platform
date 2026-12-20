@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useStableSolutionOrder } from '../utils/useStableOrder'
 import { useNavigate } from 'react-router-dom'
 import { 
   X, Send, ThumbsUp, ThumbsDown, CornerDownRight, Bookmark, Play, Check, 
@@ -242,15 +243,12 @@ export default function DiscussionDrawer({
     if (activeDiscussionQuestionId !== null && activeDiscussionQuestionId !== undefined) loadDiscussion(activeDiscussionQuestionId)
   }, [activeDiscussionQuestionId, loadDiscussion])
 
+  // Hooks run before the early return; the order holds still while voting
+  const comments = useStableSolutionOrder(activeDiscussionQuestionId, discussions[activeDiscussionQuestionId])
+
   if (activeDiscussionQuestionId === null || !currentQuestion) return null
   const commentsLoading = !!discussionLoading[activeDiscussionQuestionId]
 
-  const comments = (discussions[activeDiscussionQuestionId] || []).slice().sort((a, b) => {
-    const netA = (a.upvotes || 0) - (a.downvotes || 0)
-    const netB = (b.upvotes || 0) - (b.downvotes || 0)
-    if (netB !== netA) return netB - netA
-    return (b.timestamp || 0) - (a.timestamp || 0)
-  })
 
   const handlePublishSolution = (contentOverride) => {
     const finalContent = (typeof contentOverride === 'string' && contentOverride.trim()) ? contentOverride : solutionDraft

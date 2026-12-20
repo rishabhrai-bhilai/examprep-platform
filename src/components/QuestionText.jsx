@@ -241,6 +241,10 @@ function renderMathContent(mathRaw, keyPrefix = 'math') {
   })
 }
 
+// Trims maths but keeps a control space at the end: "$,\\ $" is a comma and a
+// space, and trimming it to ",\\" made KaTeX fail
+const trimMath = (m) => m.replace(/^\s+/, '').replace(/(?<!\\)\s+$/, '')
+
 // Render inline elements: underline, bold, italic, inline code, math ($...$), sup, sub, matrices
 function renderInline(text, keyPrefix = 'inline') {
   if (!text) return null
@@ -289,7 +293,7 @@ function renderInline(text, keyPrefix = 'inline') {
     // Math: $...$, or $$...$$ sharing a line with text (rendered in display style)
     if (chunk.startsWith('$') && chunk.endsWith('$') && chunk.length > 2) {
       const isDisplay = chunk.startsWith('$$') && chunk.endsWith('$$') && chunk.length > 4
-      const mathRaw = isDisplay ? chunk.slice(2, -2).trim() : chunk.slice(1, -1).trim()
+      const mathRaw = trimMath(isDisplay ? chunk.slice(2, -2) : chunk.slice(1, -1))
       const katexHtml = renderKaTeXHtml(isDisplay ? `\\displaystyle ${mathRaw}` : mathRaw, false)
       if (katexHtml) {
         return (

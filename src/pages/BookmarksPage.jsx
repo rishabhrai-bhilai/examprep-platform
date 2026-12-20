@@ -1,11 +1,68 @@
 import React, { useState } from 'react'
+import QuestionText from '../components/QuestionText'
+import QuestionImage from '../components/QuestionImage'
+import QuestionIdBadge from '../components/QuestionIdBadge'
+import { formatAnswer, isAcceptedOption } from '../utils/answers'
 import { useNavigate } from 'react-router-dom'
 import { 
-  Bookmark, Folder, Trash2, Plus, Play, CheckSquare, Square, ArrowLeft, ArrowRight, FolderOpen, Layers, Check
+  Bookmark, Folder, Trash2, Plus, Play, CheckSquare, Square, ArrowLeft, ArrowRight, FolderOpen, Layers, Check,
+  List, BookOpen, Eye, EyeOff
 } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { questionPreview } from '../utils/questionPreview'
 import { clickableProps } from '../utils/a11y'
+
+// One bookmarked question in full, for reading a folder top to bottom
+function ReadCard({ q, n, onPractice, onRemove }) {
+  const [shown, setShown] = useState(false)
+  const opts = Array.isArray(q.options) ? q.options : []
+  return (
+    <article className="p-4 sm:p-5 rounded-card border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-soft space-y-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-extrabold uppercase text-slate-400">
+        <span className="text-slate-500">Q{n}</span>
+        <span className="text-primary">{q.subject}</span>
+        {q.topic && <><span>•</span><span className="truncate max-w-[160px]">{q.topic}</span></>}
+        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850">{q.type}</span>
+        <QuestionIdBadge question={q} />
+      </div>
+      <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-100 break-words">
+        <QuestionText text={q.question} />
+      </div>
+      <QuestionImage src={q.imageUrl || q.diagramUrl || q.image} alt={q.imageAlt || 'Question Diagram'} />
+      {opts.length > 0 && (
+        <ol className="space-y-1.5">
+          {opts.map((opt, idx) => {
+            const right = shown && isAcceptedOption(q, idx)
+            return (
+              <li key={idx} className={`flex items-start gap-2.5 px-3 py-2 rounded-btn border text-sm ${right ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-border-light dark:border-border-dark'}`}>
+                <span className={`shrink-0 h-5 w-5 rounded-full border text-[10px] font-bold flex items-center justify-center ${right ? 'border-emerald-500 text-emerald-600' : 'border-slate-300 dark:border-slate-700 text-slate-500'}`}>{String.fromCharCode(65 + idx)}</span>
+                <div className="min-w-0 flex-1 break-words text-slate-700 dark:text-slate-300"><QuestionText text={opt} inline /></div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {shown && (
+        <div className="space-y-2 rounded-btn border border-emerald-500/20 bg-emerald-500/5 p-3">
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Answer: <QuestionText inline text={formatAnswer(q)} /></p>
+          {q.explanation && (
+            <div className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 break-words"><QuestionText text={q.explanation} /></div>
+          )}
+          <QuestionImage src={q.explanationImageUrl || q.solutionImageUrl} alt="Explanation Diagram" />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button onClick={() => setShown(v => !v)} className="h-8 px-3 rounded-btn border border-border-light dark:border-border-dark text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-primary/40 flex items-center gap-1.5">
+          {shown ? <EyeOff size={13} /> : <Eye size={13} />}{shown ? 'Hide answer' : 'Show answer'}
+        </button>
+        <button onClick={onPractice} className="h-8 px-3 rounded-btn bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15 flex items-center gap-1.5">
+          <Play size={12} />Practice from here
+        </button>
+        <button onClick={onRemove} className="h-8 px-3 ml-auto rounded-btn text-[10px] font-extrabold uppercase text-slate-400 hover:text-error hover:bg-red-500/5">Remove</button>
+      </div>
+    </article>
+  )
+}
 
 export default function BookmarksPage() {
   const navigate = useNavigate()
@@ -24,11 +81,20 @@ export default function BookmarksPage() {
   const [selectedFolder, setSelectedFolder] = useState(null) // folderName or null for folder list
   const [newFolderName, setNewFolderName] = useState('')
   const [selectedQuestionIds, setSelectedQuestionIds] = useState([]) // for bulk operations
+  // 'list': one line each; 'read': every question in full, to scroll through
+  const [folderView, setFolderView] = useState(() => {
+    try { return localStorage.getItem('bookmarkFolderView') === 'read' ? 'read' : 'list' } catch { return 'list' }
+  })
+  const chooseView = (v) => {
+    setFolderView(v)
+    try { localStorage.setItem('bookmarkFolderView', v) } catch { /* private mode */ }
+  }
 
   // Helper: Get questions for a folder
+  // In the order they were saved
   const getFolderQuestions = (folderName) => {
-    const ids = bookmarkFolders[folderName] || []
-    return questions.filter(q => ids.some(id => String(id) === String(q.id)))
+    const byId = new Map(questions.map(q => [String(q.id), q]))
+    return (bookmarkFolders[folderName] || []).map(id => byId.get(String(id))).filter(Boolean)
   }
 
   // Create folder handler
@@ -57,18 +123,22 @@ export default function BookmarksPage() {
       return
     }
 
-    const startId = startQuestionId || ids[0]
-    const idx = questions.findIndex(q => q.id === startId)
-    if (idx !== -1) {
-      setActiveQuestionIndex(idx)
-      navigate('/pyq', { 
-        state: { 
-          startReels: true, 
-          questionId: startId,
-          bookmarkFolderQuestions: ids 
-        } 
-      })
+    // Only questions this branch's bank has; saved ids can be strings or numbers
+    const inBank = getFolderQuestions(folderName).map(q => q.id)
+    if (inBank.length === 0) {
+      alert("None of this folder's questions are in the current branch's bank.")
+      return
     }
+    const startId = inBank.find(id => String(id) === String(startQuestionId)) ?? inBank[0]
+    const idx = questions.findIndex(q => q.id === startId)
+    if (idx !== -1) setActiveQuestionIndex(idx)
+    navigate('/pyq', {
+      state: {
+        startReels: true,
+        questionId: startId,
+        bookmarkFolderQuestions: inBank
+      }
+    })
   }
 
   // Bulk toggle selection
@@ -212,7 +282,19 @@ export default function BookmarksPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="inline-flex rounded-btn border border-border-light dark:border-border-dark p-0.5" role="group" aria-label="Folder view">
+                {[['list', 'List', List], ['read', 'Read all', BookOpen]].map(([v, label, Icon]) => (
+                  <button
+                    key={v}
+                    onClick={() => chooseView(v)}
+                    aria-pressed={folderView === v}
+                    className={`h-8 px-3 rounded-[6px] text-xs font-bold flex items-center gap-1.5 transition-colors ${folderView === v ? 'bg-primary text-white' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                  >
+                    <Icon size={13} />{label}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={() => handlePracticeFolder(selectedFolder)}
                 disabled={getFolderQuestions(selectedFolder).length === 0}
@@ -231,8 +313,23 @@ export default function BookmarksPage() {
             </div>
           </div>
 
+          {/* Read all: every question in full, one scrolling page */}
+          {folderView === 'read' && getFolderQuestions(selectedFolder).length > 0 && (
+            <div className="space-y-4">
+              {getFolderQuestions(selectedFolder).map((q, i) => (
+                <ReadCard
+                  key={q.id}
+                  q={q}
+                  n={i + 1}
+                  onPractice={() => handlePracticeFolder(selectedFolder, q.id)}
+                  onRemove={() => removeQuestionFromFolder(selectedFolder, q.id)}
+                />
+              ))}
+            </div>
+          )}
+
           {/* Bulk Selection Header */}
-          {getFolderQuestions(selectedFolder).length > 0 && (
+          {folderView === 'list' && getFolderQuestions(selectedFolder).length > 0 && (
             <div className="flex items-center justify-between p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-btn">
               <button
                 onClick={() => handleToggleSelectAll(selectedFolder)}
@@ -259,7 +356,7 @@ export default function BookmarksPage() {
           )}
 
           {/* Questions Grid List */}
-          <div className="space-y-3">
+          <div className={`space-y-3 ${folderView === 'read' && getFolderQuestions(selectedFolder).length > 0 ? 'hidden' : ''}`}>
             {getFolderQuestions(selectedFolder).length === 0 ? (
               <div className="p-16 text-center rounded-card border border-dashed border-slate-200 dark:border-slate-800 bg-card-light dark:bg-card-dark text-slate-400">
                 <p className="font-bold text-sm">No bookmarks in this folder yet.</p>

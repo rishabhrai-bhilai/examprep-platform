@@ -4,6 +4,7 @@ import EE_TOPIC_LIST from '../data/topics_ee.json'
 import EC_TOPIC_LIST from '../data/topics_ec.json'
 import ME_TOPIC_LIST from '../data/topics_me.json'
 import CE_TOPIC_LIST from '../data/topics_ce.json'
+import DA_TOPIC_LIST from '../data/topics_da.json'
 import { currentTopicScheme } from '../store/useTopicScheme'
 
 // Two ways to group questions, chosen by the user (see store/useTopicScheme):
@@ -18,7 +19,7 @@ import { currentTopicScheme } from '../store/useTopicScheme'
 // built by scripts/build-topics-ee.mjs and scripts/build-topics-branches.mjs)
 // whichever scheme is chosen; their questions keep those topics in `tags` and
 // have no `topicTags`.
-const TOPICS_BY_BRANCH = { EE: EE_TOPIC_LIST, EC: EC_TOPIC_LIST, ME: ME_TOPIC_LIST, CE: CE_TOPIC_LIST }
+const TOPICS_BY_BRANCH = { EE: EE_TOPIC_LIST, EC: EC_TOPIC_LIST, ME: ME_TOPIC_LIST, CE: CE_TOPIC_LIST, DA: DA_TOPIC_LIST }
 
 // [{ subject, topics: [name] }] for a scheme and branch
 export const topicList = (scheme = currentTopicScheme(), branch = 'CS') =>

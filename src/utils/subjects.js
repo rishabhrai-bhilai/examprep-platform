@@ -77,11 +77,24 @@ export const CE_SUBJECTS = [
   'Geomatics Engineering'
 ]
 
-export const SUBJECTS_BY_BRANCH = { CS: SUBJECTS, EE: EE_SUBJECTS, EC: EC_SUBJECTS, ME: ME_SUBJECTS, CE: CE_SUBJECTS }
+// GATE Data Science & Artificial Intelligence (DA): its maths is split across
+// three subjects of its own, so it has no 'Engineering Mathematics'
+export const DA_SUBJECTS = [
+  'General Aptitude',
+  'Probability and Statistics',
+  'Linear Algebra',
+  'Calculus and Optimization',
+  'Programming, Data Structures and Algorithms',
+  'Database Management and Warehousing',
+  'Machine Learning',
+  'Artificial Intelligence'
+]
+
+export const SUBJECTS_BY_BRANCH = { CS: SUBJECTS, EE: EE_SUBJECTS, EC: EC_SUBJECTS, ME: ME_SUBJECTS, CE: CE_SUBJECTS, DA: DA_SUBJECTS }
 
 // One ordering for every branch: branches share General Aptitude and Engineering
 // Mathematics (first in each list) and EE/EC share Control Systems
-const ORDER = [...new Set([SUBJECTS, EE_SUBJECTS, EC_SUBJECTS, ME_SUBJECTS, CE_SUBJECTS].flat())]
+const ORDER = [...new Set([SUBJECTS, EE_SUBJECTS, EC_SUBJECTS, ME_SUBJECTS, CE_SUBJECTS, DA_SUBJECTS].flat())]
 
 // The branch being studied (set by the store when the selection changes), so a
 // subject shared by two branches (Control Systems) sits where its own branch lists it

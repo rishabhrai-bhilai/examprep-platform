@@ -40,7 +40,15 @@ const ORIGINAL_BATCHES = [
   ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9700001 + i * 65, to: 9700065 + i * 65 })),
   { paper: 'S01', from: 9700651, to: 9700980 },
   // GATE ME original topic tests (79 tests of 10 questions)
-  { paper: 'T01', from: 9700981, to: 9701770 }
+  { paper: 'T01', from: 9700981, to: 9701770 },
+  // GATE CE originals: full mocks 1-10, sectionals (2 per subject) and topic tests
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9800001 + i * 65, to: 9800065 + i * 65 })),
+  { paper: 'S01', from: 9800651, to: 9801040 },
+  { paper: 'T01', from: 9801041, to: 9801660 },
+  // GATE DA originals: full mocks 1-10, sectionals (2 per subject) and topic tests
+  ...Array.from({ length: 10 }, (_, i) => ({ paper: `M${String(i + 1).padStart(2, '0')}`, from: 9900001 + i * 65, to: 9900065 + i * 65 })),
+  { paper: 'S01', from: 9900651, to: 9900890 },
+  { paper: 'T01', from: 9900891, to: 9901310 }
 ]
 
 const read = (file) => {
@@ -53,7 +61,7 @@ const withCode = (q, code) => { const { id, code: _old, ...rest } = q; return { 
 // Past papers: GATE CS in questions.json, other branches in their own file
 // (questions_ee.json, questions_ec.json, ...), so the app only downloads the
 // branch being studied
-const PYQ_FILES = ['questions', 'questions_ee', 'questions_ec', 'questions_me', 'questions_ce']
+const PYQ_FILES = ['questions', 'questions_ee', 'questions_ec', 'questions_me', 'questions_ce', 'questions_da']
   .map(name => `src/data/${name}.json`)
   .filter(file => fs.existsSync(file))
 const pyqFiles = PYQ_FILES.map(file => ({ file, ...read(file) }))
