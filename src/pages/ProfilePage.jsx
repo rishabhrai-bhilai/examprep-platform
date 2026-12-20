@@ -12,6 +12,9 @@ import { useAppStore } from '../store/useAppStore'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import AvatarPicker from '../components/AvatarPicker'
 import JoinInstituteCard from '../components/JoinInstituteCard'
+
+// The "Join your coaching centre" box is switched off for the time being
+const SHOW_JOIN_CENTRE = false
 import { BadgeGrid } from '../components/Badges'
 import { practiceSummary, formatDuration, subjectProgress } from '../utils/practiceStats'
 import { ageFromDob, dobInputRange, dobProblem } from '../../shared/profile.js'
@@ -646,8 +649,9 @@ export default function ProfilePage() {
 
       </div>
 
-      {/* Coaching centre link-up (invite code, or a /profile?join=CODE link) */}
-      <JoinInstituteCard />
+      {/* Coaching centre link-up (invite code, or a /profile?join=CODE link).
+          Hidden for now; set SHOW_JOIN_CENTRE to true to bring it back */}
+      {SHOW_JOIN_CENTRE && <JoinInstituteCard />}
 
       {/* 3. NAVIGATION TAB BAR */}
       <div className="flex items-center gap-2 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl overflow-x-auto no-scrollbar">

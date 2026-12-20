@@ -32,6 +32,17 @@ export const isIOS = () =>
   typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
+// The visitor's system, for the install button's icon: 'android', 'apple'
+// (iPhone, iPad, Mac), 'windows', or null for anything else
+export const devicePlatform = () => {
+  if (typeof navigator === 'undefined') return null
+  const ua = navigator.userAgent
+  if (/Android/i.test(ua)) return 'android'
+  if (isIOS() || /Macintosh/.test(ua)) return 'apple'
+  if (/Windows/.test(ua)) return 'windows'
+  return null
+}
+
 // Safari 17+ on a Mac, which installs sites with File → Add to Dock
 export const isMacSafari = () => {
   if (typeof navigator === 'undefined' || isIOS()) return false

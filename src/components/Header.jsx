@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, Download, X } from 'lucide-react'
+import { Menu, Calculator, Sun, Moon, Maximize, Minimize, User, LogIn, LogOut, Flag, ChevronDown, X } from 'lucide-react'
 import { installMode, onInstallChange, promptInstall } from '../utils/installApp'
+import PlatformIcon from './PlatformIcon'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import HeaderSearch from './HeaderSearch'
@@ -75,7 +76,9 @@ export default function Header() {
         </button>
 
         <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight text-text-primary-light dark:text-text-primary-dark">
-          <BrandLogo size={30} textClass="max-[359px]:sr-only text-base sm:text-lg" />
+          {/* On narrow phones the name gives way to the header's buttons (signed out,
+              the Sign In button needs the room too); the mark stays */}
+          <BrandLogo size={30} textClass={`${isAuthenticated ? 'max-[379px]:sr-only' : 'max-[429px]:sr-only'} text-base sm:text-lg`} />
         </Link>
       </div>
 
@@ -104,7 +107,7 @@ export default function Header() {
         {/* Scientific Calculator Button */}
         <button
           onClick={() => setCalculatorOpen(!calculatorOpen)}
-          className={`p-2 sm:p-2.5 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+          className={`p-1.5 sm:p-2.5 rounded-btn transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
             calculatorOpen ? 'text-primary bg-indigo-50 dark:bg-indigo-950/40' : 'text-slate-600 dark:text-slate-400'
           }`}
           title="Scientific Calculator"
@@ -115,18 +118,17 @@ export default function Header() {
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
-          className="p-2 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
         >
           {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
         </button>
 
-        {/* Fullscreen Button: not on phones, where the header has no room for it
-            and the browser bar already hides on scroll */}
+        {/* Fullscreen Button (iPhones have no fullscreen for pages, so it doesn't show there) */}
         {canFullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="hidden sm:flex p-2 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="flex p-1.5 sm:p-2.5 rounded-btn text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
@@ -140,13 +142,11 @@ export default function Header() {
         {installHow && (
           <button
             onClick={installApp}
-            className="flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 md:py-2 rounded-btn bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15 transition-colors"
+            className="flex items-center justify-center h-8 w-8 sm:h-10 sm:w-10 rounded-btn bg-primary/10 text-primary hover:bg-primary/15 transition-colors"
             title="Install Pareekshaa as an app"
             aria-label="Install the app"
           >
-            <Download size={16} />
-            <span className="lg:hidden">App</span>
-            <span className="hidden lg:inline">Install app</span>
+            <PlatformIcon size={19} />
           </button>
         )}
 
