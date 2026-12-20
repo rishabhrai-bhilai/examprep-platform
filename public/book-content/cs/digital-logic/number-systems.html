@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Number systems for GATE</title>
+<meta name="description" content="A study book on number systems and computer arithmetic for GATE CS, in plain language: bases and conversions, unknown-base equations, signed numbers, overflow, BCD and Gray codes, fixed point, IEEE 754 floating point and its arithmetic, endianness and Booth's algorithm, with diagrams, shortcuts and 33 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8A%95%E2%8A%99&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Digital Logic</p>
+   <h1>Number systems, made simple</h1>
+   <p class="lead">How a computer writes numbers, explained in plain words: bases and conversions, negative numbers and overflow, fixed and floating point (IEEE 754), byte order and Booth's multiplication. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>11</b>chapters</div><div><b>1</b>trick sheet</div><div><b>33</b>solved questions</div></div>
+   <p class="note">Covers the number representation and computer arithmetic part of the syllabus. Adders and their delays are in the Combinational circuits book.</p>
+  </div>
+  <figure>
+   <div class="bits" data-bits="1 10000001 10101000000000000000000" data-hex></div>
+   <p class="legend"><span class="fs">sign</span><span class="fe">exponent</span><span class="fm">mantissa</span></p>
+   <p class="res">C0D40000 = −1.10101<sub>2</sub> × 2<sup>2</sup> = −6.625</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#bases">Bases</a><a href="#convert">Conversion</a><a href="#radix">Unknown base</a><a href="#signed">Negative numbers</a><a href="#overflow">Overflow</a><a href="#codes">Codes</a><a href="#fixed">Fixed point</a><a href="#ieee">IEEE 754</a><a href="#farith">Float maths</a><a href="#endian">Endianness</a><a href="#booth">Booth</a><a href="#tricks">Tricks</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 BASES ============ -->
+<section id="bases" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Every number system is just place values</h2>
+ <div class="text">
+  <p>A number system with <b>base</b> (also called <b>radix</b>) <b>r</b> uses r digits: 0, 1, …, r − 1. Decimal (base 10) uses 0 to 9. Binary (base 2) uses only 0 and 1. Octal (base 8) uses 0 to 7, and hexadecimal (base 16) uses 0 to 9 and then A, B, C, D, E, F for 10 to 15.</p>
+  <p>Each position is worth <b>r times</b> the position to its right. To find the value of a number, multiply each digit by its place value and add everything up. Digits after the point work the same way, with place values 1/r, 1/r², and so on.</p>
+  <p class="eq">(d<sub>2</sub>d<sub>1</sub>d<sub>0</sub>.d<sub>−1</sub>)<sub>r</sub> = d<sub>2</sub>·r² + d<sub>1</sub>·r + d<sub>0</sub> + d<sub>−1</sub>·r<sup>−1</sup></p>
+ </div>
+ <figure>
+  <div id="fig-place"></div>
+  <figcaption>1011.01<sub>2</sub>: each box is worth twice the box to its right. Add the place values of the 1s: 8 + 2 + 1 + ¼ = 11.25.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Base</th><th>Digits</th><th>Place values</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>Binary (2)</td><td>0, 1</td><td>… 8, 4, 2, 1 . ½, ¼</td><td>1011<sub>2</sub> = 8 + 2 + 1 = 11</td></tr>
+   <tr><td>Octal (8)</td><td>0 to 7</td><td>… 512, 64, 8, 1</td><td>17<sub>8</sub> = 8 + 7 = 15</td></tr>
+   <tr><td>Decimal (10)</td><td>0 to 9</td><td>… 100, 10, 1</td><td>15</td></tr>
+   <tr><td>Hexadecimal (16)</td><td>0 to 9, A to F</td><td>… 4096, 256, 16, 1</td><td>1F<sub>16</sub> = 16 + 15 = 31</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>Three counting facts GATE uses all the time</h3>
+  <ul>
+   <li>With <b>n digits</b> in base r you can write <b>rⁿ</b> different numbers, from 0 to rⁿ − 1. So n bits hold 0 to 2ⁿ − 1.</li>
+   <li>A number N needs <b>⌊log<sub>r</sub> N⌋ + 1</b> digits. For example, 1000 needs 10 bits, because 2<sup>9</sup> = 512 ≤ 1000 &lt; 1024 = 2<sup>10</sup>.</li>
+   <li>The largest number with n digits is "all digits at their maximum": 1111<sub>2</sub> = 15 = 2⁴ − 1, 777<sub>8</sub> = 511 = 8³ − 1, FF<sub>16</sub> = 255 = 16² − 1.</li>
+  </ul>
+  <div class="box trick"><b>Trick: the biggest digit gives the smallest base</b><p>A number that contains the digit 7 must be in base 8 or more. This one line settles half of all "find the base" questions (Chapter 3).</p></div>
+  <div class="box trick"><b>Powers of 2 to know by heart</b><p>2<sup>0</sup> to 2<sup>10</sup>: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024. Then 2<sup>16</sup> = 65,536, 2<sup>20</sup> ≈ one million (M), 2<sup>30</sup> ≈ one billion (G). They make every conversion faster.</p></div>
+  <div class="box trap"><b>Trap</b><p>(10)<sub>r</sub> is just r in every base: 10<sub>2</sub> = 2, 10<sub>8</sub> = 8, 10<sub>16</sub> = 16. And hex letters are values: B0<sub>16</sub> = 11 × 16 = 176, not 110.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 2 CONVERT ============ -->
+<section id="convert" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Converting between bases: three moves cover everything</h2>
+ <div class="text">
+  <h3>Move 1. Any base to decimal: multiply and add</h3>
+  <p>2715<sub>8</sub> = 2·512 + 7·64 + 1·8 + 5 = 1024 + 448 + 8 + 5 = <b>1485</b>.</p>
+  <p><b>Horner's shortcut</b> needs no powers at all. Read the digits from the left, and each time do "× base, then + next digit": 2 → 2·8 + 7 = 23 → 23·8 + 1 = 185 → 185·8 + 5 = 1485.</p>
+  <h3>Move 2. Decimal to any base: divide the whole part, multiply the fraction</h3>
+  <p>For the <b>whole part</b>, divide by the base again and again and note each remainder. The remainders, read <b>from the bottom up</b>, are the digits.</p>
+ </div>
+<pre class="calc">156 ÷ 2 = 78   remainder 0   ↑
+ 78 ÷ 2 = 39   remainder 0   │
+ 39 ÷ 2 = 19   remainder 1   │  read the
+ 19 ÷ 2 =  9   remainder 1   │  remainders
+  9 ÷ 2 =  4   remainder 1   │  upwards
+  4 ÷ 2 =  2   remainder 0   │
+  2 ÷ 2 =  1   remainder 0   │
+  1 ÷ 2 =  0   remainder 1   │
+156 = 1001 1100<sub>2</sub></pre>
+ <div class="text">
+  <p>For the <b>fraction</b>, multiply by the base again and again and take the whole-number part each time. These digits are read <b>from the top down</b>. Stop when the fraction becomes 0.</p>
+ </div>
+<pre class="calc">0.6875 × 2 = 1.375   → 1   │  read the
+0.375  × 2 = 0.75    → 0   │  digits
+0.75   × 2 = 1.5     → 1   │  downwards
+0.5    × 2 = 1.0     → 1   ↓
+0.6875 = 0.1011<sub>2</sub></pre>
+ <div class="text">
+  <p><b>Faster for binary:</b> split the number into powers of 2. 156 = 128 + 16 + 8 + 4, so bits 7, 4, 3 and 2 are 1: 1001 1100. And 0.6875 = 0.5 + 0.125 + 0.0625 = 0.1011<sub>2</sub>.</p>
+  <h3>Which fractions end, and which go on for ever</h3>
+  <p>Try 0.1 the same way: 0.2 → 0.4 → 0.8 → 1.6 → 1.2 → 0.4 → … The pattern repeats for ever, so 0.1 = 0.0001100110011…<sub>2</sub>. A computer can never store 0.1 exactly.</p>
+  <p><b>The rule:</b> a fraction p/q (in lowest terms) ends in base r only when every prime factor of q also divides r. In binary that means <b>q must be a power of 2</b>. So 0.5, 0.375 (3/8) and 0.15625 (5/32) end, but 0.1 (1/10), 0.2, 0.3 and 0.6 never do.</p>
+  <div class="box trap"><b>Trap</b><p>A fraction that ends in decimal may never end in binary. GATE uses this in fixed-point questions: numbers like 12.1 or 3.3 cannot be stored exactly in any binary format, however many bits you have.</p></div>
+  <h3>Move 3. Binary to octal and hex: just group the bits</h3>
+  <p>Because 8 = 2³ and 16 = 2⁴, each octal digit is exactly <b>3 bits</b> and each hex digit exactly <b>4 bits</b>. Group the bits starting from the binary point and moving outwards (leftwards for the whole part, rightwards for the fraction), and pad the ends with zeros.</p>
+ </div>
+ <figure>
+  <div class="bits" data-bits="001010001111" data-g="3" data-hex data-c="fe"></div>
+  <div class="bits" data-bits="001010001111" data-hex data-c="fm"></div>
+  <figcaption>The same 12 bits grouped in 3s read 1 2 1 7 (octal), and grouped in 4s read 2 8 F (hex). So 1217<sub>8</sub> = 28F<sub>16</sub>, without ever going through decimal.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Octal ↔ hex:</b> always go through binary. BCA9<sub>16</sub> = 1011 1100 1010 1001. Regroup in 3s from the right: 1 011 110 010 101 001 = <b>136251<sub>8</sub></b>.</p>
+  <p><b>Other pairs</b> (like base 3 to base 16) go through decimal: 210<sub>3</sub> = 2·9 + 1·3 + 0 = 21 = 15<sub>16</sub>. Base 4 is 2 bits per digit: 132<sub>4</sub> = 01 11 10 = 30.</p>
+  <h3>The 16 hex digits</h3>
+ </div>
+ <div class="g16" id="hexgrid"></div>
+ <div class="text">
+  <div class="box trick"><b>Trick</b><p>Bases that are powers of 2 (2, 4, 8, 16, 32) convert to each other through binary. Everything else goes through decimal. Remember four patterns and the rest follow: 8 = 1000, A = 1010, C = 1100, F = 1111.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 3 RADIX ============ -->
+<section id="radix" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Unknown-base questions: turn the numbers into an equation</h2>
+ <div class="text">
+  <p>GATE likes questions such as "find the base r if (24)<sub>r</sub> + (13)<sub>r</sub> = (41)<sub>r</sub>". They all fall to one recipe.</p>
+  <ol class="steps">
+   <li><b>Expand</b> every number as place values in the unknown base: (41)<sub>r</sub> = 4r + 1.</li>
+   <li><b>Solve</b> the equation you get.</li>
+   <li><b>Check the digit rule:</b> every digit must be smaller than its base, and a base is at least 2. Throw away answers that break it.</li>
+  </ol>
+  <h3>Example 1: one unknown base</h3>
+  <p>(24)<sub>r</sub> + (13)<sub>r</sub> = (41)<sub>r</sub> gives (2r + 4) + (r + 3) = 4r + 1, so 3r + 7 = 4r + 1 and <b>r = 6</b>. The biggest digit is 4, which is less than 6, so the answer stands.</p>
+  <h3>Example 2: counting the solutions</h3>
+  <p>How many pairs (x, y) satisfy (32)<sub>x</sub> = (y2)<sub>9</sub>?</p>
+  <ol class="steps">
+   <li>Expand: 3x + 2 = 9y + 2, so <b>x = 3y</b>.</li>
+   <li>Digit rules: x must be bigger than 3 (the digit 3 appears in base x), and y is a digit of base 9, so 0 ≤ y ≤ 8.</li>
+   <li>y = 0 gives x = 0 and y = 1 gives x = 3; both break the rules. y = 2 to 8 give x = 6, 9, …, 24.</li>
+  </ol>
+  <p>So there are <b>7 solutions</b>.</p>
+  <h3>Example 3: an identity that holds in every base</h3>
+  <p>(121)<sub>r</sub> = r² + 2r + 1 = (r + 1)², and (11)<sub>r</sub> = r + 1. So √(121)<sub>r</sub> = (11)<sub>r</sub> in <b>every base where the digit 2 is allowed</b>, that is r ≥ 3. In the same way (144)<sub>r</sub> = ((12)<sub>r</sub>)² for every r ≥ 5.</p>
+  <h3>Example 4: roots of an equation</h3>
+  <p>The equation x² − 13x + 33 = 0 is written in base b, and its roots are 4 and 6. For x² − Sx + P = 0, S is the sum of the roots and P their product, in any base. So (13)<sub>b</sub> = b + 3 = 4 + 6 = 10, which gives <b>b = 7</b>. Check the product: (33)<sub>7</sub> = 24 = 4 × 6 ✓.</p>
+  <p>Fractions work too: (13.1)<sub>r</sub> = r + 3 + 1/r. Multiply through by r to clear it.</p>
+  <div class="box trap"><b>Trap</b><p>Most wrong answers in counting questions come from skipping the digit rule. In (32)<sub>x</sub> the base must be at least 4, and in (y2)<sub>9</sub> the digit y can be at most 8.</p></div>
+  <div class="box trick"><b>Trick</b><p>Before solving, write down the smallest allowed base (biggest digit + 1). It often rules out options straight away.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 4 SIGNED ============ -->
+<section id="signed" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Negative numbers: three ways, and why 2's complement won</h2>
+ <div class="text">
+  <p>A computer has no "−" sign to write, so it needs a rule for storing negative numbers in bits. There are three classic rules. In each one, the leftmost bit is 0 for positive numbers and 1 for negative ones.</p>
+  <ul>
+   <li><b>Sign-magnitude:</b> the first bit is the sign, the rest is the size. +5 = 0101 and −5 = 1101.</li>
+   <li><b>1's complement:</b> to make a number negative, flip every bit. −5 = 1010.</li>
+   <li><b>2's complement:</b> flip every bit, then add 1. −5 = 1011.</li>
+  </ul>
+ </div>
+ <div class="scroll tbl"><table class="tt" style="min-width:520px">
+  <thead><tr><th>Bits</th><th>Unsigned</th><th>Sign-magnitude</th><th>1's complement</th><th>2's complement</th></tr></thead>
+  <tbody id="signedtab"></tbody>
+ </table></div>
+ <div class="text"><p>Every 4-bit pattern read four ways. The red cells are the problem values: sign-magnitude and 1's complement each have two zeros, while 2's complement has one zero and an extra negative number, −8.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n-bit system</th><th>Smallest</th><th>Largest</th><th>Zeros</th><th>Different values</th></tr></thead>
+  <tbody>
+   <tr><td>Unsigned</td><td>0</td><td>2ⁿ − 1</td><td>1</td><td>2ⁿ</td></tr>
+   <tr><td>Sign-magnitude</td><td>−(2ⁿ⁻¹ − 1)</td><td>2ⁿ⁻¹ − 1</td><td>2 (+0 and −0)</td><td>2ⁿ − 1</td></tr>
+   <tr><td>1's complement</td><td>−(2ⁿ⁻¹ − 1)</td><td>2ⁿ⁻¹ − 1</td><td>2</td><td>2ⁿ − 1</td></tr>
+   <tr><td>2's complement</td><td><b>−2ⁿ⁻¹</b></td><td>2ⁿ⁻¹ − 1</td><td>1</td><td>2ⁿ</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>With 8 bits, 2's complement runs from <b>−128 to +127</b>, and sign-magnitude from −127 to +127. 2's complement won because it has one zero and because the same adder circuit works for positive and negative numbers (Chapter 5).</p>
+  <h3>Reading a 2's complement number: the first bit is worth −2ⁿ⁻¹</h3>
+  <p>Give the leftmost bit a <b>negative</b> place value and read the rest as usual. In 4 bits, 1011 = −8 + 2 + 1 = −5. In 8 bits, 1100 1011 = −128 + 64 + 8 + 2 + 1 = −53.</p>
+  <p>Another way: if the first bit is 1, the value is (unsigned value) − 2ⁿ. 1100 1011 is 203 as unsigned, and 203 − 256 = −53.</p>
+  <div class="box trick"><b>Trick: negate in one pass</b><p>Copy the bits from the right up to and including the first 1, then flip everything to its left. 0010 1100 (44) becomes 1101 0100 (−44). It's the same as "flip and add 1", without the adding.</p></div>
+  <h3>Negative numbers in hex</h3>
+  <p>A 16-bit FFF5 starts with F, so its first bit is 1 and it is negative. Flip each hex digit (each digit d becomes 15 − d): 000A. Add 1: 000B = 11. So FFF5 = <b>−11</b>.</p>
+  <h3>Sign extension: making a number wider</h3>
+  <p>To widen a 2's complement number, <b>copy the sign bit</b> into every new place on the left. −6 is 1010 in 4 bits, 1111 1010 in 8 bits and 1111 1111 1111 1010 in 16 bits. A positive number gets 0s: 0110 becomes 0000 0110.</p>
+  <p>Sign-magnitude widens differently: the sign bit stays in front and zeros go after it. −6 = 1110 becomes 1000 0110.</p>
+  <div class="box trap"><b>Trap</b><p>Padding a negative 2's complement number with 0s changes it: 0000 1010 is +10, not −6. And 1000 0110 is the sign-magnitude form of −6, not its 2's complement form.</p></div>
+  <h3>Shifts multiply and divide by powers of 2</h3>
+  <ul>
+   <li><b>Shift left by k</b> = multiply by 2<sup>k</sup>, as long as the answer still fits. It fits when every bit that falls off the left end, and the new sign bit, equal the old sign bit. FF9C (−100) shifted left by 2 is FE70 (−400).</li>
+   <li><b>Arithmetic shift right by k</b> = divide by 2<sup>k</sup> and round <b>down</b> (towards −∞). The sign bit is copied in from the left. 1011 0101 (−75) becomes 1101 1010 (−38), not −37.</li>
+   <li><b>Logical shift right</b> brings in 0s from the left. It divides unsigned numbers correctly, but it turns a negative number positive.</li>
+  </ul>
+  <h3>Biased (excess-K) numbers</h3>
+  <p>One more rule: store (value + K). With 4 bits and K = 8 (excess-8), −8 is 0000, 0 is 1000 and +7 is 1111. Patterns sorted as unsigned numbers are then in the same order as the values they stand for. That is why IEEE 754 stores its exponent this way (Chapter 8).</p>
+ </div>
+</div></section>
+
+<!-- ============ 5 OVERFLOW ============ -->
+<section id="overflow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Adding signed numbers, and spotting overflow</h2>
+ <div class="text">
+  <p>In 2's complement, add the bits exactly as if they were unsigned, and <b>throw away any carry out</b> of the leftmost bit. The answer is correct whenever it fits in the range.</p>
+ </div>
+<pre class="calc">   0101  (+5)        1100  (−4)        0110  (+6)
+ + 1110  (−2)      + 0101  (+5)      + 0011  (+3)
+ ------            ------            ------
+ 1 0011  (+3) ✓    1 0001  (+1) ✓      1001  (−7) ✗ overflow
+ ↑ carry dropped   ↑ carry dropped     true answer 9 doesn't fit</pre>
+ <div class="text">
+  <p><b>Overflow</b> means the true answer lies outside the range, so the bits wrap around. Picture the 16 patterns on a clock face: adding moves you clockwise. If you cross the line between +7 and −8, you have overflowed.</p>
+ </div>
+ <figure>
+  <div id="fig-wheel"></div>
+  <figcaption>4-bit 2's complement on a wheel. Adding a positive number moves clockwise. 6 + 3 should land on 9, but there is no 9, so you land on 1001 = −7. Crossing the red line is overflow.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Three tests for overflow (all say the same thing)</h3>
+  <ol class="steps">
+   <li><b>Sign test:</b> both numbers have the same sign, but the answer has the other sign. Two numbers with <b>different signs can never overflow</b>.</li>
+   <li><b>Carry test:</b> the carry <i>into</i> the sign bit differs from the carry <i>out of</i> it: <span class="f">V = C<sub>n</sub> ⊕ C<sub>n−1</sub></span>.</li>
+   <li><b>Formula:</b> with sign bits a and b of the inputs and s of the sum, <span class="f">V = a·b·s′ + a′·b′·s</span>.</li>
+  </ol>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Numbers are</th><th>Overflow signal</th><th>Example (4 bits)</th></tr></thead>
+  <tbody>
+   <tr><td>Unsigned</td><td>Carry out of the leftmost bit</td><td>1100 + 0101 = 1 0001: 12 + 5 = 17 doesn't fit in 0 to 15</td></tr>
+   <tr><td>2's complement</td><td>Carry in ≠ carry out at the sign bit</td><td>0110 + 0011 = 1001: carry in 1, carry out 0, so overflow</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>Subtraction</h3>
+  <p>A − B is done as A + (2's complement of B) = A + B′ + 1. An adder does this by flipping B with XOR gates and setting the carry-in to 1. Overflow in A − B can only happen when A and B have <b>different</b> signs, and it happens when the answer's sign differs from A's sign.</p>
+  <p>Example in 5 bits (range −16 to 15): 01011 (11) − 10110 (−10) = 21, which doesn't fit, so it overflows.</p>
+  <div class="box trap"><b>Trap: the lonely negative number</b><p>The most negative number has no positive partner. −(−8) in 4 bits gives 1000 again, which is −8. Negating it overflows.</p></div>
+  <h3>Sign-magnitude and 1's complement</h3>
+  <p><b>Sign-magnitude:</b> work out the true answer with the normal sign rules. It overflows if the answer's size is more than 2ⁿ⁻¹ − 1. To hold X + Y or X − Y for any two n-bit inputs, you need <b>n + 1 bits</b>.</p>
+  <p><b>1's complement:</b> add, and if a carry comes out of the left, add it back in at the right (the <b>end-around carry</b>). 0110 (6) + 1100 (−3) = 1 0010, then 0010 + 1 = 0011 (3).</p>
+  <div class="box trick"><b>Trick: overflow at a glance</b><p>Same signs in, different sign out. For A − B, flip the sign of B first and then use the same test.</p></div>
+  <div class="box trap"><b>Trap</b><p>For signed numbers, a carry out is not overflow. Adding a negative number usually produces a carry out of 1, and the answer is still right.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 6 CODES ============ -->
+<section id="codes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Codes: BCD, Excess-3, Gray and parity</h2>
+ <div class="text">
+  <h3>BCD: one decimal digit per 4 bits</h3>
+  <p>In <b>BCD</b> (binary-coded decimal, also called 8421 code) each decimal digit gets its own 4 bits. 59 is 0101 1001 in BCD, but 111011 in pure binary. The patterns 1010 to 1111 are never used.</p>
+  <p>BCD wastes space: 0 to 9999 needs 16 bits in BCD (4 digits × 4) but only 14 bits in binary (2<sup>14</sup> = 16384 &gt; 9999).</p>
+  <p><b>Adding BCD digits:</b> add in binary. If a digit's sum is more than 9, or produces a carry, add 6 (0110) to correct it. 7 + 5 = 1100 (not a BCD digit), and 1100 + 0110 = 1 0010, which reads "1 2" = 12.</p>
+  <h3>Excess-3: BCD plus 3</h3>
+  <p>Each digit is stored as (digit + 3): 4 is 0111. Its special trick: flipping all four bits gives the code of 9 − digit. Flipping 0111 (4) gives 1000, which is the code of 5. Codes with this property are called <b>self-complementing</b>.</p>
+  <h3>Gray code: only one bit changes at a time</h3>
+  <p>In <b>Gray code</b>, neighbouring numbers differ in exactly one bit. K-maps use it to order their rows and columns. Position sensors use it too: a reading taken halfway through a change is then off by at most one step.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt" style="min-width:420px">
+  <thead><tr><th>Decimal</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+  <tbody>
+   <tr><th>Binary</th><td>000</td><td>001</td><td>010</td><td>011</td><td>100</td><td>101</td><td>110</td><td>111</td></tr>
+   <tr><th>Gray</th><td class="o">000</td><td class="o">001</td><td class="o">011</td><td class="o">010</td><td class="o">110</td><td class="o">111</td><td class="o">101</td><td class="o">100</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <ul>
+   <li><b>Binary → Gray:</b> keep the first bit. Each next Gray bit is the XOR of that binary bit and the binary bit to its left. In one line: <span class="f">g = b ⊕ (b shifted right by 1)</span>.</li>
+   <li><b>Gray → binary:</b> keep the first bit. Each next binary bit is the binary bit just found XOR the next Gray bit.</li>
+  </ul>
+ </div>
+<pre class="calc">Binary → Gray                     Gray → binary
+  b        = 1011 0110              Gray   1 1 0 1
+  b >> 1   = 0101 1011              b3 = 1
+  XOR      = 1110 1101  (Gray)      b2 = 1 ⊕ 1 = 0
+                                    b1 = 0 ⊕ 0 = 0
+                                    b0 = 0 ⊕ 1 = 1   → 1001</pre>
+ <div class="text">
+  <h3>Parity bits</h3>
+  <p>A <b>parity bit</b> is one extra bit that makes the count of 1s even (even parity) or odd (odd parity). For even parity it is the XOR of all the data bits. It catches any single flipped bit, but two flips cancel out and go unnoticed.</p>
+  <div class="box trick"><b>Trick</b><p>Gray code: g = b XOR (b &gt;&gt; 1). Excess-3: add 0011. BCD correction: add 0110 when a digit goes over 9.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 7 FIXED ============ -->
+<section id="fixed" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Fixed point: a binary point that never moves</h2>
+ <div class="text">
+  <p>To store fractions with plain bits, decide once and for all that the first <b>i</b> bits are the whole part and the last <b>f</b> bits are the fraction (n = i + f). The bits after the point are worth ½, ¼, ⅛, 1/16, and so on.</p>
+ </div>
+ <figure>
+  <div id="fig-fixed"></div>
+  <figcaption>An 8-bit number with 4 bits on each side of the point: 1001.1100 = 8 + 1 + ½ + ¼ = 9.75.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Another way to see it: the 8 bits are just a whole number N, and the value is <b>N ÷ 2<sup>f</sup></b>. 1001 1100 is 156, and 156 ÷ 16 = 9.75. So neighbouring values are always <b>2<sup>−f</sup></b> apart. This step is called the resolution.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Format (i whole bits, f fraction bits)</th><th>Smallest</th><th>Largest</th><th>Step</th></tr></thead>
+  <tbody>
+   <tr><td>Unsigned</td><td>0</td><td>2<sup>i</sup> − 2<sup>−f</sup></td><td>2<sup>−f</sup></td></tr>
+   <tr><td>Signed (2's complement, sign bit counted in i)</td><td>−2<sup>i−1</sup></td><td>2<sup>i−1</sup> − 2<sup>−f</sup></td><td>2<sup>−f</sup></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>Which decimals can be stored exactly?</h3>
+  <p>A value x fits exactly when <b>x × 2<sup>f</sup> is a whole number</b> and x is inside the range. For the unsigned 4.4 format above:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Value</th><th>× 16</th><th>Exact?</th></tr></thead>
+  <tbody>
+   <tr><td>9.75</td><td>156</td><td>Yes: 1001.1100</td></tr>
+   <tr><td>15.9375</td><td>255</td><td>Yes, and it is the largest value: 1111.1111</td></tr>
+   <tr><td>3.3</td><td>52.8</td><td>No: 0.3 never ends in binary</td></tr>
+   <tr><td>0.03125 (1/32)</td><td>0.5</td><td>No: it needs 5 fraction bits</td></tr>
+   <tr><td>16</td><td>256</td><td>No: bigger than the largest value</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trap"><b>Trap</b><p>The largest value is 2<sup>i</sup> − 2<sup>−f</sup>, not 2<sup>i</sup>. With 4 whole bits and 4 fraction bits the top is 1111.1111 = 15.9375, not 16.</p></div>
+  <p>Fixed point has the same step everywhere, which suits money and simple hardware. Its range is small, though. Floating point moves the point to fit each number, which gives a huge range (next chapter).</p>
+ </div>
+</div></section>
+
+<!-- ============ 8 IEEE ============ -->
+<section id="ieee" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>IEEE 754: scientific notation, in binary</h2>
+ <div class="text">
+  <p>In science you write 6,020,000 as 6.02 × 10<sup>6</sup>. A float does the same in binary: every number is written as <b>±1.xxxx × 2<sup>e</sup></b> (this is called <b>normalised</b>). The first digit of a normalised binary number is always 1, so it isn't stored. It is the <b>hidden bit</b>, and it gives one free bit of precision.</p>
+ </div>
+ <figure>
+  <div id="fig-layout"></div>
+  <figcaption>Single precision (float) uses 32 bits and double precision (double) uses 64. The exponent field E holds the real exponent plus a bias.</figcaption>
+ </figure>
+ <div class="text">
+  <p class="eq">value = (−1)<sup>S</sup> × 1.M × 2<sup>E − 127</sup> &nbsp; (single precision)</p>
+  <p>The exponent is stored in <b>biased</b> form (Chapter 4): E = real exponent + 127. So E = 127 means 2<sup>0</sup>, E = 128 means 2<sup>1</sup>, and E = 126 means 2<sup>−1</sup>. Double precision is the same with an 11-bit exponent, bias 1023, and a 52-bit mantissa.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Format</th><th>Sign</th><th>Exponent</th><th>Mantissa</th><th>Bias</th><th>Significant bits</th></tr></thead>
+  <tbody>
+   <tr><td>Single (32 bits)</td><td>1</td><td>8</td><td>23</td><td>127</td><td>24 (about 7 decimal digits)</td></tr>
+   <tr><td>Double (64 bits)</td><td>1</td><td>11</td><td>52</td><td>1023</td><td>53 (about 16 decimal digits)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>Encoding a number in five steps: −6.625</h3>
+  <ol class="steps">
+   <li><b>Sign:</b> the number is negative, so S = 1.</li>
+   <li><b>Binary:</b> 6 = 110 and 0.625 = 0.101, so 6.625 = 110.101<sub>2</sub>.</li>
+   <li><b>Normalise:</b> move the point to just after the first 1: 110.101 = 1.10101 × 2<sup>2</sup>.</li>
+   <li><b>Exponent:</b> E = 2 + 127 = 129 = 1000 0001.</li>
+   <li><b>Mantissa:</b> the bits after the point, padded with 0s to 23 bits: 1010 1000 0000 0000 0000 000. The leading 1 is not stored.</li>
+  </ol>
+ </div>
+ <figure>
+  <div class="bits" data-bits="1 10000001 10101000000000000000000" data-hex></div>
+  <p class="legend"><span class="fs">sign S</span><span class="fe">exponent E</span><span class="fm">mantissa M</span></p>
+  <figcaption>Group the 32 bits in 4s to read the hex: C0D40000. The colours show where the fields fall. The fields don't line up with the hex digits, so always go through the bits.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Decoding: 0x41A40000</h3>
+  <p>Write out the bits: 0100 0001 1010 0100 0000 …. Then split them into fields: S = 0, E = 1000 0011 = 131, M = 0100 1000 0…. The real exponent is 131 − 127 = 4, so the value is 1.01001<sub>2</sub> × 2<sup>4</sup> = 10100.1<sub>2</sub> = <b>20.5</b>.</p>
+  <div class="box trick"><b>Trick: values to recognise on sight</b><p>1.0 = 3F800000 · 2.0 = 40000000 · 0.5 = 3F000000 · −1.0 = BF800000 · 3.0 = 40400000 · 10.0 = 41200000 · 100.0 = 42C80000. Adding 1 to the exponent adds 0x00800000 to the pattern, and flipping the sign adds 0x80000000.</p></div>
+  <h3>The special patterns</h3>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Exponent E</th><th>Mantissa M</th><th>Meaning</th><th>Value</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0</td><td>Zero</td><td>±0. There are two: +0 = 00000000 and −0 = 80000000</td></tr>
+   <tr><td>0</td><td>not 0</td><td>Denormal (subnormal)</td><td>(−1)<sup>S</sup> × <b>0</b>.M × 2<sup>−126</sup>: no hidden 1, and the exponent is fixed at −126</td></tr>
+   <tr><td>1 to 254</td><td>anything</td><td>Normal number</td><td>(−1)<sup>S</sup> × 1.M × 2<sup>E − 127</sup></td></tr>
+   <tr><td>255</td><td>0</td><td>Infinity</td><td>+∞ = 7F800000, −∞ = FF800000</td></tr>
+   <tr><td>255</td><td>not 0</td><td>NaN (not a number)</td><td>The result of 0/0, ∞ − ∞ or √−1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><h3>The edges of the range (single precision)</h3></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Number</th><th>Fields</th><th>Value</th></tr></thead>
+  <tbody>
+   <tr><td>Smallest positive denormal</td><td>E = 0, M = 000…001</td><td>2<sup>−149</sup> ≈ 1.4 × 10<sup>−45</sup></td></tr>
+   <tr><td>Largest denormal</td><td>E = 0, M = 111…111</td><td>(1 − 2<sup>−23</sup>) × 2<sup>−126</sup></td></tr>
+   <tr><td>Smallest positive normal</td><td>E = 0000 0001, M = 0</td><td>2<sup>−126</sup> ≈ 1.18 × 10<sup>−38</sup></td></tr>
+   <tr><td>Largest normal</td><td>E = 1111 1110, M = 111…111</td><td>(2 − 2<sup>−23</sup>) × 2<sup>127</sup> ≈ 3.4 × 10<sup>38</sup></td></tr>
+   <tr><td>Double precision</td><td>11-bit E, 52-bit M</td><td>Smallest normal 2<sup>−1022</sup>, largest about 1.8 × 10<sup>308</sup>, smallest denormal 2<sup>−1074</sup></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trap"><b>Trap</b><p>E = 0000 0000 does not mean 2<sup>−127</sup>. E = 0 is kept for zero and denormals, so the smallest normal number has E = 0000 0001 and M = 0, which is 2<sup>−126</sup>. Likewise E = 1111 1111 is kept for ∞ and NaN, so the largest exponent of a real number is 254.</p></div>
+  <div class="box trap"><b>Trap: "exponent value"</b><p>For 0.5 = 1.0 × 2<sup>−1</sup>, the stored field is E = 126, but the exponent value is −1. Read the question carefully to see which one it asks for.</p></div>
+  <h3>Precision: the gaps grow with the number</h3>
+  <p>Single precision keeps 24 significant bits (23 stored, plus the hidden 1), which is about 7 decimal digits. The gap between neighbouring floats is 2<sup>e − 23</sup>, so it <b>doubles every time the number passes a power of 2</b>. Every integer up to 2<sup>24</sup> = 16,777,216 is exact, but 2<sup>24</sup> + 1 is not.</p>
+ </div>
+ <figure>
+  <div id="fig-density"></div>
+  <figcaption>A toy float with only 2 mantissa bits. Each power-of-2 stretch gets the same 4 values, so the gaps double from 1–2 to 2–4 to 4–8. Real floats have 2<sup>23</sup> values per stretch.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Comparing floats:</b> for positive numbers, the bigger bit pattern is the bigger number, because the exponent sits to the left of the mantissa. For negative numbers the order is reversed. Patterns with E = 255 are ∞ or NaN, not ordinary numbers.</p>
+  <div class="box trick"><b>Trick</b><p>To pick the largest positive float from options, compare the patterns as plain binary numbers. Skip any option with E = 1111 1111 (that is ∞ or NaN) and any negative option.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 9 FLOAT ARITHMETIC ============ -->
+<section id="farith" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Arithmetic with floats</h2>
+ <div class="text">
+  <h3>Multiplication</h3>
+  <ol class="steps">
+   <li><b>Sign:</b> S = S<sub>1</sub> ⊕ S<sub>2</sub> (different signs give a negative answer).</li>
+   <li><b>Exponent:</b> add the real exponents. With stored exponents, <b>E = E<sub>1</sub> + E<sub>2</sub> − 127</b>: each stored exponent carries one bias, so take one away.</li>
+   <li><b>Mantissa:</b> multiply 1.M<sub>1</sub> × 1.M<sub>2</sub>. The product is between 1 and 4.</li>
+   <li><b>Normalise:</b> if the product is 2 or more, shift it right by one place and add 1 to E.</li>
+   <li><b>Round</b> the mantissa to 23 bits.</li>
+  </ol>
+  <p><b>Division</b> is the mirror image: S = S<sub>1</sub> ⊕ S<sub>2</sub>, E = E<sub>1</sub> − E<sub>2</sub> + 127, divide the mantissas, and shift left if the result is below 1.</p>
+ </div>
+<pre class="calc">X = 41100000 = +1.001 × 2<sup>3</sup>   (9)
+Y = C0400000 = −1.1   × 2<sup>1</sup>   (−3)
+sign      1 ⊕ 0 = 1 (negative)
+exponent  3 + 1 = 4   → E = 4 + 127 = 131 = 1000 0011
+mantissa  1.001 × 1.1 = 1.1011  (already between 1 and 2)
+X × Y = −1.1011 × 2<sup>4</sup> = −27 = C1D80000</pre>
+ <div class="text">
+  <h3>Multiplying by a power of 2 only changes the exponent</h3>
+  <p>Multiplying by 2<sup>k</sup> adds k to E and leaves M alone. Multiplying by −2<sup>k</sup> also flips S. In hex, adding k to E adds k × 00800000 to the pattern (as long as E stays below 255).</p>
+  <p>Example: 0x3E200000 (0.15625) × 8 = 3E200000 + 3 × 00800000 = <b>3FA00000</b>, which is 1.25.</p>
+  <h3>Addition and subtraction</h3>
+  <ol class="steps">
+   <li><b>Align:</b> shift the mantissa of the smaller number right by the difference between the exponents, so both numbers share the bigger exponent.</li>
+   <li><b>Add</b> (or subtract) the mantissas.</li>
+   <li><b>Normalise:</b> shift so there is exactly one 1 before the point, and adjust E to match.</li>
+   <li><b>Round</b> to 23 bits.</li>
+  </ol>
+ </div>
+<pre class="calc">5.0  = 1.0100 × 2<sup>2</sup>
+0.75 = 1.1000 × 2<sup>−1</sup>  → shift right by 2 − (−1) = 3 → 0.0011 × 2<sup>2</sup>
+sum  = 1.0100 + 0.0011 = 1.0111 × 2<sup>2</sup> = 5.75
+E = 2 + 127 = 129 → 0 10000001 0111000… = 40B80000</pre>
+ <div class="text">
+  <h3>Lost bits, and why float addition isn't associative</h3>
+  <p>Bits pushed off the end during alignment are lost (the result is rounded to the nearest value, and ties go to the even one). So (2<sup>24</sup> + 1) − 2<sup>24</sup> gives <b>0</b> in single precision, because 2<sup>24</sup> + 1 rounds back to 2<sup>24</sup>. Changing the order of additions can change the answer.</p>
+  <div class="box trick"><b>Trick: decode, calculate, encode</b><p>When the numbers are simple (small whole numbers, halves, quarters), decode them to decimal, do the sum in your head, and encode the answer. It is faster than bit-level steps, and you can test each option the same way.</p></div>
+  <div class="box trap"><b>Trap</b><p>When multiplying, don't just add the stored exponents: E = E<sub>1</sub> + E<sub>2</sub> − 127. Forgetting the −127 is the most common slip, and the wrong option for it is usually there.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 10 ENDIAN ============ -->
+<section id="endian" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Endianness: which byte goes first</h2>
+ <div class="text">
+  <p>Memory is a row of bytes, each with its own address. A 32-bit number such as 0x12345678 fills four of them. <b>Big-endian</b> puts the most significant byte (12) at the lowest address, which matches how we write numbers. <b>Little-endian</b> (used by x86 and most ARM systems) puts the least significant byte (78) first.</p>
+ </div>
+ <figure>
+  <div id="fig-endian"></div>
+  <figcaption>The same number in memory both ways. Only the order of the bytes changes; the bits inside each byte stay the same.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Endianness affects only multi-byte numbers. A single byte, or a string of characters, is stored the same way on both kinds of machine.</p>
+  <h3>Same bytes, two readings</h3>
+  <p>Say two bytes p (lower address) and q (higher address) are read as one 16-bit number. A big-endian machine reads 256p + q, and a little-endian machine reads 256q + p. The difference is <b>255 × (p − q)</b>.</p>
+  <p>Example: bytes 03 and 01. Big-endian reads 0x0301 = 769, little-endian reads 0x0103 = 259, and 769 − 259 = 510 = 255 × (3 − 1).</p>
+  <div class="box trick"><b>Trick</b><p>Little-endian = little end first. Write the bytes in memory order, then reverse them to read the number.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 11 BOOTH ============ -->
+<section id="booth" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Booth's algorithm: multiply signed numbers with fewer additions</h2>
+ <div class="text">
+  <p>Long multiplication in binary adds the multiplicand M once for every 1 in the multiplier Q. Booth noticed that a <b>run of 1s</b> needs only one subtraction and one addition: 0111 1000 = 1000 0000 − 0000 1000 (120 = 128 − 8). So instead of four additions for the four 1s, subtract at the start of the run and add once at its end.</p>
+  <h3>The rule</h3>
+  <p>Look at each multiplier bit Q<sub>i</sub> together with the bit to its right, Q<sub>i−1</sub>. To the right of Q<sub>0</sub>, imagine an extra bit Q<sub>−1</sub> = 0.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Q<sub>i</sub> Q<sub>i−1</sub></th><th>What it means</th><th>Action</th><th>Booth digit</th></tr></thead>
+  <tbody>
+   <tr><td>0 0</td><td>Inside a run of 0s</td><td>Nothing</td><td>0</td></tr>
+   <tr><td>1 1</td><td>Inside a run of 1s</td><td>Nothing</td><td>0</td></tr>
+   <tr><td>1 0</td><td>A run of 1s starts</td><td>Subtract M (A = A − M)</td><td>−1</td></tr>
+   <tr><td>0 1</td><td>A run of 1s ends</td><td>Add M (A = A + M)</td><td>+1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The hardware keeps three registers: <b>A</b> (starts at 0), <b>Q</b> (the multiplier) and the single bit <b>Q<sub>−1</sub></b> (starts at 0). In each of n steps it checks Q<sub>0</sub>Q<sub>−1</sub>, adds or subtracts M into A if needed, then does an <b>arithmetic right shift</b> of A, Q and Q<sub>−1</sub> together. After n steps the product sits in A:Q.</p>
+  <h3>Worked example: 7 × (−3) with 4 bits</h3>
+  <p>M = 0111 (7), Q = 1101 (−3), so −M = 1001.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt m" style="min-width:520px">
+  <thead><tr><th>Step</th><th>Q<sub>0</sub> Q<sub>−1</sub></th><th>Action</th><th>A</th><th>Q</th><th>Q<sub>−1</sub></th></tr></thead>
+  <tbody>
+   <tr><td>start</td><td></td><td></td><td>0000</td><td>1101</td><td>0</td></tr>
+   <tr><td>1</td><td>1 0</td><td>A − M</td><td>1001</td><td>1101</td><td>0</td></tr>
+   <tr><td></td><td></td><td>shift</td><td>1100</td><td>1110</td><td>1</td></tr>
+   <tr><td>2</td><td>0 1</td><td>A + M</td><td>0011</td><td>1110</td><td>1</td></tr>
+   <tr><td></td><td></td><td>shift</td><td>0001</td><td>1111</td><td>0</td></tr>
+   <tr><td>3</td><td>1 0</td><td>A − M</td><td>1010</td><td>1111</td><td>0</td></tr>
+   <tr><td></td><td></td><td>shift</td><td>1101</td><td>0111</td><td>1</td></tr>
+   <tr><td>4</td><td>1 1</td><td>none</td><td>1101</td><td>0111</td><td>1</td></tr>
+   <tr><td></td><td></td><td>shift</td><td class="o">1110</td><td class="o">1011</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>A:Q = 1110 1011 = −128 + 64 + 32 + 8 + 2 + 1 = <b>−21</b> ✓. It took 3 operations: subtract, add, subtract.</p>
+  <h3>Counting the additions and subtractions</h3>
+  <p>Every 10 pair is one subtraction and every 01 pair is one addition. So the count is simply <b>the number of places where neighbouring bits differ</b>, reading the multiplier with the extra 0 on its right. For 1101, read 1 1 0 1 | 0: the bits change three times, so there are 3 operations.</p>
+  <p><b>Booth recoding</b> writes the same thing as digits: −1 for each 10 pair, +1 for each 01 pair, 0 otherwise. 1101 becomes 0, −1, +1, −1, and −4 + 2 − 1 = −3 ✓.</p>
+  <ul>
+   <li><b>Best case:</b> long runs, like 0000 1111 or 1111 0000. These need only one or two operations.</li>
+   <li><b>Worst case:</b> alternating bits, like 0101 0101. These need an operation at every bit (n of them), so Booth is no better than plain shift-and-add.</li>
+   <li><b>Bit-pair (radix-4, modified Booth) recoding</b> looks at three bits at a time and handles two bits per step, so it needs at most n/2 additions. GATE rarely asks more than that.</li>
+  </ul>
+  <div class="box trick"><b>Trick: Booth count in five seconds</b><p>Write the multiplier, put a 0 after it, and count every place where the bit changes as you read along.</p></div>
+  <div class="box trap"><b>Trap</b><p>Don't forget the extra 0 on the right. A multiplier that ends in 1 starts with a subtraction, and that subtraction counts.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 12 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Biggest digit + 1 = smallest possible base</td><td>A 7 means base 8 or more.</td></tr>
+   <tr><td>n bits hold 0 to 2ⁿ − 1; N needs ⌊log₂ N⌋ + 1 bits</td><td>1000 needs 10 bits (512 ≤ 1000 &lt; 1024).</td></tr>
+   <tr><td>Any base → decimal</td><td>Horner: × base, + next digit, from the left.</td></tr>
+   <tr><td>Decimal → base r</td><td>Whole part: divide, read remainders upwards. Fraction: multiply, read whole parts downwards.</td></tr>
+   <tr><td>Binary ↔ octal / hex</td><td>Groups of 3 / 4 bits, counted outwards from the point.</td></tr>
+   <tr><td>p/q ends in binary</td><td>Only if q is a power of 2. 0.1, 0.2, 0.3 never end.</td></tr>
+   <tr><td>Unknown base</td><td>Expand as place values, solve, then apply the digit rule (digit &lt; base).</td></tr>
+   <tr><td>√(121)<sub>r</sub> = (11)<sub>r</sub></td><td>True in every base r ≥ 3, because 121 = (r + 1)².</td></tr>
+   <tr><td>2's complement range</td><td>−2ⁿ⁻¹ to 2ⁿ⁻¹ − 1. One zero, 2ⁿ values. SM and 1's: two zeros, 2ⁿ − 1 values.</td></tr>
+   <tr><td>Reading 2's complement</td><td>The first bit is worth −2ⁿ⁻¹. Or: unsigned value − 2ⁿ.</td></tr>
+   <tr><td>Negate quickly</td><td>Copy up to and including the first 1 from the right, flip the rest.</td></tr>
+   <tr><td>Sign extension</td><td>Copy the sign bit leftwards. Never pad a negative number with 0s.</td></tr>
+   <tr><td>Shift left k / arithmetic shift right k</td><td>× 2<sup>k</sup> if it fits / ÷ 2<sup>k</sup> rounded down (−75 → −38).</td></tr>
+   <tr><td>Overflow (signed)</td><td>Same signs in, different sign out. V = C<sub>n</sub> ⊕ C<sub>n−1</sub>. Different signs never overflow.</td></tr>
+   <tr><td>Overflow (unsigned)</td><td>Carry out of the leftmost bit.</td></tr>
+   <tr><td>A − B</td><td>A + B′ + 1. Overflow only when A and B have different signs.</td></tr>
+   <tr><td>Sign-magnitude X ± Y</td><td>Needs n + 1 bits to never overflow.</td></tr>
+   <tr><td>Gray code</td><td>g = b ⊕ (b &gt;&gt; 1). Back: running XOR from the left.</td></tr>
+   <tr><td>BCD / Excess-3</td><td>4 bits per digit, add 6 if a digit goes over 9 / digit + 3, self-complementing.</td></tr>
+   <tr><td>Fixed point (i.f)</td><td>Step 2<sup>−f</sup>. Unsigned max 2<sup>i</sup> − 2<sup>−f</sup>. Exact iff x·2<sup>f</sup> is whole.</td></tr>
+   <tr><td>IEEE single</td><td>1 | 8 | 23, bias 127, value (−1)<sup>S</sup> × 1.M × 2<sup>E−127</sup>.</td></tr>
+   <tr><td>IEEE double</td><td>1 | 11 | 52, bias 1023.</td></tr>
+   <tr><td>Special exponents</td><td>E = 0: zero or denormal (0.M × 2<sup>−126</sup>). E = 255: ∞ (M = 0) or NaN.</td></tr>
+   <tr><td>Extremes (single)</td><td>Smallest normal 2<sup>−126</sup>, smallest denormal 2<sup>−149</sup>, largest ≈ 2<sup>128</sup>.</td></tr>
+   <tr><td>Hex landmarks</td><td>1.0 = 3F800000, 2.0 = 40000000, 0.5 = 3F000000. +1 on E = +00800000.</td></tr>
+   <tr><td>Float × and ÷</td><td>E = E<sub>1</sub> + E<sub>2</sub> − 127 / E<sub>1</sub> − E<sub>2</sub> + 127. Sign = XOR.</td></tr>
+   <tr><td>Float +</td><td>Align (shift the smaller), add, normalise, round. Not associative.</td></tr>
+   <tr><td>Largest positive float among options</td><td>Compare the bit patterns. Skip E = 255 and negative ones.</td></tr>
+   <tr><td>Endianness</td><td>Little end first. 2-byte readings differ by 255 × (p − q).</td></tr>
+   <tr><td>Booth</td><td>10 → subtract, 01 → add. Count of operations = number of bit changes, reading with an extra 0 at the right.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 13 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>33 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Conversion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>(2715)<sub>8</sub> written in hexadecimal is</p>
+  <ol class="op"><li>(A) 5CD</li><li>(B) 5DC</li><li>(C) B9A</li><li>(D) 1485</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Octal to hex goes through binary: 2 7 1 5 → 010 111 001 101. Regroup in 4s from the right: 0101 1100 1101 = 5 C D.</p>
+  <p><b>Check:</b> 2715<sub>8</sub> = 1485 in decimal, and 5CD<sub>16</sub> = 5·256 + 12·16 + 13 = 1485 ✓. Option (D) is the decimal value, not the hex one.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Conversion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>(7E3)<sub>16</sub> written in octal is</p>
+  <ol class="op"><li>(A) 3743</li><li>(B) 7343</li><li>(C) 3734</li><li>(D) 2019</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>7 E 3 → 0111 1110 0011. Regroup in 3s from the right: 011 111 100 011 = 3 7 4 3.</p>
+  <p><b>Check:</b> both equal 2019 in decimal.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Conversion <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number written as 2102 in base 3 is written in base 5 as ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 230</p>
+  <p>Base 3 and base 5 don't share a power of 2, so go through decimal. 2102<sub>3</sub> = 2·27 + 1·9 + 0·3 + 2 = 65.</p>
+  <p>65 ÷ 5 = 13 remainder 0; 13 ÷ 5 = 2 remainder 3; 2 ÷ 5 = 0 remainder 2. Reading the remainders upwards gives 230<sub>5</sub>. Check: 2·25 + 3·5 + 0 = 65 ✓.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Binary fractions <span class="meta">NAT · 1 mark</span></h3>
+  <p>If x and y are decimal digits and (0.0111)<sub>2</sub> = (0.4xy5)<sub>10</sub>, the value of 10x + y is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 37</p>
+  <p>0.0111<sub>2</sub> = ¼ + ⅛ + 1/16 = 0.25 + 0.125 + 0.0625 = 0.4375. So x = 3 and y = 7, and 10x + y = 37.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Exact fractions <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these decimal numbers have a finite (terminating) binary representation?</p>
+  <ol class="op"><li>(A) 0.375</li><li>(B) 0.3</li><li>(C) 0.15625</li><li>(D) 0.6</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <ul><li>(A) 0.375 = 3/8, and 8 is a power of 2 ✓ (0.011)</li><li>(B) 0.3 = 3/10, and 10 has the factor 5 ✗</li><li>(C) 0.15625 = 5/32 ✓ (0.00101)</li><li>(D) 0.6 = 3/5 ✗</li></ul>
+  <p><b>Rule:</b> in lowest terms, the denominator must be a power of 2.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Unknown base <span class="meta">NAT · 1 mark</span></h3>
+  <p>The base r for which (24)<sub>r</sub> + (13)<sub>r</sub> = (41)<sub>r</sub> is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>(2r + 4) + (r + 3) = 4r + 1, so 3r + 7 = 4r + 1 and r = 6. The biggest digit is 4 &lt; 6, so base 6 is allowed. Check: 16 + 9 = 25 = 4·6 + 1 ✓.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Unknown base <span class="meta">NAT · 2 marks</span></h3>
+  <p>Consider the equation (32)<sub>x</sub> = (y2)<sub>9</sub>, where x and y are unknown. The number of possible solutions (x, y) is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <ol class="steps"><li>Expand: 3x + 2 = 9y + 2, so x = 3y.</li><li>Limits: x ≥ 4 (the digit 3 needs a base above 3), and 0 ≤ y ≤ 8 (y is a digit of base 9).</li><li>y = 0 gives x = 0 and y = 1 gives x = 3, both not allowed. y = 2, 3, …, 8 give x = 6, 9, …, 24, all fine.</li></ol>
+  <p>That makes <b>7</b> pairs.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Unknown base <span class="meta">NAT · 1 mark</span></h3>
+  <p>The equation x² − 13x + 33 = 0 has its coefficients written in an unknown base b, and its roots are 4 and 6. The value of b is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The sum of the roots is the middle coefficient: (13)<sub>b</sub> = b + 3 = 4 + 6 = 10, so b = 7. Check the product: (33)<sub>7</sub> = 3·7 + 3 = 24 = 4 × 6 ✓. The roots 4 and 6 are valid digits of base 7.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · 2's complement <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In 16-bit 2's complement, −45 is</p>
+  <ol class="op"><li>(A) 1111 1111 1101 0011</li><li>(B) 1000 0000 0010 1101</li><li>(C) 1111 1111 1101 0010</li><li>(D) 0000 0000 0010 1101</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>+45 = 0000 0000 0010 1101. Copy from the right up to the first 1 (just the last bit, 1), and flip the rest: 1111 1111 1101 0011.</p>
+  <p>(B) is sign-magnitude, (C) is 1's complement (flip only, without the +1), and (D) is +45.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · 2's complement <span class="meta">NAT · 1 mark</span></h3>
+  <p>The 8-bit 2's complement number 1100 1011 in decimal is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −53</p>
+  <p>The first bit is worth −128: −128 + 64 + 8 + 2 + 1 = −53. Or, as unsigned it is 203, and 203 − 256 = −53.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Sign extension <span class="meta">MSQ · 1 mark</span></h3>
+  <p>The number −13 is 10011 in 5-bit 2's complement. Which of these are correct 2's complement representations of −13?</p>
+  <ol class="op"><li>(A) 1111 0011 (8 bits)</li><li>(B) 1000 1101 (8 bits)</li><li>(C) 1111 1111 1111 0011 (16 bits)</li><li>(D) 0000 0000 0001 0011 (16 bits)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Widening copies the sign bit (1) into every new place: 1111 0011 and 1111 1111 1111 0011 ✓. (B) is the sign-magnitude form of −13, and (D) is +19, because padding with 0s made it positive.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Ranges <span class="meta">NAT · 1 mark</span></h3>
+  <p>Let P be the smallest integer in 10-bit 2's complement and Q the largest integer in 10-bit sign-magnitude. P + Q is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −1</p>
+  <p>P = −2<sup>9</sup> = −512. Q = 2<sup>9</sup> − 1 = 511. P + Q = −1.</p>
+  <p><b>Remember:</b> 2's complement has one extra negative number, because it has only one zero.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Shifts <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 16-bit register holds the 2's complement number 0xFF9C. After the value is multiplied by 4 (with no overflow), the register holds</p>
+  <ol class="op"><li>(A) 0xFE70</li><li>(B) 0x3E70</li><li>(C) 0xFF27</li><li>(D) 0xFE7C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>0xFF9C = 1111 1111 1001 1100 = −100. Multiplying by 4 is a left shift by 2: 1111 1110 0111 0000 = 0xFE70 = −400 ✓.</p>
+  <p>(C) is a right shift (a division), and (B) loses the sign bits.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Shifts <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The 8-bit 2's complement number 1011 0101 is shifted right by one place with an arithmetic shift. The result is</p>
+  <ol class="op"><li>(A) 0101 1010</li><li>(B) 1101 1010</li><li>(C) 1101 1011</li><li>(D) 0101 1011</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>An arithmetic shift copies the sign bit (1) in from the left: 1101 1010. In value: 1011 0101 = −75, and 1101 1010 = −38. That is −37.5 rounded <b>down</b>, towards −∞.</p>
+  <p>(A) is a logical shift, which turns the number positive.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Overflow <span class="meta">MSQ · 2 marks</span></h3>
+  <p>In a 5-bit 2's complement system, P = 01011 and Q = 10110. Which operations cause an arithmetic overflow?</p>
+  <ol class="op"><li>(A) P + Q</li><li>(B) P − Q</li><li>(C) Q − P</li><li>(D) −Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>P = 11 and Q = −16 + 4 + 2 = −10. The range is −16 to +15.</p>
+  <ul><li>(A) 11 − 10 = 1. Different signs never overflow ✗</li><li>(B) 11 − (−10) = 21 &gt; 15 ✓</li><li>(C) −10 − 11 = −21 &lt; −16 ✓</li><li>(D) −(−10) = 10, which fits ✗</li></ul></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Overflow rule <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Two n-bit 2's complement numbers are added with a ripple-carry adder. Overflow has occurred if</p>
+  <ol class="op"><li>(A) the carry out of the most significant bit is 1</li><li>(B) the carry into the most significant bit differs from the carry out of it</li><li>(C) both numbers are negative</li><li>(D) the most significant bit of the sum is 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>V = C<sub>n</sub> ⊕ C<sub>n−1</sub>. (A) is the overflow test for <i>unsigned</i> numbers. (C) is not enough, because −1 + −1 = −2 fits. (D) just means the sum is negative.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Overflow <span class="meta">MSQ · 1 mark</span></h3>
+  <p>In 4-bit 2's complement, N1 = 0101, N2 = 0110, N3 = 1001 and N4 = 1110. Which operations overflow?</p>
+  <ol class="op"><li>(A) N1 + N2</li><li>(B) N3 + N4</li><li>(C) N1 − N4</li><li>(D) N2 − N3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>N1 = 5, N2 = 6, N3 = −7 and N4 = −2. The range is −8 to 7.</p>
+  <ul><li>(A) 5 + 6 = 11 ✓</li><li>(B) −7 + (−2) = −9 ✓</li><li>(C) 5 − (−2) = 7, which just fits ✗</li><li>(D) 6 − (−7) = 13 ✓</li></ul></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Sign-magnitude <span class="meta">MSQ · 2 marks</span></h3>
+  <p>X = 1011 0010 and Y = 0101 0000 are 8-bit sign-magnitude numbers. Which operations to compute Z cause an overflow?</p>
+  <ol class="op"><li>(A) Z = X + Y</li><li>(B) Z = X − Y</li><li>(C) Z = Y − X</li><li>(D) Z = −X − Y</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>X: sign 1, size 011 0010 = 50, so X = −50. Y = +80. The range is −127 to +127.</p>
+  <ul><li>(A) −50 + 80 = 30 ✗</li><li>(B) −50 − 80 = −130 ✓</li><li>(C) 80 + 50 = 130 ✓</li><li>(D) 50 − 80 = −30 ✗</li></ul></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Gray code <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The Gray code of the binary number 1011 0110 is</p>
+  <ol class="op"><li>(A) 1110 1101</li><li>(B) 1101 1011</li><li>(C) 1011 0110</li><li>(D) 0110 1101</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>g = b ⊕ (b &gt;&gt; 1) = 1011 0110 ⊕ 0101 1011 = 1110 1101. The first Gray bit always equals the first binary bit, so options with a different first bit, like (D), are out at once.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · BCD <span class="meta">NAT · 1 mark</span></h3>
+  <p>Every whole number from 0 to 9999 must be stored. How many more bits does BCD need than pure binary? ______</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>BCD: 4 digits × 4 bits = 16 bits. Binary: 2<sup>13</sup> = 8192 ≤ 9999 &lt; 16384 = 2<sup>14</sup>, so 14 bits. 16 − 14 = 2.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Fixed point <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An unsigned 8-bit fixed-point format has 4 bits before the binary point and 4 after it: b<sub>7</sub>b<sub>6</sub>b<sub>5</sub>b<sub>4</sub>.b<sub>3</sub>b<sub>2</sub>b<sub>1</sub>b<sub>0</sub>. Which of (i) 9.75, (ii) 3.3, (iii) 15.9375, (iv) 0.03125 can be represented exactly?</p>
+  <ol class="op"><li>(A) (i) and (iii) only</li><li>(B) (i), (iii) and (iv) only</li><li>(C) (i) only</li><li>(D) all four</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Multiply each by 2<sup>4</sup> = 16 and check for a whole number in range 0 to 255: 9.75 → 156 ✓, 3.3 → 52.8 ✗, 15.9375 → 255 ✓ (the largest value), 0.03125 → 0.5 ✗ (it needs 5 fraction bits).</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Fixed point <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A signed (2's complement) fixed-point number has 12 bits, 5 of them after the binary point. Its range is</p>
+  <ol class="op"><li>(A) −64 to 63.96875</li><li>(B) −63.96875 to 63.96875</li><li>(C) −128 to 127.96875</li><li>(D) 0 to 127.96875</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>i = 12 − 5 = 7 bits before the point, including the sign. Range: −2<sup>6</sup> to 2<sup>6</sup> − 2<sup>−5</sup> = −64 to 63.96875. Like all 2's complement ranges, it reaches one step further on the negative side.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · IEEE 754 encoding <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A float variable is assigned −10.375. Its IEEE 754 single-precision representation in hex is</p>
+  <ol class="op"><li>(A) C1260000</li><li>(B) 41260000</li><li>(C) C1A60000</li><li>(D) C0A60000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>10.375 = 1010.011<sub>2</sub> = 1.010011 × 2<sup>3</sup>.</li><li>S = 1, E = 3 + 127 = 130 = 1000 0010, M = 0100 1100 0….</li><li>Bits: 1 10000010 0100110… → 1100 0001 0010 0110 0000 … = C1260000.</li></ol>
+  <div class="bits" data-bits="1 10000010 01001100000000000000000" data-hex></div>
+  <p>(B) has the wrong sign. (C) has the exponent one too high (−20.75), and (D) one too low (−5.1875).</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · IEEE 754 decoding <span class="meta">NAT · 1 mark</span></h3>
+  <p>The IEEE 754 single-precision number 0xC2350000 in decimal is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −45.25</p>
+  <p>Bits: 1100 0010 0011 0101 0000 …. S = 1, E = 1000 0100 = 132, so the exponent is 5. M = 0110 101 0…, so the number is −1.0110101<sub>2</sub> × 2<sup>5</sup> = −101101.01<sub>2</sub> = −(32 + 8 + 4 + 1 + 0.25) = −45.25.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Special values <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which single-precision pattern represents +∞?</p>
+  <ol class="op"><li>(A) 0x7F800000</li><li>(B) 0x7FC00000</li><li>(C) 0xFF800000</li><li>(D) 0x00800000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>+∞ is S = 0, E = 1111 1111, M = 0: 0111 1111 1000 0… = 7F800000. (B) has M ≠ 0, so it is NaN. (C) is −∞. (D) has E = 1 and M = 0, the smallest normal number 2<sup>−126</sup>.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Range edges <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The smallest positive number that IEEE 754 single precision can represent (counting denormals) is</p>
+  <ol class="op"><li>(A) 2<sup>−126</sup></li><li>(B) 2<sup>−127</sup></li><li>(C) 2<sup>−149</sup></li><li>(D) 2<sup>−150</sup></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The smallest denormal has E = 0 and M = 000…001: 0.000…01 × 2<sup>−126</sup>, with the 1 in the 23rd place. That is 2<sup>−23</sup> × 2<sup>−126</sup> = 2<sup>−149</sup>. (A) is the smallest <i>normal</i> number.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Float arithmetic <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Registers hold X = 0x41100000, Y = 0xC0400000 and Z = 0x40C00000 in IEEE 754 single precision. Which statements are correct?</p>
+  <ol class="op"><li>(A) X + Y = Z</li><li>(B) X = −3Y</li><li>(C) Y × Z = 0xC1900000</li><li>(D) X ÷ Y = 0x40400000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>Decode: X = 1.001 × 2<sup>3</sup> = 9, Y = −1.1 × 2<sup>1</sup> = −3, Z = 1.1 × 2<sup>2</sup> = 6.</p>
+  <ul><li>(A) 9 − 3 = 6 ✓</li><li>(B) −3 × (−3) = 9 ✓</li><li>(C) −3 × 6 = −18 = −1.001 × 2<sup>4</sup>: S = 1, E = 131 → C1900000 ✓</li><li>(D) 9 ÷ (−3) = −3 = C0400000. The given pattern is +3, so the sign is wrong ✗</li></ul></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Multiplying by a power of 2 <span class="meta">MCQ · 2 marks</span></h3>
+  <p>P = 0xC1000000 and Q = 0x3F4CCCCD are IEEE 754 single-precision numbers. P × Q in the same format is</p>
+  <ol class="op"><li>(A) 0xC0CCCCCD</li><li>(B) 0xC14CCCCD</li><li>(C) 0x40CCCCCD</li><li>(D) 0xC04CCCCD</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>P = 1 10000010 000… = −1.0 × 2<sup>3</sup> = −8, a power of 2.</li><li>So the mantissa of Q stays the same; add 3 to its exponent and flip its sign.</li><li>3F4CCCCD + 3 × 00800000 = 40CCCCCD. Setting the sign bit gives C0CCCCCD.</li></ol>
+  <p>(C) forgot the sign, (B) added 4 to the exponent, and (D) added only 1. Q is about 0.8, so the answer is about −6.4.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Float addition <span class="meta">MCQ · 2 marks</span></h3>
+  <p>X = 0x40A00000 and Y = 0x3F400000 in IEEE 754 single precision. X + Y in the same format is</p>
+  <ol class="op"><li>(A) 0x40B80000</li><li>(B) 0x41300000</li><li>(C) 0x40D00000</li><li>(D) 0x41380000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>X = 1.01 × 2<sup>2</sup> = 5 and Y = 1.1 × 2<sup>−1</sup> = 0.75.</li><li>Align Y to exponent 2: shift right by 3 → 0.0011 × 2<sup>2</sup>.</li><li>Add: 1.0100 + 0.0011 = 1.0111 × 2<sup>2</sup> = 5.75. E = 129 → 0 10000001 0111… = 40B80000.</li></ol>
+  <p>Each wrong option is a typical slip. (B) = 11 adds the mantissas without aligning them. (C) = 6.5 shifts by 2 instead of 3. (D) = 11.5 has the right mantissa but E one too high.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Comparing floats <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these IEEE 754 single-precision numbers is the largest? (S | E | M)</p>
+  <ol class="op"><li>(A) 0 | 1111 1110 | 000…000</li><li>(B) 0 | 1111 1101 | 111…111</li><li>(C) 1 | 1111 1110 | 111…111</li><li>(D) 0 | 1111 1111 | 111…111</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>(D) has E = 255 with M ≠ 0, which is NaN, not a number. (C) is negative. Of the positive ones, compare the patterns: (A) has the bigger exponent, so it wins even though (B) has a full mantissa. (A) = 2<sup>127</sup>, (B) = (2 − 2<sup>−23</sup>) × 2<sup>126</sup>, just below it.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Endianness <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The same two bytes in memory are read as a 16-bit unsigned integer by a big-endian machine and by a little-endian machine. The big-endian value is 510 more than the little-endian value. Which could be the value as read by the big-endian machine?</p>
+  <ol class="op"><li>(A) 0x0301</li><li>(B) 0x0103</li><li>(C) 0x4240</li><li>(D) 0x0200</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>With bytes p (lower address) and q, big − little = (256p + q) − (256q + p) = 255(p − q). So 255(p − q) = 510 means p − q = 2: the first byte must be exactly 2 more than the second. That holds for 03 01, 42 40 and 02 00. In (B), p − q = −2.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Booth's algorithm <span class="meta">NAT · 1 mark</span></h3>
+  <p>The multiplier 0110 1110 0101 is used in Booth's algorithm. The total number of additions and subtractions performed is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>Append a 0 and count the bit changes: 0 1 1 0 1 1 1 0 0 1 0 1 | 0.</p>
+  <p>Changes: 0→1, 1→0, 0→1, 1→0, 0→1, 1→0, 0→1, 1→0 (the last one is between Q<sub>0</sub> = 1 and the appended 0). That is 8: 4 subtractions (10 pairs) and 4 additions (01 pairs).</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Booth's algorithm <span class="meta">MCQ · 1 mark</span></h3>
+  <p>For 8-bit multipliers, which needs the most additions and subtractions in Booth's algorithm?</p>
+  <ol class="op"><li>(A) 0101 0101</li><li>(B) 1111 1111</li><li>(C) 0000 0001</li><li>(D) 1000 0000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Count the changes with a 0 appended: (A) 0101 0101|0 changes at every step, giving 8. (B) 1111 1111|0 has 1 change, (C) 0000 0001|0 has 2, and (D) 1000 0000|0 has 1. Alternating bits are Booth's worst case.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (conversions, unknown bases, 2's complement values, overflow cases, fixed-point checks, IEEE 754 patterns and Booth counts) was checked by computer, using exact integer and 32-bit floating-point arithmetic.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,blk,arrow,red,blue,gold}=BK;
+
+/* place-value boxes: digits with their weights, a binary point, and the sum */
+function places(el,digits,weights,sum,label){
+  const S=50,G=6,pt=22;let x=14,b='';
+  digits.forEach((d,i)=>{
+    if(d==='.'){b+=`<circle cx="${x+pt/2-G/2}" cy="46" r="4" class="dot"/>`;x+=pt;return;}
+    const on=d==='1';
+    b+=`<rect x="${x}" y="20" width="${S}" height="${S}" rx="8" class="bl"${on?' style="fill:var(--tb);stroke:var(--blue)"':''}/>`;
+    b+=tx(x+S/2,53,d,'middle','v1',on?'fill:var(--blue)':'opacity:.45');
+    b+=tx(x+S/2,92,weights[i],'middle','sm','opacity:1');
+    x+=S+G;
+  });
+  b+=tx(14,128,sum,'start','lab');
+  document.getElementById(el).innerHTML=svg(`0 0 ${x+8} 138`,label,b,x+8);
+}
+places('fig-place',['1','0','1','1','.','0','1'],['8','4','2','1','','½','¼'],'8 + 2 + 1 + ¼ = 11.25','Binary 1011.01 with place values 8, 4, 2, 1, a half and a quarter');
+places('fig-fixed',['1','0','0','1','.','1','1','0','0'],['8','4','2','1','','½','¼','⅛','1/16'],'8 + 1 + ½ + ¼ = 9.75','Fixed point 1001.1100 with place values 8, 4, 2, 1, then a half, quarter, eighth and sixteenth');
+
+/* hex digit grid */
+const hg=document.getElementById('hexgrid');
+if(hg)hg.innerHTML=[...Array(16).keys()].map(i=>`<div><small>${i.toString(2).padStart(4,'0')}</small><b>${i.toString(16).toUpperCase()}</b> = ${i}</div>`).join('');
+
+/* 4-bit patterns read four ways */
+const st=document.getElementById('signedtab');
+if(st){let h='';for(let u=0;u<16;u++){const s=u>>3,m=u&7;
+  const sm=s?(m?'−'+m:'−0'):String(m),oc=s?((~u&15)?'−'+(~u&15):'−0'):String(u),tc=u>7?u-16:u;
+  const c=v=>v==='−0'?' class="r"':'';
+  h+=`<tr><td class="m">${u.toString(2).padStart(4,'0')}</td><td>${u}</td><td${c(sm)}>${sm}</td><td${c(oc)}>${oc}</td><td${tc===-8?' class="r"':''}>${tc<0?'−'+(-tc):tc}</td></tr>`;}
+  st.innerHTML=h;}
+
+/* 2's complement wheel */
+{const cx=210,cy=205,R=150;let b='';
+  b+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="18"/>`;
+  for(let i=0;i<16;i++){const a=(-90+i*22.5)*Math.PI/180,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);
+    const v=i>7?i-16:i,neg=v<0;
+    b+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" style="fill:${neg?'var(--red)':'var(--blue)'}"/>`;
+    b+=tx(cx+(R-30)*Math.cos(a),cy+(R-30)*Math.sin(a)+4,i.toString(2).padStart(4,'0'),'middle','sm','opacity:.9');
+    b+=tx(cx+(R+28)*Math.cos(a),cy+(R+28)*Math.sin(a)+5,(v<0?'−'+(-v):(v>0?'+'+v:'0')),'middle','lab',`fill:${neg?'var(--red)':'var(--blue)'}`);}
+  const a=(-90+7.5*22.5)*Math.PI/180;
+  b+=`<line x1="${(cx+(R-62)*Math.cos(a)).toFixed(1)}" y1="${(cy+(R-62)*Math.sin(a)).toFixed(1)}" x2="${(cx+(R+46)*Math.cos(a)).toFixed(1)}" y2="${(cy+(R+46)*Math.sin(a)).toFixed(1)}" style="stroke:var(--red);stroke-width:3"/>`;
+  b+=tx(cx-6,cy+R+68,'overflow line: +7 → −8','middle','lab','fill:var(--red)');
+  b+=`<path d="M${cx-40} ${cy-62} A75 75 0 0 1 ${cx+52} ${cy-55}" class="w"/>`+BK.head(cx+52,cy-55,0.75);
+  b+=tx(cx+4,cy-20,'adding 1','middle','sm','opacity:1')+tx(cx+4,cy-2,'moves one step','middle','sm','opacity:1')+tx(cx+4,cy+16,'clockwise','middle','sm','opacity:1');
+  document.getElementById('fig-wheel').innerHTML=svg('0 0 420 440','The 16 four-bit patterns on a wheel; positive values 0 to 7 on the right, negative values minus 8 to minus 1 on the left; crossing from plus 7 to minus 8 is overflow',b,420);}
+
+/* IEEE field layout */
+{let b='';const row=(y,parts,title)=>{let x=12,s=tx(12,y-12,title,'start','lab');
+  parts.forEach(([wd,lab,n,idx,col])=>{s+=`<rect x="${x}" y="${y}" width="${wd}" height="46" style="fill:${col};stroke:currentColor;stroke-opacity:.5"/>`+tx(x+wd/2,y+29,lab,'middle','lab')+tx(x+wd/2,y+68,n,'middle','sm','opacity:1')+tx(x+wd/2,y+86,idx,'middle','sm');x+=wd;});return s;};
+  b+=row(34,[[66,'S','1 bit','bit 31','var(--bs)'],[180,'E (exponent)','8 bits, bias 127','bits 30–23','var(--be)'],[430,'M (mantissa / fraction)','23 bits','bits 22–0','var(--bm)']],'Single precision: 32 bits');
+  b+=row(170,[[66,'S','1 bit','bit 63','var(--bs)'],[200,'E (exponent)','11 bits, bias 1023','bits 62–52','var(--be)'],[410,'M (mantissa / fraction)','52 bits','bits 51–0','var(--bm)']],'Double precision: 64 bits');
+  document.getElementById('fig-layout').innerHTML=svg('0 0 690 268','IEEE 754 layouts: single precision has 1 sign bit, 8 exponent bits and 23 mantissa bits; double precision has 1, 11 and 52',b,720);}
+
+/* float density on a number line */
+{let b='';const X=v=>30+v*78,Y=70;
+  b+=`<line x1="${X(0.6)}" y1="${Y}" x2="${X(8.3)}" y2="${Y}" class="w"/>`;
+  const vals=[1,1.25,1.5,1.75,2,2.5,3,3.5,4,5,6,7,8];
+  vals.forEach(v=>{const p=[1,2,4,8].includes(v);b+=`<line x1="${X(v)}" y1="${Y-(p?16:10)}" x2="${X(v)}" y2="${Y+(p?16:10)}" style="stroke:${p?'currentColor':'var(--blue)'};stroke-width:${p?2.4:2}"/>`;if(p)b+=tx(X(v),Y+38,String(v),'middle','lab');});
+  [[1,2,'gap ¼'],[2,4,'gap ½'],[4,8,'gap 1']].forEach(([a,c,t])=>{b+=tx((X(a)+X(c))/2,Y-26,t,'middle','sm','opacity:1;fill:var(--blue)');});
+  document.getElementById('fig-density').innerHTML=svg('0 0 700 120','Number line from 1 to 8: four float values in each power-of-two interval, so the spacing doubles',b,700);}
+
+/* endianness */
+{let b='';const cell=(x,y,v,c)=>`<rect x="${x}" y="${y}" width="84" height="44" class="bl"${c?` style="fill:${c}"`:''}/>`+tx(x+42,y+29,v,'middle','lab');
+  ['100','101','102','103'].forEach((a,i)=>{b+=tx(190+i*90+42,22,'address '+a,'middle','sm');});
+  const big=['12','34','56','78'],lit=['78','56','34','12'],col={'12':'var(--tb)','78':'var(--tg)'};
+  b+=tx(176,68,'Big-endian','end','lab');big.forEach((v,i)=>{b+=cell(190+i*90,40,v,col[v]);});
+  b+=tx(176,128,'Little-endian','end','lab');lit.forEach((v,i)=>{b+=cell(190+i*90,100,v,col[v]);});
+  b+=tx(190,170,'0x12 is the most significant byte (blue), 0x78 the least (gold).','start','sm');
+  document.getElementById('fig-endian').innerHTML=svg('0 0 560 182','0x12345678 at addresses 100 to 103: big-endian stores 12 34 56 78, little-endian stores 78 56 34 12',b,600);}
+}
+</script>
+</body>
+</html>
