@@ -1,5 +1,5 @@
 // Written explanations ("books") shown in the Books section. Each book is a
-// self-contained page under public/book-content/ and covers one or more chapters
+// page under public/book-content/ (sharing book.css and book.js there) and covers one or more chapters
 // of a subject: `chapters` maps a chapter name (exactly as in
 // shared/syllabusChapters*.js) to the section of the page it opens at ('' = top).
 // Every chapter without a book here shows "Explanation coming soon".
@@ -13,5 +13,45 @@ export const BOOKS = [
     chapters: { 'Boolean Algebra': '', 'K-Maps': 'kmap' },
     summary: 'Laws, gates, De Morgan, XOR, duality, canonical forms, counting functions, NAND/NOR, K-maps and prime implicants, in plain words with diagrams.',
     stats: ['11 chapters', 'Trick sheet', '28 solved questions']
+  },
+  {
+    id: 'cs-number-systems',
+    branch: 'CS',
+    subject: 'Digital Logic',
+    title: 'Number systems, made simple',
+    file: '/book-content/cs/digital-logic/number-systems.html',
+    chapters: { 'Number Systems': '' },
+    summary: 'Bases and conversions, unknown-base equations, signed numbers and overflow, BCD and Gray codes, fixed point, IEEE 754 and float arithmetic, endianness and Booth\'s algorithm, in plain words with diagrams.',
+    stats: ['11 chapters', 'Trick sheet', '33 solved questions']
+  },
+  {
+    id: 'cs-combinational-circuits',
+    branch: 'CS',
+    subject: 'Digital Logic',
+    title: 'Combinational circuits, made simple',
+    file: '/book-content/cs/digital-logic/combinational-circuits.html',
+    chapters: { 'Combinational Circuits': '' },
+    summary: 'Reading gate circuits, adders and subtractors, ripple-carry and carry look-ahead adders, multiplexers and functions built with them, decoders, encoders, ROM and PLA, memory chip selection and hazards, in plain words with diagrams.',
+    stats: ['10 chapters', 'Trick sheet', '32 solved questions']
+  },
+  {
+    id: 'cs-sequential-circuits',
+    branch: 'CS',
+    subject: 'Digital Logic',
+    title: 'Sequential circuits, made simple',
+    file: '/book-content/cs/digital-logic/sequential-circuits.html',
+    chapters: { 'Sequential Circuits': '' },
+    summary: 'Latches and flip-flops, excitation tables and conversions, analysing clocked circuits, shift registers, ring and Johnson counters, ripple and synchronous counters, Moore and Mealy machines, state minimisation and timing, in plain words with diagrams.',
+    stats: ['11 chapters', 'Trick sheet', '34 solved questions']
+  },
+  {
+    id: 'cs-coa-memory',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'Memory and caches, made simple',
+    file: '/book-content/cs/coa/memory.html',
+    chapters: { 'Memory Organization': '' },
+    summary: 'The memory hierarchy, splitting an address into tag, index and offset, direct, set-associative and fully associative mapping, tag directories, replacement and the three kinds of miss, write policies, average access time, two-level caches, CPI, loops over arrays, building memory from chips, interleaving and DRAM refresh, in plain words with diagrams.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
