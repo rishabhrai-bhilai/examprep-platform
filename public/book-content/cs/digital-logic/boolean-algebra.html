@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Boolean algebra for GATE</title>
+<meta name="claude:search" content="A study book on Boolean algebra for GATE CS students, written in plain language. It covers gates, laws, De Morgan, XOR, duality, canonical forms, counting functions, NAND/NOR, Karnaugh maps and prime implicants, with diagrams, memory tricks and 28 solved exam-style questions. Reads like a textbook chapter or revision notes with K-map and circuit drawings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8A%95%E2%8A%99&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf1);--mute:light-dark(#505869,#a3abba);--line:light-dark(#d8dce4,#2b313c);--red:light-dark(#c1121f,#ff6f79);--blue:light-dark(#0b4f8a,#79b8ff);--gold:light-dark(#8a5a00,#f0b84e);--tb:light-dark(#eaf2fa,#132235);--tr:light-dark(#fbedee,#2c1519);--band:light-dark(#0b4f8a,#0b2a49);--vio:light-dark(#6a3fa8,#bfa2f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.62 Literata,"Noto Sans Math",Georgia,"Times New Roman",serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(36px,5.4vw,54px);margin:.25em 0 .35em}
+h2{font-size:clamp(28px,3.8vw,40px);margin-bottom:.5em;max-width:900px}
+h3{font-size:21px;line-height:1.25;margin:1.8em 0 .5em}
+p{margin:.6em 0}
+a{color:var(--blue)}
+.band{padding-block:clamp(32px,4.5vw,68px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.text{max-width:780px}
+.cn{color:var(--mute);margin:0 0 .4em;font-size:16px}
+.ch{border-top:1px solid var(--line)}
+.f{font-weight:600}
+.eq{font-size:21px;font-weight:600;margin:.9em 0;padding:.5em 0 .5em 1em}
+header.band{background:var(--band);color:#fff}
+header .lead{font-size:clamp(17px,2vw,20px);max-width:560px;opacity:.95}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero figure{margin:0}
+.hero .res{font-size:clamp(22px,2.6vw,28px);font-weight:600;margin-top:8px;text-align:center}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:22px}
+.kpis div{font-size:15px;opacity:.9}.kpis b{display:block;font-size:34px;line-height:1.1;opacity:1}
+.note{font-size:15px;opacity:.85;max-width:560px;margin-top:18px}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .scroll{display:flex;gap:0;max-width:1240px;margin:0 auto;padding:10px max(5vw,16px)}
+nav a{flex:none;padding:10px 9px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--tb)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+pre,.scroll{overflow-x:auto}
+code{overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;font-size:15px;color:var(--mute)}
+.tt td,.tt th{text-align:center}
+.tt{width:auto;min-width:300px}
+.tt td.o{font-weight:700;color:var(--blue)}
+.tbl{margin:1em 0 1.4em}
+.box{border-radius:12px;padding:14px 18px;margin:1.2em 0;max-width:780px}
+.box p{margin:.35em 0}
+.trick{background:var(--tb)}.trick>b:first-child{color:var(--blue)}
+.trap{background:var(--tr)}.trap>b:first-child{color:var(--red)}
+figure{margin:1.6em 0}
+figure svg{display:block;max-width:100%;height:auto}
+figcaption{font-size:15px;color:var(--mute);margin-top:8px;max-width:780px}
+.figs{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:flex-end}
+.figs>div{flex:1 1 220px;max-width:420px}
+.figs .cap{font-size:15px;color:var(--mute);text-align:center;margin-top:4px}
+svg text{font-family:Literata,"Noto Sans Math",Georgia,serif}
+.g path,.g circle{fill:var(--bg);stroke:currentColor;stroke-width:2}
+.g .c{fill:none}
+.w{fill:none;stroke:currentColor;stroke-width:1.7}
+.dot{fill:currentColor}
+.lab{font-size:15px;font-weight:600;fill:currentColor}
+.sm{font-size:13px;fill:currentColor;opacity:.75}
+.cell{fill:none;stroke:currentColor;stroke-opacity:.35}
+.gl{stroke:currentColor;stroke-opacity:.5}
+.hl{font-size:13px;fill:currentColor;opacity:.8}
+.vl{font-size:13px;font-weight:700;fill:currentColor}
+.ix{font-size:11px;fill:currentColor;opacity:.5}
+.v1{font-size:22px;font-weight:700;fill:currentColor}
+.v0{font-size:17px;fill:currentColor;opacity:.32}
+.vx{font-size:20px;font-weight:700;fill:var(--gold)}
+header .vx{fill:#ffd166}
+.big{font-size:19px;fill:currentColor;opacity:.85}
+.grp{fill-opacity:.13;stroke-width:2.6}
+.dash{stroke-dasharray:6 4;fill-opacity:.05}
+.ld{fill:none;stroke-width:1.2;stroke-dasharray:3 3}
+.tag{font-size:15px;font-weight:700}
+ol.steps{padding-left:1.3em}ol.steps li{margin:.45em 0}
+.g16{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:640px;margin:1em 0}
+.g16 div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center;font-size:15px}
+.g16 small{display:block;color:var(--mute);font-size:13px;letter-spacing:.06em}
+.g16 b{font-size:17px}
+.q{border-top:1px solid var(--line);padding-top:22px;margin-top:26px;max-width:860px}
+.q h3{margin:0 0 .4em;font-size:20px}
+.q .meta{color:var(--mute);font-size:15px;font-weight:400}
+.op{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin:.6em 0}
+@media(max-width:600px){.op{grid-template-columns:minmax(0,1fr)}}
+details{background:var(--tb);border-radius:12px;padding:12px 18px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px}
+.ans{font-weight:700;color:var(--blue)}
+.sheet td:first-child{font-weight:600;white-space:normal;width:44%}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:15px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.eq{font-size:19px;padding-left:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Digital Logic</p>
+   <h1>Boolean algebra, made simple</h1>
+   <p class="lead">Everything GATE asks from Boolean algebra, explained in plain words: the laws, gates, canonical forms, K-maps and counting questions. Each idea comes with a picture, a memory trick and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>11</b>chapters</div><div><b>1</b>trick sheet</div><div><b>28</b>solved questions</div></div>
+   <p class="note">Covers the Boolean algebra and minimisation part of the syllabus. Circuits like MUX and flip-flops, and number systems, are separate topics and not in this book.</p>
+  </div>
+  <figure>
+   <div data-km="hero"></div>
+   <p class="res">F = BD + B′D′</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#basics">Basics</a><a href="#gates">Gates</a><a href="#laws">Laws</a><a href="#demorgan">De Morgan</a><a href="#xor">XOR</a><a href="#duality">Duality</a><a href="#canonical">Canonical forms</a><a href="#counting">Counting</a><a href="#universal">NAND &amp; NOR</a><a href="#kmap">K-maps</a><a href="#pi">Prime implicants</a><a href="#tricks">Tricks</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 BASICS ============ -->
+<section id="basics" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Everything is 0 or 1, joined by AND, OR and NOT</h2>
+ <div class="text">
+  <p>In Boolean algebra a variable can hold only two values: <b>0</b> (false, off) or <b>1</b> (true, on). There is no 2, no −1 and no fraction. All of Boolean algebra is built from three operations.</p>
+  <ul>
+   <li><b>AND</b>, written <span class="f">A·B</span> or just <span class="f">AB</span>. The answer is 1 only when <i>both</i> are 1. It behaves like multiplication: 1·1 = 1, and anything × 0 = 0.</li>
+   <li><b>OR</b>, written <span class="f">A + B</span>. The answer is 1 when <i>at least one</i> is 1. It behaves like addition, except that <span class="f">1 + 1 = 1</span>, because nothing is bigger than 1.</li>
+   <li><b>NOT</b>, written <span class="f">A′</span> (also Ā). It flips the value: 0 becomes 1, and 1 becomes 0.</li>
+  </ul>
+ </div>
+ <figure>
+  <svg viewBox="0 0 700 210" role="img" aria-label="Two switches in series light the bulb only when both are closed (AND); two switches in parallel light it when either is closed (OR).">
+   <g class="w">
+    <!-- series -->
+    <polyline points="30,100 30,40 95,40"/><polyline points="135,40 175,40"/><polyline points="215,40 280,40 280,92"/><polyline points="280,128 280,170 30,170 30,118"/>
+   </g>
+   <line x1="18" y1="100" x2="42" y2="100" stroke="currentColor" stroke-width="2.5"/><line x1="23" y1="112" x2="37" y2="112" stroke="currentColor" stroke-width="2.5"/>
+   <circle cx="95" cy="40" r="3.5" class="dot"/><circle cx="135" cy="40" r="3.5" class="dot"/><line x1="95" y1="40" x2="135" y2="40" stroke="currentColor" stroke-width="3"/>
+   <circle cx="175" cy="40" r="3.5" class="dot"/><circle cx="215" cy="40" r="3.5" class="dot"/><line x1="175" y1="40" x2="210" y2="20" stroke="currentColor" stroke-width="3"/>
+   <text x="115" y="28" text-anchor="middle" class="lab">A = 1</text><text x="200" y="64" text-anchor="middle" class="lab">B = 0</text>
+   <circle cx="280" cy="110" r="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M270 116 q5 -14 10 0 q5 -14 10 0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+   <text x="155" y="198" text-anchor="middle" class="lab">Series = AND: bulb off</text>
+   <!-- parallel -->
+   <g class="w">
+    <polyline points="400,100 400,60 440,60"/><polyline points="440,60 440,30 475,30"/><polyline points="515,30 560,30 560,60"/><polyline points="440,60 440,90 475,90"/><polyline points="515,90 560,90 560,60"/><polyline points="560,60 650,60 650,92"/><polyline points="650,128 650,170 400,170 400,118"/>
+   </g>
+   <line x1="388" y1="100" x2="412" y2="100" stroke="currentColor" stroke-width="2.5"/><line x1="393" y1="112" x2="407" y2="112" stroke="currentColor" stroke-width="2.5"/>
+   <circle cx="475" cy="30" r="3.5" class="dot"/><circle cx="515" cy="30" r="3.5" class="dot"/><line x1="475" y1="30" x2="510" y2="12" stroke="currentColor" stroke-width="3"/>
+   <circle cx="475" cy="90" r="3.5" class="dot"/><circle cx="515" cy="90" r="3.5" class="dot"/><line x1="475" y1="90" x2="515" y2="90" stroke="currentColor" stroke-width="3"/>
+   <text x="535" y="18" class="lab">A = 0</text><text x="495" y="114" text-anchor="middle" class="lab">B = 1</text>
+   <circle cx="650" cy="110" r="22" fill="var(--gold)" opacity=".28"/><circle cx="650" cy="110" r="18" fill="none" stroke="var(--gold)" stroke-width="2.5"/><path d="M640 116 q5 -14 10 0 q5 -14 10 0" fill="none" stroke="var(--gold)" stroke-width="1.8"/>
+   <text x="525" y="198" text-anchor="middle" class="lab">Parallel = OR: bulb on</text>
+  </svg>
+  <figcaption>Picture AND and OR as switches. In series, one open switch breaks the path, so both must be closed (AND). In parallel, one closed switch is enough (OR).</figcaption>
+ </figure>
+ <div class="text">
+  <h3>The truth table: every input, every output</h3>
+  <p>A truth table lists every combination of inputs with its output. With <b>n</b> variables there are <b>2ⁿ</b> rows. To write the rows, just count in binary: 00, 01, 10, 11 for two variables, and 000 to 111 for three.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>A</th><th>B</th><th>A·B (AND)</th><th>A + B (OR)</th><th>A′ (NOT)</th></tr></thead>
+  <tbody><tr><td>0</td><td>0</td><td class="o">0</td><td class="o">0</td><td class="o">1</td></tr><tr><td>0</td><td>1</td><td class="o">0</td><td class="o">1</td><td class="o">1</td></tr><tr><td>1</td><td>0</td><td class="o">0</td><td class="o">1</td><td class="o">0</td></tr><tr><td>1</td><td>1</td><td class="o">1</td><td class="o">1</td><td class="o">0</td></tr></tbody>
+ </table></div>
+ <div class="text">
+  <h3>Which operation goes first</h3>
+  <p>The order is the same as in school maths: <b>brackets → NOT → AND → OR</b>. So <span class="f">A + BC′</span> means A + (B·(C′)): first flip C, then AND it with B, then OR with A.</p>
+  <div class="box trap"><b>Trap</b><p>A bar over a whole group is not the same as bars on each letter. <span class="f">(AB)′ ≠ A′B′</span>. Try A = 1, B = 0: (AB)′ = 1, but A′B′ = 0.</p></div>
+  <div class="box trick"><b>Trick</b><p>AND is "multiply", OR is "add with a ceiling at 1", and NOT is "flip". Two of these three rules work exactly like normal maths, so trust your school instincts, but remember that <span class="f">1 + 1 = 1</span>.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 2 GATES ============ -->
+<section id="gates" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Seven gates, each with one simple rule</h2>
+ <div class="text"><p>A <b>logic gate</b> is a tiny circuit that does one Boolean operation. In circuit diagrams, a small circle (a "bubble") on a gate always means NOT. So NAND is AND with a bubble, and NOR is OR with a bubble.</p></div>
+ <div class="scroll tbl"><table class="stack" id="gt">
+  <thead><tr><th>Gate</th><th>Symbol</th><th>Formula</th><th>Output is 1 when…</th><th>Outputs for AB = 00, 01, 10, 11</th></tr></thead>
+  <tbody></tbody>
+ </table></div>
+ <div class="text">
+  <h3>Gates with more than two inputs</h3>
+  <p>The rules stretch naturally to any number of inputs:</p>
+  <ul>
+   <li><b>AND</b>: 1 only if <i>all</i> inputs are 1.</li>
+   <li><b>OR</b>: 1 if <i>any</i> input is 1.</li>
+   <li><b>NAND</b>: 0 only if all inputs are 1 ("not all").</li>
+   <li><b>NOR</b>: 1 only if all inputs are 0 ("none").</li>
+   <li><b>XOR</b>: 1 if an <i>odd</i> number of inputs are 1.</li>
+  </ul>
+  <div class="box trick"><b>Trick: one word per gate</b><p>AND = all · OR = any · NAND = not all · NOR = none · XOR = odd · XNOR = same (for two inputs). Say these six words once before every Digital Logic test.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 3 LAWS ============ -->
+<section id="laws" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>A dozen laws do all the simplifying</h2>
+ <div class="text"><p>Every law comes in a pair: an OR version and an AND version. You get one from the other by swapping + with · and 0 with 1. This is called <b>duality</b> (Chapter 6), and it halves what you need to memorise.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Law</th><th>OR form</th><th>AND form</th><th>In plain words</th></tr></thead>
+  <tbody>
+   <tr><td>Identity</td><td class="f">A + 0 = A</td><td class="f">A · 1 = A</td><td>Adding 0 or multiplying by 1 changes nothing.</td></tr>
+   <tr><td>Null (dominance)</td><td class="f">A + 1 = 1</td><td class="f">A · 0 = 0</td><td>1 wins an OR; 0 wins an AND.</td></tr>
+   <tr><td>Idempotent</td><td class="f">A + A = A</td><td class="f">A · A = A</td><td>Saying the same thing twice doesn't count twice. No 2A or A² here.</td></tr>
+   <tr><td>Complement</td><td class="f">A + A′ = 1</td><td class="f">A · A′ = 0</td><td>A thing or its opposite is always true; both together never are.</td></tr>
+   <tr><td>Involution</td><td class="f">(A′)′ = A</td><td></td><td>Two NOTs cancel.</td></tr>
+   <tr><td>Commutative</td><td class="f">A + B = B + A</td><td class="f">AB = BA</td><td>Order doesn't matter.</td></tr>
+   <tr><td>Associative</td><td class="f">(A + B) + C = A + (B + C)</td><td class="f">(AB)C = A(BC)</td><td>Brackets don't matter for the same operation.</td></tr>
+   <tr><td>Distributive</td><td class="f">A + BC = (A + B)(A + C)</td><td class="f">A(B + C) = AB + AC</td><td>The OR form is special to Boolean algebra; normal algebra doesn't have it.</td></tr>
+   <tr><td>Combining</td><td class="f">AB + AB′ = A</td><td class="f">(A + B)(A + B′) = A</td><td>If only B changes, B doesn't matter. This is the whole idea behind K-maps.</td></tr>
+   <tr><td>Absorption</td><td class="f">A + AB = A</td><td class="f">A(A + B) = A</td><td>The small term swallows the bigger one.</td></tr>
+   <tr><td>Redundancy</td><td class="f">A + A′B = A + B</td><td class="f">A(A′ + B) = AB</td><td>The A′ is wasted: drop it.</td></tr>
+   <tr><td>De Morgan</td><td class="f">(A + B)′ = A′B′</td><td class="f">(AB)′ = A′ + B′</td><td>Break the bar, change the sign (Chapter 4).</td></tr>
+   <tr><td>Consensus</td><td class="f">AB + A′C + BC = AB + A′C</td><td class="f">(A + B)(A′ + C)(B + C) = (A + B)(A′ + C)</td><td>The term made from the partners of A and A′ is extra.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>Why the three tricky laws are true</h3>
+  <p><b>Absorption:</b> <span class="f">A + AB = A(1 + B) = A·1 = A</span>. If A is 1, the answer is already 1; if A is 0, then AB is 0 too. Either way, AB adds nothing.</p>
+  <p><b>Redundancy:</b> <span class="f">A + A′B = (A + A′)(A + B) = 1·(A + B) = A + B</span>. In words: "A, or (not A and B)" is just "A or B", because when A is true we never look at B.</p>
+  <p><b>Consensus:</b> write BC as <span class="f">BC(A + A′) = ABC + A′BC</span>. ABC sits inside AB, and A′BC sits inside A′C, so both get absorbed and BC disappears.</p>
+ </div>
+ <figure>
+  <svg viewBox="0 0 640 190" role="img" aria-label="Venn diagrams: AB lies inside A, so A + AB = A; A together with the part of B outside A makes A + B.">
+   <rect x="8" y="12" width="300" height="150" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+   <circle cx="120" cy="87" r="58" fill="var(--blue)" fill-opacity=".28" stroke="var(--blue)" stroke-width="2"/>
+   <circle cx="196" cy="87" r="58" fill="none" stroke="currentColor" stroke-dasharray="5 4" stroke-width="1.6"/>
+   <text x="92" y="92" class="lab">A</text><text x="218" y="92" class="lab">B</text><text x="158" y="92" text-anchor="middle" class="sm">AB</text>
+   <text x="158" y="183" text-anchor="middle" class="lab">A + AB = A</text>
+   <rect x="332" y="12" width="300" height="150" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+   <circle cx="520" cy="87" r="58" fill="var(--red)" fill-opacity=".3" stroke="var(--red)" stroke-width="2"/>
+   <circle cx="444" cy="87" r="58" fill="var(--bg)"/>
+   <circle cx="444" cy="87" r="58" fill="var(--blue)" fill-opacity=".28" stroke="var(--blue)" stroke-width="2"/>
+   <text x="416" y="92" class="lab">A</text><text x="538" y="92" class="lab">A′B</text>
+   <text x="482" y="183" text-anchor="middle" class="lab">A + A′B = A + B</text>
+  </svg>
+  <figcaption>Left: AB is the overlap, already inside A, so adding it changes nothing. Right: A (blue) plus the part of B outside A (red) covers all of A and B together.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>A five-step plan for any simplification</h3>
+  <ol class="steps">
+   <li><b>Remove repeats:</b> A + A = A, AA = A.</li>
+   <li><b>Absorb:</b> if one term contains another (like A and AB), delete the longer one.</li>
+   <li><b>Drop wasted bars:</b> X + X′Y becomes X + Y.</li>
+   <li><b>Combine neighbours:</b> XY + XY′ becomes X.</li>
+   <li><b>Remove the consensus term:</b> in XY + X′Z, a YZ term is extra.</li>
+  </ol>
+  <p>Then <b>check</b> by putting in two or three rows of values. It takes ten seconds and catches most slips.</p>
+  <h3>Worked examples</h3>
+  <p><b>Example 1.</b> <span class="f">F = AB + AB′ + A′B</span><br>AB + AB′ = A (combining). So F = A + A′B = <b>A + B</b> (redundancy).</p>
+  <p><b>Example 2.</b> <span class="f">F = A′B′C′ + A′B′C + A′BC</span><br>The middle term can be used twice, because A′B′C + A′B′C = A′B′C. Pair it with the first term: A′B′C′ + A′B′C = A′B′. Pair it with the last term: A′B′C + A′BC = A′C. So F = <b>A′B′ + A′C</b>.</p>
+  <p><b>Example 3.</b> <span class="f">F = (A + B)(A + C)</span><br>This is the special distributive law read backwards: F = <b>A + BC</b>.</p>
+  <div class="box trick"><b>Trick: reuse a term</b><p>Because A + A = A, you may copy any term as many times as you like. This lets one term pair up with two different neighbours, as in Example 2.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 4 DE MORGAN ============ -->
+<section id="demorgan" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>De Morgan: break the bar, change the sign</h2>
+ <div class="text">
+  <p>De Morgan's laws tell you how to remove a bar that sits over a whole group:</p>
+  <p class="eq">(A + B)′ = A′ · B′ &nbsp;&nbsp;&nbsp; (A · B)′ = A′ + B′</p>
+  <p>In words: "not (A or B)" means "neither A nor B". And "not (A and B)" means "at least one of them is false". It works for any number of letters: <span class="f">(A + B + C)′ = A′B′C′</span> and <span class="f">(ABC)′ = A′ + B′ + C′</span>.</p>
+  <h3>Complementing a whole expression in three steps</h3>
+  <ol class="steps">
+   <li><b>Bracket every AND group</b> so you don't lose the structure: AB + C′D becomes (AB) + (C′D).</li>
+   <li><b>Swap the signs:</b> every + becomes ·, and every · becomes +.</li>
+   <li><b>Flip every letter:</b> A becomes A′, and C′ becomes C.</li>
+  </ol>
+  <p><b>Example.</b> <span class="f">F = (A + B′)C</span> gives <span class="f">F′ = A′B + C′</span>. Check one row: A = 0, B = 1, C = 1 gives F = (0 + 0)·1 = 0, and F′ = 1·1 + 0 = 1. ✓</p>
+  <div class="box trap"><b>Trap</b><p>Forgetting step 1. The complement of <span class="f">AB + C</span> is <span class="f">(A′ + B′)C′</span>, not A′ + B′C′. The brackets from step 1 keep A′ + B′ together.</p></div>
+ </div>
+ <figure>
+  <div id="fig-bubble"></div>
+  <figcaption>Bubble pushing: push a bubble through a gate and the gate changes shape. A NAND gate is the same as an OR gate with NOT on each input, and a NOR gate is the same as an AND gate with NOT on each input.</figcaption>
+ </figure>
+ <div class="box trick"><b>Trick</b><p>For circuit questions, slide bubbles along wires: two bubbles on the same wire cancel. This is usually the fastest way to see what a NAND-only or NOR-only circuit does.</p></div>
+</div></section>
+
+<!-- ============ 5 XOR ============ -->
+<section id="xor" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>XOR spots a difference, XNOR spots a match</h2>
+ <div class="text">
+  <p class="eq">A ⊕ B = A′B + AB′ &nbsp;&nbsp;&nbsp; A ⊙ B = AB + A′B′ = (A ⊕ B)′</p>
+  <p><b>XOR</b> is 1 when the two inputs are <i>different</i>. <b>XNOR</b> (also called equivalence) is 1 when they are the <i>same</i>. Chain many XORs together and you get an <b>odd detector</b>: the result is 1 exactly when an odd number of inputs are 1. For example, 1 ⊕ 0 ⊕ 1 ⊕ 1 = 1, because there are three 1s.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Property</th><th>Result</th><th>Why, in words</th></tr></thead>
+  <tbody>
+   <tr><td class="f">A ⊕ 0</td><td class="f">A</td><td>XOR with 0 keeps the value.</td></tr>
+   <tr><td class="f">A ⊕ 1</td><td class="f">A′</td><td>XOR with 1 flips the value. This is the "controlled inverter".</td></tr>
+   <tr><td class="f">A ⊕ A</td><td class="f">0</td><td>Same inputs, so no difference.</td></tr>
+   <tr><td class="f">A ⊕ A′</td><td class="f">1</td><td>Opposite inputs always differ.</td></tr>
+   <tr><td>Order and brackets</td><td class="f">A ⊕ B = B ⊕ A, (A ⊕ B) ⊕ C = A ⊕ (B ⊕ C)</td><td>Commutative and associative, like + in maths.</td></tr>
+   <tr><td class="f">(A ⊕ B)′</td><td class="f">A ⊙ B = A′ ⊕ B = A ⊕ B′</td><td>One bar anywhere flips the whole answer.</td></tr>
+   <tr><td class="f">A′ ⊕ B′</td><td class="f">A ⊕ B</td><td>Two bars cancel.</td></tr>
+   <tr><td>If A ⊕ B = C</td><td class="f">then A ⊕ C = B</td><td>Move a term to the other side, like subtraction.</td></tr>
+   <tr><td class="f">A ⊕ AB</td><td class="f">AB′</td><td>When A = 1 it gives B′; when A = 0 it gives 0.</td></tr>
+   <tr><td class="f">A ⊕ (A + B)</td><td class="f">A′B</td><td>When A = 1 it gives 0; when A = 0 it gives B.</td></tr>
+   <tr><td class="f">A + (A ⊕ B)</td><td class="f">A + B</td><td>When A = 1 it gives 1; when A = 0 it gives B.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Trick: count the flips</b><p>Every bar and every ⊙ sign is one "flip" of an XOR chain. Count them: an <b>even</b> number of flips gives the same answer as the plain XOR chain, and an <b>odd</b> number gives its complement.</p>
+  <p>So <span class="f">A ⊙ B ⊙ C = A ⊕ B ⊕ C</span> (two ⊙ signs, even), but <span class="f">A ⊙ B ⊙ C ⊙ D = (A ⊕ B ⊕ C ⊕ D)′</span> (three ⊙ signs, odd).</p></div>
+  <div class="box trick"><b>Trick: the case split</b><p>For anything like A ⊕ (something with A), try A = 0 and then A = 1. Each case collapses to a single letter, as in the last three rows of the table.</p></div>
+  <div class="box trap"><b>Trap</b><p>The written expression <span class="f">A ⊙ B ⊙ C</span> (two XNOR steps one after another) equals A ⊕ B ⊕ C. A single 3-input XNOR <i>gate</i>, however, usually means (A ⊕ B ⊕ C)′. Read the question carefully: if it is written with ⊙ signs, count the flips.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 6 DUALITY ============ -->
+<section id="duality" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Dual swaps the signs; complement also flips the letters</h2>
+ <div class="text">
+  <p>These two look alike, and GATE loves to mix them up.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>What changes</th><th>Dual (f<sup>D</sup>)</th><th>Complement (f′)</th></tr></thead>
+  <tbody>
+   <tr><td>+ and ·</td><td>Swap</td><td>Swap</td></tr>
+   <tr><td>0 and 1</td><td>Swap</td><td>Swap</td></tr>
+   <tr><td>Letters (A, A′)</td><td>Stay as they are</td><td>Flip</td></tr>
+   <tr><td>Example: A + B′C</td><td class="f">A(B′ + C)</td><td class="f">A′(B + C′)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p><b>Duality principle:</b> if an equation is true, its dual is also true. That is why every law in Chapter 3 comes in a pair.</p>
+  <div class="box trap"><b>Trap</b><p>Bracket the AND groups first, exactly as in De Morgan. The dual of A + B′C is A·(B′ + C), not AB′ + C.</p></div>
+  <h3>Self-dual functions</h3>
+  <p>A function is <b>self-dual</b> if it equals its own dual. Here is the easy test: <b>flip every input, and the output must flip too.</b> In the truth table, row 0 and the last row must have opposite outputs, row 1 and the second-last row must be opposite, and so on.</p>
+ </div>
+ <figure>
+  <div id="fig-mirror"></div>
+  <figcaption>The majority function AB + BC + CA is self-dual: every row and its mirror row (all inputs flipped) have opposite outputs.</figcaption>
+ </figure>
+ <div class="text">
+  <ul>
+   <li><b>Self-dual:</b> A, AB + BC + CA (majority), A ⊕ B ⊕ C.</li>
+   <li><b>Not self-dual:</b> A + B, AB, A ⊕ B. (Flipping both inputs of A ⊕ B leaves the output unchanged.)</li>
+  </ul>
+  <div class="box trick"><b>Trick: quick rejection</b><p>Rows come in mirror pairs, and each pair holds exactly one 1. So a self-dual function always has <b>exactly half</b> of its outputs equal to 1. If the count of 1s isn't half, reject it at once. For example, A + B has three 1s out of four.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 7 CANONICAL ============ -->
+<section id="canonical" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Minterms list where F is 1; maxterms list where F is 0</h2>
+ <div class="text">
+  <p>A <b>literal</b> is a letter with or without a bar (A, A′). A <b>minterm</b> is an AND of <i>all</i> the variables, so it is 1 in exactly one row of the truth table. A <b>maxterm</b> is an OR of all the variables, so it is 0 in exactly one row.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>Row</th><th>A B C</th><th>Minterm mᵢ</th><th>Maxterm Mᵢ</th></tr></thead>
+  <tbody id="mmt"></tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Trick: the two writing rules</b><p><b>Minterm:</b> 1 → plain letter, 0 → barred letter (row 5 = 101 → AB′C).<br><b>Maxterm:</b> the opposite. 0 → plain letter, 1 → barred letter, joined with + (row 5 → A′ + B + C′).<br>Also, mᵢ′ = Mᵢ: a minterm and the maxterm with the same number are complements.</p></div>
+  <h3>Sum of products (SOP) and product of sums (POS)</h3>
+  <ul>
+   <li><b>Canonical SOP:</b> OR together the minterms of the rows where F = 1. Short form: <span class="f">F = Σm(1, 3, 5, 6, 7)</span>.</li>
+   <li><b>Canonical POS:</b> AND together the maxterms of the rows where F = 0. The same F is <span class="f">ΠM(0, 2, 4)</span>.</li>
+   <li>Σ and Π of the same function always use <b>opposite</b> row numbers, and together they list every row exactly once.</li>
+   <li><b>Complement:</b> F′ is 1 exactly where F is 0. So <span class="f">F′ = Σm(0, 2, 4) = ΠM(1, 3, 5, 6, 7)</span>.</li>
+  </ul>
+  <h3>Expanding a short term into minterms</h3>
+  <p>A term that is missing a variable covers both values of that variable. For F(A, B, C) = AB + C:</p>
+  <ul>
+   <li><b>AB</b> is missing C → rows 110 and 111 → m6, m7.</li>
+   <li><b>C</b> is missing A and B → rows 001, 011, 101, 111 → m1, m3, m5, m7.</li>
+   <li>Together: <span class="f">F = Σm(1, 3, 5, 6, 7)</span>. m7 appears twice but counts once, so there are <b>5 minterms</b>.</li>
+  </ul>
+  <div class="box trick"><b>Trick: count without listing</b><p>A term missing k variables covers <b>2ᵏ</b> minterms. Add these counts for every term, then subtract the overlaps. Here: 2 + 4 − 1 = 5.</p></div>
+  <p><b>Canonical vs minimal:</b> canonical forms use full-length terms and are unique. Minimal forms, which you get from algebra or K-maps, use as few letters as possible. GATE asks for both.</p>
+ </div>
+</div></section>
+
+<!-- ============ 8 COUNTING ============ -->
+<section id="counting" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>n variables give 2<sup>2ⁿ</sup> different functions</h2>
+ <div class="text">
+  <p>With n variables the truth table has 2ⁿ rows. A function is just a choice of 0 or 1 for each row, so there are <b>2 × 2 × … (2ⁿ times) = 2<sup>2ⁿ</sup></b> functions.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt" style="min-width:360px">
+  <thead><tr><th>Variables n</th><th>Rows 2ⁿ</th><th>Functions 2<sup>2ⁿ</sup></th></tr></thead>
+  <tbody><tr><td>1</td><td>2</td><td class="o">4</td></tr><tr><td>2</td><td>4</td><td class="o">16</td></tr><tr><td>3</td><td>8</td><td class="o">256</td></tr><tr><td>4</td><td>16</td><td class="o">65,536</td></tr></tbody>
+ </table></div>
+ <div class="text"><h3>All 16 functions of two variables</h3><p>Each box shows the output column for AB = 00, 01, 10, 11, with the function's name below. Every gate you know is one of these sixteen.</p></div>
+ <div class="g16" id="g16"></div>
+ <div class="text"><h3>The other counts GATE asks</h3></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Count</th><th>Formula</th><th>n = 2</th><th>n = 3</th><th>Reason in one line</th></tr></thead>
+  <tbody>
+   <tr><td>All functions</td><td class="f">2^(2ⁿ)</td><td>16</td><td>256</td><td>Every row is free.</td></tr>
+   <tr><td>Self-dual functions</td><td class="f">2^(2ⁿ⁻¹)</td><td>4</td><td>16</td><td>Rows form mirror pairs; choose one row of each pair.</td></tr>
+   <tr><td>Neutral functions (equal 0s and 1s)</td><td class="f">C(2ⁿ, 2ⁿ⁻¹)</td><td>6</td><td>70</td><td>Choose which half of the rows are 1.</td></tr>
+   <tr><td>Exactly k ones</td><td class="f">C(2ⁿ, k)</td><td></td><td></td><td>Choose which k rows are 1.</td></tr>
+   <tr><td>Some rows fixed (r rows)</td><td class="f">2^(2ⁿ − r)</td><td></td><td></td><td>Only the remaining rows are free.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><div class="box trick"><b>Trick</b><p>Every counting question is "how many rows are still free?" Find that number, call it k, and the answer is 2ᵏ. For self-dual functions only half the rows are free, because each mirror row is decided by its partner.</p></div></div>
+</div></section>
+
+<!-- ============ 9 UNIVERSAL ============ -->
+<section id="universal" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>NAND alone, or NOR alone, can build anything</h2>
+ <div class="text"><p>NAND and NOR are called <b>universal gates</b>: with enough copies of just one of them you can build NOT, AND and OR, and therefore every function.</p></div>
+ <figure>
+  <div id="fig-nand"></div>
+  <figcaption>Building NOT, AND and OR from NAND gates only. Tying both inputs together turns a NAND into a NOT. NOR works the same way with AND and OR swapped.</figcaption>
+ </figure>
+ <div class="text"><h3>Minimum number of 2-input gates (memorise this)</h3></div>
+ <div class="scroll tbl"><table class="tt" style="min-width:420px">
+  <thead><tr><th>To build</th><th>NOT</th><th>AND</th><th>OR</th><th>NAND</th><th>NOR</th><th>XOR</th><th>XNOR</th></tr></thead>
+  <tbody>
+   <tr><th>using NAND</th><td>1</td><td>2</td><td>3</td><td>1</td><td>4</td><td class="o">4</td><td>5</td></tr>
+   <tr><th>using NOR</th><td>1</td><td>3</td><td>2</td><td>4</td><td>1</td><td>5</td><td class="o">4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trick"><b>Trick: mirror images</b><p>NAND and NOR are mirror images. Take the NAND row, swap AND↔OR and XOR↔XNOR, and you get the NOR row. So you only need to remember one row: <b>NOT 1, AND 2, OR 3, NOR 4, XOR 4, XNOR 5</b> for NAND.</p></div>
+  <h3>Two-level circuits: SOP → NAND–NAND, POS → NOR–NOR</h3>
+  <p>Any SOP expression (an AND layer feeding one OR) can be built by replacing <i>every</i> gate with a NAND, and the function stays the same. This works because of De Morgan: the bubbles on the second layer cancel the bubbles on the first. In the same way, any POS becomes NOR–NOR.</p>
+ </div>
+ <figure>
+  <div id="fig-nn"></div>
+  <figcaption>F = AB + CD as AND–OR and as NAND–NAND. It needs three gates either way.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trap"><b>Trap</b><p>If an SOP term is a single letter (as in F = AB + C), feed <b>C′</b> into the last NAND, not C. A single letter skips the first layer, so it misses one bubble.</p></div>
+  <h3>Functional completeness</h3>
+  <p>A set of gates is <b>functionally complete</b> if it can build every Boolean function. The simple test: <b>can you make NOT, and can you make AND or OR?</b> If yes, the set is complete.</p>
+  <p>Four quick reasons a set fails:</p>
+  <ul>
+   <li><b>Stuck at 0:</b> if every gate in the set gives 0 when all its inputs are 0 (like AND, OR, XOR), you can never make NOT, because NOT must turn 0 into 1.</li>
+   <li><b>Stuck at 1:</b> the same with 1. AND, OR, XNOR and implication (A → B) all give 1 when all their inputs are 1.</li>
+   <li><b>Only AND and OR:</b> no way to flip anything.</li>
+   <li><b>Only XOR, XNOR, NOT and constants:</b> these can never make AND.</li>
+  </ul>
+  <p>A constant (0 or 1) only counts if the question gives it to you.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Set</th><th>Complete?</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>{NAND}, {NOR}</td><td>Yes</td><td>Universal gates.</td></tr>
+   <tr><td>{AND, NOT}, {OR, NOT}</td><td>Yes</td><td>NOT plus one of AND/OR. De Morgan gives the other.</td></tr>
+   <tr><td>{AND, OR}</td><td>No</td><td>Stuck at 0 (and at 1), so there is no NOT.</td></tr>
+   <tr><td>{XOR, AND, 1}</td><td>Yes</td><td>A ⊕ 1 = A′ gives NOT, and AND is given.</td></tr>
+   <tr><td>{OR, XOR}</td><td>No</td><td>Both are stuck at 0.</td></tr>
+   <tr><td>{→} (implication, A′ + B)</td><td>No</td><td>Stuck at 1.</td></tr>
+   <tr><td>{→, 0}</td><td>Yes</td><td>A → 0 = A′, and A′ → B = A + B.</td></tr>
+   <tr><td>{f(x, y) = x′y}</td><td>No</td><td>Stuck at 0.</td></tr>
+   <tr><td>{f(x, y) = x′y, 1}</td><td>Yes</td><td>f(A, 1) = A′, and f(A′, B) = AB.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 10 KMAP ============ -->
+<section id="kmap" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>A K-map turns simplifying into drawing loops</h2>
+ <div class="text">
+  <p>A Karnaugh map (K-map) is the truth table laid out as a grid, arranged so that <b>cells next to each other differ in exactly one variable</b>. The combining law AB + AB′ = A then becomes simple: <i>loop two neighbouring 1s, and the variable that changes disappears.</i></p>
+  <h3>Gray code: the secret ordering 00, 01, 11, 10</h3>
+  <p>Rows and columns are not numbered 00, 01, 10, 11. They follow <b>Gray code</b>: 00, 01, 11, 10, where only one bit changes at each step. The last value also differs from the first in one bit, so the map <b>wraps around</b>: the left edge touches the right edge, and the top edge touches the bottom.</p>
+ </div>
+ <figure>
+  <svg viewBox="0 0 400 150" style="max-width:440px" role="img" aria-label="Gray code 00, 01, 11, 10: each step changes one bit, and 10 back to 00 also changes one bit, so the map wraps.">
+   <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="currentColor"/></marker></defs>
+   <g font-size="20" font-weight="700" text-anchor="middle" fill="currentColor"><text x="45" y="52">00</text><text x="155" y="52">01</text><text x="265" y="52">11</text><text x="365" y="52">10</text></g>
+   <g class="w" marker-end="url(#ar)"><line x1="70" y1="45" x2="128" y2="45"/><line x1="180" y1="45" x2="238" y2="45"/><line x1="290" y1="45" x2="340" y2="45"/><path d="M362 66 Q205 150 50 66"/></g>
+   <g class="sm" text-anchor="middle"><text x="99" y="30">1 bit</text><text x="209" y="30">1 bit</text><text x="315" y="30">1 bit</text><text x="205" y="138">10 → 00 is also 1 bit, so the edges wrap</text></g>
+  </svg>
+ </figure>
+ <figure>
+  <div class="figs"><div><div data-km="l2"></div><p class="cap">2 variables</p></div><div><div data-km="l3"></div><p class="cap">3 variables</p></div><div><div data-km="l4"></div><p class="cap">4 variables</p></div></div>
+  <figcaption>Where each minterm number sits. In the 4-variable map the third and fourth columns are swapped (…3, 2) and so are the third and fourth rows (…12, 8).</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trick"><b>Trick: the 4-variable map in one line</b><p>Remember <b>0 1 3 2</b> for the first row. Each next row adds 4, but the rows go in the order +0, +4, +12, +8: <b>0 1 3 2 / 4 5 7 6 / 12 13 15 14 / 8 9 11 10</b>.</p></div>
+  <h3>The grouping rules</h3>
+  <ol class="steps">
+   <li>Loop only 1s, in groups of <b>1, 2, 4, 8 or 16</b> cells (powers of 2).</li>
+   <li>Groups must be <b>rectangles or squares</b>: no L-shapes and no diagonals.</li>
+   <li>Groups may <b>wrap</b> across the edges, and the <b>four corners</b> make one group of 4.</li>
+   <li>Make every group <b>as big as possible</b>, because bigger groups have fewer letters.</li>
+   <li>Use <b>as few groups as possible</b>, but every 1 must be in at least one group.</li>
+   <li>Groups <b>may overlap</b>, since you can reuse a 1.</li>
+  </ol>
+  <h3>Reading a group: keep what stays fixed</h3>
+  <p>Inside a group, any variable that changes value disappears. A variable that stays fixed remains: as a plain letter if it stays 1, or with a bar if it stays 0. A group of 2ᵏ cells removes k variables.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt" style="min-width:420px">
+  <thead><tr><th>Group size</th><th>1</th><th>2</th><th>4</th><th>8</th><th>16</th></tr></thead>
+  <tbody><tr><th>Letters left (4 variables)</th><td>4</td><td>3</td><td class="o">2</td><td>1</td><td>0 (F = 1)</td></tr></tbody>
+ </table></div>
+ <div class="text">
+  <h3>Worked example: F(A, B, C) = Σm(0, 2, 4, 5, 6)</h3>
+ </div>
+ <figure>
+  <div data-km="ex3"></div>
+  <figcaption>The blue group wraps from the left column to the right column. Only C stays fixed (at 0), so it gives C′. The red pair keeps A = 1 and B = 0, so it gives AB′. Answer: F = C′ + AB′.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>POS from a K-map: loop the 0s</h3>
+  <p>To get a minimal POS, loop the <b>0s</b> with the same rules, and write each group as an OR term using the maxterm rule: fixed 0 → plain letter, fixed 1 → barred letter.</p>
+ </div>
+ <figure>
+  <div data-km="pos"></div>
+  <figcaption>F = Σm(1, 3, 5, 6, 7). The zeros are at 0, 2 and 4. Looping them gives (A + C) and (B + C), so the minimal POS is F = (A + C)(B + C). Its minimal SOP is AB + C, the same function.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Don't cares (X): use them only if they help</h3>
+  <p>A <b>don't care</b> is an input that never happens, or whose output doesn't matter. Mark it X. Treat an X as 1 if it makes a group bigger; otherwise ignore it. You never need to cover an X.</p>
+ </div>
+ <figure>
+  <div data-km="dc"></div>
+  <figcaption>F = Σm(4, 5, 6, 7, 12, 13) + d(14, 15). Treating the two Xs as 1s makes one group of 8, so F = B. Without the don't cares the answer would be A′B + BC′.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trap"><b>Common K-map mistakes</b><p>Writing the columns as 00, 01, 10, 11 · forgetting that the corners and edges wrap · making a group of 3 or 6 · stopping at a pair when a quad was possible · adding a group whose 1s are all already covered.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 11 PI ============ -->
+<section id="pi" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Prime implicants are the biggest loops; essential ones have no substitute</h2>
+ <div class="text">
+  <ul>
+   <li><b>Implicant:</b> any valid group of 1s, even a single cell.</li>
+   <li><b>Prime implicant (PI):</b> a group that <i>cannot be made any bigger</i>.</li>
+   <li><b>Essential prime implicant (EPI):</b> a PI that covers at least one 1 that <i>no other PI</i> covers. It must appear in every minimal answer.</li>
+  </ul>
+  <h3>How to count PIs and EPIs</h3>
+  <ol class="steps">
+   <li>For every 1, find the biggest groups it can belong to. Each of these is a PI; list each one once.</li>
+   <li>For every 1, count how many PIs cover it. If only one does, that PI is essential.</li>
+   <li>Minimal answer = all the EPIs, plus the fewest extra PIs needed to cover any 1s still left.</li>
+  </ol>
+  <h3>Example: F = Σm(1, 3, 5, 7, 8, 9, 12, 13)</h3>
+ </div>
+ <figure>
+  <div data-km="pi"></div>
+  <figcaption>There are three PIs. A′D is the only group covering m3 and m7, and AC′ is the only one covering m8 and m12, so both are essential. C′D (dashed) is a prime implicant, but all its 1s are already covered, so it is not needed. 3 PIs, 2 EPIs, F = A′D + AC′.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Don't cares change the rules a little</h3>
+  <ul>
+   <li>A PI <b>may include Xs</b> to grow bigger.</li>
+   <li>Whether a PI is essential is decided <b>only by real 1s</b>. A PI that is the only one covering some X is not essential for that reason.</li>
+   <li>A group made of <b>only Xs</b> is never used.</li>
+  </ul>
+  <h3>When there are no essential PIs (cyclic maps)</h3>
+  <p>Sometimes every 1 is covered by two PIs, so no PI is essential. Then there can be <b>more than one minimal answer</b>. F(A, B, C) = Σm(0, 1, 2, 5, 6, 7) has 6 PIs (A′B′, A′C′, B′C, AC, AB, BC′), 0 EPIs, and two minimal answers: A′B′ + BC′ + AC, or A′C′ + B′C + AB. Question 23 works through a map just like this one, with pictures.</p>
+  <div class="box trick"><b>Trick</b><p>To spot an EPI quickly, look for a 1 with only one way to grow. Corner 1s and lonely 1s usually reveal the essential groups first.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 12 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>1 + 1 = 1; A + A = A; AA = A</td><td>Nothing is bigger than 1, and saying something twice doesn't count twice.</td></tr>
+   <tr><td>A + 1 = 1, A · 0 = 0</td><td>1 wins OR, 0 wins AND.</td></tr>
+   <tr><td>A + AB = A</td><td>The small term swallows the big one.</td></tr>
+   <tr><td>A + A′B = A + B</td><td>The bar is wasted: drop it.</td></tr>
+   <tr><td>AB + AB′ = A</td><td>If only B changes, B doesn't matter.</td></tr>
+   <tr><td>(A + B)(A + C) = A + BC</td><td>The special distributive law. Normal maths has no such rule.</td></tr>
+   <tr><td>AB + A′C + BC = AB + A′C</td><td>Partners of A and A′ (B and C) multiplied together: delete that term.</td></tr>
+   <tr><td>(A + B)(A′ + C) = AC + A′B</td><td>Cross the partners: A goes with C, and A′ goes with B.</td></tr>
+   <tr><td>A + A′B + A′B′C + … = A + B + C + …</td><td>A chain that carries the NOT of everything before: drop all the bars.</td></tr>
+   <tr><td>(A + B)′ = A′B′, (AB)′ = A′ + B′</td><td>Break the bar, change the sign. Bracket the AND groups first.</td></tr>
+   <tr><td>NAND = OR with input bubbles, NOR = AND with input bubbles</td><td>A bubble passing through a gate flips its shape.</td></tr>
+   <tr><td>XOR chain = 1 when an odd number of inputs are 1</td><td>XOR = odd detector.</td></tr>
+   <tr><td>A ⊕ 0 = A, A ⊕ 1 = A′, A ⊕ A = 0</td><td>XOR with 1 flips, XOR with 0 keeps.</td></tr>
+   <tr><td>Bars and ⊙ signs in an XOR chain</td><td>Count the flips: even → same as XOR, odd → complement.</td></tr>
+   <tr><td>A ⊕ (expression with A)</td><td>Try A = 0 and A = 1 separately.</td></tr>
+   <tr><td>Dual vs complement</td><td>Both swap + · and 0 1. Only the complement flips the letters.</td></tr>
+   <tr><td>Self-dual test</td><td>Flip all inputs and the output flips. Always exactly half 1s.</td></tr>
+   <tr><td>Minterm vs maxterm</td><td>Minterm: 1 → plain letter. Maxterm: 0 → plain letter.</td></tr>
+   <tr><td>Σm and ΠM of the same F</td><td>Opposite row numbers. F′ = Σ of the rows missing from F.</td></tr>
+   <tr><td>Term missing k variables</td><td>Covers 2ᵏ minterms.</td></tr>
+   <tr><td>Number of functions</td><td>2^(2ⁿ) all · 2^(2ⁿ⁻¹) self-dual · C(2ⁿ, 2ⁿ⁻¹) neutral · 2^(free rows).</td></tr>
+   <tr><td>Minimum NAND gates</td><td>NOT 1, AND 2, OR 3, NOR 4, XOR 4, XNOR 5. For NOR, swap AND↔OR and XOR↔XNOR.</td></tr>
+   <tr><td>SOP → NAND–NAND, POS → NOR–NOR</td><td>Replace every gate. A single-letter term goes in complemented.</td></tr>
+   <tr><td>Functionally complete</td><td>Needs NOT plus AND or OR. Stuck at 0 or stuck at 1 means incomplete.</td></tr>
+   <tr><td>K-map order</td><td>00, 01, 11, 10. 4-variable map: 0 1 3 2 / 4 5 7 6 / 12 13 15 14 / 8 9 11 10.</td></tr>
+   <tr><td>Group of 2ᵏ cells</td><td>Removes k letters. The four corners form one quad.</td></tr>
+   <tr><td>Don't cares</td><td>Use them only to grow a group, never just to cover them.</td></tr>
+   <tr><td>Essential PI</td><td>The only PI covering some real 1. Xs never make a PI essential.</td></tr>
+   <tr><td>MCQ shortcut</td><td>Substitute 2–3 rows (all 0, all 1, one mixed row) to knock out wrong options.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 13 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>28 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Laws <span class="meta">MCQ · 1 mark</span></h3>
+  <p>AB + A′C + BC simplifies to</p>
+  <ol class="op"><li>(A) AB + BC</li><li>(B) AB + A′C</li><li>(C) A′C + BC</li><li>(D) B + C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A appears as A in AB and as A′ in A′C. Their partners are B and C, so BC is the consensus term and it can be deleted.</p>
+  <p>Why: BC = ABC + A′BC. ABC is inside AB, and A′BC is inside A′C, so both are absorbed.</p>
+  <p><b>Trick:</b> find a letter that appears with and without a bar, multiply its partners, and delete that term if it is present.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Laws <span class="meta">MCQ · 1 mark</span></h3>
+  <p>(A + B)(A + B′) equals</p>
+  <ol class="op"><li>(A) A</li><li>(B) B</li><li>(C) AB</li><li>(D) 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Using (A + B)(A + C) = A + BC: (A + B)(A + B′) = A + BB′ = A + 0 = A.</p>
+  <p><b>Check by substitution:</b> A = 0, B = 0 gives (0)(1) = 0, which rules out (D). A = 0, B = 1 gives (1)(0) = 0, which rules out (B). A = 1 gives 1 in every row, so the answer is A.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Laws <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The minimal form of AB + A(B + C) + B(B + C) is</p>
+  <ol class="op"><li>(A) B + AC</li><li>(B) AB + C</li><li>(C) A + BC</li><li>(D) AC</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>Expand: AB + AB + AC + BB + BC.</li><li>Remove repeats: AB + AB = AB, and BB = B. This leaves AB + AC + B + BC.</li><li>B swallows AB and BC (absorption). This leaves <b>B + AC</b>.</li></ol></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Laws <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A + A′B + A′B′C + A′B′C′D equals</p>
+  <ol class="op"><li>(A) A + B + C + D</li><li>(B) ABCD</li><li>(C) A + BCD</li><li>(D) A</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>A + A′B = A + B (redundancy).</li><li>A′B′ is exactly (A + B)′. Call A + B "X". Then X + X′C = X + C, which gives A + B + C.</li><li>Repeat once more for D, and you get A + B + C + D.</li></ol>
+  <p><b>Trick:</b> when each new term carries the NOT of everything before it, just drop all the bars.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · De Morgan <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The complement of F = A(B + C′) is</p>
+  <ol class="op"><li>(A) A′ + B′C</li><li>(B) A′B′C</li><li>(C) A′ + B′ + C</li><li>(D) A′(B′ + C)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>F′ = A′ + (B + C′)′ = A′ + B′C. The outer AND becomes OR, the inner OR becomes AND, and every letter flips.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · De Morgan <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The complement of F = AB + C′D is</p>
+  <ol class="op"><li>(A) A′B′ + CD′</li><li>(B) (A′ + B′)(C + D′)</li><li>(C) (A′ + B′)(C′ + D)</li><li>(D) A′B′C + D′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <ol class="steps"><li>Bracket the AND groups: (AB) + (C′D).</li><li>Swap the signs: the shape becomes (A + B)·(C′ + D).</li><li>Flip every letter: (A′ + B′)(C + D′).</li></ol>
+  <p><b>Check one row:</b> A = B = 1, C = 0, D = 1 gives F = 1, so F′ must be 0. Option (B) gives (0 + 0)(0 + 0) = 0. ✓</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · XOR <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A ⊕ A′ ⊕ A ⊕ A′ ⊕ A equals</p>
+  <ol class="op"><li>(A) 0</li><li>(B) 1</li><li>(C) A</li><li>(D) A′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A ⊕ A′ = 1, and this happens twice. 1 ⊕ 1 = 0, and then 0 ⊕ A = A.</p>
+  <p><b>Odd-count check:</b> if A = 1, the terms are 1, 0, 1, 0, 1, which is three 1s (odd), so the result is 1. If A = 0, there are two 1s (even), so the result is 0. The output equals A.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · XOR <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of the following are equal to A ⊕ B ⊕ C?</p>
+  <ol class="op"><li>(A) A ⊙ B ⊙ C</li><li>(B) A′ ⊕ B′ ⊕ C</li><li>(C) A′ ⊕ B′ ⊕ C′</li><li>(D) (A ⊙ B) ⊕ C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>Count the flips (bars and ⊙ signs):</p>
+  <ul><li>(A): two ⊙ signs, even → same ✓</li><li>(B): two bars, even → same ✓</li><li>(C): three bars, odd → complement ✗</li><li>(D): one ⊙ sign, odd → complement ✗</li></ul></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · XOR <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A ⊕ (A + B) equals</p>
+  <ol class="op"><li>(A) A′B</li><li>(B) AB′</li><li>(C) A + B</li><li>(D) B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Split into cases. If A = 1: 1 ⊕ 1 = 0. If A = 0: 0 ⊕ B = B. So the output is 1 only when A = 0 and B = 1, which is A′B.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · XNOR <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A ⊙ B ⊙ C ⊙ D equals</p>
+  <ol class="op"><li>(A) A ⊕ B ⊕ C ⊕ D</li><li>(B) (A ⊕ B ⊕ C ⊕ D)′</li><li>(C) A′ ⊕ B′ ⊕ C′ ⊕ D′</li><li>(D) 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Each ⊙ is an ⊕ plus one flip. There are three ⊙ signs, which is odd, so one flip remains and the result is the complement of the XOR chain.</p>
+  <p>Option (C) has four bars, which is even, so it equals (A). Two options that are equal to each other can't both be the single right answer.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Duality <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The dual of A + B′C is</p>
+  <ol class="op"><li>(A) A(B′ + C)</li><li>(B) A′(B + C′)</li><li>(C) A + B′C</li><li>(D) A′B + C′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Bracket first: A + (B′C). Then swap + and ·: A·(B′ + C). Letters keep their bars. Option (B) flips the letters too, so it is the <i>complement</i>, the classic trap.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Self-dual <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these functions are self-dual?</p>
+  <ol class="op"><li>(A) AB + BC + CA</li><li>(B) A + B</li><li>(C) A ⊕ B ⊕ C</li><li>(D) A ⊕ B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <ul><li>(A): the dual is (A + B)(B + C)(C + A), which multiplies out to AB + BC + CA, the same function ✓</li>
+  <li>(B): three 1s out of four is not half, so reject it at once ✗</li>
+  <li>(C): flip all three inputs. That is three flips, which is odd, so the output flips ✓</li>
+  <li>(D): flip both inputs. That is two flips, which cancel, so the output stays the same ✗</li></ul></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Counting <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many self-dual Boolean functions of 3 variables are there?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>The 8 rows form 4 mirror pairs (000/111, 001/110, 010/101, 011/100). Choose the output for one row in each pair; its partner must be the opposite. That gives 2⁴ = 16.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Counting <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many Boolean functions of 3 variables have exactly four 1s in their truth table?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 70</p>
+  <p>Choose which 4 of the 8 rows are 1: C(8, 4) = 70. These are the "neutral" functions.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Counting <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many Boolean functions f(A, B, C, D) satisfy f(0, 0, 0, 0) = 1 and f(1, 1, 1, 1) = 0?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16384</p>
+  <p>There are 16 rows. Two of them are fixed, so 14 rows are free: 2¹⁴ = 16384.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Canonical forms <span class="meta">MCQ · 1 mark</span></h3>
+  <p>F(A, B, C) = Σm(1, 2, 4, 7) is the same as</p>
+  <ol class="op"><li>(A) A ⊕ B ⊕ C</li><li>(B) A ⊙ B</li><li>(C) AB + C</li><li>(D) (A ⊕ B ⊕ C)′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Write the rows: 001, 010, 100, 111. Each has an odd number of 1s, so F is the odd detector, which is the XOR chain.</p>
+  <p><b>Remember:</b> Σm(1, 2, 4, 7) = A ⊕ B ⊕ C, and Σm(0, 3, 5, 6) = its complement. Both appear often.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Canonical forms <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many minterms are in the canonical SOP of F(A, B, C) = AB + C?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>AB is missing one variable, so it covers 2 minterms (6, 7). C is missing two, so it covers 4 (1, 3, 5, 7). m7 is counted twice: 2 + 4 − 1 = 5.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Canonical forms <span class="meta">MCQ · 2 marks</span></h3>
+  <p>F(A, B, C) = (A + B + C)(A + B′ + C)(A′ + B + C). The minimal SOP of F is</p>
+  <ol class="op"><li>(A) AB + C</li><li>(B) A + BC</li><li>(C) AC + B</li><li>(D) ABC</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>Read each maxterm (plain = 0, barred = 1): A + B + C → 000 = M0; A + B′ + C → 010 = M2; A′ + B + C → 100 = M4.</li><li>F = ΠM(0, 2, 4) = Σm(1, 3, 5, 6, 7).</li><li>On the K-map, C covers 1, 3, 5, 7 and AB covers 6, 7. So F = <b>AB + C</b>.</li></ol>
+  <p>This is the map from Chapter 10. Its minimal POS is (A + C)(B + C), which is the same function written the other way.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Canonical forms <span class="meta">MCQ · 1 mark</span></h3>
+  <p>If F(A, B, C) = Σm(1, 3, 5, 6, 7), then F′ written as a product of maxterms is</p>
+  <ol class="op"><li>(A) ΠM(0, 2, 4)</li><li>(B) ΠM(1, 3, 5, 6, 7)</li><li>(C) Σm(1, 3, 5, 6, 7)</li><li>(D) ΠM(0, 1, 2)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>F′ is 0 exactly where F is 1, at rows 1, 3, 5, 6 and 7. A POS lists the 0-rows, so F′ = ΠM(1, 3, 5, 6, 7).</p>
+  <p><b>Trap:</b> option (A) is F itself, not F′.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · K-map <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The minimal SOP of F(A, B, C, D) = Σm(0, 2, 8, 10) is</p>
+  <ol class="op"><li>(A) B′D′</li><li>(B) BD</li><li>(C) A′C′</li><li>(D) B′D</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <figure><div data-km="q20"></div></figure>
+  <p>0, 2, 8 and 10 are the four corners, which form one quad. A and C change across the corners, while B and D stay 0, so F = B′D′.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · K-map with don't cares <span class="meta">MCQ · 2 marks</span></h3>
+  <p>F(A, B, C, D) = Σm(1, 2, 5, 6, 9, 10) + d(13, 14). The minimal F is</p>
+  <ol class="op"><li>(A) C ⊕ D</li><li>(B) C ⊙ D</li><li>(C) A′(C ⊕ D)</li><li>(D) CD′ + B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <figure><div data-km="q21"></div></figure>
+  <p>The 1s fill the CD = 01 column and the CD = 10 column, except row AB = 11. The two Xs fill exactly those gaps, which makes two full columns of 4: C′D and CD′. So F = C′D + CD′ = C ⊕ D.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Prime implicants <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For F(A, B, C, D) = Σm(0, 4, 5, 7, 8, 10, 13, 15), the number of prime implicants and essential prime implicants are</p>
+  <ol class="op"><li>(A) 5 and 2</li><li>(B) 4 and 2</li><li>(C) 5 and 3</li><li>(D) 3 and 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <figure><div data-km="q22"></div></figure>
+  <ol class="steps"><li><b>List the PIs:</b> BD (centre quad), AB′D′ (8, 10 across the edge), B′C′D′ (0, 8 top–bottom), A′C′D′ (0, 4), A′BC′ (4, 5). That makes <b>5</b>.</li>
+  <li><b>Find the EPIs:</b> m7, m13 and m15 are covered only by BD, and m10 is covered only by AB′D′. That makes <b>2</b> EPIs (solid loops).</li>
+  <li><b>Finish:</b> m0 and m4 are still uncovered, and A′C′D′ covers both. Minimal F = BD + AB′D′ + A′C′D′.</li></ol></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Cyclic map <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For F(A, B, C) = Σm(1, 2, 3, 4, 5, 6), the number of prime implicants and essential prime implicants are</p>
+  <ol class="op"><li>(A) 6 and 0</li><li>(B) 6 and 3</li><li>(C) 3 and 3</li><li>(D) 4 and 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Every 1 has two neighbouring 1s but can't join a quad, so every PI is a pair: A′C, B′C, A′B, BC′, AB′, AC′. That makes 6 PIs. Each 1 is covered by two of them, so none is essential. There are two minimal answers:</p>
+  <figure><div class="figs"><div><div data-km="q23a"></div><p class="cap">A′C + BC′ + AB′</p></div><div><div data-km="q23b"></div><p class="cap">B′C + A′B + AC′</p></div></div></figure></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Circuit <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The circuit below uses four NAND gates. Its output F is</p>
+  <figure><div id="fig-xor"></div></figure>
+  <ol class="op"><li>(A) A ⊕ B</li><li>(B) A ⊙ B</li><li>(C) AB</li><li>(D) A + B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps"><li>X = (AB)′.</li><li>Y = (A·X)′. Since A·(AB)′ = A(A′ + B′) = AB′, Y = (AB′)′. In the same way, Z = (A′B)′.</li><li>F = (Y·Z)′ = Y′ + Z′ = AB′ + A′B = A ⊕ B.</li></ol>
+  <p><b>Remember:</b> this four-NAND XOR is the standard minimum circuit. Building XOR needs 4 NAND gates.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Universal gates <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the minimum number of 2-input NOR gates needed to build F = A ⊙ B?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The mirror of the Q24 circuit: P = (A + B)′, Q = (A + P)′ = A′B, R = (B + P)′ = AB′, F = (Q + R)′ = (A′B + AB′)′ = A ⊙ B. It can't be done with 3, so the answer is 4. In the NOR row of the table, XNOR = 4 and XOR = 5.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Universal gates <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the minimum number of 2-input NAND gates needed to build F = AB + CD?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>Build it NAND–NAND: NAND(A, B), NAND(C, D), then a NAND of those two. By De Morgan, ((AB)′(CD)′)′ = AB + CD. Fewer is impossible: four inputs need at least three 2-input gates just to be joined together. See the Chapter 9 figure.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Functional completeness <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which sets are functionally complete? (Constants are available only if listed.)</p>
+  <ol class="op"><li>(A) {NAND}</li><li>(B) {AND, OR}</li><li>(C) {XOR, AND, 1}</li><li>(D) {OR, XOR}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <ul><li>(A): NAND is universal ✓</li><li>(B): stuck at 0 and stuck at 1, so there is no NOT ✗</li><li>(C): A ⊕ 1 = A′ gives NOT, and AND is given ✓</li><li>(D): OR and XOR both give 0 when all inputs are 0, so they are stuck at 0 and there is no NOT ✗</li></ul></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Option elimination <span class="meta">MCQ · 1 mark</span></h3>
+  <p>(A + B)(A′ + C) equals</p>
+  <ol class="op"><li>(A) AC + A′B</li><li>(B) AB + A′C</li><li>(C) AC + B</li><li>(D) A + C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><b>Fast way, by substitution:</b> with A = 1 the left side is C. Option (B) gives B, so (B) is out. With A = 0 the left side is B. (C) gives B, but with A = 1 it gives C + B, so it is out. (D) gives C, so it is out. Only (A) survives.</p>
+  <p><b>Algebra:</b> AA′ + AC + A′B + BC = AC + A′B + BC = AC + A′B (consensus).</p>
+  <p><b>Trick:</b> "cross the partners": A takes C, and A′ takes B.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (identities, K-map groups, prime implicant counts, gate counts and function counts) was checked by computer, using full truth tables and an exhaustive search.</p>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- K-maps ---------- */
+const S=56,G=[0,1,3,2],GL=['00','01','11','10'];
+function kmap(o){
+  const n=o.n,R=n===4?4:2,C=n===2?2:4;
+  const rl=n===4?GL:['0','1'],cl=n===2?['0','1']:GL;
+  const rv=n===4?'AB':'A',cv=n===2?'B':n===3?'BC':'CD';
+  const L=62,T=50,W=L+C*S,H=T+R*S;
+  const gs=o.g||[],tw=gs.some(g=>g.t)?(o.tw||110):0;
+  const id=(r,c)=>n===2?r*2+c:n===3?r*4+G[c]:G[r]*4+G[c];
+  const on=new Set(o.on||[]),dc=new Set(o.dc||[]);
+  let s=`<svg viewBox="0 0 ${W+tw+6} ${H+6}" role="img" aria-label="${esc(o.label||'Karnaugh map')}" style="max-width:${W+tw+6}px;width:100%">`;
+  s+=`<line x1="${L-46}" y1="${T-42}" x2="${L}" y2="${T}" class="gl"/>`;
+  s+=`<text x="${L-24}" y="${T-4}" text-anchor="end" class="vl">${rv}</text><text x="${L-14}" y="${T-30}" class="vl">${cv}</text>`;
+  rl.forEach((t,r)=>{s+=`<text x="${L-10}" y="${T+r*S+S/2+5}" text-anchor="end" class="hl">${t}</text>`;});
+  cl.forEach((t,c)=>{s+=`<text x="${L+c*S+S/2}" y="${T-10}" text-anchor="middle" class="hl">${t}</text>`;});
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++)s+=`<rect x="${L+c*S}" y="${T+r*S}" width="${S}" height="${S}" class="cell"/>`;
+  gs.forEach((g,k)=>{const i=g.i??(6+k*4);
+    g.r.forEach(([r,c,h,w])=>{s+=`<rect x="${L+c*S+i}" y="${T+r*S+i}" width="${w*S-2*i}" height="${h*S-2*i}" rx="12" class="grp${g.d?' dash':''}" style="stroke:${g.c};fill:${g.c}"/>`;});});
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const x=L+c*S,y=T+r*S,m=id(r,c);
+    if(o.only){s+=`<text x="${x+S/2}" y="${y+S/2+7}" text-anchor="middle" class="big">${m}</text>`;continue;}
+    if(o.idx!==false)s+=`<text x="${x+5}" y="${y+14}" class="ix">${m}</text>`;
+    const v=on.has(m)?'1':dc.has(m)?'X':'0';
+    const cls=v==='X'?'vx':(o.pos?(v==='0'?'v1':'v0'):(v==='1'?'v1':'v0'));
+    s+=`<text x="${x+S/2}" y="${y+S/2+8}" text-anchor="middle" class="${cls}">${v}</text>`;
+  }
+  gs.forEach(g=>{
+    if(g.t){
+      const [r,,h]=g.r[0],ay=T+(r+h/2)*S,ty=g.y!=null?T+g.y*S:ay;
+      s+=`<polyline points="${W+3},${ay} ${W+14},${ty}" class="ld" style="stroke:${g.c}"/>`;
+      s+=`<text x="${W+18}" y="${ty+5}" class="tag" style="fill:${g.c}">${g.t}</text>`;
+    }
+  });
+  return s+'</svg>';
+}
+const red='var(--red)',blue='var(--blue)',gold='var(--gold)';
+const corners=[[0,3,1,1],[0,0,1,1],[3,0,1,1],[3,3,1,1]];
+const KM={
+  hero:{n:4,on:[0,2,5,7,8,10,13,15],tw:180,label:'4-variable K-map: the four corners form B′D′ and the centre square forms BD',
+    g:[{r:corners,c:'#ffd166',t:'4 corners → B′D′',y:0.5},{r:[[1,1,2,2]],c:'#ff9aa2',t:'centre → BD',y:2}]},
+  l2:{n:2,only:true,label:'2-variable K-map cell numbers'},
+  l3:{n:3,only:true,label:'3-variable K-map cell numbers'},
+  l4:{n:4,only:true,label:'4-variable K-map cell numbers'},
+  ex3:{n:3,on:[0,2,4,5,6],label:'K-map for sum of minterms 0, 2, 4, 5, 6',g:[{r:[[0,3,2,1],[0,0,2,1]],c:blue,t:'C′',y:0.5},{r:[[1,0,1,2]],c:red,t:'AB′',y:1.6}]},
+  pos:{n:3,on:[1,3,5,6,7],pos:true,label:'K-map grouping the zeros 0, 2, 4',g:[{r:[[0,3,1,1],[0,0,1,1]],c:blue,t:'A + C',y:0.4},{r:[[0,0,2,1]],c:red,t:'B + C',y:1.5}],tw:90},
+  dc:{n:4,on:[4,5,6,7,12,13],dc:[14,15],label:'K-map with don’t cares forming one group of eight',g:[{r:[[1,0,2,4]],c:blue,t:'B',y:2}]},
+  pi:{n:4,on:[1,3,5,7,8,9,12,13],label:'K-map with prime implicants A′D, AC′ and C′D',g:[{r:[[0,1,2,2]],c:blue,t:'A′D (EPI)',y:0.6},{r:[[2,0,2,2]],c:red,t:'AC′ (EPI)',y:3.2},{r:[[0,1,4,1]],c:gold,d:true,t:'C′D (not needed)',y:1.9}],tw:150},
+  q20:{n:4,on:[0,2,8,10],label:'Corners of the K-map form B′D′',g:[{r:corners,c:blue,t:'B′D′',y:2}]},
+  q21:{n:4,on:[1,2,5,6,9,10],dc:[13,14],label:'Two full columns: C′D and CD′',g:[{r:[[0,1,4,1]],c:blue,t:'C′D',y:1.2},{r:[[0,3,4,1]],c:red,t:'CD′',y:2.8}]},
+  q22:{n:4,on:[0,4,5,7,8,10,13,15],tw:120,label:'Five prime implicants; BD and AB′D′ are essential',g:[
+    {r:[[1,1,2,2]],c:blue,t:'BD',y:2.2,i:6},{r:[[3,3,1,1],[3,0,1,1]],c:red,t:'AB′D′',y:3.6,i:5},
+    {r:[[0,0,1,1],[3,0,1,1]],c:gold,d:true,t:'B′C′D′',y:0.15,i:10},{r:[[0,0,2,1]],c:'var(--vio)',d:true,t:'A′C′D′',y:0.8,i:4},{r:[[1,0,1,2]],c:'currentColor',d:true,t:'A′BC′',y:1.45,i:11}]},
+  q23a:{n:3,on:[1,2,3,4,5,6],tw:70,label:'Cyclic map answer one',g:[{r:[[0,1,1,2]],c:blue,t:'A′C',y:0.2},{r:[[0,3,2,1]],c:red,t:'BC′',y:1},{r:[[1,0,1,2]],c:gold,t:'AB′',y:1.85}]},
+  q23b:{n:3,on:[1,2,3,4,5,6],tw:70,label:'Cyclic map answer two',g:[{r:[[0,1,2,1]],c:blue,t:'B′C',y:1.85},{r:[[0,2,1,2]],c:red,t:'A′B',y:0.2},{r:[[1,3,1,1],[1,0,1,1]],c:gold,t:'AC′',y:1.1}]}
+};
+document.querySelectorAll('[data-km]').forEach(el=>{const o=KM[el.dataset.km];if(o)el.innerHTML=kmap(o);});
+
+/* ---------- Gates ---------- */
+const OUT={AND:45,NAND:53,OR:48,NOR:56,XOR:48,XNOR:56,NOT:42,BOR:48,BAND:45};
+const INX={AND:0,NAND:0,OR:6,NOR:6,XOR:0,XNOR:0,NOT:0,BOR:-2,BAND:-8};
+const AP='M0 0H25A20 20 0 0 1 25 40H0Z',OP='M0 0Q14 20 0 40Q32 40 48 20Q32 0 0 0Z';
+const bub=(x,y=20)=>`<circle cx="${x}" cy="${y}" r="4"/>`;
+const SH={AND:`<path d="${AP}"/>`,NAND:`<path d="${AP}"/>${bub(49)}`,OR:`<path d="${OP}"/>`,NOR:`<path d="${OP}"/>${bub(52)}`,
+  XOR:`<path class="c" d="M-6 0Q8 20 -6 40"/><path d="${OP}"/>`,XNOR:`<path class="c" d="M-6 0Q8 20 -6 40"/><path d="${OP}"/>${bub(52)}`,
+  NOT:`<path d="M0 2L34 20L0 38Z"/>${bub(38)}`,BOR:`<path d="${OP}"/>${bub(2,12)}${bub(2,28)}`,BAND:`<path d="${AP}"/>${bub(-4,12)}${bub(-4,28)}`};
+const gt=(t,x,y)=>`<g class="g" transform="translate(${x} ${y})">${SH[t]}</g>`;
+const pin=(t,x,y,i)=>[x+INX[t],y+(t==='NOT'?20:i?28:12)];
+const out=(t,x,y)=>[x+OUT[t],y+20];
+const w=(...p)=>`<polyline class="w" points="${p.map(q=>q.join(',')).join(' ')}"/>`;
+const dot=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="3"/>`;
+const tx=(x,y,s,a='start',c='lab')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${s}</text>`;
+const svg=(vb,label,body,mw)=>`<svg viewBox="${vb}" role="img" aria-label="${esc(label)}"${mw?` style="max-width:${mw}px"`:''}>${body}</svg>`;
+
+/* gate table */
+const GT=[['AND','A · B','all inputs are 1','0 0 0 1'],['OR','A + B','at least one input is 1','0 1 1 1'],['NOT','A′','the input is 0','1 0 (for A = 0, 1)'],['NAND','(A · B)′','not all inputs are 1','1 1 1 0'],['NOR','(A + B)′','all inputs are 0','1 0 0 0'],['XOR','A ⊕ B','inputs differ (odd number of 1s)','0 1 1 0'],['XNOR','A ⊙ B','inputs are the same','1 0 0 1']];
+function sym(t){
+  const x=40,y=3;let b='';
+  if(t==='NOT'){const p=pin(t,x,y,0);b+=w([16,p[1]],p)+tx(4,p[1]+5,'A');}
+  else{const p0=pin(t,x,y,0),p1=pin(t,x,y,1);b+=w([16,p0[1]],p0)+w([16,p1[1]],p1)+tx(4,p0[1]+5,'A')+tx(4,p1[1]+5,'B');}
+  const o=out(t,x,y);b+=w(o,[112,o[1]])+gt(t,x,y)+tx(116,o[1]+5,'F');
+  return svg('0 0 130 46',t+' gate symbol',b,130);
+}
+const tb=document.querySelector('#gt tbody');
+if(tb)tb.innerHTML=GT.map(([t,f,r,o])=>`<tr><td><b>${t}</b></td><td>${sym(t)}</td><td class="f">${f}</td><td>${r}</td><td>${o}</td></tr>`).join('');
+
+/* minterm / maxterm table */
+const mmt=document.getElementById('mmt');
+if(mmt){let h='';for(let i=0;i<8;i++){const b=[(i>>2)&1,(i>>1)&1,i&1],v=['A','B','C'];
+  const mi=b.map((x,k)=>v[k]+(x?'':'′')).join(''),Mi=b.map((x,k)=>v[k]+(x?'′':'')).join(' + ');
+  h+=`<tr><td>${i}</td><td>${b.join(' ')}</td><td class="f">m${i} = ${mi}</td><td class="f">M${i} = ${Mi}</td></tr>`;}mmt.innerHTML=h;}
+
+/* 16 functions */
+const F16=['0','AB','AB′','A','A′B','B','A ⊕ B','A + B','NOR','A ⊙ B','B′','A + B′','A′','A′ + B','NAND','1'];
+const g16=document.getElementById('g16');
+if(g16)g16.innerHTML=F16.map((n,i)=>`<div><small>${i.toString(2).padStart(4,'0')}</small><b>${n}</b></div>`).join('');
+
+/* self-dual mirror figure */
+const mf=document.getElementById('fig-mirror');
+if(mf){const maj=[0,0,0,1,0,1,1,1];let b=tx(40,18,'ABC','middle','sm')+tx(112,18,'F','middle','sm');
+  for(let i=0;i<8;i++){const y=44+i*28;b+=tx(40,y,i.toString(2).padStart(3,'0'),'middle')+`<text x="112" y="${y}" text-anchor="middle" class="lab" style="fill:${maj[i]?'var(--blue)':'currentColor'}">${maj[i]}</text>`;}
+  for(let i=0;i<4;i++){const y1=39+i*28,y2=39+(7-i)*28,cx=150+(4-i)*36;b+=`<path d="M128 ${y1} C${cx} ${y1} ${cx} ${y2} 128 ${y2}" class="w" style="stroke:var(--red)"/>`;}
+  b+=tx(318,150,'each pair:','start','sm')+tx(318,170,'opposite outputs','start','sm');
+  mf.innerHTML=svg('0 0 440 270','Mirror rows of the majority function always have opposite outputs',b,440);}
+
+/* bubble pushing */
+const fb=document.getElementById('fig-bubble');
+if(fb){let b='';
+  const row=(y,g1,g2,l1,l2)=>{let s='';
+    const a0=pin(g1,60,y,0),a1=pin(g1,60,y,1),o1=out(g1,60,y);
+    s+=w([30,a0[1]],a0)+w([30,a1[1]],a1)+w(o1,[150,o1[1]])+gt(g1,60,y)+tx(18,a0[1]+5,'A')+tx(18,a1[1]+5,'B')+tx(156,o1[1]+5,l1);
+    s+=`<text x="262" y="${y+29}" text-anchor="middle" font-size="28" fill="currentColor">=</text>`;
+    const b0=pin(g2,340,y,0),b1=pin(g2,340,y,1),o2=out(g2,340,y);
+    s+=w([310,b0[1]],b0)+w([310,b1[1]],b1)+w(o2,[420,o2[1]])+gt(g2,340,y)+tx(298,b0[1]+5,'A')+tx(298,b1[1]+5,'B')+tx(426,o2[1]+5,l2);
+    return s;};
+  b+=row(10,'NAND','BOR','(AB)′','A′ + B′')+row(85,'NOR','BAND','(A + B)′','A′B′');
+  fb.innerHTML=svg('0 0 520 140','NAND equals OR with inverted inputs; NOR equals AND with inverted inputs',b,560);}
+
+/* NAND universal */
+const fn=document.getElementById('fig-nand');
+if(fn){let b='';
+  // NOT
+  b+=w([20,60],[50,60])+w([50,60],[50,52],[70,52])+w([50,60],[50,68],[70,68])+dot(50,60)+w([123,60],[160,60])+gt('NAND',70,40)+tx(8,65,'A')+tx(166,65,'A′')+tx(95,150,'NOT: 1 NAND','middle');
+  // AND
+  b+=w([230,52],[270,52])+w([230,68],[270,68])+w([323,60],[340,60])+w([340,60],[340,52],[360,52])+w([340,60],[340,68],[360,68])+dot(340,60)+w([413,60],[445,60])
+    +gt('NAND',270,40)+gt('NAND',360,40)+tx(218,57,'A')+tx(218,73,'B')+tx(451,65,'AB')+tx(330,40,'(AB)′','middle','sm')+tx(340,150,'AND: 2 NANDs','middle');
+  // OR
+  b+=w([500,30],[520,30])+w([520,30],[520,22],[540,22])+w([520,30],[520,38],[540,38])+dot(520,30)
+    +w([500,110],[520,110])+w([520,110],[520,102],[540,102])+w([520,110],[520,118],[540,118])+dot(520,110)
+    +w([593,30],[610,30],[610,62],[630,62])+w([593,110],[610,110],[610,78],[630,78])+w([683,70],[705,70])
+    +gt('NAND',540,10)+gt('NAND',540,90)+gt('NAND',630,50)+tx(488,35,'A')+tx(488,115,'B')+tx(598,22,'A′','start','sm')+tx(598,130,'B′','start','sm')+tx(711,75,'A + B')+tx(610,150,'OR: 3 NANDs','middle');
+  fn.innerHTML=svg('0 0 770 160','NOT, AND and OR built from NAND gates only',b,800);}
+
+/* NAND-NAND */
+const fnn=document.getElementById('fig-nn');
+if(fnn){let b='';
+  const two=(dx,g1,g2,cap)=>{let s='';
+    s+=w([dx+30,22],[dx+60,22])+w([dx+30,38],[dx+60,38])+w([dx+30,102],[dx+60,102])+w([dx+30,118],[dx+60,118]);
+    const o1=out(g1,dx+60,10),o2=out(g1,dx+60,90),p0=pin(g2,dx+150,50,0),p1=pin(g2,dx+150,50,1),o3=out(g2,dx+150,50);
+    s+=w(o1,[dx+130,o1[1]],[dx+130,p0[1]],p0)+w(o2,[dx+130,o2[1]],[dx+130,p1[1]],p1)+w(o3,[o3[0]+30,o3[1]]);
+    s+=gt(g1,dx+60,10)+gt(g1,dx+60,90)+gt(g2,dx+150,50);
+    s+=tx(dx+18,27,'A')+tx(dx+18,43,'B')+tx(dx+18,107,'C')+tx(dx+18,123,'D')+tx(o3[0]+36,o3[1]+5,'F')+tx(dx+130,158,cap,'middle');
+    return s;};
+  b+=two(0,'AND','OR','AND–OR')+two(380,'NAND','NAND','NAND–NAND (same F)');
+  fnn.innerHTML=svg('0 0 660 168','F = AB + CD built as AND-OR and as NAND-NAND',b,720);}
+
+/* 4-NAND XOR (Q24) */
+const fx=document.getElementById('fig-xor');
+if(fx){let b='';
+  b+=w([30,27],[260,27])+w([80,27],[80,77],[120,77])+dot(80,27);
+  b+=w([30,143],[260,143])+w([95,143],[95,93],[120,93])+dot(95,143);
+  b+=w([173,85],[210,85])+w([210,85],[210,43],[260,43])+w([210,85],[210,127],[260,127])+dot(210,85);
+  b+=w([313,35],[360,35],[360,77],[400,77])+w([313,135],[360,135],[360,93],[400,93])+w([453,85],[490,85]);
+  b+=gt('NAND',120,65)+gt('NAND',260,15)+gt('NAND',260,115)+gt('NAND',400,65);
+  b+=tx(14,32,'A')+tx(14,148,'B')+tx(186,78,'X','start','sm')+tx(322,28,'Y','start','sm')+tx(322,128,'Z','start','sm')+tx(496,90,'F');
+  b+=tx(140,60,'1','middle','sm')+tx(280,10,'2','middle','sm')+tx(280,170,'3','middle','sm')+tx(420,60,'4','middle','sm');
+  fx.innerHTML=svg('0 0 520 176','Four NAND gates: gate 1 takes A and B; gates 2 and 3 take A or B with gate 1 output; gate 4 combines them',b,560);}
+}
+</script>
+</body>
+</html>

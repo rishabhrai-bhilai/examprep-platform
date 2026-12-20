@@ -13,6 +13,7 @@ const PAGES = [
   { label: 'PYQ Papers', to: '/pyq-mock', words: 'pyq mock year paper previous gate 2026 2025 timed' },
   { label: 'PYQ Practice', to: '/pyq', words: 'practice pyq questions topic subject problem of the day' },
   { label: 'PYQ Booklet', to: '/booklet', words: 'booklet chapter book read solutions' },
+  { label: 'Books', to: '/books', words: 'books book read explanation chapter topic theory learn concepts tricks boolean algebra' },
   { label: 'Analytics', to: '/analytics', words: 'analytics score rank performance progress report study plan' },
   { label: 'Dashboard', to: '/dashboard', words: 'dashboard home countdown study plan streak' },
   { label: 'Bookmarks', to: '/bookmarks', words: 'bookmark saved folder revision' },
