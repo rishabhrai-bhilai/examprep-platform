@@ -453,7 +453,9 @@ export default function PYQPage() {
     const t = location.state?.startTopic
     if (!t || !questions.length) return
     navigate(location.pathname, { replace: true, state: null })
-    startReelsSession(q => hasTag(q, t.subject, t.topic), `Topic: ${t.topic}`)
+    // Books sends a chapter's tags (several for EE/EC/ME) and the scheme they belong to
+    const tags = t.tags?.length ? t.tags : [{ subject: t.subject, topic: t.topic }]
+    startReelsSession(q => tags.some(x => hasTag(q, x.subject, x.topic, t.scheme)), t.label || `Topic: ${t.topic}`)
   }, [location.state, questions.length])
 
   // Keyboard navigation

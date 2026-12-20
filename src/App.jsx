@@ -28,6 +28,8 @@ const BookletPage = lazy(() => import('./pages/BookletPage'))
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'))
 const ExamsPage = lazy(() => import('./pages/ExamsPage'))
+const BooksPage = lazy(() => import('./pages/BooksPage'))
+const BookReaderPage = lazy(() => import('./pages/BookReaderPage'))
 
 // Pages that read the question bank wait until it has loaded
 const withQuestions = (page) => <QuestionsGate>{page}</QuestionsGate>
@@ -95,6 +97,8 @@ function App() {
           <Route path="/bookmarks" element={withQuestions(<BookmarksPage />)} />
           <Route path="/notes" element={withQuestions(<NotesPage />)} />
           <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/books" element={<BooksPage />} />
+          <Route path="/books/:subjectSlug/:chapterSlug" element={<BookReaderPage />} />
           <Route path="/discussion" element={withQuestions(<DiscussionPage />)} />
           <Route path="/profile" element={withQuestions(<ProfilePage />)} />
           <Route path="/settings" element={withQuestions(<ProfilePage />)} />

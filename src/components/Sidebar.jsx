@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown, LogOut, LogIn } from 'lucide-react'
+import { LayoutDashboard, FileText, Bookmark, BookOpen, User, Settings, X, ChevronLeft, ChevronRight, Clock, MessageSquare, NotebookPen, Flag, BookText, BarChart2, Library, GraduationCap, ChevronsUpDown, LogOut, LogIn, BookOpenText } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { findBranch } from '../utils/exams'
@@ -78,6 +78,7 @@ export default function Sidebar() {
     { name: 'PYQ Papers', path: '/pyq-mock', icon: Clock },
     { name: 'Mock Tests', path: '/mock-tests', icon: BookOpen },
     { name: 'PYQ Booklet', path: '/booklet', icon: BookText },
+    { name: 'Books', path: '/books', icon: BookOpenText },
     { name: 'Analytics', path: '/analytics', icon: BarChart2 },
     { name: 'Bookmarks', path: '/bookmarks', icon: Bookmark, badge: bookmarksCount },
     { name: 'Notes', path: '/notes', icon: NotebookPen, badge: notesCount },
@@ -181,7 +182,7 @@ export default function Sidebar() {
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto overflow-x-hidden no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon
-            const isActive = location.pathname === item.path
+            const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/')
 
             return (
               <NavLink
