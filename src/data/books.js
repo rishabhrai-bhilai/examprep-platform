@@ -23,5 +23,15 @@ export const BOOKS = [
     chapters: { 'Number Systems': '' },
     summary: 'Bases and conversions, unknown-base equations, signed numbers and overflow, BCD and Gray codes, fixed point, IEEE 754 and float arithmetic, endianness and Booth\'s algorithm, in plain words with diagrams.',
     stats: ['11 chapters', 'Trick sheet', '33 solved questions']
+  },
+  {
+    id: 'cs-combinational-circuits',
+    branch: 'CS',
+    subject: 'Digital Logic',
+    title: 'Combinational circuits, made simple',
+    file: '/book-content/cs/digital-logic/combinational-circuits.html',
+    chapters: { 'Combinational Circuits': '' },
+    summary: 'Reading gate circuits, adders and subtractors, ripple-carry and carry look-ahead adders, multiplexers and functions built with them, decoders, encoders, ROM and PLA, memory chip selection and hazards, in plain words with diagrams.',
+    stats: ['10 chapters', 'Trick sheet', '32 solved questions']
   }
 ]

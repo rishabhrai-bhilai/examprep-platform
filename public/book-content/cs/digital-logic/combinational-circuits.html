@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Combinational circuits for GATE</title>
+<meta name="description" content="A study book on combinational circuits for GATE CS, in plain language: analysing gate circuits, adders and subtractors, ripple-carry and carry look-ahead adders, multiplexers and functions built with them, decoders, encoders, ROM and PLA, memory chip selection and hazards, with diagrams, shortcuts and 32 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8A%95%E2%8A%99&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Digital Logic</p>
+   <h1>Combinational circuits, made simple</h1>
+   <p class="lead">Circuits whose output depends only on the inputs right now: adders, multiplexers, decoders, encoders, ROMs and memory chip selection, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>10</b>chapters</div><div><b>1</b>trick sheet</div><div><b>32</b>solved questions</div></div>
+   <p class="note">Builds on the Boolean algebra book (gates, laws and K-maps). Flip-flops, counters and state machines are in the Sequential circuits book.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">F = PQ + QR + PR</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#basics">Basics</a><a href="#adders">Adders</a><a href="#cla">Look-ahead</a><a href="#mux">MUX</a><a href="#muxfn">Functions with MUX</a><a href="#decoder">Decoder</a><a href="#encoder">Encoder</a><a href="#rom">ROM &amp; PLA</a><a href="#memory">Memory</a><a href="#hazards">Hazards</a><a href="#tricks">Tricks</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 BASICS ============ -->
+<section id="basics" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Combinational means: the output depends only on the inputs right now</h2>
+ <div class="text">
+  <p>A <b>combinational circuit</b> is a set of gates with no memory. Give it the same inputs and it always gives the same output, whatever happened before. There is no clock and no wire that feeds an output back into an earlier gate.</p>
+  <p>A <b>sequential circuit</b> (flip-flops, counters, registers) has memory: its output depends on the inputs <i>and</i> on what it stored earlier. That is the next book. Everything in this book can be written down completely as a truth table.</p>
+  <h3>Reading a gate circuit in four steps</h3>
+  <ol class="steps">
+   <li>Give every gate output a name: X, Y, Z…</li>
+   <li>Write each name in terms of its inputs, working from the inputs towards the output.</li>
+   <li>Substitute and simplify with the Boolean laws (or a K-map).</li>
+   <li>Check your answer with one or two rows of the truth table.</li>
+  </ol>
+ </div>
+ <figure>
+  <div id="fig-nor"></div>
+  <figcaption>Three NOR gates. X = (A + B)′ and Y = (A + C)′, so F = (X + Y)′ = X′·Y′ = (A + B)(A + C) = A + BC.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The last step uses the distributive law that only Boolean algebra has: (A + B)(A + C) = A + BC. Notice the pattern: <b>NOR gates feeding a NOR gate give a product of sums</b>, and <b>NAND gates feeding a NAND gate give a sum of products</b>. The bubbles cancel in pairs.</p>
+  <div class="box trick"><b>Trick: test the options instead of simplifying</b><p>In an MCQ with four expressions, you don't always need the simplified form. Put in a few input rows (all 0s, all 1s, then one 1 at a time) and cross out every option that gives a different value. Two or three rows usually leave one option standing.</p></div>
+  <h3>Functions as sets of minterms</h3>
+  <p>Many GATE questions give functions as lists of minterms, like f = Σ(1, 3, 5), and join them with gates. Think of each function as the <b>set of rows where it is 1</b>. Then every gate is a set operation:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Gate</th><th>Set rule</th><th>Example with f = Σ(1, 3, 5), g = Σ(3, 4, 5)</th></tr></thead>
+  <tbody>
+   <tr><td>AND (f · g)</td><td>Common minterms only</td><td>Σ(3, 5)</td></tr>
+   <tr><td>OR (f + g)</td><td>All minterms of both</td><td>Σ(1, 3, 4, 5)</td></tr>
+   <tr><td>XOR (f ⊕ g)</td><td>Minterms in exactly one of them</td><td>Σ(1, 4)</td></tr>
+   <tr><td>NOT (f′)</td><td>All the other minterms (3 variables: 0 to 7)</td><td>Σ(0, 2, 4, 6, 7)</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-sets"></div>
+  <figcaption>f = (f1 · f2) ⊕ f3, worked on the 16 rows of a 4-variable function. AND keeps the common cells; XOR keeps the cells that are in exactly one of its two inputs.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Finding an unknown function in the circuit</h3>
+  <p>A common question gives f1, f3 and the output f of the circuit f = f1 · f2 + f3, and asks for f2. Go row by row:</p>
+  <ul>
+   <li>A minterm of f3 is automatically in f. (If some minterm of f3 is missing from f, no f2 can work.)</li>
+   <li>A minterm of f that is <b>not</b> in f3 must come from f1 · f2, so it must be in f1 <b>and</b> in f2.</li>
+   <li>A minterm of f1 that is <b>not</b> in f must <b>not</b> be in f2, or f1 · f2 would switch it on.</li>
+   <li>Minterms outside f1 don't matter for f2, because f1 · f2 is 0 there anyway.</li>
+  </ul>
+  <div class="box trap"><b>Trap</b><p>Check every option against <i>all</i> the rules. The wrong options usually add one minterm that is in f1 but not in f, which switches on an extra row of the output.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 2 ADDERS ============ -->
+<section id="adders" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Adders and subtractors: from one bit to n bits</h2>
+ <div class="text">
+  <h3>Half adder: adds two bits</h3>
+  <p>Adding two bits A and B gives a 2-bit answer: 0 + 0 = 00, 0 + 1 = 01, 1 + 1 = 10. The right bit is the <b>sum</b> S, the left bit is the <b>carry</b> C.</p>
+  <p class="eq">S = A ⊕ B &nbsp;&nbsp;&nbsp; C = A · B</p>
+  <h3>Full adder: adds two bits and a carry coming in</h3>
+  <p>In a long addition every column adds three bits: A, B and the carry from the column on its right (C<sub>in</sub>).</p>
+  <p class="eq">S = A ⊕ B ⊕ C<sub>in</sub> &nbsp;&nbsp;&nbsp; C<sub>out</sub> = AB + BC<sub>in</sub> + AC<sub>in</sub></p>
+  <p>Say them in words. <b>S is 1 when an odd number of the three inputs are 1</b>. <b>C<sub>out</sub> is 1 when two or more of them are 1</b> (the majority function). Another useful form is C<sub>out</sub> = AB + C<sub>in</sub>(A ⊕ B).</p>
+ </div>
+ <div class="figs">
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>A</th><th>B</th><th>C<sub>in</sub></th><th>C<sub>out</sub></th><th>S</th></tr></thead>
+   <tbody>
+    <tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>0</td><td>0</td><td>1</td><td>0</td><td class="o">1</td></tr>
+    <tr><td>0</td><td>1</td><td>0</td><td>0</td><td class="o">1</td></tr>
+    <tr><td>0</td><td>1</td><td>1</td><td class="o">1</td><td>0</td></tr>
+    <tr><td>1</td><td>0</td><td>0</td><td>0</td><td class="o">1</td></tr>
+    <tr><td>1</td><td>0</td><td>1</td><td class="o">1</td><td>0</td></tr>
+    <tr><td>1</td><td>1</td><td>0</td><td class="o">1</td><td>0</td></tr>
+    <tr><td>1</td><td>1</td><td>1</td><td class="o">1</td><td class="o">1</td></tr>
+   </tbody>
+  </table></div><p class="cap">Full adder: S = Σ(1, 2, 4, 7), C<sub>out</sub> = Σ(3, 5, 6, 7)</p></div>
+  <div><div id="fig-ha"></div><p class="cap">Half adder: one XOR and one AND</p></div>
+ </div>
+ <figure>
+  <div id="fig-fa"></div>
+  <figcaption>A full adder made of two half adders and one OR gate. The first half adder adds A and B, the second adds C<sub>in</sub> to that sum. At most one of the two half adders can make a carry, so an OR gate joins them.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trick"><b>Gate counts worth remembering</b><p>Half adder: 1 XOR + 1 AND, or <b>5 NAND</b> gates. Full adder: 2 XOR + 2 AND + 1 OR (two half adders and an OR), or <b>9 NAND</b> gates.</p></div>
+  <h3>Subtractors</h3>
+  <p>A <b>half subtractor</b> works out A − B: the difference is D = A ⊕ B and the borrow is B<sub>out</sub> = A′B (you borrow only for 0 − 1). A <b>full subtractor</b> works out A − B − B<sub>in</sub>:</p>
+  <p class="eq">D = A ⊕ B ⊕ B<sub>in</sub> &nbsp;&nbsp;&nbsp; B<sub>out</sub> = A′B + A′B<sub>in</sub> + BB<sub>in</sub></p>
+  <div class="box trick"><b>Trick: the subtractor is the adder with A flipped in the borrow</b><p>The difference bit is exactly the sum bit (the XOR of all three inputs). The borrow is the carry formula with A replaced by A′. So the borrow is Σ(1, 2, 3, 7) while the carry is Σ(3, 5, 6, 7).</p></div>
+  <h3>Ripple-carry adder: n full adders in a chain</h3>
+  <p>To add two n-bit numbers, put n full adders side by side. Each carry-out goes into the carry-in of the next stage on the left. The carry may have to travel ("ripple") through every stage, so the adder is only finished when the last carry has arrived.</p>
+ </div>
+ <figure>
+  <div id="fig-rca"></div>
+  <figcaption>A 4-bit ripple-carry adder. Bit 0 is on the right, as on paper. The carry moves from right to left through every full adder.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box key"><b>Delay of an n-bit ripple-carry adder</b>
+   <p>If each full adder needs t<sub>c</sub> to produce its carry and t<sub>s</sub> to produce its sum once its carry-in is ready, the last sum is ready after</p>
+   <p class="eq" style="padding-left:0">(n − 1)·t<sub>c</sub> + t<sub>s</sub></p>
+   <p>The carry passes through n − 1 stages to reach the last full adder, which then makes its sum. The final carry-out is ready after n·t<sub>c</sub>. Example: 8 bits, t<sub>c</sub> = 3 ns, t<sub>s</sub> = 4 ns gives 7 × 3 + 4 = 25 ns. The delay grows in proportion to n: it is <b>Θ(n)</b>.</p>
+  </div>
+  <div class="box trap"><b>Trap: full adders built from gates</b><p>Some questions build each full adder from two half adders and an OR gate, give the gate delays and ask for the delay of an n-bit adder. GATE 2015's answer key used the simple model: the longest path through one full adder (XOR → AND → OR) times n. With XOR = 2.4 µs and AND = OR = 1.2 µs, a 4-bit adder takes 4 × (2.4 + 1.2 + 1.2) = 19.2 µs. A careful gate-by-gate trace gives less (12 µs), because the first XOR of every full adder starts working at the same moment. Use the simple model when the question is set up this way.</p></div>
+  <h3>The worst case: when does the carry travel the furthest?</h3>
+  <p>The carry goes all the way when bit 0 <b>generates</b> a carry and every other bit <b>passes it on</b>. A bit passes a carry on when A<sub>i</sub> ⊕ B<sub>i</sub> = 1 (exactly one of the two bits is 1). For example, with 8 bits, A = 0111 1111 and B = 0000 0001: the carry starts at bit 0 and runs through all eight stages.</p>
+  <p>In 2's complement, A = 1111 1111 (−1) and B = 0000 0001 (+1) is also a worst case: bit 0 generates a carry and bits 1 to 7 each pass it on.</p>
+  <h3>One circuit that adds and subtracts</h3>
+  <p>In 2's complement, A − B = A + B′ + 1. So put an XOR gate on every B input, controlled by a mode bit M, and connect M to the first carry-in C<sub>0</sub>:</p>
+  <ul>
+   <li><b>M = 0:</b> B ⊕ 0 = B and C<sub>0</sub> = 0, so the circuit adds: A + B.</li>
+   <li><b>M = 1:</b> B ⊕ 1 = B′ and C<sub>0</sub> = 1, so the circuit subtracts: A + B′ + 1 = A − B.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-addsub"></div>
+  <figcaption>A 4-bit adder–subtractor. XOR with M passes B unchanged (M = 0) or flips every bit (M = 1), and M also adds the extra 1. The XOR of the last two carries flags signed overflow.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Example:</b> 0110 − 0010 (6 − 2). The adder works out 0110 + 1101 + 1 = <b>1</b> 0100. The result is 0100 = 4 and the carry-out is 1. For unsigned numbers, a carry-out of 1 in subtraction means "no borrow": A ≥ B. Now 0010 − 0110 (2 − 6): 0010 + 1001 + 1 = 0 1100. The carry-out is 0, so A &lt; B, and 1100 is −4 in 2's complement.</p>
+  <div class="box key"><b>Signed overflow</b><p>V = C<sub>n</sub> ⊕ C<sub>n−1</sub>: overflow happens when the carry into the sign bit differs from the carry out of it. Written with the sign bits: V = A<sub>n−1</sub>B<sub>n−1</sub>S′<sub>n−1</sub> + A′<sub>n−1</sub>B′<sub>n−1</sub>S<sub>n−1</sub> (two negatives give a positive, or two positives give a negative).</p></div>
+  <h3>BCD adder, in one line</h3>
+  <p>To add two decimal digits stored in BCD, add them as plain binary first. If the result is more than 9 (or a carry came out), add 6 (0110) to correct it. The "more than 9" test is C = K + Z<sub>3</sub>Z<sub>2</sub> + Z<sub>3</sub>Z<sub>1</sub>, where K is the binary carry and Z<sub>3</sub>…Z<sub>0</sub> is the 4-bit binary sum.</p>
+ </div>
+</div></section>
+
+<!-- ============ 3 CARRY LOOK-AHEAD ============ -->
+<section id="cla" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Carry look-ahead: work out every carry at the same time</h2>
+ <div class="text">
+  <p>The ripple-carry adder is slow because each stage waits for the carry from the stage before. The <b>carry look-ahead adder (CLA)</b> removes the waiting: it writes every carry directly in terms of the inputs, so all carries are ready together.</p>
+  <h3>Generate and propagate</h3>
+  <p>Look at one bit position i on its own and ask what it does with a carry:</p>
+  <ul>
+   <li><b>Generate</b> G<sub>i</sub> = A<sub>i</sub>B<sub>i</sub>. Both bits are 1, so this position makes a carry by itself, whatever comes in.</li>
+   <li><b>Propagate</b> P<sub>i</sub> = A<sub>i</sub> ⊕ B<sub>i</sub>. Exactly one bit is 1, so this position passes an incoming carry on to the next.</li>
+  </ul>
+  <p>So the carry out of position i is C<sub>i+1</sub> = G<sub>i</sub> + P<sub>i</sub>C<sub>i</sub>, and the sum bit is S<sub>i</sub> = P<sub>i</sub> ⊕ C<sub>i</sub>. Now keep substituting the previous carry until only G, P and C<sub>0</sub> are left:</p>
+ </div>
+<pre class="calc">C1 = G0 + P0·C0
+C2 = G1 + P1·G0 + P1·P0·C0
+C3 = G2 + P2·G1 + P2·P1·G0 + P2·P1·P0·C0
+C4 = G3 + P3·G2 + P3·P2·G1 + P3·P2·P1·G0 + P3·P2·P1·P0·C0</pre>
+ <div class="text">
+  <p><b>Read each term as a short story.</b> P<sub>2</sub>P<sub>1</sub>G<sub>0</sub> in C<sub>3</sub> says: "bit 0 made a carry, and bits 1 and 2 both passed it on". A carry arrives at position i + 1 when some lower position makes one and every position above it, up to i, passes it on. That is all the formula says.</p>
+ </div>
+ <figure>
+  <div id="fig-cla"></div>
+  <figcaption>A 4-bit carry look-ahead adder in three layers. Layer 1 makes every P and G at once. Layer 2 makes every carry at once from P, G and C<sub>0</sub>. Layer 3 makes every sum bit as P<sub>i</sub> ⊕ C<sub>i</sub>.</figcaption>
+ </figure>
+ <div class="text">
+  <h3>How many gates does the carry unit need?</h3>
+  <p>Build each carry C<sub>1</sub> to C<sub>n</sub> in two levels: AND gates for the product terms, then one OR gate. C<sub>i</sub> has i product terms, and G<sub>i−1</sub> goes straight into the OR gate. Counting:</p>
+  <ul>
+   <li><b>AND gates:</b> 1 + 2 + … + n = <b>n(n + 1)/2</b>. For n = 4 that is 10.</li>
+   <li><b>OR gates:</b> one per carry, so <b>n</b>.</li>
+   <li><b>Largest fan-in:</b> the last term P<sub>n−1</sub>…P<sub>0</sub>C<sub>0</sub> has <b>n + 1</b> inputs, and the last OR gate also has n + 1 inputs. For n = 4 that is 5.</li>
+  </ul>
+  <h3>How fast is it?</h3>
+  <p>If gates may have as many inputs as needed, a CLA takes a <b>fixed number of gate levels</b> for any n: 1 level for P and G, 2 levels for the carries (AND then OR) and 1 level for the sum XOR. That is about 4 gate delays, so the time is Θ(1).</p>
+  <p>Real gates have a limited fan-in. With gates of <b>at most 2 inputs</b>, an AND of n + 1 signals has to be built as a tree of depth about log<sub>2</sub> n, so the addition takes <b>Θ(log n)</b> time. This is what GATE asks when it says "built using gates of fan-in at most two".</p>
+  <h3>Block look-ahead</h3>
+  <p>Because the fan-in and the gate count grow with n, real adders use 4-bit CLA blocks. Each block also produces a <b>group generate</b> G* = G<sub>3</sub> + P<sub>3</sub>G<sub>2</sub> + P<sub>3</sub>P<sub>2</sub>G<sub>1</sub> + P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>G<sub>0</sub> and a <b>group propagate</b> P* = P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>P<sub>0</sub>. The blocks can ripple their carries (n/4 block delays), or a second look-ahead unit can work on the G* and P* of all the blocks, which gives logarithmic delay.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th></th><th>Ripple-carry adder</th><th>Carry look-ahead adder</th></tr></thead>
+  <tbody>
+   <tr><td>Delay</td><td>Θ(n): the carry passes every stage</td><td>Θ(1) with unlimited fan-in, Θ(log n) with fan-in 2</td></tr>
+   <tr><td>Hardware</td><td>n full adders: Θ(n) gates</td><td>More: the carry unit alone needs n(n + 1)/2 AND gates in two levels</td></tr>
+   <tr><td>Fan-in</td><td>Small and fixed</td><td>Grows with n (n + 1 inputs)</td></tr>
+   <tr><td>Used for</td><td>Small, cheap adders</td><td>Fast adders, usually in 4-bit blocks</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trap"><b>Trap: two versions of P</b><p>Some books define P<sub>i</sub> = A<sub>i</sub> + B<sub>i</sub> (OR). The carry formulas still work with it, but the sum S<sub>i</sub> = P<sub>i</sub> ⊕ C<sub>i</sub> then goes wrong when A<sub>i</sub> = B<sub>i</sub> = 1. If a question uses P<sub>i</sub> ⊕ C<sub>i</sub> for the sum, P must be the XOR.</p></div>
+  <div class="box trick"><b>Trick for delay questions</b><p>Write the time at which each signal is ready, layer by layer: inputs at 0, then P and G, then the carries, then the sums. The answer is the latest sum or carry. This works for every adder timing question, ripple or look-ahead.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 4 MULTIPLEXER ============ -->
+<section id="mux" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>The multiplexer: a switch that picks one input</h2>
+ <div class="text">
+  <p>A <b>multiplexer</b> (MUX) has several data inputs, some <b>select lines</b> and one output. The select lines, read as a binary number, say which data input is copied to the output. A 2<sup>n</sup>:1 MUX has 2<sup>n</sup> data inputs and n select lines.</p>
+  <p class="eq">2:1 MUX: Y = S′·I<sub>0</sub> + S·I<sub>1</sub></p>
+  <p class="eq">4:1 MUX: Y = S<sub>1</sub>′S<sub>0</sub>′·I<sub>0</sub> + S<sub>1</sub>′S<sub>0</sub>·I<sub>1</sub> + S<sub>1</sub>S<sub>0</sub>′·I<sub>2</sub> + S<sub>1</sub>S<sub>0</sub>·I<sub>3</sub></p>
+  <p>Each term is "this input, when the select lines hold its number". With select lines S<sub>1</sub>S<sub>0</sub> = 10 (two), input I<sub>2</sub> reaches the output.</p>
+ </div>
+ <div class="figs">
+  <div><div id="fig-mux4"></div><p class="cap">4:1 MUX: S<sub>1</sub> is the more significant select bit</p></div>
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>S<sub>1</sub></th><th>S<sub>0</sub></th><th>Y</th></tr></thead>
+   <tbody><tr><td>0</td><td>0</td><td class="o">I<sub>0</sub></td></tr><tr><td>0</td><td>1</td><td class="o">I<sub>1</sub></td></tr><tr><td>1</td><td>0</td><td class="o">I<sub>2</sub></td></tr><tr><td>1</td><td>1</td><td class="o">I<sub>3</sub></td></tr></tbody>
+  </table></div><p class="cap">The select number picks the input</p></div>
+ </div>
+ <div class="text">
+  <ul>
+   <li><b>Select lines needed:</b> for N inputs, ⌈log<sub>2</sub> N⌉. Moving one of 32 registers onto a bus needs 5 select lines; one of 100 needs 7.</li>
+   <li><b>Inside a 2<sup>n</sup>:1 MUX:</b> 2<sup>n</sup> AND gates (each with n + 1 inputs: n select literals and one data input), one OR gate with 2<sup>n</sup> inputs, and n NOT gates for the select lines.</li>
+   <li><b>Enable:</b> many MUXes have an enable input E. When E = 0 the output stays 0, whatever the inputs.</li>
+  </ul>
+  <h3>Building a big MUX from small ones</h3>
+  <p>Put a row of small MUXes at the inputs and feed their outputs into more MUXes, until one output is left. The first level uses the <b>low</b> select bits and the last level uses the <b>high</b> ones.</p>
+ </div>
+ <figure>
+  <div id="fig-tree"></div>
+  <figcaption>An 8:1 MUX from two 4:1 MUXes and one 2:1 MUX. S<sub>1</sub>S<sub>0</sub> picks one input in each group of four, then S<sub>2</sub> picks the group.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box key"><b>Counting rule: N:1 from k:1 multiplexers</b><p>Divide N by k (rounding up), write down the result, and keep dividing until you reach 1. Add up everything you wrote.</p>
+   <p>16:1 from 4:1 → 4 + 1 = <b>5</b>. &nbsp; 16:1 from 2:1 → 8 + 4 + 2 + 1 = <b>15</b>. &nbsp; 32:1 from 4:1 → 8 + 2 + 1 = <b>11</b>.</p>
+   <p>With 2:1 MUXes the answer is always N − 1.</p></div>
+  <h3>Reading cascaded multiplexers</h3>
+  <p>Work from the first MUX to the last. For each one write "output = S′·I<sub>0</sub> + S·I<sub>1</sub>" and substitute. Example: M1 has I<sub>0</sub> = 0, I<sub>1</sub> = B and select A, so M1 = A′·0 + A·B = AB. M2 has I<sub>0</sub> = M1, I<sub>1</sub> = 1 and select C, so M2 = C′·AB + C = <b>AB + C</b>.</p>
+  <div class="box trick"><b>Trick: split on the select variable</b><p>For a 2:1 MUX with select C, just say: "if C = 1 the output is I<sub>1</sub>, otherwise I<sub>0</sub>". Write the answer as C·(I<sub>1</sub>) + C′·(I<sub>0</sub>) and simplify. It is quicker than a truth table, and it works layer by layer for cascades.</p></div>
+  <h3>A 2:1 MUX can build anything</h3>
+  <p>If the constants 0 and 1 are available, one 2:1 MUX makes each of the basic gates:</p>
+  <ul>
+   <li><b>NOT A:</b> select A, I<sub>0</sub> = 1, I<sub>1</sub> = 0.</li>
+   <li><b>A · B:</b> select A, I<sub>0</sub> = 0, I<sub>1</sub> = B.</li>
+   <li><b>A + B:</b> select A, I<sub>0</sub> = B, I<sub>1</sub> = 1.</li>
+  </ul>
+  <p>AND and NOT together can build every function, so the 2:1 MUX is <b>functionally complete</b> (universal). A single 2:1 MUX cannot make A ⊕ B from A and B alone, because it would need B′ on an input.</p>
+  <h3>A MUX with its output fed back is a latch</h3>
+ </div>
+ <figure>
+  <div id="fig-latch"></div>
+  <figcaption>Feed the output Q back into input 0, put D on input 1 and use the select line as an enable E. When E = 1, Q follows D. When E = 0, Q keeps its old value. That is a D latch.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trap"><b>Trap: latch, not flip-flop</b><p>This circuit copies D for the whole time E = 1, so it is level-triggered: a <b>D latch</b>. A D flip-flop changes only at a clock edge. GATE 2023 tested exactly this difference.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 5 FUNCTIONS WITH A MUX ============ -->
+<section id="muxfn" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Building any function with one multiplexer</h2>
+ <div class="text">
+  <h3>Way 1: a 2<sup>n</sup>:1 MUX, no thinking needed</h3>
+  <p>Connect all n variables to the select lines. Then input i must give the value of the function in row i, so connect the output column of the truth table (0s and 1s) to the data inputs. Any 3-variable function fits an 8:1 MUX this way.</p>
+  <h3>Way 2: a 2<sup>n−1</sup>:1 MUX (GATE's favourite)</h3>
+  <p>Use only n − 1 variables as select lines. Each data input now has to cover <b>two rows</b> of the truth table, which differ only in the leftover variable (call it C). In those two rows the function can only be:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>F in the row with C = 0</th><th>F in the row with C = 1</th><th>Connect this to the data input</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0</td><td>0</td></tr>
+   <tr><td>1</td><td>1</td><td>1</td></tr>
+   <tr><td>0</td><td>1</td><td>C</td></tr>
+   <tr><td>1</td><td>0</td><td>C′</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>So every data input is 0, 1, C or C′. With one NOT gate to make C′, <b>any n-variable function fits a 2<sup>n−1</sup>:1 MUX</b>. That is the minimum: a 5-variable function needs a 16:1 MUX and one inverter.</p>
+  <h3>Worked example: F(A, B, C) = Σm(1, 3, 5, 6) on a 4:1 MUX</h3>
+  <p>Use A as S<sub>1</sub> and B as S<sub>0</sub>, so C is left over. Group the minterms in pairs (0, 1), (2, 3), (4, 5), (6, 7). Each pair belongs to one data input:</p>
+ </div>
+ <div class="figs">
+  <div><div class="scroll tbl"><table class="tt">
+   <thead><tr><th>Input</th><th>A B</th><th>Rows</th><th>C = 0</th><th>C = 1</th><th>Connect</th></tr></thead>
+   <tbody>
+    <tr><td>I<sub>0</sub></td><td>0 0</td><td>0, 1</td><td>0</td><td>1</td><td class="o">C</td></tr>
+    <tr><td>I<sub>1</sub></td><td>0 1</td><td>2, 3</td><td>0</td><td>1</td><td class="o">C</td></tr>
+    <tr><td>I<sub>2</sub></td><td>1 0</td><td>4, 5</td><td>0</td><td>1</td><td class="o">C</td></tr>
+    <tr><td>I<sub>3</sub></td><td>1 1</td><td>6, 7</td><td>1</td><td>0</td><td class="o">C′</td></tr>
+   </tbody>
+  </table></div><p class="cap">The implementation table</p></div>
+  <div><div id="fig-muxfn"></div><p class="cap">The result: inputs C, C, C, C′</p></div>
+ </div>
+ <div class="text">
+  <p><b>Check:</b> when AB = 1 the output is C′, otherwise it is C. That is F = AB ⊕ C, and its minterms are 1, 3, 5 and 6 ✓.</p>
+  <h3>When the leftover variable is not the last one</h3>
+  <p>If the select lines are B and C and the data inputs use A, the two rows for each input differ in A: the pairs are (0, 4), (1, 5), (2, 6) and (3, 7). Draw the table with two rows, A′ (minterms 0 to 3) and A (minterms 4 to 7), and one column per data input. Circle the minterms of F, and read each column: nothing circled → 0, both → 1, only the A row → A, only the A′ row → A′.</p>
+  <h3>Reading a MUX circuit back into a function</h3>
+  <p>For each data input, AND its select combination with whatever is connected to it, and OR all four terms. Example: a 4:1 MUX with S<sub>1</sub> = P, S<sub>0</sub> = Q and inputs (0, R, R, 1) gives P′QR + PQ′R + PQ = PQ + QR + PR: output 1 when at least two of P, Q, R are 1 (the majority function in the picture at the top of this book).</p>
+  <div class="box trap"><b>Trap: which select line is the high bit?</b><p>The input number is 2·S<sub>1</sub> + S<sub>0</sub>. If a question connects P to S<sub>1</sub> and Q to S<sub>0</sub>, then P is the high bit and I<sub>2</sub> is the input for P = 1, Q = 0. Swapping S<sub>1</sub> and S<sub>0</sub> is the most common mistake in MUX questions, and the wrong options are built from it.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 6 DECODER ============ -->
+<section id="decoder" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>The decoder: one output line for every input combination</h2>
+ <div class="text">
+  <p>An <b>n-to-2<sup>n</sup> decoder</b> has n inputs and 2<sup>n</sup> outputs. Exactly one output is 1: the one whose number equals the input, read as a binary number. Input 101 switches on output 5 and nothing else.</p>
+  <p>So output i is just the minterm m<sub>i</sub>. A 3-to-8 decoder is a "minterm generator": output 5 = AB′C. Inside, it is 2<sup>n</sup> AND gates (n inputs each) and n NOT gates. An <b>enable</b> input E turns all outputs off when E = 0.</p>
+  <h3>Any function = decoder + OR gate</h3>
+  <p>Since the outputs are the minterms, OR together the outputs of the function's minterms. One decoder can serve several functions of the same inputs at once, with one OR gate per function.</p>
+ </div>
+ <figure>
+  <div id="fig-dec"></div>
+  <figcaption>A full adder from one 3-to-8 decoder and two OR gates: S = Σ(1, 2, 4, 7) and C<sub>out</sub> = Σ(3, 5, 6, 7). Output 7 feeds both gates.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box trick"><b>Trick: use the smaller side</b><p>If a function has most of the minterms (say 6 out of 8), take a NOR of the outputs that are <i>not</i> in it. NOR of m<sub>0</sub> and m<sub>7</sub> gives the function with every minterm except 0 and 7, using a 2-input gate instead of a 6-input one.</p></div>
+  <p><b>Active-low outputs.</b> Many decoder chips give 0 on the chosen output and 1 on all the others. Then use a <b>NAND</b> gate instead of an OR gate: a NAND of inverted signals is an OR of the original ones.</p>
+  <h3>Larger decoders from smaller ones</h3>
+  <p>The high input bits go to a first decoder, whose outputs enable the decoders of the second level. Those decode the low bits. The counting rule is the same as for multiplexers: keep dividing the number of outputs by the outputs of one small decoder, and add.</p>
+ </div>
+ <figure>
+  <div id="fig-dectree"></div>
+  <figcaption>A 4-to-16 decoder from five 2-to-4 decoders with enable. A<sub>3</sub>A<sub>2</sub> choose which of the four decoders on the right is switched on. That decoder then decodes A<sub>1</sub>A<sub>0</sub>.</figcaption>
+ </figure>
+ <div class="text">
+  <ul>
+   <li>4-to-16 from 2-to-4: 4 + 1 = <b>5</b>. &nbsp; 6-to-64 from 3-to-8: 8 + 1 = <b>9</b>. &nbsp; 8-to-256 from 4-to-16: 16 + 1 = <b>17</b>.</li>
+   <li>If a NOT gate is allowed, two 3-to-8 decoders make a 4-to-16 decoder: A<sub>3</sub> enables one decoder and A<sub>3</sub>′ enables the other.</li>
+  </ul>
+  <h3>Demultiplexer</h3>
+  <p>A <b>demultiplexer</b> (DEMUX) is the opposite of a MUX: one data input, n select lines and 2<sup>n</sup> outputs. It sends the data to the output chosen by the select lines. A decoder with an enable input <i>is</i> a demultiplexer: put the data on the enable, and the select lines on the decoder inputs.</p>
+  <div class="box key"><b>MUX, DEMUX, decoder, encoder: who does what</b><p>A <b>MUX</b> picks one of many data sources onto one line. A <b>decoder</b> turns a k-bit address into one active line out of 2<sup>k</sup>, for example to pick one word of a memory. A <b>DEMUX</b> sends one line to one of many places. An <b>encoder</b> turns one active line back into its number. In a system diagram, a k-bit address that picks one of 2<sup>k</sup> words is a k-to-2<sup>k</sup> decoder, and a choice between two sources is a 2:1 MUX.</p></div>
+  <h3>Counter + decoder = ring counter</h3>
+  <p>Connect an n-bit binary counter to an n-to-2<sup>n</sup> decoder. The counter goes 0, 1, 2, …, so the single active output moves one place along at every clock tick and comes back to the start after 2<sup>n</sup> ticks: 0000 0001, 0000 0010, 0000 0100 and so on. That is exactly the pattern of a <b>2<sup>n</sup>-bit ring counter</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 7 ENCODER ============ -->
+<section id="encoder" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Encoders, priority encoders and comparators</h2>
+ <div class="text">
+  <p>An <b>encoder</b> does the opposite of a decoder. It has 2<sup>n</sup> inputs, of which only one should be 1, and n outputs that give the number of that input. For a 4-to-2 encoder:</p>
+  <p class="eq">Y<sub>1</sub> = D<sub>2</sub> + D<sub>3</sub> &nbsp;&nbsp;&nbsp; Y<sub>0</sub> = D<sub>1</sub> + D<sub>3</sub></p>
+  <p>Y<sub>1</sub> is 1 for inputs 2 and 3 (their numbers have the high bit set) and Y<sub>0</sub> for inputs 1 and 3. The plain encoder has two problems. If D<sub>1</sub> and D<sub>2</sub> are both 1, it outputs 11, which wrongly says "input 3". And with no input active it outputs 00, the same as "input 0".</p>
+  <h3>Priority encoder</h3>
+  <p>A <b>priority encoder</b> fixes both problems. When several inputs are 1, the <b>highest-numbered</b> input wins, and an extra output <b>V</b> (valid) says whether any input is 1 at all. In the table, x means "doesn't matter": once D<sub>3</sub> = 1, the lower inputs are ignored.</p>
+ </div>
+ <div class="scroll tbl"><table class="tt">
+  <thead><tr><th>D<sub>3</sub></th><th>D<sub>2</sub></th><th>D<sub>1</sub></th><th>D<sub>0</sub></th><th>Y<sub>1</sub></th><th>Y<sub>0</sub></th><th>V</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>0</td><td>0</td><td>0</td><td>x</td><td>x</td><td>0</td></tr>
+   <tr><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td class="o">1</td></tr>
+   <tr><td>0</td><td>0</td><td>1</td><td>x</td><td>0</td><td class="o">1</td><td class="o">1</td></tr>
+   <tr><td>0</td><td>1</td><td>x</td><td>x</td><td class="o">1</td><td>0</td><td class="o">1</td></tr>
+   <tr><td>1</td><td>x</td><td>x</td><td>x</td><td class="o">1</td><td class="o">1</td><td class="o">1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p class="eq">Y<sub>1</sub> = D<sub>3</sub> + D<sub>2</sub> &nbsp;&nbsp;&nbsp; Y<sub>0</sub> = D<sub>3</sub> + D<sub>2</sub>′D<sub>1</sub> &nbsp;&nbsp;&nbsp; V = D<sub>3</sub> + D<sub>2</sub> + D<sub>1</sub> + D<sub>0</sub></p>
+  <p><b>Where Y<sub>0</sub> comes from:</b> Y<sub>0</sub> = 1 when the winner is input 1 or input 3. Input 3 wins whenever D<sub>3</sub> = 1. Input 1 wins when D<sub>1</sub> = 1 and both D<sub>2</sub> and D<sub>3</sub> are 0. So Y<sub>0</sub> = D<sub>3</sub> + D<sub>3</sub>′D<sub>2</sub>′D<sub>1</sub>, and the absorption law X + X′Y = X + Y removes the D<sub>3</sub>′.</p>
+  <div class="box trick"><b>Trick: spot a priority encoder in a truth table</b><p>Look for x's (don't cares) on one side of the highest 1 in each row, and an extra "valid" output that is 0 only when all inputs are 0. That pattern is a priority encoder, whichever end has the priority.</p></div>
+  <p><b>Quick use:</b> for an 8-to-3 priority encoder with D<sub>7</sub> highest, find the leftmost 1 in D<sub>7</sub>…D<sub>0</sub> and write its position in binary. For 0100 1010 the leftmost 1 is D<sub>6</sub>, so the output is 110 and V = 1.</p>
+  <h3>Comparators</h3>
+  <p>A 1-bit comparator gives three outputs: (A &gt; B) = AB′, (A &lt; B) = A′B and (A = B) = (A ⊕ B)′. For n bits, let x<sub>i</sub> = (A<sub>i</sub> ⊕ B<sub>i</sub>)′ be 1 when bit i is the same in both numbers.</p>
+  <ul>
+   <li><b>Equal:</b> A = B when every bit matches: x<sub>3</sub>x<sub>2</sub>x<sub>1</sub>x<sub>0</sub>.</li>
+   <li><b>Greater:</b> A &gt; B = A<sub>3</sub>B<sub>3</sub>′ + x<sub>3</sub>A<sub>2</sub>B<sub>2</sub>′ + x<sub>3</sub>x<sub>2</sub>A<sub>1</sub>B<sub>1</sub>′ + x<sub>3</sub>x<sub>2</sub>x<sub>1</sub>A<sub>0</sub>B<sub>0</sub>′. In words: find the first bit from the left where the numbers differ; A is bigger if A has the 1 there.</li>
+  </ul>
+ </div>
+</div></section>
+
+<!-- ============ 8 ROM, PLA, PAL ============ -->
+<section id="rom" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>ROM, PLA and PAL: functions stored as a table</h2>
+ <div class="text">
+  <p>A <b>ROM</b> (read-only memory) with n address lines and m output lines stores 2<sup>n</sup> words of m bits each. Its size is <b>2<sup>n</sup> × m bits</b>.</p>
+  <p>Inside, a ROM is a decoder followed by an OR array. The n-to-2<sup>n</sup> decoder makes every minterm, and each output line is an OR of whichever minterms you connect to it. So a ROM simply stores the truth table: the inputs are the address, and the outputs are the word stored at that address. No simplification is needed.</p>
+ </div>
+ <figure>
+  <div id="fig-rom"></div>
+  <figcaption>A half adder stored in a 4 × 2 ROM. The decoder makes the four minterms of A and B. Each dot connects a minterm to an output line: S takes m<sub>1</sub> and m<sub>2</sub>, C takes m<sub>3</sub>.</figcaption>
+ </figure>
+ <div class="text">
+  <div class="box key"><b>ROM size for a function</b><p>Address bits = number of input bits. Word size = number of output bits needed for the <b>largest</b> output. Size = 2<sup>address bits</sup> × word size.</p>
+   <p><b>4-bit × 4-bit multiplier:</b> 8 input bits, and the largest product 15 × 15 = 225 needs 8 bits, so 2<sup>8</sup> × 8 = 2048 bits = <b>2 Kbit</b>.</p>
+   <p><b>BCD to 7-segment converter:</b> 4 input bits and 7 outputs, so 2<sup>4</sup> × 7 = 112 bits.</p></div>
+  <div class="box trick"><b>Trick: output widths</b><p>An n-bit × n-bit product needs 2n bits. An n-bit + n-bit sum needs n + 1 bits, even with a carry-in, because the largest sum, 2<sup>n+1</sup> − 1, still fits. The square of an n-bit number needs 2n bits.</p></div>
+  <h3>PLA and PAL</h3>
+  <p>A ROM wastes space when the function needs only a few product terms, because it always builds all 2<sup>n</sup> minterms. A <b>PLA</b> (programmable logic array) builds only the product terms you ask for, in a programmable AND array, and then ORs them in a programmable OR array. A product term can be shared by several outputs. A <b>PAL</b> (programmable array logic) has a programmable AND array but a <b>fixed</b> OR array: each output gets its own fixed group of product terms.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Device</th><th>AND array</th><th>OR array</th><th>What it means</th></tr></thead>
+  <tbody>
+   <tr><td>ROM</td><td>Fixed (a full decoder: all 2<sup>n</sup> minterms)</td><td>Programmable</td><td>Stores the whole truth table. Size doubles with every extra input.</td></tr>
+   <tr><td>PLA</td><td>Programmable</td><td>Programmable</td><td>Only the product terms needed, shared between outputs. The most flexible.</td></tr>
+   <tr><td>PAL</td><td>Programmable</td><td>Fixed</td><td>Product terms are not shared. Simpler, cheaper and faster than a PLA.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <div class="box trap"><b>Trap</b><p>For a PLA, count the <b>distinct</b> product terms over all outputs after minimising: a term used by two outputs needs only one AND gate. For a PAL, the same term used by two outputs must be built twice.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 9 MEMORY ============ -->
+<section id="memory" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Building memory from chips, and decoding addresses</h2>
+ <div class="text">
+  <p>A memory chip of size <b>w × b</b> holds w words of b bits. To build a bigger memory of W × B, you do two things:</p>
+  <ul>
+   <li><b>Widen the word:</b> put B/b chips side by side. They share the same address lines and each one gives part of the word.</li>
+   <li><b>Add more words:</b> stack W/w such rows. A decoder on the high address bits switches on one row at a time through the chips' <b>chip select</b> (CS) input.</li>
+  </ul>
+  <p class="eq">Number of chips = (W / w) × (B / b)</p>
+  <p><b>Example: 16K × 16 from 1K × 8 chips.</b> Each row needs 16/8 = 2 chips and there are 16K/1K = 16 rows, so 32 chips. The memory needs log<sub>2</sub>(16K) = 14 address lines. The low 10 go to every chip (to pick a word inside the chip) and the high 4 go to a 4-to-16 decoder that picks the row. Built from 2-to-4 decoders with enable, that 4-to-16 decoder needs 4 + 1 = 5 of them.</p>
+ </div>
+ <figure>
+  <div id="fig-mem"></div>
+  <figcaption>4 KB from four 1 KB chips. A<sub>11</sub>A<sub>10</sub> go to a 2-to-4 decoder that selects one chip; A<sub>9</sub>–A<sub>0</sub> go to every chip. Each chip covers one quarter of the address space.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Which chip holds address 9A3 (hex)?</b> 9A3 = 1001 1010 0011. The top two bits A<sub>11</sub>A<sub>10</sub> = 10, so chip 2, and the remaining ten bits give the word inside it: 1A3. In decimal: 2467 = 2 × 1024 + 419.</p>
+  <h3>Reading a chip-select gate</h3>
+  <p>When CS comes from an AND gate on some address bits, those bits are <b>fixed</b> (1 where the line goes straight in, 0 where it goes through an inverter) and all the other bits are <b>free</b>. The chip answers from "free bits all 0" to "free bits all 1".</p>
+ </div>
+<pre class="calc">CS = A15′·A14·A13′·A12·A11
+fixed:  A15..A11 = 0 1 0 1 1      free: A10..A0 (11 bits)
+lowest  = 0101 1000 0000 0000 = 5800
+highest = 0101 1111 1111 1111 = 5FFF      block size 2^11 = 2 KB</pre>
+ <div class="text">
+  <p>In the same way, CS = A<sub>15</sub>A<sub>14</sub>′A<sub>13</sub>A<sub>12</sub> fixes the top hex digit at 1011 = B, so the chip covers B000 to BFFF (4 KB).</p>
+  <div class="box trap"><b>Trap: partial decoding makes copies</b><p>If some high address bit is not used in the chip select at all, it is free too, and the same chip appears at more than one address range. If A<sub>15</sub> were left out of the gate above, the chip would answer at 5800–5FFF <i>and</i> at D800–DFFF.</p></div>
+  <div class="box trick"><b>Trick: chip select on middle address bits</b><p>If the decoder uses middle bits, for example A<sub>3</sub>A<sub>2</sub>, the chips take turns every 2<sup>2</sup> = 4 bytes: chip 0 has addresses 0–3, chip 1 has 4–7, chip 2 has 8–11, chip 3 has 12–15, then chip 0 again from 16. The first address of each chip is 0, 4, 8 and 12.</p></div>
+  <h3>Decoder size for a byte-addressable memory</h3>
+  <p>A memory of 2<sup>m</sup> bytes needs m address lines. A decoder that picks one byte directly has m inputs and 2<sup>m</sup> outputs. For a 2 KB memory: m = 11 and n = 2048, so m + n = 2059.</p>
+  <h3>Interleaved memory</h3>
+  <p>With <b>low-order interleaving</b> over k modules, consecutive addresses go to different modules: the module is (address mod k), taken from the low address bits, and the word inside the module is (address div k), from the high bits. With 4 modules, address 13 is word 3 of module 1. With <b>high-order interleaving</b>, the high bits pick the module, so consecutive addresses stay in the same module.</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 HAZARDS ============ -->
+<section id="hazards" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Hazards: short glitches caused by gate delays</h2>
+ <div class="text">
+  <p>Real gates take a little time to respond. When one input changes, its effect can reach the output gate along two paths of different length. For a moment the gate sees a mix of old and new values, and the output can jump to a wrong value for a short time. This short wrong pulse is a <b>glitch</b>, and a circuit that can produce one has a <b>hazard</b>.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Type</th><th>What should happen</th><th>What can happen</th><th>Typical circuit</th></tr></thead>
+  <tbody>
+   <tr><td>Static-1</td><td>Output stays 1</td><td>1 → 0 → 1</td><td>SOP (AND–OR)</td></tr>
+   <tr><td>Static-0</td><td>Output stays 0</td><td>0 → 1 → 0</td><td>POS (OR–AND)</td></tr>
+   <tr><td>Dynamic</td><td>Output changes once</td><td>Changes three times, e.g. 0 → 1 → 0 → 1</td><td>Circuits with three or more levels</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <h3>A static-1 hazard, step by step</h3>
+  <p>Take F = AB + A′C with B = C = 1. Then F = A + A′ = 1, whatever A is. But A′ comes out of a NOT gate, so it changes a little later than A. When A falls from 1 to 0, the term AB drops to 0 straight away, while A′C rises to 1 only after the NOT gate's delay. For that short time both terms are 0, and F dips to 0.</p>
+ </div>
+ <figure>
+  <div id="fig-hz-wave"></div>
+  <figcaption>A falls at step 4. Each gate takes one step, so AB falls at step 5 but A′C rises only at step 6. F, one OR-gate step later, dips to 0 for one step (shaded).</figcaption>
+ </figure>
+ <div class="text">
+  <h3>Finding hazards on a K-map</h3>
+  <p>A two-level SOP circuit has a static-1 hazard when <b>two adjacent 1-cells are covered by different groups and no single group covers both</b>. The input that differs between the two cells is the one whose change causes the glitch.</p>
+ </div>
+ <figure>
+  <div id="fig-hz-km"></div>
+  <figcaption>F = AB + A′C. Cells 011 and 111 are next to each other, but AB covers one and A′C the other. Adding the dashed group BC covers both, which removes the hazard.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>The fix:</b> add the group that covers both cells. That is the <b>consensus term</b> of the two groups: from XY + X′Z, the consensus is YZ. Here it is BC, so the hazard-free circuit is F = AB + A′C + BC. Logically BC is redundant, but while A changes with B = C = 1, BC stays 1 and holds F at 1.</p>
+  <p><b>Static-0 hazards</b> are the mirror image in POS circuits. F = (A + B)(A′ + C) has one when A changes while B = C = 0. The fix is the consensus sum (B + C), giving F = (A + B)(A′ + C)(B + C).</p>
+  <div class="box trick"><b>Trick: groups that touch must overlap</b><p>Look at every pair of groups that sit next to each other on the K-map. If they touch but don't share a cell, add a group that covers the touching cells. Using every prime implicant always gives a two-level SOP circuit without static-1 hazards.</p></div>
+  <div class="box trap"><b>Trap</b><p>A hazard never changes the final output: once the circuit settles, F is correct. It matters only when something reacts to every short pulse, such as a clock input or an asynchronous reset. And the minimal SOP is not always hazard-free: the safe version may need one more term.</p></div>
+ </div>
+</div></section>
+
+<!-- ============ 11 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Reading a circuit</td><td>Name every gate output, work from the inputs to the output, simplify. Or test the options with a few input rows.</td></tr>
+   <tr><td>NOR into NOR / NAND into NAND</td><td>Product of sums / sum of products. Bubbles cancel in pairs.</td></tr>
+   <tr><td>Functions as minterm sets</td><td>AND = common, OR = all, XOR = in exactly one, NOT = the rest.</td></tr>
+   <tr><td>f = f1 · f2 + f3, find f2</td><td>Minterms of f not in f3 must be in f2. Minterms of f1 not in f must not be. Rows outside f1 are free.</td></tr>
+   <tr><td>Half adder</td><td>S = A ⊕ B, C = AB. 5 NAND gates.</td></tr>
+   <tr><td>Full adder</td><td>S = odd number of 1s, Σ(1, 2, 4, 7). C<sub>out</sub> = majority, Σ(3, 5, 6, 7). Two half adders + OR. 9 NAND gates.</td></tr>
+   <tr><td>Subtractor</td><td>Difference = sum bit. Borrow = carry with A replaced by A′: Σ(1, 2, 3, 7).</td></tr>
+   <tr><td>Ripple-carry delay</td><td>(n − 1)·t<sub>c</sub> + t<sub>s</sub>, Θ(n). GATE 2015 style: n × (XOR + AND + OR).</td></tr>
+   <tr><td>Longest carry chain</td><td>Bit 0 generates, every other bit propagates. Example: −1 + 1.</td></tr>
+   <tr><td>Adder–subtractor</td><td>M = 1: B ⊕ 1 = B′ and C<sub>0</sub> = 1, so A + B′ + 1. Signed overflow V = C<sub>n</sub> ⊕ C<sub>n−1</sub>.</td></tr>
+   <tr><td>Carry look-ahead</td><td>G = AB, P = A ⊕ B, C<sub>i+1</sub> = G<sub>i</sub> + P<sub>i</sub>C<sub>i</sub>, S<sub>i</sub> = P<sub>i</sub> ⊕ C<sub>i</sub>.</td></tr>
+   <tr><td>CLA gates (n bits, two levels)</td><td>n(n + 1)/2 AND, n OR, largest fan-in n + 1. For 4 bits: 10, 4, 5.</td></tr>
+   <tr><td>CLA time</td><td>Θ(1) with unlimited fan-in (about 4 gate levels). Θ(log n) with fan-in 2.</td></tr>
+   <tr><td>MUX</td><td>2<sup>n</sup> inputs, n select lines. Input number = 2·S<sub>1</sub> + S<sub>0</sub>. N inputs need ⌈log<sub>2</sub> N⌉ selects.</td></tr>
+   <tr><td>Big MUX or decoder from small ones</td><td>Divide by k until you reach 1, add: 16:1 from 4:1 = 5, 64:1 from 4:1 = 21, N:1 from 2:1 = N − 1.</td></tr>
+   <tr><td>Any function on one MUX</td><td>2<sup>n−1</sup>:1 with inputs 0, 1, x, x′ (one NOT gate). Pair up the rows that differ in x.</td></tr>
+   <tr><td>2:1 MUX</td><td>Universal with 0 and 1: NOT, AND, OR. Cannot make XOR on its own.</td></tr>
+   <tr><td>MUX with output fed back</td><td>D latch (level-triggered), not a flip-flop.</td></tr>
+   <tr><td>Decoder</td><td>Outputs are the minterms. Function = OR of its minterm outputs. Active-low outputs: use NAND.</td></tr>
+   <tr><td>DEMUX</td><td>A decoder with the data on its enable input.</td></tr>
+   <tr><td>Counter + decoder</td><td>n-bit counter into an n-to-2<sup>n</sup> decoder = 2<sup>n</sup>-bit ring counter.</td></tr>
+   <tr><td>Priority encoder</td><td>Highest input wins. Y<sub>1</sub> = D<sub>3</sub> + D<sub>2</sub>, Y<sub>0</sub> = D<sub>3</sub> + D<sub>2</sub>′D<sub>1</sub>, V = any input is 1.</td></tr>
+   <tr><td>ROM size</td><td>2<sup>inputs</sup> × outputs. 4-bit × 4-bit multiplier: 2<sup>8</sup> × 8 = 2 Kbit.</td></tr>
+   <tr><td>ROM / PLA / PAL</td><td>Fixed AND + programmable OR / both programmable / programmable AND + fixed OR.</td></tr>
+   <tr><td>Memory chips</td><td>(W/w) × (B/b). Low address lines to every chip, high lines to the decoder.</td></tr>
+   <tr><td>Chip-select range</td><td>Fix the decoded bits, let every other bit run from all 0s to all 1s.</td></tr>
+   <tr><td>Byte-addressable decoder</td><td>2<sup>m</sup> bytes: m inputs and 2<sup>m</sup> outputs.</td></tr>
+   <tr><td>Static-1 hazard</td><td>Adjacent 1-cells in different groups. Fix: add the consensus term (XY + X′Z → add YZ).</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 12 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>32 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Reading a circuit <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Every gate in this circuit is a NAND gate. The output F is</p>
+  <figure><div id="fig-q1"></div></figure>
+  <ol class="op"><li>(A) A′ + B′C</li><li>(B) A + BC′</li><li>(C) AB + C′</li><li>(D) A′B′ + C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Name the gate outputs from left to right. X = (AB)′. Y = (X·C)′ = X′ + C′ = AB + C′. F = (Y·A)′ = Y′ + A′.</p>
+  <p>Y′ = (AB + C′)′ = (AB)′·C = (A′ + B′)C = A′C + B′C. So F = A′ + A′C + B′C = <b>A′ + B′C</b>, because A′ absorbs A′C.</p>
+  <p><b>Quick check</b> with A = 1, B = 0, C = 1: X = 1, Y = (1·1)′ = 0, F = (0·1)′ = 1, and A′ + B′C = 0 + 1 = 1 ✓. Option (D) gives 0 + 1 = 1 here too, but with A = 0, B = 1, C = 0 the circuit gives 1 and (D) gives 0.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Minterm sets <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Three 4-variable functions are f1 = Σ(0, 1, 4, 5, 8, 9, 13), f2 = Σ(1, 5, 7, 9, 13, 15) and f3 = Σ(0, 2, 5, 10, 13). f1 and f2 go into an AND gate, and the AND output and f3 go into an XOR gate whose output is f. Then f is</p>
+  <ol class="op"><li>(A) Σ(0, 1, 2, 9, 10)</li><li>(B) Σ(1, 9)</li><li>(C) Σ(0, 1, 2, 5, 9, 10, 13)</li><li>(D) Σ(0, 2, 10)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>AND keeps the common minterms: f1 · f2 = {1, 5, 9, 13}.</p>
+  <p>XOR keeps the minterms that are in exactly one of {1, 5, 9, 13} and {0, 2, 5, 10, 13}. 5 and 13 are in both, so they drop out. That leaves 1 and 9 from the first set and 0, 2 and 10 from the second: f = Σ(0, 1, 2, 9, 10).</p>
+  <p>Option (C) is what an OR gate would give. Using OR in place of XOR is the trap.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Finding the missing function <span class="meta">MCQ · 2 marks</span></h3>
+  <p>In the circuit f = f1 · f2 + f3, we know f1 = Σ(2, 3, 5, 7, 8, 9), f3 = Σ(0, 6, 14) and f = Σ(0, 3, 6, 8, 14). Which of these can f2 be?</p>
+  <ol class="op"><li>(A) Σ(3, 8)</li><li>(B) Σ(3, 8, 9)</li><li>(C) Σ(3)</li><li>(D) Σ(2, 3, 8)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <ol class="steps">
+   <li>Every minterm of f3 (0, 6, 14) is in f ✓, so the circuit is possible.</li>
+   <li>The minterms of f that are not in f3 are 3 and 8. They must come from f1 · f2, so f2 must contain <b>3 and 8</b>. This rules out (C).</li>
+   <li>The minterms of f1 that are not in f are 2, 5, 7 and 9. f2 must <b>not</b> contain any of them, or f1 · f2 would add them to f. This rules out (B), which has 9, and (D), which has 2.</li>
+  </ol>
+  <p>Only Σ(3, 8) passes every test.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Full adder <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the truth table of a full adder with inputs A, B and C<sub>in</sub>, the number of rows in which the carry-out is 1 and the sum is 0 is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The carry is 1 when two or more inputs are 1, and the sum is 1 when an odd number are 1. Both conditions together, "carry 1 and sum 0", mean exactly two inputs are 1: rows 011, 101 and 110. (With all three inputs 1, the sum is also 1.)</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Ripple-carry delay <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 16-bit ripple-carry adder is built from 16 full adders. In each full adder, the delay from carry-in to carry-out is 4 ns and from carry-in to sum is 5 ns. The inputs A, B and C<sub>0</sub> are applied at time 0, and the delays from A and B are short enough to ignore. The time (in ns) after which all sum bits and the final carry are correct is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65</p>
+  <p>The carry into stage i is ready at 4i ns. So the last stage (stage 15) gets its carry at 15 × 4 = 60 ns. Its sum is ready 5 ns later, at <b>65 ns</b>, and the final carry-out at 64 ns. The later of the two is 65 ns.</p>
+  <p>This is the formula (n − 1)·t<sub>c</sub> + t<sub>s</sub> = 15 × 4 + 5. The common mistake is 16 × 5 = 80, which uses the sum delay at every stage.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Longest carry chain <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-bit ripple-carry adder adds A and B, both in 2's complement. If A = −1, the value of B (in decimal) for which the sum takes the longest time to settle is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>A = −1 is 1111 1111, so every bit of A is 1. At bit i, B<sub>i</sub> = 1 means both bits are 1 (the position <b>generates</b> a carry), and B<sub>i</sub> = 0 means exactly one bit is 1 (the position <b>passes</b> a carry on).</p>
+  <p>The longest chain starts at bit 0 and is passed on by bits 1 to 7: B<sub>0</sub> = 1 and B<sub>7</sub>…B<sub>1</sub> = 0. So B = 0000 0001 = <b>1</b>. Any other 1 in B starts a fresh carry higher up, which shortens the chain.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Look-ahead carry <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a carry look-ahead adder with G<sub>i</sub> = A<sub>i</sub>B<sub>i</sub> and P<sub>i</sub> = A<sub>i</sub> ⊕ B<sub>i</sub>, the carry C<sub>3</sub> written in terms of G, P and C<sub>0</sub> is</p>
+  <ol class="op"><li>(A) G<sub>2</sub> + P<sub>2</sub>G<sub>1</sub> + P<sub>2</sub>P<sub>1</sub>G<sub>0</sub> + P<sub>2</sub>P<sub>1</sub>P<sub>0</sub>C<sub>0</sub></li><li>(B) G<sub>2</sub> + P<sub>2</sub>G<sub>1</sub> + P<sub>1</sub>G<sub>0</sub> + P<sub>0</sub>C<sub>0</sub></li><li>(C) G<sub>2</sub>P<sub>2</sub> + G<sub>1</sub>P<sub>1</sub> + G<sub>0</sub>P<sub>0</sub> + C<sub>0</sub></li><li>(D) P<sub>2</sub> + G<sub>2</sub>P<sub>1</sub> + G<sub>2</sub>G<sub>1</sub>P<sub>0</sub> + G<sub>2</sub>G<sub>1</sub>G<sub>0</sub>C<sub>0</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Substitute C<sub>i+1</sub> = G<sub>i</sub> + P<sub>i</sub>C<sub>i</sub> three times: C<sub>3</sub> = G<sub>2</sub> + P<sub>2</sub>(G<sub>1</sub> + P<sub>1</sub>(G<sub>0</sub> + P<sub>0</sub>C<sub>0</sub>)), which multiplies out to (A).</p>
+  <p>Read as stories: a carry reaches position 3 if bit 2 makes one, or bit 1 makes one and bit 2 passes it, or bit 0 makes one and bits 1 and 2 pass it, or C<sub>0</sub> comes in and all three pass it. Option (B) forgets that the carry from bit 0 must also pass through bit 2.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Look-ahead hardware <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 5-bit carry look-ahead unit computes C<sub>1</sub> to C<sub>5</sub> from P<sub>0</sub>…P<sub>4</sub>, G<sub>0</sub>…G<sub>4</sub> and C<sub>0</sub>. Each carry is built in two levels: AND gates for its product terms, then one OR gate. Each G<sub>i</sub> goes straight into the OR gate, and no AND gate is shared between carries. The number of AND gates, and the largest fan-in of any gate, are</p>
+  <ol class="op"><li>(A) 15 and 6</li><li>(B) 15 and 5</li><li>(C) 10 and 6</li><li>(D) 20 and 6</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>C<sub>i</sub> has i product terms (C<sub>1</sub> has P<sub>0</sub>C<sub>0</sub>, C<sub>2</sub> has P<sub>1</sub>G<sub>0</sub> and P<sub>1</sub>P<sub>0</sub>C<sub>0</sub>, and so on). AND gates: 1 + 2 + 3 + 4 + 5 = <b>15</b> = n(n + 1)/2.</p>
+  <p>The biggest AND gate is P<sub>4</sub>P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>P<sub>0</sub>C<sub>0</sub> with <b>6</b> inputs, and the OR gate for C<sub>5</sub> also has 6 inputs (G<sub>4</sub> and five product terms). In general both are n + 1.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Adder speed <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about adding two n-bit numbers are TRUE?</p>
+  <ol class="op"><li>(A) The delay of a ripple-carry adder grows in proportion to n.</li><li>(B) If gates can have any number of inputs, a carry look-ahead adder produces all carries in a fixed number of gate levels, whatever n is.</li><li>(C) If every gate has at most two inputs, a carry look-ahead adder takes Θ(log n) time.</li><li>(D) A carry look-ahead adder uses fewer gates than a ripple-carry adder of the same width.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) The carry may pass through all n stages: Θ(n). (B) Every carry is a two-level AND–OR of P, G and C<sub>0</sub>: a fixed depth. (C) With fan-in 2, an AND of up to n + 1 signals needs a tree of depth about log<sub>2</sub> n.</p>
+  <p>(D) is false: look-ahead buys speed with <i>extra</i> hardware. The carry unit alone needs n(n + 1)/2 AND gates in its two-level form.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Adder–subtractor <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 4-bit adder–subtractor has XOR gates on the B inputs, all controlled by the mode bit M, which also drives C<sub>0</sub>. With A = 0101, B = 0011 and M = 1, the sum bits S<sub>3</sub>S<sub>2</sub>S<sub>1</sub>S<sub>0</sub> and the final carry C<sub>4</sub> are</p>
+  <ol class="op"><li>(A) 0010 and 1</li><li>(B) 0010 and 0</li><li>(C) 1110 and 0</li><li>(D) 1000 and 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>M = 1 flips B to 1100 and sets C<sub>0</sub> = 1. The adder works out 0101 + 1100 + 1 = <b>1</b> 0010. So S = 0010 (5 − 3 = 2) and C<sub>4</sub> = 1.</p>
+  <p>For unsigned numbers, carry 1 after a subtraction means no borrow (A ≥ B). Option (C) is 3 − 5 = −2, the subtraction the wrong way round, and (D) is the plain sum 5 + 3.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Look-ahead delay <span class="meta">NAT · 2 marks</span></h3>
+  <p>An 8-bit carry look-ahead adder uses P<sub>i</sub> = A<sub>i</sub> ⊕ B<sub>i</sub>, G<sub>i</sub> = A<sub>i</sub>B<sub>i</sub>, a two-level AND–OR carry unit, and S<sub>i</sub> = P<sub>i</sub> ⊕ C<sub>i</sub>. An XOR gate takes 2 units of time, and an AND or OR gate takes 1 unit. Gates may have any number of inputs. All inputs, including C<sub>0</sub>, are ready at time 0. The time (in units) to complete the addition is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Write when each layer is ready. G: 1 (one AND). P: 2 (one XOR). The AND terms of the carries need the P's, so they finish at 2 + 1 = 3, and the OR gates at 4: every carry C<sub>1</sub>…C<sub>8</sub> is ready at 4. Each sum S<sub>i</sub> = P<sub>i</sub> ⊕ C<sub>i</sub> then takes one more XOR: 4 + 2 = <b>6</b>.</p>
+  <p>Notice that n = 8 never entered the working. With unlimited fan-in, the look-ahead adder takes the same time for any width.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Multiplexer <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The 4:1 multiplexer below has S<sub>1</sub> = P and S<sub>0</sub> = Q. The minimal sum-of-products form of its output F is</p>
+  <figure><div id="fig-q12"></div></figure>
+  <ol class="op"><li>(A) P′R′ + QR</li><li>(B) P′Q + QR</li><li>(C) P′R′ + PQR</li><li>(D) Q′R′ + QR</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>F = P′Q′·R′ + P′Q·1 + PQ′·0 + PQ·R = P′Q′R′ + P′Q + PQR. Its minterms (P, Q, R) are 000, 010, 011 and 111, that is Σ(0, 2, 3, 7).</p>
+  <p>On a K-map, P′R′ covers 0 and 2, and QR covers 3 and 7. Two groups of two cover everything, so F = P′R′ + QR. Option (B) misses minterm 0, (C) misses 3, and (D) wrongly includes 4 and misses 2.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Two multiplexers in a row <span class="meta">MCQ · 2 marks</span></h3>
+  <p>In the circuit below, the first 2:1 multiplexer M1 has inputs Q (line 0) and Q′ (line 1) with select P. Its output goes to line 0 of M2, whose line 1 is R and whose select is Q. The output X is</p>
+  <figure><div id="fig-q13"></div></figure>
+  <ol class="op"><li>(A) PQ′ + QR</li><li>(B) P′Q + QR</li><li>(C) PQ + Q′R</li><li>(D) (P ⊕ Q) + R</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>M1 = P′·Q + P·Q′ = P ⊕ Q. M2 = Q′·M1 + Q·R.</p>
+  <p>Split on Q, the select of M2. If Q = 1, X = R. If Q = 0, X = M1 = P ⊕ 0 = P. So X = Q′P + QR = <b>PQ′ + QR</b>.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Function on a multiplexer <span class="meta">MCQ · 2 marks</span></h3>
+  <p>F(x, y, z) = Σm(1, 2, 6, 7) is built with a 4:1 multiplexer with S<sub>1</sub> = x and S<sub>0</sub> = y. The data inputs (I<sub>0</sub>, I<sub>1</sub>, I<sub>2</sub>, I<sub>3</sub>) must be</p>
+  <ol class="op"><li>(A) (z, z′, 0, 1)</li><li>(B) (z′, z, 0, 1)</li><li>(C) (z, z′, 1, 0)</li><li>(D) (0, 1, z, z′)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Pair the rows that differ only in z. I<sub>0</sub> covers rows 0 and 1: only 1 is in F, the row with z = 1, so I<sub>0</sub> = z. I<sub>1</sub> covers 2 and 3: only 2 (z = 0), so I<sub>1</sub> = z′. I<sub>2</sub> covers 4 and 5: neither, so 0. I<sub>3</sub> covers 6 and 7: both, so 1.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Smallest multiplexer <span class="meta">MCQ · 1 mark</span></h3>
+  <p>You may use one multiplexer and one NOT gate, and connect any variable, a complemented variable, 0 or 1 to the data inputs. The smallest multiplexer that can build <i>every</i> Boolean function of 5 variables is</p>
+  <ol class="op"><li>(A) 8:1</li><li>(B) 16:1</li><li>(C) 32:1</li><li>(D) 64:1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Put 4 of the variables on the 4 select lines of a 16:1 MUX. Each data input then covers two rows that differ only in the fifth variable x, so it needs 0, 1, x or x′. The NOT gate makes x′. So 2<sup>n−1</sup>:1 = 16:1 is enough.</p>
+  <p>An 8:1 MUX leaves two variables for each data input, and a function like x ⊕ y of those two can't be made from a single literal with one NOT gate. A 32:1 MUX works too, but it isn't the smallest.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Multiplexer tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of 4:1 multiplexers needed to build a 64:1 multiplexer, without any other gates, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 21</p>
+  <p>The first level takes the 64 inputs in groups of 4: 16 MUXes. Their 16 outputs need 4 more MUXes, and those 4 outputs need 1 final MUX. 16 + 4 + 1 = 21.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · What one 2:1 MUX can do <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A single 2:1 multiplexer may have A, B, 0 or 1 connected to each of its two data inputs and to its select line. No inverters are available. Which functions can it produce?</p>
+  <ol class="op"><li>(A) A′</li><li>(B) AB</li><li>(C) A + B</li><li>(D) A ⊕ B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) Select A, I<sub>0</sub> = 1, I<sub>1</sub> = 0. (B) Select A, I<sub>0</sub> = 0, I<sub>1</sub> = B. (C) Select A, I<sub>0</sub> = B, I<sub>1</sub> = 1.</p>
+  <p>(D) A ⊕ B equals B′ when A = 1 (and A′ when B = 1). Whichever variable drives the select, one data input would need a complemented variable, which isn't available.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Decoder tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of 4-to-16 decoders with an enable input needed to build an 8-to-256 decoder, without any other gates, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17</p>
+  <p>256 outputs need 256/16 = 16 decoders, each decoding the low 4 bits. One more 4-to-16 decoder decodes the high 4 bits and enables one of the 16. Total 16 + 1 = 17.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Decoder and OR gate <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Outputs 0, 3, 5 and 6 of a 3-to-8 decoder with inputs A, B, C (A is the most significant bit) go into a 4-input OR gate whose output is F. Which statements are TRUE?</p>
+  <ol class="op"><li>(A) F is the sum output of a full adder.</li><li>(B) F = 1 exactly when an even number of the inputs are 1.</li><li>(C) F is the carry output of a full adder.</li><li>(D) F = (A ⊕ B ⊕ C)′</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>F = Σ(0, 3, 5, 6). The patterns 000, 011, 101 and 110 have 0, 2, 2 and 2 ones: always an even number. So F is the even-parity function, which is the complement of A ⊕ B ⊕ C.</p>
+  <p>The full adder's sum is Σ(1, 2, 4, 7), the odd rows, so (A) is false. Its carry is Σ(3, 5, 6, 7), so (C) is false.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Counter and decoder <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 3-bit binary up-counter drives a 3-to-8 decoder. Over successive clock ticks, the eight decoder outputs behave like</p>
+  <ol class="op"><li>(A) an 8-bit ring counter</li><li>(B) an 8-bit Johnson counter</li><li>(C) a 3-bit up-counter</li><li>(D) an 8-bit down-counter</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The counter goes 0, 1, …, 7 and back to 0, so exactly one decoder output is 1 and it moves one place at each tick: 0000 0001, 0000 0010, …, 1000 0000, then 0000 0001 again. A single 1 going round and round is the pattern of a ring counter with 8 states.</p>
+  <p>An 8-bit Johnson counter has 16 states and patterns such as 0000 0011, so (B) is wrong.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Priority encoder <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An 8-to-3 priority encoder gives priority to the highest-numbered input. Its inputs D<sub>7</sub>D<sub>6</sub>…D<sub>0</sub> are 0010 1100. The output Y<sub>2</sub>Y<sub>1</sub>Y<sub>0</sub> and the valid bit V are</p>
+  <ol class="op"><li>(A) 101 and V = 1</li><li>(B) 010 and V = 1</li><li>(C) 111 and V = 0</li><li>(D) 011 and V = 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The active inputs are D<sub>5</sub>, D<sub>3</sub> and D<sub>2</sub>. The highest one, D<sub>5</sub>, wins: 5 = 101. At least one input is 1, so V = 1.</p>
+  <p>Option (B) is the lowest active input (D<sub>2</sub>), the answer for the opposite priority.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Priority encoder logic <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4-to-2 priority encoder has inputs D<sub>3</sub> (highest priority) down to D<sub>0</sub>, and outputs Y<sub>1</sub>Y<sub>0</sub> giving the number of the winning input. The minimal expression for Y<sub>0</sub> is</p>
+  <ol class="op"><li>(A) D<sub>3</sub> + D<sub>2</sub>′D<sub>1</sub></li><li>(B) D<sub>3</sub> + D<sub>1</sub></li><li>(C) D<sub>1</sub> + D<sub>3</sub>D<sub>2</sub>′</li><li>(D) D<sub>2</sub> + D<sub>3</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Y<sub>0</sub> = 1 when the winner is input 1 or input 3. Input 3 wins whenever D<sub>3</sub> = 1. Input 1 wins when D<sub>1</sub> = 1 and D<sub>2</sub> = D<sub>3</sub> = 0. So Y<sub>0</sub> = D<sub>3</sub> + D<sub>3</sub>′D<sub>2</sub>′D<sub>1</sub> = D<sub>3</sub> + D<sub>2</sub>′D<sub>1</sub>.</p>
+  <p>(B) fails for D<sub>2</sub> = D<sub>1</sub> = 1, D<sub>3</sub> = 0: input 2 wins, so Y<sub>0</sub> must be 0. (D) is Y<sub>1</sub>.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · ROM size <span class="meta">NAT · 1 mark</span></h3>
+  <p>A ROM is used as a lookup table that gives the square of a 5-bit unsigned number. The smallest ROM size, in bits, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 320</p>
+  <p>5 input bits give 2<sup>5</sup> = 32 words. The largest square is 31² = 961, which needs 10 bits (512 ≤ 961 &lt; 1024). So the ROM is 32 × 10 = 320 bits.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · ROM for an adder <span class="meta">NAT · 2 marks</span></h3>
+  <p>A ROM implements a 4-bit adder with carry-in. Its address is formed by A (4 bits), B (4 bits) and C<sub>in</sub>, and each word holds the 4-bit sum and the carry-out. The ROM size, in bits, is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2560</p>
+  <p>Address bits: 4 + 4 + 1 = 9, so 2<sup>9</sup> = 512 words. Each word is 4 sum bits + 1 carry = 5 bits. 512 × 5 = 2560 bits.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Memory chips <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of 512 × 4 memory chips needed to build a 4K × 16 memory is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>Each row needs 16/4 = 4 chips side by side to make a 16-bit word, and 4096/512 = 8 rows give 4K words. 8 × 4 = 32.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Decoders for chip select <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 16K × 8 memory is built from 2K × 8 chips. The chip-select signals are made only with 2-to-4 decoders that have an enable input (no other gates). The minimum number of such decoders is</p>
+  <ol class="op"><li>(A) 2</li><li>(B) 3</li><li>(C) 4</li><li>(D) 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>16K/2K = 8 chips, one per row, so we need 8 chip-select lines from 3 address bits. Two 2-to-4 decoders give 8 outputs, decoding the lower two of those bits. A third decoder, with the top address bit on one input and the other input tied to 0, enables one of the two through its outputs 0 and 1. 2 + 1 = 3.</p>
+  <p>With an inverter, two decoders would do (top bit to one enable, its complement to the other), but no other gates are allowed.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Chip-select range <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A system has 16 address lines A<sub>15</sub>–A<sub>0</sub>. A memory chip is selected by CS = A<sub>15</sub>′ · A<sub>14</sub> · A<sub>13</sub> · A<sub>12</sub>′ · A<sub>11</sub>′ · A<sub>10</sub>. The range of addresses (hex) that selects the chip is</p>
+  <ol class="op"><li>(A) 6400 to 67FF</li><li>(B) 6400 to 64FF</li><li>(C) 6000 to 67FF</li><li>(D) 9800 to 9BFF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The fixed bits are A<sub>15</sub>…A<sub>10</sub> = 0 1 1 0 0 1. The other 10 bits are free (a 1 KB block).</p>
+<pre class="calc">lowest  = 0110 0100 0000 0000 = 6400
+highest = 0110 0111 1111 1111 = 67FF</pre>
+  <p>(D) flips every fixed bit, (B) frees only 8 bits, and (C) ignores A<sub>10</sub>.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Decoder size <span class="meta">NAT · 1 mark</span></h3>
+  <p>A decoder with m input lines and n output lines selects one byte of a byte-addressable 4 KB RAM directly. The minimum value of m + n is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4108</p>
+  <p>4 KB = 2<sup>12</sup> bytes, so the address has m = 12 bits, and the decoder needs one output per byte: n = 4096. m + n = 4108.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Interleaved memory <span class="meta">NAT · 1 mark</span></h3>
+  <p>A memory has two modules with low-order interleaving: address bit A<sub>0</sub> picks the module (0 for module 0, 1 for module 1), and the remaining bits pick the word inside the module. The address (in decimal) of word 5 of module 1 is ______.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>Address = 2 × word + module = 2 × 5 + 1 = 11. Check: 11 = 1011<sub>2</sub>. A<sub>0</sub> = 1 picks module 1, and the remaining bits 101 = 5 pick word 5 ✓.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Spotting a hazard <span class="meta">MCQ · 2 marks</span></h3>
+  <p>F = AB′ + BC is built as a two-level AND–OR circuit. A static-1 hazard can occur when</p>
+  <ol class="op"><li>(A) B changes while A = C = 1</li><li>(B) A changes while B = C = 1</li><li>(C) C changes while A = B = 1</li><li>(D) no single input change can cause one</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Cells 101 (covered by AB′) and 111 (covered by BC) are adjacent: they differ only in B. No single term covers both, so when B changes with A = C = 1, the output can dip to 0. Adding the consensus term AC removes it.</p>
+  <p>(B) With B = C = 1, F = BC = 1 is held by one term whatever A does. (C) With A = B = 1, F = C, so the output really does change: that is not a static hazard.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Removing a hazard <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which term should be added to F = A′B + AC to remove its static-1 hazard without changing the function?</p>
+  <ol class="op"><li>(A) BC</li><li>(B) AB</li><li>(C) A′C</li><li>(D) B′C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The consensus of XY + X′Z is YZ. Here X = A, so the consensus of A′B and AC is <b>BC</b>. It covers cells 011 and 111, the adjacent pair that A′B and AC cover separately, and adds no new 1s.</p>
+  <p>Each of the others changes F. AB makes F = 1 at 110, while A′C and B′C both make F = 1 at 001; in both rows the original F is 0.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Hazards in general <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about hazards are TRUE?</p>
+  <ol class="op"><li>(A) In a two-level AND–OR circuit, adding the consensus term of two adjacent groups removes the static-1 hazard between them.</li><li>(B) A static-0 hazard in a two-level OR–AND circuit is removed by adding a consensus sum term.</li><li>(C) A hazard can make the output glitch briefly even though the logic is correct.</li><li>(D) A circuit with a static hazard gives a wrong output even after its inputs have been steady for a long time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) and (B) are the standard fixes, one the mirror image of the other. (C) is what a hazard is: a short wrong pulse caused by unequal path delays.</p>
+  <p>(D) is false. Once the inputs are steady, every gate settles and the output is correct. A hazard is only a temporary glitch.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (circuit outputs, minterm lists, adder timings, carry look-ahead counts, multiplexer and decoder designs, encoder logic, ROM and memory sizes, address ranges and hazards) was checked by computer, by trying every input combination or by direct calculation.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,dot,arrow,blk,gt,pin,out,mux,wave,kmap,red,blue,gold}=BK;
+const $=id=>document.getElementById(id);
+/* text with subscripts: sb('A','1','A','0') → A₁A₀ */
+const sb=(...p)=>{let s='',d=0;for(let i=0;i<p.length;i+=2){s+=`<tspan dy="${-d}">${p[i]}</tspan>`;d=0;if(p[i+1]){s+=`<tspan dy="4" style="font-size:72%">${p[i+1]}</tspan>`;d=4;}}return s;};
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const bus=(x,y)=>`<line x1="${x-5}" y1="${y+7}" x2="${x+5}" y2="${y-7}" class="w"/>`+tx(x+5,y-9,'4','start','sm');
+
+/* a 4:1 MUX with labelled inputs, used several times */
+const mux4=(id,ins,sel,o,label)=>{const m=mux(64,10,{n:4,gap:30,wd:64,ins,il:30,sel,out:o,t:'4:1'});put(id,svg('0 0 200 186',label,m.s,230));};
+
+/* hero: 4:1 MUX giving the majority function */
+{const m=mux(70,10,{n:4,gap:34,wd:80,ins:['0','R','R','1'],il:40,sel:['P','Q'],out:'F',t:'4:1 MUX'});
+ put('hero',svg('0 0 210 200','A 4 to 1 multiplexer with inputs 0, R, R, 1 and select lines P and Q; its output is the majority of P, Q and R',m.s,330));
+ const s=$('hero')?.firstChild;if(s)s.style.margin='0 auto';}
+
+/* chapter 1: three NOR gates */
+{let b='';
+ b+=w([24,22],[156,22])+w([24,70],[110,70])+w([110,38],[110,102])+dot(110,70)+w([110,38],[156,38])+w([110,102],[156,102])+w([24,118],[156,118]);
+ b+=w(out('NOR',150,10),[250,30],[250,62],[306,62])+w(out('NOR',150,90),[250,110],[250,78],[306,78])+w(out('NOR',300,50),[392,70]);
+ b+=gt('NOR',150,10)+gt('NOR',150,90)+gt('NOR',300,50);
+ b+=tx(8,27,'B')+tx(8,75,'A')+tx(8,123,'C')+tx(222,24,'X','start','sm')+tx(222,128,'Y','start','sm')+tx(398,75,'F');
+ put('fig-nor',svg('0 0 420 140','Three NOR gates: X is NOR of A and B, Y is NOR of A and C, F is NOR of X and Y',b,470));}
+
+/* chapter 1: minterm sets as strips of 16 cells */
+{const rows=[['f1',[1,3,5,7,9,11],'var(--be)'],['f2',[3,7,11,15],'var(--be)'],['f1 · f2 (AND: common cells)',[3,7,11],'var(--bm)'],['f3',[0,7,8],'var(--bs)'],['f = (f1 · f2) ⊕ f3',[0,3,8,11],'var(--bx)']];
+ put('fig-sets','<div class="figs">'+rows.map(([t,set,col])=>{let b=tx(4,17,t,'start','lab');
+  for(let m=0;m<16;m++){const x=4+(m&7)*35,y=28+(m>>3)*34,on=set.includes(m);
+   b+=`<rect x="${x}" y="${y}" width="32" height="30" rx="5" class="bl" style="${on?`fill:${col}`:'stroke-opacity:.3'}"/>`+tx(x+16,y+20,m,'middle',on?'lab':'sm',on?'':'opacity:.4');}
+  return `<div style="flex:1 1 300px;max-width:340px">${svg('0 0 288 96',t+': minterms '+set.join(', '),b,300)}</div>`;}).join('')+'</div>');}
+
+/* chapter 2: half adder */
+{let b='';
+ b+=w([24,22],[90,22])+dot(50,22)+w([50,22],[50,82],[90,82])+w([24,38],[90,38])+dot(66,38)+w([66,38],[66,98],[90,98]);
+ b+=w(out('XOR',90,10),[170,30])+w(out('AND',90,70),[170,90])+gt('XOR',90,10)+gt('AND',90,70);
+ b+=tx(6,27,'A')+tx(6,43,'B')+tx(176,35,'S')+tx(176,95,'C');
+ put('fig-ha',svg('0 0 196 112','Half adder: A XOR B gives S, A AND B gives C',b,260));}
+
+/* chapter 2: full adder from two half adders */
+{let b='';
+ b+=blk(70,30,90,80,'HA 1','half adder')+blk(240,40,90,80,'HA 2','half adder');
+ b+=w([36,50],[70,50])+w([36,90],[70,90])+w([36,14],[215,14],[215,60],[240,60]);
+ b+=w([160,50],[190,50],[190,100],[240,100])+w([160,90],[175,90],[175,150],[375,150],[375,128],pin('OR',390,100,1))+w([330,100],[360,100],[360,112],pin('OR',390,100,0));
+ b+=w([330,60],[468,60])+w(out('OR',390,100),[468,120])+gt('OR',390,100);
+ b+=tx(8,55,'A')+tx(8,95,'B')+tx(4,19,sb('C','in'))+tx(163,44,'A ⊕ B','start','sm')+tx(270,166,'AB','middle','sm')+tx(474,65,'S')+tx(474,125,sb('C','out'));
+ put('fig-fa',svg('0 0 520 175','Full adder: half adder 1 adds A and B; half adder 2 adds the carry-in to that sum; an OR gate joins the two carries',b,580));}
+
+/* chapter 2: 4-bit ripple-carry adder */
+{let b='';
+ for(let i=3;i>=0;i--){const x=50+(3-i)*120;
+  b+=blk(x,60,70,60,'FA');
+  b+=arrow(x+20,30,x+20,60)+arrow(x+50,30,x+50,60)+tx(x+20,22,sb('A',String(i)),'middle')+tx(x+50,22,sb('B',String(i)),'middle');
+  b+=arrow(x+35,120,x+35,150)+tx(x+35,168,sb('S',String(i)),'middle');
+  if(i>0)b+=arrow(x+120,90,x+70,90)+tx(x+95,82,sb('C',String(i)),'middle','sm','opacity:1');}
+ b+=arrow(530,90,480,90)+tx(536,95,sb('C','0'))+arrow(50,90,12,90)+tx(30,82,sb('C','4'),'middle','sm','opacity:1');
+ put('fig-rca',svg('0 0 560 178','Four full adders in a row; the carry enters at bit 0 on the right and moves left through every stage',b,620));}
+
+/* chapter 2: adder-subtractor */
+{let b='';
+ b+=arrow(30,44,250,44)+bus(70,44)+arrow(30,114,100,114)+bus(62,114)+blk(100,88,90,52,'⊕ M','on each bit')+arrow(190,114,250,114)+bus(226,114)+tx(220,134,'B or B′','middle','sm');
+ b+=blk(250,24,150,130,'4-bit adder');
+ b+=w([30,186],[325,186])+dot(145,186)+arrow(145,186,145,140)+arrow(325,186,325,154)+tx(325,146,sb('C','0'),'middle','sm','opacity:1');
+ b+=arrow(400,54,460,54)+bus(430,54)+tx(466,59,'S');
+ b+=w([400,112],pin('XOR',440,100,0))+w([400,128],pin('XOR',440,100,1))+tx(394,117,sb('C','4'),'end','sm','opacity:1')+tx(394,133,sb('C','3'),'end','sm','opacity:1');
+ b+=gt('XOR',440,100)+w(out('XOR',440,100),[512,120])+tx(518,125,'V');
+ b+=tx(8,49,'A')+tx(8,119,'B')+tx(8,191,'M');
+ put('fig-addsub',svg('0 0 540 200','Adder-subtractor: B goes through XOR gates controlled by M into a 4-bit adder with A; M is also the carry-in; C4 XOR C3 gives the overflow flag V',b,600));}
+
+/* chapter 3: carry look-ahead adder in three layers */
+{let b='';
+ for(let i=3;i>=0;i--){const x=60+(3-i)*120,c=x+45,k=String(i);
+  b+=tx(x+28,14,sb('A',k),'middle')+tx(x+62,14,sb('B',k),'middle')+arrow(x+28,20,x+28,50)+arrow(x+62,20,x+62,50);
+  b+=blk(x,50,90,46,sb('P',k,', G',k));
+  b+=arrow(c,96,c,130)+arrow(c,180,c,220)+tx(c+7,205,sb('C',k),'start','sm','opacity:1');
+  b+=blk(x,220,90,44,sb('S',k),sb('P',k,' ⊕ C',k));}
+ b+=blk(50,130,480,50,'Look-ahead carry unit','every carry in two gate levels');
+ b+=arrow(580,155,530,155)+tx(586,160,sb('C','0'))+arrow(50,155,12,155)+tx(30,147,sb('C','4'),'middle','sm','opacity:1');
+ put('fig-cla',svg('0 0 610 272','Carry look-ahead adder: P and G for every bit, then a look-ahead unit that makes all carries from P, G and C0, then each sum as P XOR C',b,640));}
+
+/* chapter 4: multiplexers */
+mux4('fig-mux4',[sb('I','0'),sb('I','1'),sb('I','2'),sb('I','3')],[sb('S','1'),sb('S','0')],'Y','4 to 1 multiplexer with inputs I0 to I3, select lines S1 and S0, output Y');
+{let b='';
+ const m1=mux(90,10,{n:4,gap:24,wd:56,ins:[0,1,2,3].map(i=>sb('I',String(i))),il:30,sel:[sb('S','1'),sb('S','0')]});
+ const m2=mux(90,180,{n:4,gap:24,wd:56,ins:[4,5,6,7].map(i=>sb('I',String(i))),il:30,sel:[sb('S','1'),sb('S','0')]});
+ const m3=mux(270,100,{n:2,gap:44,wd:50,sel:[sb('S','2')],out:'Y'});
+ b+=m1.s+m2.s+m3.s+w(m1.out,[205,m1.out[1]],[205,m3.ins[0][1]],m3.ins[0])+w(m2.out,[225,m2.out[1]],[225,m3.ins[1][1]],m3.ins[1]);
+ b+=tx(118,m1.out[1]+5,'4:1','middle','sm')+tx(118,m2.out[1]+5,'4:1','middle','sm');
+ put('fig-tree',svg('0 0 380 332','An 8 to 1 multiplexer built from two 4 to 1 multiplexers on S1 and S0 and a 2 to 1 multiplexer on S2',b,400));}
+{const m=mux(120,20,{n:2,gap:40,wd:50,sel:['E']});let b=m.s;
+ b+=w(m.out,[250,m.out[1]])+dot(215,m.out[1])+w([215,m.out[1]],[215,8],[90,8],[90,m.ins[0][1]],m.ins[0])+w([40,m.ins[1][1]],m.ins[1]);
+ b+=tx(34,m.ins[1][1]+5,'D','end')+tx(256,m.out[1]+5,'Q');
+ put('fig-latch',svg('0 0 280 154','A 2 to 1 multiplexer whose output Q is fed back to input 0, with D on input 1 and select E: a D latch',b,320));}
+
+/* chapter 5: Σm(1,3,5,6) on a 4:1 MUX */
+mux4('fig-muxfn',['C','C','C','C′'],['A','B'],'F','4 to 1 multiplexer with inputs C, C, C, C complement, select lines A and B, output F');
+
+/* chapter 6: full adder from a decoder */
+{let b='';
+ b+=blk(70,10,96,190,'3-to-8','decoder');
+ [['A',60],['B',105],['C',150]].forEach(([t,y])=>{b+=w([30,y],[70,y])+tx(8,y+5,t);});
+ /* a taller OR gate, so that four inputs fit with room between them */
+ const OR4=(x,y)=>`<g class="g" transform="translate(${x} ${y})"><path d="M0 0Q22 36 0 72Q54 72 76 36Q54 0 0 0Z"/></g>`;
+ const Y=i=>24+22*i,P=(gy,k)=>{const r=[10,26,42,58][k],t=r/72;return [384+44*t*(1-t),gy+r];};
+ for(let i=0;i<8;i++)b+=tx(158,Y(i)+4,i,'end','sm');
+ b+=w([166,Y(0)],[180,Y(0)]);
+ [[1,196,0],[2,214,1],[4,232,2],[7,250,3]].forEach(([i,x,k])=>{b+=w([166,Y(i)],[x,Y(i)],[x,P(20,k)[1]],P(20,k));});
+ b+=w([166,Y(3)],[280,Y(3)],[280,P(108,0)[1]],P(108,0))+w([166,Y(5)],P(108,1))+w([166,Y(6)],[300,Y(6)],[300,P(108,2)[1]],P(108,2));
+ b+=w([250,Y(7)],[320,Y(7)],[320,P(108,3)[1]],P(108,3))+dot(250,Y(7));
+ b+=OR4(384,20)+OR4(384,108)+w([460,56],[490,56])+w([460,144],[490,144])+tx(496,61,'S')+tx(496,149,sb('C','out'));
+ put('fig-dec',svg('0 0 545 205','A 3 to 8 decoder; outputs 1, 2, 4 and 7 go to an OR gate giving S, outputs 3, 5, 6 and 7 go to an OR gate giving the carry',b,580));}
+
+/* chapter 6: 4-to-16 decoder from five 2-to-4 decoders */
+{let b='';
+ b+=blk(50,125,100,90,'2-to-4')+w([30,155],[50,155])+w([30,185],[50,185])+tx(6,160,sb('A','3'))+tx(6,190,sb('A','2'));
+ const oy=[140,160,180,200],ch=[190,210,230,250];
+ for(let k=0;k<4;k++){const top=4+85*k,en=top+16;
+  b+=tx(144,oy[k]+4,k,'end','sm')+w([150,oy[k]],[ch[k],oy[k]],[ch[k],en],[280,en]);
+  b+=blk(280,top,100,64,'2-to-4')+tx(286,en+4,'EN','start','sm')+w([266,top+46],[280,top+46])+tx(286,top+50,sb('A','1','A','0'),'start','sm');
+  for(let j=0;j<4;j++)b+=w([380,top+14+12*j],[396,top+14+12*j]);
+  b+=tx(402,top+37,'outputs '+(4*k)+'–'+(4*k+3),'start','sm','opacity:1');}
+ put('fig-dectree',svg('0 0 520 330','A 2 to 4 decoder on A3 A2 enables one of four 2 to 4 decoders, each decoding A1 A0 into four of the sixteen outputs',b,560));}
+
+/* chapter 8: half adder in a ROM */
+{let b='';
+ b+=blk(40,20,90,130,'2-to-4','decoder')+w([16,60],[40,60])+w([16,110],[40,110])+tx(4,65,'A')+tx(4,115,'B');
+ const ys=[40,70,100,130];
+ ys.forEach((y,i)=>{b+=w([130,y],[330,y])+tx(136,y-6,sb('m',String(i)),'start','sm','opacity:1');});
+ [[240,'S',[70,100]],[300,'C',[130]]].forEach(([x,t,on])=>{
+  b+=w([x,28],[x,179])+`<g transform="rotate(90 ${x} 196)">${gt('OR',x-24,176)}</g>`+w([x,220],[x,238])+tx(x,256,t,'middle');
+  on.forEach(y=>{b+=`<circle cx="${x}" cy="${y}" r="5" style="fill:var(--blue)"/>`;});});
+ put('fig-rom',svg('0 0 360 262','A 2 to 4 decoder makes minterms m0 to m3; output S is the OR of m1 and m2, output C is m3',b,400));}
+
+/* chapter 9: 4 KB from four 1 KB chips */
+{let b='';
+ b+=blk(210,10,140,56,'2-to-4 decoder')+w([170,28],[210,28])+w([170,48],[210,48])+tx(164,33,sb('A','11'),'end')+tx(164,53,sb('A','10'),'end');
+ const ox=[230,260,300,330],cx=[75,205,335,465],lv=[95,110,110,95],rng=['000–3FF','400–7FF','800–BFF','C00–FFF'];
+ for(let k=0;k<4;k++){
+  b+=tx(ox[k],62,k,'middle','sm')+w([ox[k],66],[ox[k],lv[k]],[cx[k],lv[k]])+arrow(cx[k],lv[k],cx[k],140)+tx(cx[k]+6,134,'CS','start','sm');
+  b+=blk(cx[k]-55,140,110,64,'Chip '+k,rng[k])+w([cx[k],228],[cx[k],204])+dot(cx[k],228);}
+ b+=w([20,228],[520,228])+tx(20,250,sb('A','9')+'–'+sb('A','0')+' go to every chip','start','sm','opacity:1');
+ put('fig-mem',svg('0 0 540 268','A 2 to 4 decoder on A11 A10 drives the chip select of four 1 KB chips covering 000 to 3FF, 400 to 7FF, 800 to BFF and C00 to FFF',b,600));}
+
+/* chapter 10: hazard timing and K-map */
+put('fig-hz-wave',wave({sigs:[{n:'A',d:'1111000000'},{n:'A′',d:'0000011111'},{n:'AB',d:'1111100000'},{n:'A′C',d:'0000001111'},{n:'F',d:'1111110111',c:red}],u:34,h:22,gap:16,lw:60,shade:[[6,7,red]],foot:[[0,'0'],[2,'2'],[4,'4'],[6,'6'],[8,'8'],[10,'10']],label:'Timing of F = AB + A complement C with B = C = 1: when A falls, F dips to 0 for one step',mw:470}));
+put('fig-hz-km',kmap({n:3,on:[1,3,6,7],g:[{r:[[1,2,1,2]],c:red,t:'AB'},{r:[[0,1,1,2]],c:blue,t:'A′C'},{r:[[0,2,2,1]],c:gold,d:true,t:'BC (fix)'}],tw:110,label:'K-map of F = AB + A complement C; the dashed group BC covers cells 3 and 7'}));
+
+/* questions */
+{let b='';
+ b+=w([22,42],[90,42])+dot(60,42)+w([60,42],[60,14],[285,14],[285,64],[310,64])+w([22,58],[90,58])+w([22,88],[200,88]);
+ b+=w(out('NAND',90,30),[170,50],[170,72],[200,72])+w(out('NAND',200,60),[310,80])+w(out('NAND',310,52),[395,72]);
+ b+=gt('NAND',90,30)+gt('NAND',200,60)+gt('NAND',310,52);
+ b+=tx(6,47,'A')+tx(6,63,'B')+tx(6,93,'C')+tx(150,44,'X','start','sm')+tx(262,74,'Y','start','sm')+tx(401,77,'F');
+ put('fig-q1',svg('0 0 420 104','Three NAND gates: X is NAND of A and B, Y is NAND of X and C, F is NAND of A and Y',b,470));}
+mux4('fig-q12',['R′','1','0','R'],['P','Q'],'F','4 to 1 multiplexer with inputs R complement, 1, 0, R and select lines P (S1) and Q (S0)');
+{let b='';
+ const m1=mux(90,10,{n:2,gap:40,wd:46,ins:['Q','Q′'],il:30,sel:['P'],t:'M1'}),m2=mux(240,40,{n:2,gap:40,wd:46,sel:['Q'],out:'X',t:'M2'});
+ b+=m1.s+m2.s+w(m1.out,[190,m1.out[1]],[190,m2.ins[0][1]],m2.ins[0])+w([212,m2.ins[1][1]],m2.ins[1])+tx(206,m2.ins[1][1]+5,'R','end');
+ put('fig-q13',svg('0 0 330 176','Multiplexer M1 with inputs Q and Q complement and select P feeds input 0 of M2, whose input 1 is R and select is Q; output X',b,380));}
+}
+</script>
+</body>
+</html>
