@@ -11,3 +11,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   </React.StrictMode>,
 )
+
+// The launch animation in index.html fades out once the app has drawn itself
+requestAnimationFrame(() => requestAnimationFrame(() => window.__pkAppReady?.()))

@@ -46,8 +46,8 @@ export default function LandingPage() {
       
       {/* Navigation Header for Landing Page */}
       <nav className="h-16 px-6 md:px-12 gap-3 border-b border-border-light dark:border-border-dark flex items-center justify-between sticky top-0 bg-card-light/95 dark:bg-card-dark/95 backdrop-blur-md z-40">
-        <Link to="/" className="flex items-center gap-2 font-bold text-lg tracking-tight">
-          <BrandLogo size={30} />
+        <Link to="/" className="flex items-center shrink-0" aria-label="Pareekshaa home">
+          <BrandLogo label={null} className="h-6 sm:h-[30px]" />
         </Link>
         
         <div className="flex items-center gap-4">
@@ -170,7 +170,7 @@ export default function LandingPage() {
       {/* Landing Footer */}
       <footer className="border-t border-border-light dark:border-border-dark py-12 px-6 md:px-12 bg-card-light dark:bg-card-dark">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <BrandLogo size={24} textClass="text-base" />
+          <BrandLogo className="h-6" />
           
           <p className="text-xs text-slate-400">
             © {new Date().getFullYear()} Pareekshaa. Designed for premium distraction-free learning.

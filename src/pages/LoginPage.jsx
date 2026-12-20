@@ -42,8 +42,8 @@ export default function LoginPage() {
         
         {/* Brand */}
         <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2 font-bold text-xl tracking-tight text-text-primary-light dark:text-text-primary-dark">
-            <BrandLogo size={34} />
+          <Link to="/" className="inline-flex items-center" aria-label="Pareekshaa home">
+            <BrandLogo label={null} className="h-9" />
           </Link>
           <h2 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">Sign in to your account</h2>
           <p className="text-xs text-slate-500">Welcome back! Sign in below to access your cloud-synced study session.</p>

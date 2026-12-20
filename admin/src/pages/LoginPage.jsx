@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Lock, Mail } from 'lucide-react'
 import { api, useAdminAuth, roleOf } from '../lib/api'
 import { card, inputCls, btnPrimary, ErrorBox } from '../components/ui'
-import { BrandMark } from '../../../src/components/BrandLogo'
+import BrandLogo from '../../../src/components/BrandLogo'
 
 // Google's button, when the server has a Google client id. The admin address must
 // be listed under "Authorised JavaScript origins" for that client in Google Cloud.
@@ -69,8 +69,8 @@ export default function LoginPage() {
     <div className="min-h-screen bg-bg-light dark:bg-bg-dark flex items-center justify-center px-4">
       <div className={`${card} w-full max-w-sm p-7 space-y-5`}>
         <div className="text-center space-y-1">
-          <div className="mx-auto w-fit"><BrandMark size={48} /></div>
-          <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">Pareekshaa Admin</h1>
+          <div className="mx-auto w-fit"><BrandLogo className="h-10" /></div>
+          <h1 className="pt-2 text-xl font-extrabold text-slate-900 dark:text-slate-100">Admin</h1>
           <p className="text-xs text-slate-500">For site admins and coaching-centre admins</p>
         </div>
         <form onSubmit={submit} className="space-y-3">

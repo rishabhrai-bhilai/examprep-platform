@@ -4,7 +4,7 @@ import { LayoutDashboard, Users, Package, School, LogOut, Menu, X, Moon, Sun, Ex
 import { useAdminAuth } from '../lib/api'
 import { COACHING_NAV } from '../coaching/CoachingLayout'
 import { useWorkspace } from '../coaching/api'
-import { BrandMark } from '../../../src/components/BrandLogo'
+import BrandLogo from '../../../src/components/BrandLogo'
 
 const SITE_NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -32,12 +32,9 @@ export default function Layout() {
 
   const sidebar = (
     <nav className="flex flex-col h-full">
-      <div className="px-5 h-16 flex items-center gap-2 border-b border-border-light dark:border-border-dark">
-        <BrandMark size={34} />
-        <div>
-          <p className="font-display font-bold text-sm text-[#312E81] dark:text-white leading-tight">Pareekshaa Admin</p>
-          <p className="text-[10px] text-slate-500">{user?.isAdmin ? 'Site admin' : 'Centre admin'}</p>
-        </div>
+      <div className="px-5 h-16 flex flex-col justify-center gap-1 border-b border-border-light dark:border-border-dark">
+        <BrandLogo className="h-[22px] self-start" />
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Admin · {user?.isAdmin ? 'Site admin' : 'Centre admin'}</p>
       </div>
       <div className="flex-1 p-3 space-y-1 overflow-y-auto">
         {cid && (
@@ -83,7 +80,7 @@ export default function Layout() {
       <div className="lg:pl-60">
         <header className="lg:hidden h-14 px-4 flex items-center justify-between border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark">
           <button onClick={() => setOpen(o => !o)} aria-label="Menu" className="p-1.5 -ml-1.5">{open ? <X size={20} /> : <Menu size={20} />}</button>
-          <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm"><BrandMark size={24} /> Pareekshaa Admin</span>
+          <span className="inline-flex items-center gap-2"><BrandLogo className="h-5" /><span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Admin</span></span>
           <span className="w-6" />
         </header>
         <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-16">
