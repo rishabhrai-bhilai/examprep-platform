@@ -53,5 +53,15 @@ export const BOOKS = [
     chapters: { 'Memory Organization': '' },
     summary: 'The memory hierarchy, splitting an address into tag, index and offset, direct, set-associative and fully associative mapping, tag directories, replacement and the three kinds of miss, write policies, average access time, two-level caches, CPI, loops over arrays, building memory from chips, interleaving and DRAM refresh, in plain words with diagrams.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-coa-pipelining',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'Pipelining, made simple',
+    file: '/book-content/cs/coa/pipelining.html',
+    chapters: { 'Pipeline Organization': '' },
+    summary: 'Stages and the clock, the time for n instructions, speedup, efficiency and throughput, splitting stages, stalls and CPI, Amdahl’s law, structural, data and control hazards, RAW, WAR and WAW, operand forwarding, multi-cycle stages, branch penalties and delayed branches, the pipeline and memory, and reservation tables with MAL, in plain words with diagrams.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
