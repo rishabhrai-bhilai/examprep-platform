@@ -63,5 +63,15 @@ export const BOOKS = [
     chapters: { 'Pipeline Organization': '' },
     summary: 'Stages and the clock, the time for n instructions, speedup, efficiency and throughput, splitting stages, stalls and CPI, Amdahl’s law, structural, data and control hazards, RAW, WAR and WAW, operand forwarding, multi-cycle stages, branch penalties and delayed branches, the pipeline and memory, and reservation tables with MAL, in plain words with diagrams.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-coa-cpu',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'The CPU and its control unit, made simple',
+    file: '/book-content/cs/coa/cpu-control.html',
+    chapters: { 'CPU Organization': '', 'Control Unit Design': 'control' },
+    summary: 'Registers and buses, the instruction cycle and interrupts, instruction formats and field sizes, expanding opcodes, addressing modes and memory accesses, branches and offsets, the stack and return addresses, tracing programs, the ISA and RISC versus CISC, CPI and MIPS, single-bus and three-bus datapaths, hardwired and microprogrammed control, and nanoprogramming, in plain words with diagrams.',
+    stats: ['14 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

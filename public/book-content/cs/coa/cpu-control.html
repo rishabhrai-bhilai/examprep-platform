@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>CPU Organization and Control Unit for GATE</title>
+<meta name="description" content="A study book on CPU organization and control unit design for GATE CS, in plain language: registers and buses, the instruction cycle, instruction formats, field sizes and expanding opcodes, addressing modes, branches and PC-relative offsets, the stack and subroutines, tracing programs, the ISA and RISC versus CISC, CPI and MIPS, single-bus and three-bus datapaths, hardwired and microprogrammed control, horizontal and vertical microinstructions and nanoprogramming, with diagrams, tricks, traps and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%88%9A%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Organization &amp; Architecture</p>
+   <h1>The CPU and its control unit, made simple</h1>
+   <p class="lead">What happens inside a processor when it runs one instruction: the registers it uses, how the bits of an instruction are laid out, how it finds its operands, and how the control unit drives the hardware step by step, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>14</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE CS asks one or two questions from this part in most years. The favourites are counting the bits of an instruction format, expanding opcodes, addressing modes and tracing a short program. All of them come down to careful counting, which this book does step by step.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">6 + 5 + 5 + 16 = 32 bits</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#parts">CPU parts</a><a href="#cycle">Instruction cycle</a><a href="#formats">Formats</a><a href="#fields">Field sizes</a><a href="#expand">Expanding opcodes</a><a href="#modes">Addressing modes</a><a href="#branch">Branches</a><a href="#stack">Stack</a><a href="#trace">Tracing</a><a href="#isa">ISA, RISC, CISC</a><a href="#perf">Performance</a><a href="#datapath">Datapath</a><a href="#control">Hardwired control</a><a href="#micro">Microprogramming</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 PARTS ============ -->
+<section id="parts" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Inside the CPU: the parts and the registers</h2>
+ <div class="text">
+  <p>A program is a long list of instructions kept in memory, like a recipe written in a notebook. The CPU (central processing unit) is the cook. It reads one instruction, does what it says, then reads the next one, again and again, billions of times every second.</p>
+  <p>The instructions and the data they work on sit in the same memory, and the CPU reads both from there. This is the <b>stored-program</b> idea, also called the von Neumann model, and almost every computer works this way.</p>
+  <p>The CPU has three main parts:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Part</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>ALU (arithmetic logic unit)</td><td>Does the arithmetic (add, subtract, multiply) and the logic (AND, OR, NOT, shifts, compare).</td></tr>
+   <tr><td>Registers</td><td>A handful of very fast storage places inside the CPU. Each one holds a single word.</td></tr>
+   <tr><td>Control unit</td><td>Reads each instruction and sends out the control signals that make the ALU, the registers and the memory do the right thing at the right moment.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The CPU talks to memory over three groups of wires called <b>buses</b>. The <b>address bus</b> carries the address of the memory location the CPU wants. The <b>data bus</b> carries the data itself, in either direction. The <b>control bus</b> carries signals such as Read, Write and "memory has finished".</p>
+ </div>
+ <figure>
+  <div id="fig-cpu"></div>
+  <figcaption>The CPU and the memory. MAR drives the address bus, MDR sits on the data bus, and the control unit sends Read and Write. PC, IR, the general-purpose registers, SP and the flags are inside the CPU, next to the ALU.</figcaption>
+ </figure>
+ <h3>The registers you must know</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Register</th><th>What it holds</th><th>Remember</th></tr></thead>
+  <tbody>
+   <tr><td>PC (program counter)</td><td>the address of the next instruction</td><td>Moves on after every fetch. Branches and calls change it.</td></tr>
+   <tr><td>IR (instruction register)</td><td>the instruction being executed</td><td>The control unit decodes it.</td></tr>
+   <tr><td>MAR (memory address register)</td><td>the address to be read or written</td><td>Drives the address bus.</td></tr>
+   <tr><td>MDR (memory data register), also called MBR (memory buffer register)</td><td>the word just read from memory, or about to be written</td><td>Sits on the data bus.</td></tr>
+   <tr><td>R0, R1, … (general-purpose registers)</td><td>the values a program is working on</td><td>Instructions name them by number.</td></tr>
+   <tr><td>AC (accumulator)</td><td>the result of the last operation</td><td>Found in one-address machines (Chapter 3).</td></tr>
+   <tr><td>SP (stack pointer)</td><td>the address of the top of the stack</td><td>Used by push, pop, call and return (Chapter 8).</td></tr>
+   <tr><td>Flags (the status register, part of the PSW, the program status word)</td><td>Z (zero), N (negative, also called S for sign), C (carry), V (overflow)</td><td>Set by the ALU and tested by branches (Chapter 7).</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>A program never names MAR, MDR or IR: the hardware uses them by itself while it runs each instruction. The general-purpose registers are the ones a program works with directly, and in most machines SP and the flags can be used by programs too.</p></div>
+ <h3>How wide is each bus and each register?</h3>
+ <div class="text">
+  <p>An address of a bits can name 2<sup>a</sup> different locations. So the number of address bits depends on how many locations the memory has, and that depends on what one location holds. In a <b>byte-addressable</b> memory every byte has its own address. In a <b>word-addressable</b> memory only whole words have addresses, so the same memory has fewer of them.</p>
+ </div>
+ <p class="eq">address bits = log<sub>2</sub>(memory size ÷ size of one location)</p>
+ <pre class="calc">4 GB = 2<sup>32</sup> bytes
+Byte-addressable: 32 address bits
+In 4-byte words: 2<sup>32</sup> ÷ 2<sup>2</sup> = 2<sup>30</sup>
+Word-addressable: 30 address bits</pre>
+ <div class="text"><p>MAR and PC hold addresses, so each is as wide as an address. MDR holds one word, so it is as wide as the data bus. A byte-addressable 1 GB memory with a 32-bit data bus therefore needs a 30-bit MAR and a 32-bit MDR.</p></div>
+ <div class="box key"><b>Sizes you will meet</b>
+  <p><b>K, M, G:</b> 1 K = 2<sup>10</sup> = 1024, 1 M = 2<sup>20</sup> and 1 G = 2<sup>30</sup>. So 4 GB = 4 × 2<sup>30</sup> = 2<sup>32</sup> bytes.</p>
+  <p><b>Word:</b> the natural unit the CPU works with, usually 2, 4 or 8 bytes. A "32-bit machine" normally has 4-byte words and 32-bit registers.</p>
+  <p><b>Address bus width</b> decides how many locations the CPU can reach. <b>Data bus width</b> decides how many bits move in one memory access.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Turn every size into a power of two first. Then dividing is just subtracting exponents: 2<sup>32</sup> bytes in 4-byte (2<sup>2</sup>) words is 2<sup>32 − 2</sup> = 2<sup>30</sup> words, so 30 address bits.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check whether the memory is byte-addressable or word-addressable before you count. The same 4 GB needs 32 address bits in the first case but only 30 with 4-byte words. GATE 2016 asked exactly this with 2-byte words: 31 bits. And MDR's width follows the word, not the address.</p></div>
+</div></section>
+
+<!-- ============ 2 THE INSTRUCTION CYCLE ============ -->
+<section id="cycle" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>The instruction cycle: fetch, decode, execute</h2>
+ <div class="text"><p>The CPU runs every instruction through the same steps, and repeats them for as long as the computer is on. This loop is the <b>instruction cycle</b>:</p></div>
+ <ol class="steps text">
+  <li><b>Fetch:</b> read the instruction whose address is in PC, put it in IR, and move PC on to the next instruction.</li>
+  <li><b>Decode:</b> the control unit works out which instruction it is and where its operands are.</li>
+  <li><b>Operand fetch:</b> work out the address of each operand in memory (its effective address, Chapter 6) and read it. An indirect address needs one more memory read here.</li>
+  <li><b>Execute:</b> the ALU does the operation, and the result is written to a register or to memory.</li>
+  <li><b>Interrupt check:</b> if a device has asked for attention, save PC and jump to the interrupt service routine. Otherwise go back to step 1.</li>
+ </ol>
+ <figure>
+  <div id="fig-cycle"></div>
+  <figcaption>The instruction cycle. The interrupt check comes after the execute step, so an instruction is never cut off halfway.</figcaption>
+ </figure>
+ <h3>Fetch, one micro-operation at a time</h3>
+ <div class="text">
+  <p>Each step is made of tiny register-to-register moves called <b>micro-operations</b>. We write them in <b>register transfer notation</b>: R1 ← R2 means "copy R2 into R1", and M[x] means the memory word at address x. Each line below takes one clock cycle (the cycles are often called T1, T2, T3). The fetch is:</p>
+ </div>
+ <pre class="calc">T1: MAR ← PC
+T2: MDR ← M[MAR], PC ← PC + 1
+T3: IR ← MDR</pre>
+ <div class="text">
+  <p>In T2 two things happen together: memory is read, and PC is increased. That is allowed because they use different hardware. Two moves that need the same register or the same bus at the same moment cannot share a cycle.</p>
+  <p>PC goes up by the size of the instruction, counted in memory locations. With one-word instructions in a word-addressable memory it goes up by 1. With 4-byte instructions in a byte-addressable memory it goes up by 4, and an instruction that is 2 words long needs two memory reads to fetch.</p>
+ </div>
+ <h3>PC always points to the next instruction</h3>
+ <div class="text">
+  <p>After the fetch, PC already holds the address of the next instruction, before the current one has even started to execute. Three later chapters depend on this: PC-relative branches count from the next instruction (Chapter 7), CALL saves the address of the next instruction (Chapter 8), and an interrupt returns to the next instruction (below).</p>
+  <p>Since PC moves in steps of one instruction, it can only hold certain values. With 3-byte (24-bit) instructions starting at address 500, PC can be 500, 503, 506 and so on: the start plus a multiple of 3. So 650 is possible (500 + 3 × 50), but 600 is not, because 100 is not a multiple of 3.</p>
+ </div>
+ <h3>Interrupts are checked between instructions</h3>
+ <div class="text">
+  <p>A device such as a keyboard or a disk can raise an <b>interrupt</b> at any moment. The CPU does not stop in the middle of an instruction. It finishes the current instruction and checks for interrupts at the end of the cycle (GATE 2009 asked exactly when). If one is waiting, it runs the interrupt cycle:</p>
+ </div>
+ <pre class="calc">T1: MDR ← PC
+T2: MAR ← save address
+    PC ← address of the ISR
+T3: M[MAR] ← MDR</pre>
+ <div class="text">
+  <p>The old PC is saved in memory (usually on the stack, Chapter 8) and PC gets the start address of the <b>interrupt service routine</b> (ISR). When the ISR ends, a return instruction puts the saved PC back, and the program carries on with the instruction after the one that was running.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To recognise a list of micro-operations, follow PC. PC goes to MAR and then MDR goes to IR: a fetch. PC is saved to memory and then gets a fixed address: the start of an interrupt (GATE 2013). PC is saved and then gets an address taken from the instruction: a subroutine call. PC is loaded from the stack: a return.</p></div>
+ <div class="box trap"><b>Trap</b><p>The return address saved by an interrupt is the address of the <i>next</i> instruction, not of the one that was running, because PC moved on during the fetch. GATE has asked for this address several times (Chapter 9 shows how to find it).</p></div>
+</div></section>
+
+<!-- ============ 3 FORMATS ============ -->
+<section id="formats" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Instruction formats: how many addresses?</h2>
+ <div class="text">
+  <p>An instruction is a row of bits split into <b>fields</b>. The <b>opcode</b> field says what to do: ADD, LOAD, BRANCH and so on. The other fields say what to do it to: register numbers, memory addresses, or a constant written inside the instruction (an <b>immediate</b>). Some machines also have a <b>mode</b> field that says how to find each operand (Chapter 6).</p>
+  <p>An operation like X = A + B involves three things: two sources and a destination. Machines differ in how many of them an instruction names:</p>
+ </div>
+ <figure>
+  <div id="fig-formats"></div>
+  <figcaption>The four classic formats. Whatever an instruction does not name is implied: the first source doubles as the destination, or the accumulator is used, or the top of the stack.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>Example</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td>Three-address</td><td>ADD X, A, B</td><td>X ← A + B</td></tr>
+   <tr><td>Two-address</td><td>ADD A, B</td><td>A ← A + B: the first operand is also the destination</td></tr>
+   <tr><td>One-address (accumulator)</td><td>ADD B</td><td>AC ← AC + B</td></tr>
+   <tr><td>Zero-address (stack)</td><td>ADD</td><td>pop the top two values, push their sum</td></tr>
+  </tbody>
+ </table></div>
+ <h3>One expression on four machines</h3>
+ <div class="text"><p>Here is X = (A + B) × (C − D) on each kind of machine. A, B, C, D and X are in memory, and R1, R2 are registers.</p></div>
+ <div class="figs">
+  <div><pre class="calc">ADD R1, A, B
+SUB R2, C, D
+MUL X, R1, R2</pre><p class="cap">Three-address: 3 instructions</p></div>
+  <div><pre class="calc">MOV R1, A
+ADD R1, B
+MOV R2, C
+SUB R2, D
+MUL R1, R2
+MOV X, R1</pre><p class="cap">Two-address: 6 instructions</p></div>
+  <div><pre class="calc">LOAD A
+ADD B
+STORE T
+LOAD C
+SUB D
+MUL T
+STORE X</pre><p class="cap">One-address: 7 (T is a spare memory word)</p></div>
+  <div><pre class="calc">PUSH A
+PUSH B
+ADD
+PUSH C
+PUSH D
+SUB
+MUL
+POP X</pre><p class="cap">Zero-address: 8 instructions</p></div>
+ </div>
+ <div class="text">
+  <p>Fewer addresses per instruction means each instruction is shorter, but you need more of them. Three-address code gives the shortest program; zero-address instructions are the shortest to encode.</p>
+  <p>For the stack machine, first write the expression in <b>postfix</b> form (operators after their operands): A B + C D − ×. Then read it from left to right: each variable becomes a PUSH and each operator becomes that operation. An operation pops the top two values, works on them and pushes the result. The value pushed first is the left operand, so after PUSH C and PUSH D, SUB computes C − D.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Instructions on a stack machine = one PUSH per variable in the expression + one instruction per operator + one POP for the result. For X = (A + B) × (C − D): 4 + 3 + 1 = 8.</p></div>
+ <h3>Load-store machines</h3>
+ <div class="text"><p>Most modern processors, and all RISC processors (Chapter 10), are <b>load-store</b> machines: arithmetic works only on registers, and only LOAD and STORE touch memory. The same expression becomes:</p></div>
+ <pre class="calc">LOAD  R1, A
+LOAD  R2, B
+ADD   R1, R1, R2
+LOAD  R2, C
+LOAD  R3, D
+SUB   R2, R2, R3
+MUL   R1, R1, R2
+STORE X, R1</pre>
+ <div class="text"><p>Eight instructions, but each one is simple and fast. As in GATE's questions, the first operand is the destination, even for STORE X, R1. GATE 2026 asked which sequence computes Z = X + Y on such a machine; only the one that loads both operands, adds registers, and stores the result was right.</p></div>
+ <h3>How many registers does an expression need?</h3>
+ <div class="text"><p>On a load-store machine every operand must first be loaded into a register. If no partial result may be stored back in memory, how many registers are needed? Draw the expression as a tree and give every node a number, from the bottom up:</p></div>
+ <ol class="steps text">
+  <li>Every variable (a leaf) gets <b>1</b>: it needs one register to be loaded into.</li>
+  <li>An operator whose two children have <b>different</b> numbers gets the <b>larger</b> one: do the bigger side first and keep its result in one register; the smaller side fits in the registers left over.</li>
+  <li>An operator whose two children have <b>equal</b> numbers gets that number <b>+ 1</b>: whichever side goes first, its result sits in one register while the other side needs all of its own.</li>
+ </ol>
+ <div class="text"><p>The number at the root is the fewest registers that will do.</p></div>
+ <figure>
+  <div id="fig-tree"></div>
+  <figcaption>(A + B) × (C − (D + E)). The gold numbers are the labels: both sides of × need 2 registers, so the whole expression needs 3.</figcaption>
+ </figure>
+ <pre class="calc">LOAD R1, D
+LOAD R2, E
+ADD  R1, R1, R2   ; D + E
+LOAD R2, C
+SUB  R1, R2, R1   ; C − (D + E)
+LOAD R2, A
+LOAD R3, B
+ADD  R2, R2, R3   ; A + B
+MUL  R1, R2, R1</pre>
+ <div class="text"><p>R3 is needed only once, while R1 holds C − (D + E) and A + B is being built. GATE 2011 asked this for a similar tree (answer: 3). GATE 2017 added a twist: a constant can go into the instruction as an immediate operand, so it needs no register. Give such a leaf the number 0.</p></div>
+ <div class="box trap"><b>Trap</b><p>The order matters. A × (B + C × D) needs only 2 registers if you start with C × D, but 3 if you load A first and keep it waiting while the other side is worked out. The labels tell you which side to start with: the one with the bigger number.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>In a three-address instruction, each address field can name a memory operand or a processor register. An implied accumulator is never named in a field: that is what "implied" means.</p></div>
+</div></section>
+
+<!-- ============ 4 FIELD SIZES ============ -->
+<section id="fields" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Sizing the fields: opcodes, registers and immediates</h2>
+ <div class="text"><p>Most GATE questions on instruction formats come down to one fact:</p></div>
+ <p class="eq">n different choices need ⌈log<sub>2</sub> n⌉ bits</p>
+ <div class="text"><p>The brackets ⌈ ⌉ mean "round up". With b bits you can write 2<sup>b</sup> different patterns, so you need the smallest b for which 2<sup>b</sup> is at least n.</p></div>
+ <div class="g16">
+  <div><small>UP TO 2</small><b>1 bit</b></div><div><small>UP TO 4</small><b>2 bits</b></div><div><small>UP TO 8</small><b>3 bits</b></div><div><small>UP TO 16</small><b>4 bits</b></div>
+  <div><small>UP TO 32</small><b>5 bits</b></div><div><small>UP TO 64</small><b>6 bits</b></div><div><small>UP TO 128</small><b>7 bits</b></div><div><small>UP TO 256</small><b>8 bits</b></div>
+ </div>
+ <div class="text"><p>So 45 opcodes need 6 bits (32 patterns are too few, 64 are enough), 24 registers need 5 bits, and 50 registers need 6 bits.</p></div>
+ <h3>Draw the bar, then fill in what you know</h3>
+ <div class="text">
+  <p>Draw the instruction as a bar of the given length. Fill in every field whose size you can work out. Whatever is left belongs to the field the question asks about.</p>
+  <p><b>Example.</b> A 32-bit instruction has an opcode, two register fields and an immediate field. The machine has 70 opcodes and 40 registers. How large can the immediate be?</p>
+ </div>
+ <figure>
+  <div id="fig-bar"></div>
+  <figcaption>A 7-bit opcode (70 opcodes), two 6-bit register fields (40 registers), and the 13 bits that are left over for the immediate.</figcaption>
+ </figure>
+ <pre class="calc">Opcode: 70 → 7 bits
+Registers: 40 → 6 bits each
+Immediate: 32 − 7 − 6 − 6 = 13 bits</pre>
+ <div class="text"><p>What 13 bits can hold depends on whether the immediate is unsigned or signed (two's complement):</p></div>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Immediate</th><th>Range with b bits</th><th>With b = 13</th></tr></thead>
+  <tbody>
+   <tr><td>Unsigned</td><td>0 to 2<sup>b</sup> − 1</td><td>0 to 8191</td></tr>
+   <tr><td>Signed</td><td>−2<sup>b − 1</sup> to 2<sup>b − 1</sup> − 1</td><td>−4096 to 4095</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Mode fields and unused fields</h3>
+ <div class="text">
+  <p>Count every field, even the dull ones. A field that picks one of 8 addressing modes needs 3 bits, and a field marked "unused" still takes up its bits.</p>
+  <p><b>Example.</b> A 32-bit format holds an opcode, an addressing-mode field for 4 modes, two register fields for 32 registers, and a 12-bit constant. How many opcodes can each addressing mode have?</p>
+ </div>
+ <pre class="calc">Constant:  12 bits
+Registers: 2 × 5 = 10 bits
+Mode:      4 modes → 2 bits
+Opcode:    32 − 12 − 10 − 2 = 8 bits
+           → 2<sup>8</sup> = 256 opcodes</pre>
+ <div class="text"><p>GATE 2024 asked this with 16 registers, 8 modes and a 16-bit constant: 32 − 16 − 8 − 3 = 5 opcode bits, so 32 opcodes. In another 2024 question, one opcode bit told two instruction formats apart, and the remaining opcode bits counted the operations of each format.</p></div>
+ <h3>Whole bytes: alignment and program size</h3>
+ <div class="text"><p>Memory is handed out in whole bytes. If every instruction must start on a byte boundary, an instruction whose fields add up to 36 bits still takes 5 whole bytes (40 bits), and its last 4 bits are wasted.</p></div>
+ <p class="eq">program size = instructions × ⌈bits ÷ 8⌉ bytes</p>
+ <div class="text"><p><b>Example.</b> A machine has 20 opcodes and 100 registers. Each instruction has an opcode, three register fields and a 10-bit immediate. How much memory does a program of 300 instructions take?</p></div>
+ <pre class="calc">Opcode: 20 → 5 bits
+Registers: 100 → 7 bits, × 3 = 21
+Total: 5 + 21 + 10 = 36 bits
+Bytes each: ⌈36 ÷ 8⌉ = 5
+Program: 300 × 5 = 1500 bytes</pre>
+ <h3>Address fields</h3>
+ <div class="text"><p>A field that holds a memory address must be able to name every location. A byte-addressable 64 KB memory has 2<sup>16</sup> bytes, so its addresses are 16 bits. A one-address instruction for that machine with 50 opcodes is 6 + 16 = 22 bits, which rounds up to 3 whole bytes.</p></div>
+ <div class="box trick"><b>Trick</b><p>List the fields, size each one with ⌈log<sub>2</sub> n⌉, and subtract from the total. Nearly every question of this kind is just that subtraction. GATE asked it in 2014, 2016, 2024 and 2025.</p></div>
+ <div class="box trap"><b>Trap</b><p>Always round up, never down: 45 opcodes need 6 bits, not 5, because 2<sup>5</sup> = 32 is too few. And a signed immediate spends one bit on the sign, so b bits reach only 2<sup>b − 1</sup> − 1, not 2<sup>b</sup> − 1.</p></div>
+</div></section>
+
+<!-- ============ 5 EXPANDING OPCODES ============ -->
+<section id="expand" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Expanding opcodes</h2>
+ <div class="text">
+  <p>So far every opcode had the same width. But an instruction with fewer operands has spare bits, and those bits can make its opcode longer. Instructions with many operands get short opcodes and instructions with few operands get long ones, while every instruction keeps the same total length. This is an <b>expanding opcode</b>. GATE asks about it often, usually as a 2-mark numerical question.</p>
+  <p>The classic example: instructions are 16 bits long and each address field is 4 bits. We want 15 three-address instructions, 14 two-address, 31 one-address and 16 zero-address instructions.</p>
+ </div>
+ <figure>
+  <div id="fig-expand"></div>
+  <figcaption>The pattern 1111 is an escape: it means "the opcode carries on into the next field". Three-address instructions use 0000 to 1110 as their opcodes; 1111 opens a second opcode field for the two-address instructions, and so on down.</figcaption>
+ </figure>
+ <h3>Count patterns, not opcodes</h3>
+ <div class="text"><p>There is a safer way that needs no picture. A 16-bit instruction has 2<sup>16</sup> = 65,536 possible bit patterns. An instruction whose operand fields add up to b bits uses 2<sup>b</sup> of them, one for every value its operands can take. All the instructions together cannot use more patterns than there are:</p></div>
+ <p class="eq">Σ (instructions of each kind × 2<sup>operand bits</sup>) ≤ 2<sup>instruction bits</sup></p>
+ <div class="text"><p>Σ means "add up over every kind". Checking the classic example:</p></div>
+ <pre class="calc">3-address: 15 × 2<sup>12</sup> = 61,440
+2-address: 14 × 2<sup>8</sup>  =  3,584
+1-address: 31 × 2<sup>4</sup>  =    496
+0-address: 16 × 2<sup>0</sup>  =     16
+Total:            65,536 = 2<sup>16</sup></pre>
+ <div class="text"><p>Every pattern is used exactly once, so this design is full: no instruction of any kind can be added.</p></div>
+ <h3>The usual question: how many of the last kind?</h3>
+ <div class="text">
+  <p>Subtract the patterns used by all the other kinds, then divide by the patterns one instruction of the last kind uses.</p>
+  <p><b>Example.</b> A processor has 16-bit instructions, 8 integer registers (3 bits each) and 16 floating-point registers (4 bits each). Kind A has 5 instructions, each with two integer registers and a 6-bit constant. Kind B has 40 instructions, each with three integer registers. Kind C instructions have one floating-point register. How many kind C instructions can there be?</p>
+ </div>
+ <pre class="calc">A uses 12 bits: 5 × 2<sup>12</sup> = 20,480
+B uses 9 bits: 40 × 2<sup>9</sup>  = 20,480
+Used: 40,960 of 65,536
+Left: 24,576
+C uses 4 bits: 2<sup>4</sup> = 16 each
+C ≤ 24,576 ÷ 16 = 1,536</pre>
+ <div class="text"><p>GATE 2018 (four kinds of instruction, answer 32), GATE 2020 (answer 14) and GATE 2026 (answer 4) all fall to exactly these lines.</p></div>
+ <h3>Other forms of the question</h3>
+ <div class="text">
+  <p><b>Can it be done?</b> Add up the patterns. If the total is more than 2<sup>n</sup>, no encoding exists, however clever. In a 12-bit format with 4-bit address fields, 15 two-address and 32 one-address instructions need 15 × 256 + 32 × 16 = 4,352 patterns, but only 4,096 exist.</p>
+  <p><b>How long is each opcode?</b> For each kind, opcode bits = instruction length − operand bits. In the classic example the opcodes are 4, 8, 12 and 16 bits long.</p>
+  <p><b>Mode fields.</b> If a kind of instruction also has an addressing-mode field, count those bits along with its operand bits.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Count patterns: an instruction with b operand bits uses 2<sup>b</sup> of the 2<sup>n</sup> patterns. This works for any number of kinds, in any order, and never needs the escape-code picture.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not count opcodes as if every instruction had the same width. After 15 three-address opcodes only one 4-bit pattern, 1111, is left, but that is not "room for one more instruction": it opens a whole new 4-bit field and gives up to 16 two-address opcodes. Counting patterns avoids this mistake.</p></div>
+</div></section>
+
+<!-- ============ 6 ADDRESSING MODES ============ -->
+<section id="modes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Addressing modes: where is the operand?</h2>
+ <div class="text"><p>Take ADD R1, X. The X in the instruction could be the value itself, the address of the value, the address of an address, a register number, or a distance to add to a register. The <b>addressing mode</b> tells the CPU how to turn the field into the operand. When the operand is in memory, the address the CPU finally reads is the <b>effective address</b> (EA).</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Mode</th><th>Example</th><th>Effective address or operand</th><th>Memory reads for the operand</th><th>Typical use</th></tr></thead>
+  <tbody>
+   <tr><td>Immediate</td><td>ADD R1, #25</td><td>the operand is 25 itself</td><td>0</td><td>constants</td></tr>
+   <tr><td>Register</td><td>ADD R1, R2</td><td>the operand is in R2</td><td>0</td><td>values kept in registers</td></tr>
+   <tr><td>Direct (absolute)</td><td>ADD R1, 1000</td><td>EA = 1000</td><td>1</td><td>global variables</td></tr>
+   <tr><td>Indirect (memory indirect)</td><td>ADD R1, @1000</td><td>EA = M[1000]</td><td>2</td><td>pointers kept in memory</td></tr>
+   <tr><td>Register indirect</td><td>ADD R1, (R2)</td><td>EA = R2</td><td>1</td><td>pointers kept in registers</td></tr>
+   <tr><td>Indexed (displacement)</td><td>ADD R1, 20(R2)</td><td>EA = 20 + R2</td><td>1</td><td>array elements, record fields</td></tr>
+   <tr><td>Base with index</td><td>ADD R1, (R2 + R3)</td><td>EA = R2 + R3</td><td>1</td><td>arrays with the base and the index in registers</td></tr>
+   <tr><td>PC-relative</td><td>BEQ 40</td><td>EA = PC + 40</td><td>0: it gives a branch target</td><td>branches, position-independent code</td></tr>
+   <tr><td>Auto-increment</td><td>ADD R1, (R2)+</td><td>EA = R2, then R2 ← R2 + d</td><td>1</td><td>walking through an array, popping</td></tr>
+   <tr><td>Auto-decrement</td><td>ADD R1, −(R2)</td><td>R2 ← R2 − d, then EA = R2</td><td>1</td><td>pushing onto a stack</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Here d is the size of the operand: 1 for a byte, 4 for a 4-byte word on a byte-addressable machine. Some instructions name no operand at all because it is understood, such as CLA (clear the accumulator) or ADD on a stack machine. That is <b>implied</b> addressing.</p></div>
+ <figure>
+  <div class="figs" id="fig-modes"></div>
+  <figcaption>Four modes side by side. Direct reads memory once. Indirect reads it twice: first the address, then the operand. Register indirect takes the address from a register, and indexed adds the field to a register.</figcaption>
+ </figure>
+ <h3>One instruction in every mode</h3>
+ <div class="text"><p>GATE likes this kind of table. A word-addressable machine has a two-word instruction LOAD AC, 400 stored at addresses 200 and 201, with the address field (400) in word 201. So after the fetch, PC = 202. Register R1 holds 300, and some memory words hold:</p></div>
+ <div class="scroll tbl"><table>
+  <tbody>
+   <tr><th>Address</th><td>299</td><td>300</td><td>400</td><td>500</td><td>602</td><td>700</td></tr>
+   <tr><th>Holds</th><td>75</td><td>650</td><td>500</td><td>825</td><td>140</td><td>960</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>What does AC get in each mode?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Mode</th><th>Effective address</th><th>AC gets</th></tr></thead>
+  <tbody>
+   <tr><td>Immediate</td><td>none: the operand is the field itself</td><td>400</td></tr>
+   <tr><td>Direct</td><td>400</td><td>500</td></tr>
+   <tr><td>Indirect</td><td>M[400] = 500</td><td>825</td></tr>
+   <tr><td>Register, R1</td><td>none: the operand is in R1</td><td>300</td></tr>
+   <tr><td>Register indirect, (R1)</td><td>300</td><td>650</td></tr>
+   <tr><td>Indexed, 400(R1)</td><td>400 + 300 = 700</td><td>960</td></tr>
+   <tr><td>PC-relative</td><td>202 + 400 = 602</td><td>140</td></tr>
+   <tr><td>Auto-increment, (R1)+</td><td>300, and then R1 becomes 301</td><td>650</td></tr>
+   <tr><td>Auto-decrement, −(R1)</td><td>R1 becomes 299 first, so 299</td><td>75</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>PC-relative counts from 202, the address of the next instruction, not from 200 or 201 (Chapter 2).</p></div>
+ <h3>Counting memory accesses</h3>
+ <div class="text">
+  <p>GATE often asks how many times memory is used while one instruction runs. Count in two parts. The fetch takes one access per word of the instruction. Then each operand needs the reads shown in the first table, and writing a result to memory costs one more access.</p>
+  <p><b>Example.</b> SUB @X, 8(R2) is a 3-word instruction: the opcode word, then X, then 8. The destination @X is memory indirect, the source 8(R2) is indexed, and the result goes back to the destination.</p>
+ </div>
+ <pre class="calc">Fetch, 3 words:          3
+Read M[X], the pointer:  1
+Read the destination:    1
+Read the source:         1
+Write the result:        1
+Total:                   7</pre>
+ <div class="text"><p>GATE 2005 asked the same thing for a three-word ADD with an indexed destination and an indirect source: 4 accesses in the execute part. Note that a MOV is different from ADD or SUB: it writes its destination but never reads it.</p></div>
+ <div class="box trick"><b>Trick</b><p>Write each operand in register transfer notation and count the M[ ]s. Direct is M[X]: 1 read. Indirect is M[M[X]]: 2 reads. Register indirect is M[R]: 1 read. Immediate and register operands have no M[ ] at all.</p></div>
+ <div class="box trap"><b>Trap</b><p>Notation is not the same everywhere. In GATE 2007 and 2021, MOV R1, (3000) meant R1 ← M[3000], which is direct addressing written with brackets, while MOV R2, (R3) was register indirect. Always go by the meaning the question gives.</p></div>
+ <h3>Which mode for which job?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>In the program</th><th>Natural mode</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>a constant, as in x = x + 5</td><td>Immediate</td><td>the value is part of the instruction</td></tr>
+   <tr><td>a pointer, *p</td><td>Indirect, or register indirect</td><td>the stored value is an address</td></tr>
+   <tr><td>an array element, a[i]</td><td>Indexed, or base with index</td><td>start address plus i × element size</td></tr>
+   <tr><td>a field of a record (struct), s.grade</td><td>Base with displacement, X(R1)</td><td>start address in R1 plus the field's fixed offset X</td></tr>
+   <tr><td>stepping through an array, *p++</td><td>Auto-increment</td><td>moves the pointer one element each time</td></tr>
+   <tr><td>pushing onto a stack that grows down</td><td>Auto-decrement</td><td>moves SP down, then stores</td></tr>
+   <tr><td>a branch target</td><td>PC-relative</td><td>the distance stays the same when the program is moved</td></tr>
+   <tr><td>relocatable code</td><td>Base register</td><td>the operating system changes one register to move the whole program</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>GATE 2017 and 2026 asked exactly these matches. In 2017 the start of a struct was in R1, and the efficient way to reach one of its fields was indexed (displacement) mode, X(R1).</p></div>
+ <h3>Auto-increment, carefully</h3>
+ <div class="text"><p>(R2)+ uses R2 as the address and adds d to R2 afterwards. −(R2) subtracts d from R2 first and then uses it. The step d is the size of the item, such as 4 for an int on a byte-addressable machine. GATE 2008 tested exactly this: the increment depends on the size of the data item, auto-increment needs no extra ALU, and it has nothing to do with relocatable code.</p></div>
+</div></section>
+
+<!-- ============ 7 BRANCHES ============ -->
+<section id="branch" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Branches and the program counter</h2>
+ <div class="text"><p>Normally PC just moves on to the next instruction. A <b>branch</b> (or jump) puts a new address, the <b>target</b>, into PC instead. An unconditional branch always does this. A conditional branch does it only when a condition holds, such as "the last result was zero"; otherwise the program simply carries on.</p></div>
+ <h3>PC-relative branches</h3>
+ <div class="text"><p>Most branches do not hold the full target address. They hold an <b>offset</b>: how far to jump from where PC is. When the branch executes, PC already points to the next instruction (Chapter 2), so:</p></div>
+ <p class="eq">target = address of the next instruction + offset</p>
+ <p class="eq">offset = target − address of the next instruction</p>
+ <figure>
+  <div id="fig-rel"></div>
+  <figcaption>A loop of 4-byte instructions. The branch at 616 jumps back to 600. When it executes, PC already holds 620, so the offset is 600 − 620 = −20.</figcaption>
+ </figure>
+ <div class="text"><p>A backward branch, like the one that closes a loop, has a negative offset; a forward branch has a positive one. Because the offset does not depend on where the program sits in memory, code that uses only PC-relative branches still works after it is moved somewhere else: it is <b>position-independent</b>.</p></div>
+ <h3>Bytes or instructions?</h3>
+ <div class="text">
+  <p>Some machines count the offset in bytes, others in instructions (words). If each instruction is 4 bytes and the offset counts instructions, multiply by 4 to get bytes: an offset of −5 instructions is −20 bytes.</p>
+  <p>A signed offset field of b bits holds −2<sup>b − 1</sup> to 2<sup>b − 1</sup> − 1. For example, an 8-bit offset counted in 4-byte instructions reaches from −128 × 4 = −512 bytes to 127 × 4 = 508 bytes, measured from the next instruction.</p>
+ </div>
+ <h3>Flags and conditions</h3>
+ <div class="text"><p>Conditional branches usually test the flags left behind by an earlier instruction. For example, CMP R1, R2 works out R1 − R2, throws the result away, and sets the flags from it:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Flag</th><th>Set to 1 when</th><th>Used for</th></tr></thead>
+  <tbody>
+   <tr><td>Z (zero)</td><td>the result is 0</td><td>BEQ (branch if equal) and BNE</td></tr>
+   <tr><td>N (negative), also called S (sign)</td><td>the top bit of the result is 1</td><td>negative results, signed comparisons</td></tr>
+   <tr><td>C (carry)</td><td>an addition carries out of the top bit; in a subtraction many machines use it as the borrow</td><td>unsigned comparisons, multi-word arithmetic</td></tr>
+   <tr><td>V (overflow)</td><td>the signed result does not fit</td><td>signed comparisons</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>For signed numbers, R1 &lt; R2 exactly when N ≠ V after CMP R1, R2. If the subtraction overflowed, the sign bit gives the wrong answer, and V corrects it. The Number systems book explains overflow in detail.</p></div>
+ <h3>Testing and changing one bit</h3>
+ <div class="text"><p>To look at bit k of a register (bit 0 is the rightmost), AND it with a <b>mask</b> that has a 1 only in position k. That mask is 1 &lt;&lt; k: the number 1 shifted left by k places.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>To</th><th>Do this</th><th>Example, k = 3 (mask 0x08)</th></tr></thead>
+  <tbody>
+   <tr><td>test bit k</td><td>R AND mask: not zero means the bit is 1</td><td>0x2C AND 0x08 = 0x08, so bit 3 is 1</td></tr>
+   <tr><td>set bit k</td><td>R OR mask</td><td>0x24 OR 0x08 = 0x2C</td></tr>
+   <tr><td>clear bit k</td><td>R AND (NOT mask)</td><td>0x2C AND 0xF7 = 0x24</td></tr>
+   <tr><td>flip bit k</td><td>R XOR mask</td><td>0x2C XOR 0x08 = 0x24</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Shifts are cheap arithmetic too: shifting left by k places multiplies by 2<sup>k</sup>, and shifting an unsigned value right by k divides it by 2<sup>k</sup>. GATE 2023 used both ideas in one question: b[i] × 8 became a left shift by 3, and because each int took 4 bytes, the array pointers went up by 4 each time round the loop.</p></div>
+ <div class="box trick"><b>Trick</b><p>offset = target − next. Write down the address of the branch and of the instruction after it before anything else; most mistakes come from measuring from the branch itself. In GATE 2017 the target was 4 instructions before the next instruction, so with 4-byte instructions the offset was −16.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check the unit of the offset, bytes or instructions, and check where the question measures it from. "From the branch itself" and "from the next instruction" give different answers.</p></div>
+</div></section>
+
+<!-- ============ 8 THE STACK ============ -->
+<section id="stack" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>The stack, subroutines and return addresses</h2>
+ <div class="text"><p>A <b>stack</b> is a region of memory used last in, first out, like a pile of plates in a canteen: you put a plate on top (<b>push</b>) and take the top one off (<b>pop</b>). The stack pointer SP holds the address of the top.</p></div>
+ <h3>Four ways to keep a stack</h3>
+ <div class="text"><p>A question must tell you two things: which way the stack grows, and what SP points to. Most stacks grow downward, toward lower addresses, but GATE 2015 used one that grows upward. SP may point to the top item, or to the first free place just beyond it. For items of d bytes:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>The stack grows</th><th>SP points to</th><th>PUSH v</th><th>POP into r</th></tr></thead>
+  <tbody>
+   <tr><td>down</td><td>the top item</td><td>SP ← SP − d, then M[SP] ← v</td><td>r ← M[SP], then SP ← SP + d</td></tr>
+   <tr><td>down</td><td>the first free place</td><td>M[SP] ← v, then SP ← SP − d</td><td>SP ← SP + d, then r ← M[SP]</td></tr>
+   <tr><td>up</td><td>the top item</td><td>SP ← SP + d, then M[SP] ← v</td><td>r ← M[SP], then SP ← SP − d</td></tr>
+   <tr><td>up</td><td>the first free place</td><td>M[SP] ← v, then SP ← SP + d</td><td>SP ← SP − d, then r ← M[SP]</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>In every case a push moves SP by d in the direction the stack grows, and a pop moves it back. Only the moment when memory is written changes.</p></div>
+ <h3>CALL and RET</h3>
+ <div class="text"><p>A subroutine (a function) is entered with CALL and left with RET. CALL must remember where to come back to: the instruction after the CALL. PC already points there once the CALL has been fetched, so CALL simply pushes PC:</p></div>
+ <pre class="calc">CALL target:  push PC
+              PC ← target
+RET:          pop into PC</pre>
+ <div class="text"><p>If a subroutine calls another one, a second return address goes on top of the first. The most recent call returns first, which is exactly the order a stack gives. That is why calls use a stack.</p></div>
+ <figure>
+  <div id="fig-stack"></div>
+  <figcaption>The example below, before and after the CALL. The stack grows downward and SP points to the top item. The CALL pushes the return address 0x1204 and then the flags (PSW), so SP goes from 0x0400 to 0x03FC.</figcaption>
+ </figure>
+ <div class="text"><p><b>Example.</b> Memory is byte-addressable and the registers are 2 bytes. The stack grows downward, SP points to the top item, and SP = 0x0400. A 4-byte CALL instruction starts at address 0x1200. It pushes PC, then pushes the 2-byte flags register (PSW), then jumps.</p></div>
+ <pre class="calc">PC after fetch: 0x1200 + 4 = 0x1204
+Push PC:  SP = 0x03FE, holds 0x1204
+Push PSW: SP = 0x03FC
+After the CALL: SP = 0x03FC</pre>
+ <div class="text"><p>The return address on the stack is 0x1204, not 0x1200: it is where the program carries on after RET. GATE 2015 asked this with a stack that grows upward from SP = 016E: two 2-byte pushes left SP at 0172.</p></div>
+ <h3>Interrupts use the stack too</h3>
+ <div class="text"><p>An interrupt behaves like a CALL that nobody wrote. The hardware finishes the current instruction, pushes PC (and usually the flags), and jumps to the interrupt service routine. So the saved address is the address of the next instruction, and you find it by adding up the sizes of the instructions in front of it. Chapter 9 does this for a whole program.</p></div>
+ <h3>Register windows</h3>
+ <div class="text"><p>Some RISC processors (SPARC is the best known) cut down stack traffic with <b>register windows</b>. Each function gets its own set of registers, and the sets of a caller and of the function it calls overlap, so parameters pass through the shared registers instead of memory. That saves memory accesses for parameters and local variables and for saving and restoring registers. Since those loads and stores disappear from the program, fewer instructions are fetched too (GATE 2008).</p></div>
+ <div class="box trick"><b>Trick</b><p>The return address is the address of the CALL, or of the interrupted instruction, plus its size. Work it out first, before you move SP.</p></div>
+ <div class="box trap"><b>Trap</b><p>Read the stack rules in the question: does it grow up or down, and does SP point to the top item or to a free place? Then move SP once per push, by the size of what is pushed: 2 bytes for a 2-byte register, even if the question also talks about longer instructions.</p></div>
+</div></section>
+
+<!-- ============ 9 TRACING ============ -->
+<section id="trace" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Tracing a short program by hand</h2>
+ <div class="text"><p>A favourite GATE question gives a short program, a table with the size of each instruction, and some starting values. Then it asks how many memory accesses the data needs, what a memory word holds at the end, or which return address an interrupt saves. It is all bookkeeping. Here is a complete example.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Label</th><th>Instruction</th><th>Meaning</th><th>Size (words)</th></tr></thead>
+  <tbody>
+   <tr><td></td><td>MOV R1, (100)</td><td>R1 ← M[100]</td><td>2</td></tr>
+   <tr><td></td><td>MOV R2, (101)</td><td>R2 ← M[101]</td><td>2</td></tr>
+   <tr><td>LOOP:</td><td>MOV R3, (R2)</td><td>R3 ← M[R2]</td><td>1</td></tr>
+   <tr><td></td><td>SHL R3</td><td>R3 ← R3 × 2 (shift left by 1)</td><td>1</td></tr>
+   <tr><td></td><td>MOV (R2), R3</td><td>M[R2] ← R3</td><td>1</td></tr>
+   <tr><td></td><td>INC R2</td><td>R2 ← R2 + 1</td><td>1</td></tr>
+   <tr><td></td><td>DEC R1</td><td>R1 ← R1 − 1</td><td>1</td></tr>
+   <tr><td></td><td>BNZ LOOP</td><td>if R1 ≠ 0, go to LOOP</td><td>2</td></tr>
+   <tr><td></td><td>HALT</td><td>stop</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The memory is word-addressable. M[100] = 6, M[101] = 200, and M[200] to M[209] all hold 15.</p></div>
+ <h3>Step 1: what does the program do?</h3>
+ <div class="text"><p>R1 = 6 counts the passes and R2 = 200 points into the array. Each pass doubles M[R2] and moves R2 on by one word. DEC R1 and BNZ end the loop after 6 passes, so M[200] to M[205] are doubled to 30, while M[206] to M[209] stay at 15.</p></div>
+ <figure>
+  <div id="fig-trace"></div>
+  <figcaption>Memory words 200 to 209 after the program. Six passes double six words; M[206], the seventh, is never touched.</figcaption>
+ </figure>
+ <h3>Step 2: count the data accesses</h3>
+ <pre class="calc">Before the loop: 2 reads    =  2
+Each pass: 1 read + 1 write = 2
+6 passes × 2                = 12
+Total data accesses         = 14</pre>
+ <div class="text"><p>Only the instructions with M[ ] in their meaning touch data. INC, DEC, SHL and BNZ work on registers alone.</p></div>
+ <h3>Step 3: count the instruction fetches</h3>
+ <div class="text"><p>Every word of an instruction is one memory read, each time the instruction runs:</p></div>
+ <pre class="calc">Before the loop: 2 + 2  =  4
+Loop body: 1+1+1+1+1+2 = 7 words
+6 passes × 7            = 42
+HALT                    =  1
+Words fetched           = 47</pre>
+ <h3>Step 4: the return address</h3>
+ <div class="text"><p>Now put the same program in byte-addressable memory with 4-byte words, starting at address 1000. Only the instruction addresses change: each instruction starts where the one before it ends.</p></div>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Instruction</th><th>Starts at</th><th>Bytes</th></tr></thead>
+  <tbody>
+   <tr><td>MOV R1, (100)</td><td>1000</td><td>8</td></tr>
+   <tr><td>MOV R2, (101)</td><td>1008</td><td>8</td></tr>
+   <tr><td>MOV R3, (R2)</td><td>1016</td><td>4</td></tr>
+   <tr><td>SHL R3</td><td>1020</td><td>4</td></tr>
+   <tr><td>MOV (R2), R3</td><td>1024</td><td>4</td></tr>
+   <tr><td>INC R2</td><td>1028</td><td>4</td></tr>
+   <tr><td>DEC R1</td><td>1032</td><td>4</td></tr>
+   <tr><td>BNZ LOOP</td><td>1036</td><td>8</td></tr>
+   <tr><td>HALT</td><td>1044</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>If an interrupt arrives while MOV (R2), R3 is running, the CPU finishes that instruction and saves the address of the next one: 1028. GATE 2007 asked exactly this, for an interrupt during an INC instruction.</p></div>
+ <h3>Step 5: the clock cycles</h3>
+ <div class="text"><p>Suppose fetching takes 2 clock cycles per word, a data read or write takes 3 cycles, and each register or ALU operation (SHL, INC, DEC, and the branch decision) takes 1 cycle.</p></div>
+ <pre class="calc">Fetch: 47 words × 2     =  94
+Before the loop: 3 + 3  =   6
+Each pass: 3+1+3+1+1+1  =  10
+6 passes                =  60
+Total                   = 160</pre>
+ <div class="text"><p>GATE 2004 asked for this kind of total with a smaller program.</p></div>
+ <div class="box trick"><b>Trick</b><p>Keep three lists as you go: the address of every instruction (from the sizes), how many times each one runs (from the loop count), and which ones touch data in memory. Every question about the program is then a sum over these lists.</p></div>
+ <div class="box trap"><b>Trap</b><p>Count the passes carefully. A loop run by DEC R1 and BNZ with R1 = 6 makes 6 passes, so it changes 6 words, not 7. GATE 2007 and 2021 both offered the word just past the end as a trap: it is never changed, and in 2021 the answer, 50, was simply its starting value.</p></div>
+</div></section>
+
+<!-- ============ 10 THE ISA ============ -->
+<section id="isa" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>The ISA, RISC and CISC</h2>
+ <div class="text"><p>The <b>instruction set architecture</b> (ISA) is the agreement between software and hardware: everything a compiler or an assembly programmer must know to write correct programs for a processor. Two processors with the same ISA run the same programs, even if one of them is far faster inside.</p></div>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Part of the ISA</th><th>Not part of the ISA</th></tr></thead>
+  <tbody>
+   <tr><td>the instructions and what each one does</td><td>the clock frequency</td></tr>
+   <tr><td>the instruction formats and opcodes</td><td>the number of pipeline stages</td></tr>
+   <tr><td>the registers programs can use: how many, and how wide</td><td>cache sizes and the number of cache levels</td></tr>
+   <tr><td>the addressing modes</td><td>whether the control unit is hardwired or microprogrammed</td></tr>
+   <tr><td>the data types and their sizes</td><td>how many ALUs there are</td></tr>
+   <tr><td>how memory is addressed: bytes or words, alignment, byte order</td><td>how fast the memory is</td></tr>
+   <tr><td>interrupts, exceptions and privilege levels</td><td></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>A quick test: if changing it could make an old program give wrong answers, it belongs to the ISA. If changing it only makes programs faster or slower, it does not. GATE 2025 asked which of cache size, clock frequency, number of cache levels and total number of registers are part of the ISA: only the number of registers.</p></div>
+ <h3>RISC and CISC</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>RISC (reduced instruction set)</th><th>CISC (complex instruction set)</th></tr></thead>
+  <tbody>
+   <tr><td>Instructions</td><td>few and simple</td><td>many, some very powerful</td></tr>
+   <tr><td>Length</td><td>fixed, for example always 4 bytes</td><td>variable</td></tr>
+   <tr><td>Memory operands</td><td>only LOAD and STORE</td><td>most instructions can use memory</td></tr>
+   <tr><td>Addressing modes</td><td>few</td><td>many</td></tr>
+   <tr><td>Registers</td><td>many, often 32</td><td>fewer</td></tr>
+   <tr><td>Control unit</td><td>hardwired</td><td>usually microprogrammed</td></tr>
+   <tr><td>Clock cycles per instruction</td><td>about 1, with pipelining</td><td>several</td></tr>
+   <tr><td>Program size</td><td>larger</td><td>smaller</td></tr>
+   <tr><td>Examples</td><td>ARM, MIPS, RISC-V</td><td>x86, VAX</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>RISC keeps every instruction simple so that the hardware can be fast and easy to pipeline. CISC packs more work into each instruction so that programs are shorter. GATE 2018 asked which of these are RISC features: register-to-register arithmetic, fixed-length instructions and a hardwired control unit. All three are.</p></div>
+ <h3>Byte order: big-endian and little-endian</h3>
+ <div class="text"><p>A 4-byte word fills 4 byte addresses. Which byte goes first? Here is 0x12345678 stored at address 1000:</p></div>
+ <figure>
+  <div id="fig-endian"></div>
+  <figcaption>Big-endian puts the big end, the most significant byte 0x12, at the lowest address. Little-endian puts the little end, 0x78, there.</figcaption>
+ </figure>
+ <div class="text"><p>x86 processors are little-endian. Byte order matters only when the same memory is read in pieces of different sizes, for example when one byte of a word is read on its own, or when two machines exchange data.</p></div>
+ <h3>Alignment</h3>
+ <div class="text"><p>A 4-byte word is <b>aligned</b> if its address is a multiple of 4, and an 8-byte item if its address is a multiple of 8. Some processors refuse unaligned accesses; others allow them but may need two memory accesses for one. Compilers add padding bytes inside structs to keep every field aligned.</p></div>
+ <div class="box trick"><b>Trick</b><p>The ISA is what a programmer can see and rely on. Speed, caches and pipelines change how fast a program runs, never what it computes, so they are not part of it.</p></div>
+ <div class="box trap"><b>Trap</b><p>The number of registers is part of the ISA, because instructions name registers by number. The number of cache levels is not, even though both sound like "hardware sizes".</p></div>
+</div></section>
+
+<!-- ============ 11 PERFORMANCE ============ -->
+<section id="perf" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>CPU performance: clock, CPI and MIPS</h2>
+ <div class="text"><p>How long does a program take to run? Three numbers decide it: how many instructions it executes (the <b>instruction count</b>, IC), how many clock cycles each one takes on average (<b>CPI</b>, cycles per instruction), and how long one clock cycle is.</p></div>
+ <p class="eq">CPU time = IC × CPI × cycle time = IC × CPI ÷ f</p>
+ <div class="text"><p>Here f is the clock frequency: a 2.5 GHz clock ticks 2.5 × 10<sup>9</sup> times a second, so one cycle lasts 0.4 ns. CPI is an average, because different kinds of instruction take different numbers of cycles. From an instruction mix:</p></div>
+ <p class="eq">CPI = Σ (share of each type × its CPI)</p>
+ <div class="scroll tbl"><table>
+  <thead><tr><th>Type</th><th>Share</th><th>CPI</th></tr></thead>
+  <tbody>
+   <tr><td>ALU</td><td>50%</td><td>1</td></tr>
+   <tr><td>Load</td><td>20%</td><td>4</td></tr>
+   <tr><td>Store</td><td>10%</td><td>3</td></tr>
+   <tr><td>Branch</td><td>20%</td><td>2</td></tr>
+  </tbody>
+ </table></div>
+ <pre class="calc">CPI = 0.5×1 + 0.2×4 + 0.1×3 + 0.2×2
+    = 0.5 + 0.8 + 0.3 + 0.4 = 2.0</pre>
+ <div class="text"><p>At 2.5 GHz, a program of 10<sup>9</sup> instructions takes 10<sup>9</sup> × 2.0 ÷ (2.5 × 10<sup>9</sup>) = 0.8 seconds.</p></div>
+ <figure>
+  <div id="fig-cpi"></div>
+  <figcaption>Where the 2.0 cycles of an average instruction go. Loads are only a fifth of the instructions but take 40% of the time, so speeding up loads pays off most.</figcaption>
+ </figure>
+ <div class="text"><p>If a question gives the number of instructions of each type instead of shares, multiply each count by its CPI and add: that is the total number of clock cycles. Divide the running time by it to get the cycle time. GATE 2025 asked exactly this.</p></div>
+ <h3>MIPS</h3>
+ <div class="text"><p><b>MIPS</b> (million instructions per second) is a simple speed rating:</p></div>
+ <p class="eq">MIPS = IC ÷ (time × 10<sup>6</sup>) = f ÷ (CPI × 10<sup>6</sup>)</p>
+ <div class="text"><p>For our mix: 2.5 × 10<sup>9</sup> ÷ (2.0 × 10<sup>6</sup>) = 1250 MIPS. MIPS is a fair comparison only between processors with the same ISA, because one CISC instruction may do the work of three RISC instructions.</p></div>
+ <h3>Comparing two designs</h3>
+ <div class="text">
+  <p>Questions usually change one or two of the three numbers and ask for the effect. Work with ratios.</p>
+  <p><b>Example 1.</b> The same program runs on P1 and P2. On P2 it takes 30% less time but needs 40% more cycles per instruction. P1's clock is 2 GHz. What is P2's clock?</p>
+ </div>
+ <pre class="calc">time = IC × CPI ÷ f, same IC:
+T2 ÷ T1 = (CPI2 ÷ CPI1) × (f1 ÷ f2)
+0.7 = 1.4 × (2 ÷ f2)
+f2 = 1.4 × 2 ÷ 0.7 = 4 GHz</pre>
+ <div class="text">
+  <p>GATE 2014 asked this with 25% less time, 20% more CPI and a 1 GHz P1: the answer was 1 × 1.2 ÷ 0.75 = 1.6 GHz.</p>
+  <p><b>Example 2.</b> Is a faster load worth a slower clock? A new design cuts the loads in our mix from 4 cycles to 2, but its cycle time is 10% longer.</p>
+ </div>
+ <pre class="calc">New CPI = 0.5 + 0.4 + 0.3 + 0.4 = 1.6
+Old time per instruction: 2.0 × t
+New time: 1.6 × 1.1t = 1.76t
+Speedup = 2.0 ÷ 1.76 = 1.14</pre>
+ <div class="text"><p>Yes: the new design is about 14% faster overall, even though every cycle is longer.</p></div>
+ <div class="box trick"><b>Trick</b><p>CPU time is a product, so a speedup is a product of ratios: (old IC ÷ new IC) × (old CPI ÷ new CPI) × (old cycle time ÷ new cycle time). Anything that does not change drops out.</p></div>
+ <div class="box trap"><b>Trap</b><p>"25% less time" means 0.75 × the old time, not the old time ÷ 1.25. And keep frequency and cycle time apart: doubling the frequency halves the cycle time.</p></div>
+</div></section>
+
+<!-- ============ 12 THE DATAPATH ============ -->
+<section id="datapath" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The datapath: buses and register transfers</h2>
+ <div class="text"><p>The <b>datapath</b> is the part of the CPU that holds and moves data: the registers, the ALU, and the buses that join them. In every clock cycle the control unit (Chapters 13 and 14) decides which register puts its value on a bus and which registers take a value from it.</p></div>
+ <h3>A single-bus datapath</h3>
+ <div class="text"><p>The simplest design connects everything to one shared bus, and only one value can travel on the bus in a cycle. The ALU needs two inputs at once, so one of them is first parked in a register called Y, and the result is caught in a register called Z.</p></div>
+ <figure>
+  <div id="fig-bus1"></div>
+  <figcaption>A single-bus datapath. The ALU's input A comes from a multiplexer (MUX) that picks Y or the constant 4, which is used to step PC; input B comes straight from the bus. The result goes into Z.</figcaption>
+ </figure>
+ <div class="text"><p>Each register has two control signals: R<sub>in</sub> loads it from the bus, and R<sub>out</sub> puts its value on the bus. Steps 1 to 3 below are the fetch, which every instruction shares (here for 4-byte instructions in byte-addressable memory). Steps 4 to 6 execute ADD R1, R2, which does R1 ← R1 + R2.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Control signals</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>PC<sub>out</sub>, MAR<sub>in</sub>, Read, Select4, Add, Z<sub>in</sub></td><td>MAR ← PC and the memory read starts; Z ← PC + 4</td></tr>
+   <tr><td>2</td><td>Z<sub>out</sub>, PC<sub>in</sub>, Y<sub>in</sub>, WMFC</td><td>PC ← PC + 4, with a copy in Y; wait for memory</td></tr>
+   <tr><td>3</td><td>MDR<sub>out</sub>, IR<sub>in</sub></td><td>IR ← the instruction</td></tr>
+   <tr><td>4</td><td>R1<sub>out</sub>, Y<sub>in</sub></td><td>Y ← R1</td></tr>
+   <tr><td>5</td><td>R2<sub>out</sub>, SelectY, Add, Z<sub>in</sub></td><td>Z ← Y + R2</td></tr>
+   <tr><td>6</td><td>Z<sub>out</sub>, R1<sub>in</sub>, End</td><td>R1 ← Z, and the next instruction starts</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>So ADD R1, R2 takes 6 cycles on this datapath: 3 to fetch and 3 to execute. WMFC means "wait for memory function complete": that step does not end until memory has delivered the word. Questions usually assume memory answers within one cycle.</p>
+  <p>An operand in memory costs more. ADD R1, (R3), which does R1 ← R1 + M[R3], needs 4 execute steps:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Control signals</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>4</td><td>R3<sub>out</sub>, MAR<sub>in</sub>, Read</td><td>start reading M[R3]</td></tr>
+   <tr><td>5</td><td>R1<sub>out</sub>, Y<sub>in</sub>, WMFC</td><td>Y ← R1 while memory works</td></tr>
+   <tr><td>6</td><td>MDR<sub>out</sub>, SelectY, Add, Z<sub>in</sub></td><td>Z ← Y + the operand</td></tr>
+   <tr><td>7</td><td>Z<sub>out</sub>, R1<sub>in</sub>, End</td><td>R1 ← Z</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Look at step 5: the memory read and the move into Y use different hardware, so they overlap. Spotting overlaps like this is how you find the fewest cycles.</p>
+  <p>A PC-relative branch needs only 2 execute steps, because Y still holds the updated PC from step 2, which is exactly the address of the next instruction (Chapter 7):</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Control signals</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>4</td><td>Offset-field-of-IR<sub>out</sub>, SelectY, Add, Z<sub>in</sub></td><td>Z ← PC + offset</td></tr>
+   <tr><td>5</td><td>Z<sub>out</sub>, PC<sub>in</sub>, End</td><td>PC ← the target</td></tr>
+  </tbody>
+ </table></div>
+ <h3>More buses, fewer cycles</h3>
+ <div class="text"><p>With three buses, a register file with two read ports and one write port can feed both ALU inputs and take the result in the same cycle. ADD R1, R2, R3 then needs a single execute step: R2 goes out on bus A, R3 on bus B, the ALU adds, and R1 takes the result from bus C. The price is more wires and a bigger register file.</p></div>
+ <figure>
+  <div id="fig-bus3"></div>
+  <figcaption>A three-bus datapath. Buses A and B carry two register values to the ALU in the same cycle, and bus C carries the result back. PC has its own incrementer.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Datapath</th><th>Values moved per cycle</th><th>Execute steps for ADD R1, R2, R3</th></tr></thead>
+  <tbody>
+   <tr><td>One bus</td><td>1</td><td>3: R2 into Y, then Y + R3 into Z, then Z into R1</td></tr>
+   <tr><td>Three buses</td><td>3: two read, one written</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Reading a datapath question</h3>
+ <div class="text">
+  <p>GATE 2020 listed five groups of signals for R0 ← R1 + R2 on a single-bus datapath with two registers, TEMP1 and TEMP2, at the ALU, and asked for their order. The order always follows the data: the fetch first (PC into MAR and read, then MDR into IR), then one operand into TEMP1, then the ALU (R2 with TEMP1, the result into TEMP2), and last the write-back (TEMP2 into R0).</p>
+  <p>GATE 2025 showed an ALU whose two inputs each came through a multiplexer that chose a register or the immediate value. Read the choices off the picture: register with register, register with immediate, and even immediate with immediate were all possible.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>On a single bus, count the values that cross the bus: each crossing takes one cycle. A step that does not need the bus, such as waiting for memory, can share a cycle with one that does.</p></div>
+ <div class="box trap"><b>Trap</b><p>Memory takes time. If the question says a read needs 2 cycles (one to load MAR, one to bring the data into MDR), count both, and do not use MDR's new value until the read has finished.</p></div>
+</div></section>
+
+<!-- ============ 13 HARDWIRED CONTROL ============ -->
+<section id="control" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The control unit: hardwired control</h2>
+ <div class="text"><p>The datapath can do anything, but only when told. Each step of each instruction needs a particular set of control signals, such as PC<sub>out</sub>, MAR<sub>in</sub>, Read, Add and Z<sub>in</sub>, switched on for one cycle. The control unit's job is to produce exactly those signals, at exactly the right step, for whatever instruction is in IR. There are two ways to build it: <b>hardwired</b> (this chapter) and <b>microprogrammed</b> (Chapter 14).</p></div>
+ <h3>How a hardwired control unit works</h3>
+ <div class="text"><p>A hardwired control unit is a fixed logic circuit. To decide which signals to switch on, it needs to know three things: which instruction is running (from IR), which step it has reached (from a counter), and the state of the flags and of outside signals such as "memory has finished" or an interrupt request.</p></div>
+ <figure>
+  <div id="fig-hw"></div>
+  <figcaption>A hardwired control unit. The step decoder turns the counter into one line per step (T1, T2, …), and the instruction decoder turns the opcode into one line per instruction. The encoder, made of plain AND and OR gates, combines them with the flags into the control signals.</figcaption>
+ </figure>
+ <div class="text"><p>The step counter goes T1, T2, T3, … one step per clock cycle, and the signal End, in the last step of every instruction, resets it to T1. Each control signal is then just an OR of terms, one for every step where the step lists of Chapter 12 need it. For the instructions in Chapter 12 (ADD R1, R2 and the branch, BR):</p></div>
+ <pre class="calc">Z<sub>in</sub> = T1 + T5·ADD + T4·BR
+End = T6·ADD + T5·BR
+Y<sub>in</sub> = T2 + T4·ADD</pre>
+ <div class="text"><p>Read the first line as: Z<sub>in</sub> is on in step 1 of every instruction (the fetch), in step 5 of ADD and in step 4 of BR. The fetch terms have no instruction in them because every instruction shares the fetch. A conditional branch also brings in a flag: for "branch if negative", the steps that change PC are ANDed with N.</p></div>
+ <h3>Strengths and weaknesses</h3>
+ <div class="text"><p>Hardwired control is <b>fast</b>, because the signals come straight out of gates. But it is hard to design for a large instruction set, and <b>hard to change</b>: fixing a mistake or adding an instruction means redesigning the circuit. It suits processors whose instructions are few and simple, which is why RISC processors use it.</p></div>
+ <div class="box trick"><b>Trick</b><p>A control signal = an OR of (step · instruction · condition) terms, one term for each place the signal appears in the step lists.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not forget the fetch. A signal used in the fetch (steps 1 to 3) is needed by every instruction, so its term is just T1, T2 or T3 on its own.</p></div>
+</div></section>
+
+<!-- ============ 14 MICROPROGRAMMED CONTROL ============ -->
+<section id="micro" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>Microprogrammed control</h2>
+ <div class="text">
+  <p>Look again at the step lists in Chapter 12. Each step is just a set of control signals that are on. Write a step as a row of bits, one bit per control signal, with 1 meaning "on". That row is a <b>control word</b>, or <b>microinstruction</b>. The rows for one instruction form its <b>microroutine</b>, and all the routines together form the <b>microprogram</b>.</p>
+  <p>A microprogrammed control unit keeps the microprogram in a small, fast memory inside the CPU, the <b>control memory</b> (also called the control store, usually a ROM), and simply reads it out, one row per cycle. It is a tiny computer inside the computer.</p>
+ </div>
+ <figure>
+  <div id="fig-micro"></div>
+  <figcaption>A microprogrammed control unit. CAR holds the address of the next microinstruction. The word read from control memory lands in CDR, whose bits drive the control lines, and the sequencer picks the next address.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Part</th><th>Its job</th></tr></thead>
+  <tbody>
+   <tr><td>Control memory</td><td>holds the microprogram, one word per microinstruction</td></tr>
+   <tr><td>Control address register (CAR), also called µPC</td><td>holds the address of the next microinstruction to read</td></tr>
+   <tr><td>Control data register (CDR), also called µIR</td><td>holds the microinstruction just read; its bits drive the control lines</td></tr>
+   <tr><td>Sequencer (next-address logic)</td><td>chooses the next value of CAR: CAR + 1, a branch address from the microinstruction (perhaps only if a flag is set), or the start of a routine</td></tr>
+   <tr><td>Mapping logic</td><td>turns the opcode in IR into the start address of that instruction's microroutine</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Running one instruction: the fetch microroutine, shared by every instruction, brings the instruction into IR. The mapping logic then sends CAR to the start of that instruction's own routine. The routine runs one microinstruction per cycle, and its last microinstruction sends CAR back to the fetch routine.</p></div>
+ <h3>The microinstruction format</h3>
+ <figure>
+  <div id="fig-mformat"></div>
+  <figcaption>A microinstruction: the control field, a condition select field that picks what to test, and the address to branch to if the test succeeds.</figcaption>
+ </figure>
+ <div class="text"><p>The <b>condition select</b> field chooses what the sequencer tests: one of the flags, or "always", or "never". If the test succeeds, CAR ← the next-address field; if not, CAR ← CAR + 1. The sizes follow the rules of Chapter 4:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Field or part</th><th>Size</th></tr></thead>
+  <tbody>
+   <tr><td>Next-address field, and CAR</td><td>⌈log<sub>2</sub>(words in control memory)⌉ bits</td></tr>
+   <tr><td>Condition select</td><td>⌈log<sub>2</sub>(conditions to choose from)⌉ bits: 8 status bits into a multiplexer need 3</td></tr>
+   <tr><td>Control field</td><td>one bit per signal (horizontal), or fewer if encoded (vertical, below)</td></tr>
+   <tr><td>Control memory</td><td>words × bits per word</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p><b>Example.</b> A CPU has 80 control signals and 100 instructions. Each instruction's routine has 5 microinstructions on average, and there is also a shared fetch routine of 4. The sequencer can test 6 conditions, and the control field is horizontal.</p></div>
+ <pre class="calc">Words: 100 × 5 + 4 = 504
+Next address: ⌈log<sub>2</sub> 504⌉ = 9 bits
+Condition select: ⌈log<sub>2</sub> 6⌉ = 3 bits
+Word: 80 + 3 + 9 = 92 bits
+Size: 504 × 92 = 46,368 bits</pre>
+ <div class="text"><p>GATE 2004 went the other way. A 26-bit microinstruction had a 13-bit control field, and its multiplexer chose among 8 status bits, so the select field was 3 bits. That left 26 − 13 − 3 = 10 bits of next address, so the control memory had 2<sup>10</sup> = 1024 words.</p></div>
+ <h3>Horizontal and vertical microinstructions</h3>
+ <div class="text">
+  <p>In a <b>horizontal</b> microinstruction every control signal has its own bit. With 80 signals, the control field is 80 bits wide. Nothing needs decoding, and any mix of signals can be on together.</p>
+  <p>In a <b>vertical</b> microinstruction the signals are encoded. Signals that are never on at the same time (mutually exclusive), such as "which register drives the bus", form a group. Each group gets a small field holding a number: the number of the signal to switch on, or 0 for none. A decoder turns the number back into one signal line.</p>
+ </div>
+ <p class="eq">a group of k signals needs ⌈log<sub>2</sub>(k + 1)⌉ bits</p>
+ <div class="text"><p>The + 1 is the code for "none of them". Suppose our 80 signals fall into 7 groups of mutually exclusive signals:</p></div>
+ <div class="scroll tbl"><table>
+  <tbody>
+   <tr><th>Group size</th><td>15</td><td>15</td><td>7</td><td>20</td><td>3</td><td>12</td><td>8</td></tr>
+   <tr><th>Bits</th><td>4</td><td>4</td><td>3</td><td>5</td><td>2</td><td>4</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The vertical control field is 4 + 4 + 3 + 5 + 2 + 4 + 4 = 26 bits, against 80 bits for horizontal.</p></div>
+ <figure>
+  <div id="fig-hv"></div>
+  <figcaption>Eight signals, two ways. Horizontal gives each signal its own bit. Vertical splits them into a group of 3 and a group of 5; each group's field holds a number, and a decoder turns it back into one line (code 0 means none).</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>At most m signals at once.</b> If a question says only that no more than m signals are ever on together, use m fields, each able to name any one signal or none: m × ⌈log<sub>2</sub>(n + 1)⌉ bits for n signals. With 25 signals and at most 2 on at once, that is 2 × ⌈log<sub>2</sub> 26⌉ = 2 × 5 = 10 bits (GATE 1996).</p>
+  <p><b>Mixed.</b> "None or one of 3 operations" needs ⌈log<sub>2</sub> 4⌉ = 2 bits, while "any combination of 6 operations" needs 6 bits, one each: 8 bits in all (GATE 1997).</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Horizontal</th><th>Vertical</th></tr></thead>
+  <tbody>
+   <tr><td>Word width</td><td>wide: one bit per signal</td><td>narrow: encoded fields</td></tr>
+   <tr><td>Decoding</td><td>none</td><td>a decoder for every field</td></tr>
+   <tr><td>Signals on together</td><td>any combination</td><td>at most one per field</td></tr>
+   <tr><td>Speed</td><td>faster</td><td>slower</td></tr>
+   <tr><td>Control memory</td><td>more bits</td><td>fewer bits</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Nanoprogramming</h3>
+ <div class="text">
+  <p>The same control word often appears in many places in a microprogram. A <b>two-level</b> control store keeps each different control word only once, in a <b>nano-memory</b>, and the microprogram stores just a short pointer to it.</p>
+  <p><b>Example.</b> A microprogram has 1024 microinstructions, each 64 bits wide, but only 128 of them are different. A pointer to one of 128 words needs 7 bits.</p>
+ </div>
+ <pre class="calc">One level: 1024 × 64 = 65,536 bits
+Two levels:
+  micro: 1024 × 7  =  7,168
+  nano:   128 × 64 =  8,192
+  total            = 15,360 bits
+Saved: 50,176 bits (77%)</pre>
+ <figure>
+  <div id="fig-nano"></div>
+  <figcaption>A two-level store. The micro-memory holds a 7-bit pointer for each of the 1024 steps; the nano-memory holds each of the 128 different 64-bit control words once.</figcaption>
+ </figure>
+ <div class="text"><p>The price is speed: every step now needs two memory reads, one after the other.</p></div>
+ <h3>Time per instruction</h3>
+ <div class="text">
+  <p>Each microinstruction takes one control-memory cycle, so an instruction takes as many cycles as there are microinstructions in the fetch routine and in its own routine together. For a mix of instructions, average the routine lengths.</p>
+  <p><b>Example.</b> The fetch routine has 3 microinstructions; the routines of LOAD, ADD and BRANCH have 6, 4 and 2. A program is 30% LOAD, 50% ADD and 20% BRANCH, and each microinstruction takes 5 ns.</p>
+ </div>
+ <pre class="calc">3 + 0.3×6 + 0.5×4 + 0.2×2
+= 3 + 1.8 + 2.0 + 0.4 = 7.2
+7.2 × 5 ns = 36 ns per instruction</pre>
+ <h3>Hardwired or microprogrammed?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Hardwired</th><th>Microprogrammed</th></tr></thead>
+  <tbody>
+   <tr><td>Built from</td><td>logic gates</td><td>a control memory, read step by step</td></tr>
+   <tr><td>Speed</td><td>faster</td><td>slower: a memory read every step</td></tr>
+   <tr><td>Changing it</td><td>redesign the circuit</td><td>rewrite the control memory</td></tr>
+   <tr><td>Suits</td><td>small, simple instruction sets: RISC</td><td>large, complex instruction sets: CISC</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>From fastest to slowest: hardwired, then horizontal microprogrammed, then vertical microprogrammed (GATE 1999).</p></div>
+ <div class="box trick"><b>Trick</b><p>Microinstruction width = control bits + condition select bits + next-address bits. The next-address bits come from the number of microinstructions in control memory, not from the number of machine instructions.</p></div>
+ <div class="box trap"><b>Trap</b><p>In vertical encoding, a group of k signals needs ⌈log<sub>2</sub>(k + 1)⌉ bits, not ⌈log<sub>2</sub> k⌉, because one code must mean "none". 7 signals fit in 3 bits, but 8 signals need 4.</p></div>
+</div></section>
+
+<!-- ============ 15 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Address bus width</td><td>log<sub>2</sub>(memory size ÷ size of one location). Byte-addressable: count bytes. Word-addressable: count words.</td></tr>
+   <tr><td>Widths of MAR, PC and MDR</td><td>MAR and PC: the address width. MDR: the word (data bus) width.</td></tr>
+   <tr><td>The fetch</td><td>MAR ← PC; MDR ← M[MAR] and PC ← PC + size; IR ← MDR.</td></tr>
+   <tr><td>Values PC can hold</td><td>The start address plus a multiple of the instruction size.</td></tr>
+   <tr><td>When an interrupt is taken</td><td>After the current instruction finishes.</td></tr>
+   <tr><td>Reading micro-operations</td><td>PC saved, then a fixed address into PC: an interrupt. PC loaded from the stack: a return.</td></tr>
+   <tr><td>Stack machine</td><td>One PUSH per variable, one instruction per operator, one POP. Write postfix first; the value pushed first is the left operand.</td></tr>
+   <tr><td>Load-store code</td><td>Only LOAD and STORE touch memory. The first operand is the destination.</td></tr>
+   <tr><td>Fewest registers for an expression</td><td>Leaves 1 (a constant used as an immediate: 0). Equal children: + 1. Unequal: the larger. Start with the bigger side.</td></tr>
+   <tr><td>Bits for n choices</td><td>⌈log<sub>2</sub> n⌉. Always round up.</td></tr>
+   <tr><td>Immediate field</td><td>Total − opcode − register fields − mode bits.</td></tr>
+   <tr><td>Range of b bits</td><td>Unsigned 0 to 2<sup>b</sup> − 1. Signed −2<sup>b − 1</sup> to 2<sup>b − 1</sup> − 1.</td></tr>
+   <tr><td>Instructions in whole bytes</td><td>⌈bits ÷ 8⌉ bytes each, times the number of instructions.</td></tr>
+   <tr><td>Expanding opcodes</td><td>Σ count × 2<sup>operand bits</sup> ≤ 2<sup>n</sup>. The last kind = patterns left ÷ 2<sup>its operand bits</sup>.</td></tr>
+   <tr><td>Effective address</td><td>Direct A. Indirect M[A]. Register indirect R. Indexed A + R. PC-relative: next instruction + offset.</td></tr>
+   <tr><td>Memory reads for an operand</td><td>Count the M[ ]: immediate and register 0, direct 1, register indirect 1, indexed 1, indirect 2.</td></tr>
+   <tr><td>Memory accesses for one instruction</td><td>Words fetched + operand reads + 1 for a result written to memory. MOV never reads its destination.</td></tr>
+   <tr><td>Constant, pointer, array, record field</td><td>Immediate, indirect, indexed, base + displacement.</td></tr>
+   <tr><td>Relocatable code</td><td>PC-relative or base register, never absolute addresses.</td></tr>
+   <tr><td>(R)+ and −(R)</td><td>(R)+: use R, then add the item size. −(R): subtract first, then use R.</td></tr>
+   <tr><td>Branch offset</td><td>Target − address of the next instruction.</td></tr>
+   <tr><td>Offsets in instructions, and reach</td><td>Multiply by the instruction size for bytes. b bits reach −2<sup>b − 1</sup> to 2<sup>b − 1</sup> − 1 steps.</td></tr>
+   <tr><td>Test bit k</td><td>AND with 1 &lt;&lt; k. Not zero means the bit is 1.</td></tr>
+   <tr><td>Signed R1 &lt; R2 after CMP R1, R2</td><td>N ≠ V.</td></tr>
+   <tr><td>Return address of a CALL or an interrupt</td><td>The address of the instruction after it.</td></tr>
+   <tr><td>SP after pushes</td><td>Move SP once per push, by the size pushed, the way the stack grows.</td></tr>
+   <tr><td>A program trace</td><td>List the addresses, the pass counts and the data accesses. The word after the last pass is never touched.</td></tr>
+   <tr><td>Part of the ISA?</td><td>Yes if programs depend on it to be correct: registers, formats, modes, byte order. No for speed: clock, caches, pipeline.</td></tr>
+   <tr><td>RISC</td><td>Fixed length, load-store, many registers, hardwired control, CPI about 1.</td></tr>
+   <tr><td>Little-endian</td><td>The least significant byte at the lowest address.</td></tr>
+   <tr><td>CPU time</td><td>IC × CPI ÷ f. CPI of a mix = Σ share × CPI.</td></tr>
+   <tr><td>MIPS</td><td>f ÷ (CPI × 10<sup>6</sup>).</td></tr>
+   <tr><td>Two processors, same program</td><td>f2 = f1 × (CPI2 ÷ CPI1) ÷ (T2 ÷ T1).</td></tr>
+   <tr><td>Cycles on a single bus</td><td>One value on the bus per cycle. Waiting for memory can overlap other moves.</td></tr>
+   <tr><td>Hardwired control signal</td><td>OR of (step · instruction · condition) terms. Fetch steps have no instruction in them.</td></tr>
+   <tr><td>Microinstruction width</td><td>Control bits + condition select bits + next-address bits (⌈log<sub>2</sub> words⌉).</td></tr>
+   <tr><td>Vertical encoding</td><td>k exclusive signals: ⌈log<sub>2</sub>(k + 1)⌉ bits. At most m of n on: m × ⌈log<sub>2</sub>(n + 1)⌉.</td></tr>
+   <tr><td>Nanoprogram size</td><td>Steps × ⌈log<sub>2</sub> distinct words⌉ + distinct words × width.</td></tr>
+   <tr><td>Speed order</td><td>Hardwired, then horizontal, then vertical microprogrammed.</td></tr>
+   <tr><td>Microprogrammed time per instruction</td><td>(Fetch routine + its own routine) microinstructions × the control-memory cycle.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 16 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 16</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Address bus width <span class="meta">NAT · 1 mark</span></h3>
+  <p>A processor supports up to 8 GB of main memory. The memory is word-addressable, with 4-byte words. The minimum width of the address bus, in bits, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+  <p>8 GB = 2<sup>3</sup> × 2<sup>30</sup> = 2<sup>33</sup> bytes. In 4-byte words that is 2<sup>33</sup> ÷ 2<sup>2</sup> = 2<sup>31</sup> words, so 31 address bits.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · What each register holds <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Match each register in List I with what it holds in List II.</p>
+  <div class="scroll tbl"><table>
+   <thead><tr><th>List I</th><th>List II</th></tr></thead>
+   <tbody>
+    <tr><td>P. PC</td><td>1. the instruction being executed</td></tr>
+    <tr><td>Q. IR</td><td>2. the address of the next instruction</td></tr>
+    <tr><td>R. MAR</td><td>3. the word read from memory, or about to be written to it</td></tr>
+    <tr><td>S. MDR</td><td>4. the address of the memory location being read or written</td></tr>
+   </tbody>
+  </table></div>
+  <ol class="op"><li>(A) P–2, Q–1, R–4, S–3</li><li>(B) P–1, Q–2, R–3, S–4</li><li>(C) P–2, Q–1, R–3, S–4</li><li>(D) P–4, Q–1, R–2, S–3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>PC points to the next instruction (2) and IR holds the current one (1). MAR holds the address sent to memory (4), and MDR holds the data going to or coming from memory (3).</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · A possible PC value <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A processor has 40-bit instructions and byte-addressable memory. A program's first instruction is at address 1000 (decimal), and the program has no branches. Which of these can PC hold while the program runs?</p>
+  <ol class="op"><li>(A) 1024</li><li>(B) 1036</li><li>(C) 1050</li><li>(D) 1066</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Each instruction is 40 bits = 5 bytes, so PC takes the values 1000, 1005, 1010, …: 1000 plus a multiple of 5. Only 1050 = 1000 + 5 × 10 fits; 24, 36 and 66 are not multiples of 5.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Reading micro-operations <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which operation does this sequence of micro-operations carry out? The stack grows downward, SP points to the top item, and words are 4 bytes.</p>
+  <pre class="calc">T1: MAR ← SP
+T2: MDR ← M[MAR], SP ← SP + 4
+T3: PC ← MDR</pre>
+  <ol class="op"><li>(A) an instruction fetch</li><li>(B) a return from a subroutine</li><li>(C) a call to a subroutine</li><li>(D) the start of an interrupt</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>T1 and T2 read the top word of the stack and move SP back up by one word: that is a pop. T3 puts the word into PC. Loading PC from the stack is a return. A fetch would load IR, and a call or an interrupt would save PC instead of loading it.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Memory accesses for one instruction <span class="meta">NAT · 2 marks</span></h3>
+  <p>MOV X(R1), @Y is a 3-word instruction: the first word holds the opcode and the modes, the second holds X and the third holds Y. The destination X(R1) uses indexed mode, and the source @Y uses memory-indirect mode. The instruction copies the source operand into the destination, and each word is fetched with one memory access. The total number of memory accesses for the whole instruction, fetch and execute, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <pre class="calc">Fetch, 3 words:          3
+Read M[Y], the address:  1
+Read the source:         1
+Write the destination:   1
+Total:                   6</pre>
+  <p>A MOV only writes its destination; it never reads the old value there. An ADD with the same operands would also read the destination, making 7.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · A stack machine <span class="meta">NAT · 1 mark</span></h3>
+  <p>On a zero-address (stack) machine, PUSH and POP name a memory variable, and ADD, SUB and MUL work on the top two values of the stack. The fewest instructions that compute X = A × (B + C) − D × E is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>In postfix the expression is A B C + × D E × −. Five variables give 5 PUSHes, four operators give 4 operations, and one POP X stores the result: 5 + 4 + 1 = 10.</p>
+  <pre class="calc">PUSH A, PUSH B, PUSH C, ADD,
+MUL, PUSH D, PUSH E, MUL,
+SUB, POP X</pre></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Load-store code <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A processor has a load-store architecture, and the first operand of every instruction is its destination. Which sequence computes Z = X − Y, where X, Y and Z are in memory?</p>
+  <ol class="op"><li>(A) SUB Z, X, Y</li><li>(B) LOAD R1, X; SUB R1, R1, Y; STORE Z, R1</li><li>(C) LOAD R1, X; LOAD R2, Y; SUB R3, R2, R1; STORE Z, R3</li><li>(D) LOAD R1, X; LOAD R2, Y; SUB R3, R1, R2; STORE Z, R3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>On a load-store machine only LOAD and STORE may name memory, which rules out (A) and (B). (C) computes R3 = Y − X, the wrong way round. (D) loads both operands, computes X − Y in registers and stores it.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Fewest registers <span class="meta">NAT · 2 marks</span></h3>
+  <p>On a load-store machine, operands must be in registers before any operation, results go into registers, and no partial result may be stored in memory. The minimum number of registers needed to evaluate ((a + b) × (c − d)) − ((e + f) × (g − h)) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Label the tree. a + b, c − d, e + f and g − h each join two leaves of 1, so each gets 2. Each × joins two 2s, so it gets 3. The root joins two 3s, so it gets 4. Whichever product is worked out first, its result occupies one register while the other product needs 3 more.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Largest immediate <span class="meta">NAT · 1 mark</span></h3>
+  <p>A machine has 24-bit instructions, 30 opcodes and 20 registers. Each instruction holds an opcode, two register numbers and an unsigned immediate value. The largest immediate value is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 511</p>
+  <p>30 opcodes need 5 bits, and 20 registers need 5 bits each. The immediate gets 24 − 5 − 5 − 5 = 9 bits, so its largest unsigned value is 2<sup>9</sup> − 1 = 511.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Signed immediate range <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a 20-bit instruction, the opcode takes 5 bits and a register number takes 4 bits. The rest is a signed (two's complement) immediate. Its range is:</p>
+  <ol class="op"><li>(A) 0 to 2047</li><li>(B) −1024 to 1023</li><li>(C) −1023 to 1023</li><li>(D) −2048 to 2047</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The immediate has 20 − 5 − 4 = 11 bits. Signed, that is −2<sup>10</sup> to 2<sup>10</sup> − 1 = −1024 to 1023. (A) is the unsigned range, (C) is the one's complement range, and (D) would need 12 bits.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Program size <span class="meta">NAT · 2 marks</span></h3>
+  <p>A processor has 30 instructions and 40 registers. Every instruction has an opcode, three register fields and an 11-bit immediate, and each instruction must take a whole number of bytes. A program of 250 instructions takes ____ bytes.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1250</p>
+  <pre class="calc">Opcode: 30 → 5 bits
+Registers: 40 → 6 bits, × 3 = 18
+Total: 5 + 18 + 11 = 34 bits
+Each: ⌈34 ÷ 8⌉ = 5 bytes
+Program: 250 × 5 = 1250 bytes</pre></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Two formats, three widths <span class="meta">NAT · 2 marks</span></h3>
+  <p>A processor has 32-bit instructions and 200 operations, split equally between R-type and I-type. One bit of the OPCODE field tells the two types apart, and the remaining opcode bits name the operation. There are 30 registers, and all register fields have the same width.</p>
+  <pre class="calc">R-type: OPCODE UNUSED DST SRC1 SRC2
+I-type: OPCODE DST SRC IMMEDIATE</pre>
+  <p>If X, Y and Z are the widths of the UNUSED, OPCODE and IMMEDIATE fields, X + Y + Z is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+  <pre class="calc">100 operations a type → 7 bits
+Y = 1 + 7 = 8
+Registers: 30 → 5 bits
+X = 32 − 8 − 3 × 5 = 9
+Z = 32 − 8 − 2 × 5 = 14
+X + Y + Z = 9 + 8 + 14 = 31</pre></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Four kinds of instruction <span class="meta">NAT · 2 marks</span></h3>
+  <p>A processor has 16-bit instructions, 8 integer registers and 32 floating-point registers. Type 1 has 20 instructions, each with three integer registers. Type 2 has 30 instructions, each with two floating-point registers. Type 3 has 60 instructions, each with one integer and one floating-point register. Each type 4 instruction has one floating-point register. The maximum number of type 4 instructions is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 288</p>
+  <pre class="calc">Integer: 3 bits; float: 5 bits
+T1: 20 × 2<sup>9</sup>  = 10,240
+T2: 30 × 2<sup>10</sup> = 30,720
+T3: 60 × 2<sup>8</sup>  = 15,360
+Used: 56,320 of 65,536
+T4 ≤ 9,216 ÷ 2<sup>5</sup> = 288</pre></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · R-type opcodes left over <span class="meta">NAT · 2 marks</span></h3>
+  <p>A processor has 32 registers and 16-bit instructions. An I-type instruction holds an opcode, one register and a 6-bit immediate. An R-type instruction holds an opcode and two registers. If there are 12 I-type opcodes, the maximum number of R-type opcodes is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 40</p>
+  <pre class="calc">I-type operands: 5 + 6 = 11 bits
+12 × 2<sup>11</sup> = 24,576 patterns
+Left: 65,536 − 24,576 = 40,960
+R-type operands: 10 bits
+40,960 ÷ 2<sup>10</sup> = 40</pre></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Which mix fits? <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Instructions are 12 bits long and every address field is 4 bits. Which mix of instructions can be encoded with an expanding opcode?</p>
+  <ol class="op"><li>(A) 15 two-address and 32 one-address</li><li>(B) 14 two-address and 33 one-address</li><li>(C) 15 two-address, 16 one-address and 1 zero-address</li><li>(D) 14 two-address, 31 one-address and 16 zero-address</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A two-address instruction uses 2<sup>8</sup> = 256 patterns, a one-address instruction 2<sup>4</sup> = 16, and a zero-address instruction 1. There are 2<sup>12</sup> = 4096 in all.</p>
+  <pre class="calc">(A) 3840 + 512 = 4352 &gt; 4096
+(B) 3584 + 528 = 4112 &gt; 4096
+(C) 3840 + 256 + 1 = 4097 &gt; 4096
+(D) 3584 + 496 + 16 = 4096: fits</pre>
+  <p>Only (D) stays within the 4096 patterns, and it uses every one of them.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · One operand, four modes <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A word-addressable machine has a two-word instruction LOAD AC, 600 at addresses 300 and 301, with the field 600 in word 301. R2 = 50, and memory holds M[600] = 700, M[650] = 800, M[700] = 900, M[901] = 400 and M[902] = 450. In PC-relative mode the effective address is PC + 600, using the value of PC after the fetch. Which statements are correct?</p>
+  <ol class="op"><li>(A) Direct mode loads 700.</li><li>(B) Indirect mode loads 900.</li><li>(C) Indexed mode, with R2 as the index, loads 800.</li><li>(D) PC-relative mode loads 400.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (C)</p>
+  <p>Direct: EA = 600, and M[600] = 700. Indirect: EA = M[600] = 700, and M[700] = 900. Indexed: EA = 600 + 50 = 650, and M[650] = 800. PC-relative: after the fetch PC = 302, so EA = 902 and AC gets 450, not 400. The 400 at address 901 is the trap for anyone who counts from 301.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Two indirect operands <span class="meta">NAT · 1 mark</span></h3>
+  <p>ADD @X, @Y adds two operands that both use memory-indirect mode, and stores the sum in the first operand. Not counting the instruction fetch, the number of memory accesses needed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <pre class="calc">Read M[X], then M[M[X]]:  2
+Read M[Y], then M[M[Y]]:  2
+Write M[M[X]]:            1
+Total:                    5</pre>
+  <p>The pointer M[X] is read once and then used again for the write.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Modes and their uses <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Match each addressing mode in List I with its most natural use in List II.</p>
+  <div class="scroll tbl"><table>
+   <thead><tr><th>List I</th><th>List II</th></tr></thead>
+   <tbody>
+    <tr><td>P. Auto-decrement</td><td>1. pushing onto a stack that grows downward</td></tr>
+    <tr><td>Q. PC-relative</td><td>2. branches in position-independent code</td></tr>
+    <tr><td>R. Register indirect</td><td>3. following a pointer held in a register</td></tr>
+    <tr><td>S. Base with displacement</td><td>4. a field of a record whose start address is in a register</td></tr>
+   </tbody>
+  </table></div>
+  <ol class="op"><li>(A) P–1, Q–2, R–3, S–4</li><li>(B) P–3, Q–2, R–1, S–4</li><li>(C) P–1, Q–4, R–3, S–2</li><li>(D) P–4, Q–2, R–3, S–1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Auto-decrement moves SP down and then stores: a push (1). PC-relative branches keep working wherever the code is loaded (2). Register indirect uses the register's value as the address: a pointer (3). Base with displacement adds a field's fixed offset to the record's start address (4).</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Auto-increment <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about the auto-increment mode, (R1)+, are correct?</p>
+  <ol class="op"><li>(A) The operand's address is the value R1 had before the increment.</li><li>(B) For a 4-byte operand on a byte-addressable machine, R1 goes up by 4.</li><li>(C) It is the natural mode for position-independent code.</li><li>(D) It needs one memory access to get the operand.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(R1)+ uses R1 as the address, then adds the operand's size to it, so (A) and (B) hold. Reading the operand at that address is one memory access (D). Position-independent code comes from PC-relative addressing, not auto-increment (C).</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · A backward branch <span class="meta">NAT · 2 marks</span></h3>
+  <p>Every instruction is 4 bytes, and a branch's offset is counted in bytes from the address of the next instruction. A branch at address 2048 jumps to address 2008. The offset is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −44</p>
+  <p>The next instruction is at 2048 + 4 = 2052. Offset = target − next = 2008 − 2052 = −44.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · How far a branch reaches <span class="meta">NAT · 1 mark</span></h3>
+  <p>A branch holds a 12-bit signed offset counted in instructions from the next instruction, and every instruction is 4 bytes. The farthest a forward branch can reach, in bytes beyond the next instruction, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8188</p>
+  <p>12 signed bits reach at most 2<sup>11</sup> − 1 = 2047 instructions forward, which is 2047 × 4 = 8188 bytes.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Testing one bit <span class="meta">MCQ · 1 mark</span></h3>
+  <p>To branch when bit 5 of R1 is 0 (bits are numbered from 0 on the right), a program computes T ← R1 AND M and branches if T = 0. M must be:</p>
+  <ol class="op"><li>(A) 0x05</li><li>(B) 0x20</li><li>(C) 0x1F</li><li>(D) 0xDF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The mask needs a 1 in bit 5 only: 1 &lt;&lt; 5 = 32 = 0x20. Then T is zero exactly when bit 5 of R1 is 0. 0x05 is the number 5, not bit 5; 0x1F covers bits 0 to 4; and 0xDF has every bit except bit 5.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · The stack after a CALL <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Memory is byte-addressable, and PC and the flags register are 4 bytes each. The stack grows downward and SP points to the top item; SP = 0x1000. An 8-byte CALL instruction at address 0x2400 pushes PC, then pushes the flags, then jumps. After the CALL, SP and the return address saved on the stack are:</p>
+  <ol class="op"><li>(A) 0x0FF8 and 0x2408</li><li>(B) 0x1008 and 0x2408</li><li>(C) 0x0FF8 and 0x2404</li><li>(D) 0x0FFC and 0x2408</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>After the fetch, PC = 0x2400 + 8 = 0x2408: that is the return address. Two 4-byte pushes move SP down by 8: 0x1000 − 8 = 0x0FF8. (B) moves SP the wrong way, (C) uses half the CALL's size, and (D) counts only one push.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Return address after an interrupt <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program in byte-addressable memory with 4-byte words starts at address 4000. Its first five instructions are I1 (2 words), I2 (1 word), I3 (1 word), I4 (2 words) and I5 (1 word). An interrupt arrives while I4 is executing. The return address pushed on the stack is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4024</p>
+  <pre class="calc">I1: 4000 (8 bytes)
+I2: 4008, I3: 4012
+I4: 4016 (8 bytes)
+I5: 4024 ← return here</pre>
+  <p>The CPU finishes I4 and saves the address of the next instruction, I5.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Data accesses <span class="meta">NAT · 2 marks</span></h3>
+  <p>Questions 25 to 27 use this program. The memory is word-addressable, M[4000] = 5, R3 = 3000, and M[3000 + i] = 2i + 1 for i = 0 to 9, so M[3000] = 1, M[3001] = 3, M[3002] = 5, and so on.</p>
+  <div class="scroll tbl"><table class="stack">
+   <thead><tr><th>Label</th><th>Instruction</th><th>Meaning</th><th>Size (words)</th></tr></thead>
+   <tbody>
+    <tr><td></td><td>MOV R1, (4000)</td><td>R1 ← M[4000]</td><td>2</td></tr>
+    <tr><td></td><td>MOV R2, #0</td><td>R2 ← 0</td><td>2</td></tr>
+    <tr><td>LOOP:</td><td>ADD R2, (R3)</td><td>R2 ← R2 + M[R3]</td><td>1</td></tr>
+    <tr><td></td><td>INC R3</td><td>R3 ← R3 + 1</td><td>1</td></tr>
+    <tr><td></td><td>DEC R1</td><td>R1 ← R1 − 1</td><td>1</td></tr>
+    <tr><td></td><td>BNZ LOOP</td><td>if R1 ≠ 0, go to LOOP</td><td>2</td></tr>
+    <tr><td></td><td>MOV (4001), R2</td><td>M[4001] ← R2</td><td>2</td></tr>
+    <tr><td></td><td>HALT</td><td>stop</td><td>1</td></tr>
+   </tbody>
+  </table></div>
+  <p>The number of memory accesses for data (not counting instruction fetches) while the program runs is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>MOV R1, (4000) reads once. The loop makes 5 passes (R1 = 5), and ADD R2, (R3) reads once per pass: 5 reads. MOV (4001), R2 writes once. MOV R2, #0 takes its 0 from the instruction itself. Total: 1 + 5 + 1 = 7.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · The stored sum <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the program of Q25: after it finishes, M[4001] holds ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 25</p>
+  <p>The 5 passes add M[3000] to M[3004]: 1 + 3 + 5 + 7 + 9 = 25.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Return address in bytes <span class="meta">NAT · 2 marks</span></h3>
+  <p>Now the program of Q25 sits in byte-addressable memory with 4-byte words, starting at address 1000. If an interrupt arrives while DEC R1 is executing, the return address saved is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1028</p>
+  <pre class="calc">MOV R1: 1000 (8 bytes)
+MOV R2: 1008 (8 bytes)
+ADD: 1016, INC: 1020
+DEC: 1024, BNZ: 1028 ← return</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · What belongs to the ISA <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are part of a processor's instruction set architecture?</p>
+  <ol class="op"><li>(A) the addressing modes instructions can use</li><li>(B) the number of pipeline stages</li><li>(C) whether memory is little-endian or big-endian</li><li>(D) the size of the level-2 cache</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>Programs depend on the addressing modes and on the byte order to compute the right results, so both are part of the ISA. The pipeline depth and the cache size change only the speed.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Not a RISC feature <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these is NOT a typical feature of a RISC processor?</p>
+  <ol class="op"><li>(A) fixed-length instructions</li><li>(B) only load and store instructions access memory</li><li>(C) many complex addressing modes</li><li>(D) a hardwired control unit</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>RISC keeps a few simple addressing modes; many complex modes are a CISC feature. The other three are exactly what GATE 2018 listed as RISC features.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Clock cycle from an instruction mix <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program executes 5 × 10<sup>8</sup> ALU instructions (CPI 1), 3 × 10<sup>8</sup> loads (CPI 4), 1 × 10<sup>8</sup> stores (CPI 3) and 1 × 10<sup>8</sup> branches (CPI 2). It runs in 1.1 seconds. The clock cycle time, in nanoseconds, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.5</p>
+  <pre class="calc">Cycles: (5×1 + 3×4 + 1×3 + 1×2)
+        × 10<sup>8</sup> = 2.2 × 10<sup>9</sup>
+Cycle: 1.1 ÷ (2.2 × 10<sup>9</sup>) s
+     = 0.5 ns</pre></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Comparing two processors <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program takes 20% less time on P2 than on P1, but its CPI on P2 is 50% higher. Both run the same instructions, and P1's clock is 2 GHz. P2's clock frequency, in GHz, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.75</p>
+  <p>With the same instructions, time = IC × CPI ÷ f, so T2 ÷ T1 = (CPI2 ÷ CPI1) × (f1 ÷ f2).</p>
+  <pre class="calc">0.8 = 1.5 × 2 ÷ f2
+f2 = 1.5 × 2 ÷ 0.8 = 3.75 GHz</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Is the faster load worth it? <span class="meta">NAT · 2 marks</span></h3>
+  <p>In a program, 25% of the instructions are loads taking 5 cycles each, and the rest take 1 cycle. A new design cuts loads to 3 cycles but makes the clock cycle 10% longer. The speedup of the new design over the old (rounded to two decimal places) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.21</p>
+  <pre class="calc">Old CPI: 0.25×5 + 0.75×1 = 2.0
+New CPI: 0.25×3 + 0.75×1 = 1.5
+Speedup = 2.0 ÷ (1.5 × 1.1)
+        = 2.0 ÷ 1.65 = 1.21</pre></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Putting datapath steps in order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>On a single-bus datapath with an ALU input register Y and an output register Z, the instruction SUB R3, R1, R2 (R3 ← R1 − R2) runs in the steps below, listed out of order. IncPC makes PC point to the next instruction, and memory answers within the step.</p>
+  <pre class="calc">1. R2<sub>out</sub>, SelectY, Sub, Z<sub>in</sub>
+2. Z<sub>out</sub>, R3<sub>in</sub>
+3. PC<sub>out</sub>, MAR<sub>in</sub>, Read, IncPC
+4. MDR<sub>out</sub>, IR<sub>in</sub>
+5. R1<sub>out</sub>, Y<sub>in</sub></pre>
+  <p>The correct order is:</p>
+  <ol class="op"><li>(A) 3, 4, 5, 1, 2</li><li>(B) 3, 4, 1, 5, 2</li><li>(C) 5, 1, 2, 3, 4</li><li>(D) 3, 5, 4, 1, 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The fetch comes first: send PC to memory (3), then load IR (4). The first operand must be parked in Y (5) before the ALU can subtract R2 from it (1), and the result goes from Z into R3 last (2). (B) uses Y before filling it, and (D) starts executing before the instruction is in IR.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Cycles on a single bus <span class="meta">NAT · 2 marks</span></h3>
+  <p>On the single-bus datapath of Chapter 12, one value crosses the bus in each cycle, and memory delivers a word in the cycle after Read. ADD R1, X(R2) does R1 ← R1 + M[X + R2], where X is a field of the instruction that IR can put on the bus, as it does for the branch. After the 3 fetch steps, the fewest cycles the execute part needs is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <pre class="calc">1. R2<sub>out</sub>, Y<sub>in</sub>
+2. X<sub>out</sub>, SelectY, Add, Z<sub>in</sub>
+3. Z<sub>out</sub>, MAR<sub>in</sub>, Read
+4. R1<sub>out</sub>, Y<sub>in</sub>, WMFC
+5. MDR<sub>out</sub>, SelectY, Add, Z<sub>in</sub>
+6. Z<sub>out</sub>, R1<sub>in</sub>, End</pre>
+  <p>X<sub>out</sub> means IR puts the field X on the bus. Six values must cross the bus: R2, X, the address X + R2, R1, the operand and the sum. One crossing per cycle means at least 6 steps, and the list above manages exactly 6 by moving R1 into Y while memory is busy.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · What a datapath can add <span class="meta">MSQ · 1 mark</span></h3>
+  <p>An ALU's input A comes from a 2-input multiplexer that picks register RA or the instruction's immediate field. Its input B comes straight from register RB. Which sums can this datapath compute in one pass through the ALU?</p>
+  <ol class="op"><li>(A) RA + RB</li><li>(B) immediate + RB</li><li>(C) RA + immediate</li><li>(D) immediate + immediate</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B)</p>
+  <p>Input B is always RB, so every sum includes RB. Input A can be RA or the immediate, which gives RA + RB and immediate + RB. RA + immediate and immediate + immediate would both need the immediate on input B.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · A hardwired control signal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a hardwired control unit, the signal MAR<sub>in</sub> must be on in step T1 of every instruction (the fetch), in step T4 of LOAD and in step T4 of STORE. Which expression generates MAR<sub>in</sub>?</p>
+  <ol class="op"><li>(A) T1 + T4·(LOAD + STORE)</li><li>(B) T1·T4·(LOAD + STORE)</li><li>(C) (T1 + T4)·(LOAD + STORE)</li><li>(D) T1·LOAD + T4·STORE</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>One OR term for each place the signal is needed: T1 on its own, because every instruction shares the fetch, and T4 for LOAD or STORE. (C) would leave MAR<sub>in</sub> off during the fetch of every other instruction, and (D) misses T1 for STORE and T4 for LOAD.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A vertical control field <span class="meta">NAT · 2 marks</span></h3>
+  <p>A control unit has 48 control signals, which fall into five groups of mutually exclusive signals of sizes 7, 15, 3, 10 and 13. With vertical encoding, each group gets its own field, and the code 0 means no signal. The width of the control field, in bits, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17</p>
+  <pre class="calc">7  → ⌈log<sub>2</sub> 8⌉  = 3
+15 → ⌈log<sub>2</sub> 16⌉ = 4
+3  → ⌈log<sub>2</sub> 4⌉  = 2
+10 → ⌈log<sub>2</sub> 11⌉ = 4
+13 → ⌈log<sub>2</sub> 14⌉ = 4
+Total: 17 (horizontal: 48)</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Sizing a microprogrammed control unit <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A horizontal microprogrammed control unit must produce 110 control signals. The ISA has 120 instructions, and each one takes 6 microinstructions, fetch included. A microinstruction holds the control bits, a 3-bit condition select field and a next-address field. The width of a microinstruction and the width of the control address register, in bits, are:</p>
+  <ol class="op"><li>(A) 123 and 10</li><li>(B) 113 and 10</li><li>(C) 120 and 7</li><li>(D) 123 and 9</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">Words: 120 × 6 = 720
+Next address: ⌈log<sub>2</sub> 720⌉ = 10
+Width: 110 + 3 + 10 = 123
+CAR: 10 bits</pre>
+  <p>(D) uses 9 bits, which can address only 512 words.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Saving bits with a nanoprogram <span class="meta">NAT · 2 marks</span></h3>
+  <p>A microprogram has 2048 microinstructions of 100 bits each, but only 256 of them are different. If it is stored in two levels, a micro-memory of pointers and a nano-memory holding each different word once, the number of bits saved compared with one level is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 162816</p>
+  <pre class="calc">One level: 2048 × 100 = 204,800
+Pointer: ⌈log<sub>2</sub> 256⌉ = 8 bits
+Two levels: 2048 × 8 = 16,384
+          + 256 × 100 = 25,600
+          = 41,984
+Saved: 204,800 − 41,984 = 162,816</pre></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Average time per instruction <span class="meta">NAT · 2 marks</span></h3>
+  <p>In a microprogrammed CPU, the fetch routine has 4 microinstructions, and the routines of ADD, LOAD and BRANCH have 3, 5 and 2. Each microinstruction takes 2 ns. A program is 40% ADD, 35% LOAD and 25% BRANCH. The average time per instruction, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14.9</p>
+  <pre class="calc">4 + 0.4×3 + 0.35×5 + 0.25×2
+= 4 + 1.2 + 1.75 + 0.5 = 7.45
+7.45 × 2 ns = 14.9 ns</pre></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (address widths, field sizes and immediate ranges, expanding-opcode counts, effective addresses and memory-access counts, branch offsets and masks, stack pointers and return addresses, program traces, CPIs, cycle times and speedups, datapath steps, control signal expressions, and control-memory, vertical-field and nanoprogram sizes) was checked by computer, by direct calculation or by running the programs in a small simulator. The same checks reproduced the official answers to the numerical past GATE questions mentioned in the text.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,head,blk,fields}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const strong='opacity:1;font-weight:600';
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+/* one cell of a table drawn in SVG, with an optional fill and text */
+const cell=(x,y,wd,h,t,f,st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${h}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1'+st));
+/* a block whose name takes two lines */
+const box2=(x,y,wd,h,a,b)=>`<rect x="${x}" y="${y}" width="${wd}" height="${h}" rx="6" class="bl"/>`+tx(x+wd/2,y+h/2-3,a,'middle','lab')+tx(x+wd/2,y+h/2+14,b,'middle','lab');
+/* an arrow with a head at both ends */
+const dbl=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1);return `<line x1="${r1(x1+Math.cos(a)*6)}" y1="${r1(y1+Math.sin(a)*6)}" x2="${r1(x2-Math.cos(a)*6)}" y2="${r1(y2-Math.sin(a)*6)}" class="w"/>`+head(x2,y2,a)+head(x1,y1,a+Math.PI);};
+/* a curved arrow through the control point (cx, cy) */
+const curve=(x1,y1,cx,cy,x2,y2,c='currentColor')=>{const a=Math.atan2(y2-cy,x2-cx);return `<path d="M${x1} ${y1}Q${cx} ${cy} ${r1(x2-Math.cos(a)*6)} ${r1(y2-Math.sin(a)*6)}" class="w" style="stroke:${c}"/>`+head(x2,y2,a,c);};
+/* the ALU: two inputs at the top, the result at the bottom */
+const aluV=(xl,xr,yt,yb)=>{const m=(xl+xr)/2;return `<path class="bl" d="M${xl} ${yt}H${m-8}L${m} ${yt+12}L${m+8} ${yt}H${xr}L${xr-16} ${yb}H${xl+16}Z"/>`+tx(m,yb-12,'ALU','middle','lab');};
+/* the ALU on its side: two inputs on the left, the result on the right */
+const aluH=(xl,xr,yt,yb)=>{const m=(yt+yb)/2;return `<path class="bl" d="M${xl} ${yt}L${xr} ${yt+22}V${yb-22}L${xl} ${yb}V${m+8}L${xl+12} ${m}L${xl} ${m-8}Z"/>`+tx((xl+xr)/2+6,m+5,'ALU','middle','lab');};
+
+/* hero: one 32-bit instruction, field by field */
+{const gold='#ffd166',x0=10,W=420,y=44,h=44;
+ const fs=[['opcode',6,'000110','ADD','rgba(255,209,102,.26)'],['dest',5,'00011','R3','rgba(255,255,255,.15)'],['source',5,'00111','R7','rgba(255,255,255,.15)'],['immediate',16,'0000001111101000','1000','rgba(255,255,255,.07)']];
+ let b=tx(x0+W/2,18,'ADD R3, R7, #1000','middle','lab',`${mono};font-size:17px;fill:${gold}`);
+ b+=fields(x0,y,W,fs.map(([t,n,,,c])=>({t,b:n,c})),{h});
+ let cx=x0;
+ fs.forEach(([,n,bin,m])=>{const fw=W*n/32;b+=tx(cx+fw/2,y+h+22,bin,'middle','sm',`${mono};opacity:1`)+tx(cx+fw/2,y+h+42,m,'middle','sm',`opacity:1;font-weight:600;fill:${gold}`);cx+=fw;});
+ put('hero',svg(`0 0 ${W+2*x0} ${y+h+50}`,'The 32-bit instruction ADD R3, R7, #1000 split into its fields: a 6-bit opcode, 000110 for ADD; a 5-bit destination register, 00011 for R3; a 5-bit source register, 00111 for R7; and a 16-bit immediate, 0000001111101000 for 1000.',b,440));
+ {const s=$('hero')?.firstChild;if(s)s.style.margin='0 auto';}}
+
+/* chapter 1: the CPU and the memory */
+{let b=`<rect x="8" y="8" width="320" height="230" rx="12" class="cl" style="fill:none"/>`+tx(22,32,'CPU','start','lab');
+ b+=blk(22,44,58,34,'PC')+blk(88,44,58,34,'SP')+blk(22,86,124,34,'R0 … R7')+blk(22,128,58,34,'Flags')+blk(88,128,58,34,'IR');
+ b+=aluV(160,240,60,108);
+ b+=blk(254,56,62,34,'MAR')+blk(254,110,62,34,'MDR');
+ b+=blk(22,184,294,44,'Control unit','decodes IR and sends the control signals');
+ b+=arrow(117,162,117,184)+arrow(200,184,200,112);
+ b+=blk(420,48,72,180,'Memory');
+ b+=arrow(316,73,420,73)+tx(368,65,'address bus','middle','sm',strong);
+ b+=dbl(316,127,420,127)+tx(368,119,'data bus','middle','sm',strong);
+ b+=arrow(316,206,420,206)+tx(368,198,'control bus','middle','sm',strong)+tx(368,224,'Read, Write','middle','sm');
+ put('fig-cpu',svg('0 0 500 246','The CPU next to the memory. Inside the CPU are the registers PC, SP, R0 to R7, the flags and IR, the ALU, MAR, MDR and the control unit, which decodes IR and sends control signals to the ALU. MAR drives the address bus to memory, MDR sends and receives data on the data bus, and the control unit sends Read and Write on the control bus.',b,500));}
+
+/* chapter 2: the instruction cycle */
+{let b=blk(14,20,124,48,'Fetch','IR ← M[PC]')+blk(190,20,124,48,'Decode','which instruction?')+blk(362,20,124,48,'Operand fetch','read the operands');
+ b+=blk(362,150,124,48,'Execute','ALU, write result')+blk(14,150,124,48,'Interrupt cycle','save PC, go to ISR');
+ b+=arrow(138,44,190,44)+arrow(314,44,362,44)+arrow(424,68,424,150)+arrow(362,174,307,174);
+ b+=`<path class="bl" d="M245 144L307 174L245 204L183 174Z"/>`+tx(245,179,'Interrupt?','middle','sm',strong);
+ b+=arrow(183,174,138,174)+tx(160,166,'yes','middle','sm',strong);
+ b+=arrow(52,150,52,68);
+ b+=w([245,144],[245,108],[100,108])+arrow(100,108,100,68)+tx(253,130,'no','start','sm',strong);
+ put('fig-cycle',svg('0 0 500 214','The instruction cycle as a loop: fetch, decode, operand fetch, execute, then a check for an interrupt. If no interrupt is waiting, the loop goes back to fetch. If one is waiting, the interrupt cycle saves PC and jumps to the interrupt service routine, and the loop then goes back to fetch.',b,500));}
+
+/* chapter 3: four instruction formats */
+{let b='';const x0=124,u=16,h=38;
+ const rows=[['Three-address',[['opcode',5],['dest',6],['source 1',6],['source 2',6]],''],
+  ['Two-address',[['opcode',5],['source 1',6],['source 2',6]],''],
+  ['One-address',[['opcode',5],['source',6]],'AC is implied'],
+  ['Zero-address',[['opcode',5]],'the stack is implied']];
+ rows.forEach(([n,fs,imp],i)=>{const y=14+i*66,wd=fs.reduce((s,f)=>s+f[1],0)*u;
+  b+=tx(8,y+h/2+5,n,'start','lab');
+  b+=fields(x0,y,wd,fs.map(([t,k],j)=>({t,b:k,c:j?'':'var(--tg)'})),{bits:false,nums:false,h});
+  if(imp)b+=tx(x0+wd+12,y+h/2+5,imp,'start','sm',strong);});
+ b+=tx(x0+5*u+3*u,14+66+h+15,'also the destination','middle','sm');
+ put('fig-formats',svg('0 0 500 258','Four instruction formats. Three-address: opcode, destination, source 1, source 2. Two-address: opcode, source 1, which is also the destination, and source 2. One-address: opcode and one source; the accumulator AC is implied. Zero-address: only an opcode; the operands are on the stack.',b,500));}
+
+/* chapter 3: register labels on an expression tree */
+{let b='';const r=17;
+ const N={m:[210,28,'×',3,1],p:[100,92,'+',2,0],s:[320,92,'−',2,1],A:[50,156,'A',1,0],B:[150,156,'B',1,1],C:[270,156,'C',1,0],q:[370,156,'+',2,1],D:[320,220,'D',1,0],E:[420,220,'E',1,1]};
+ [['m','p'],['m','s'],['p','A'],['p','B'],['s','C'],['s','q'],['q','D'],['q','E']].forEach(([a,c])=>{const [x1,y1]=N[a],[x2,y2]=N[c],d=Math.hypot(x2-x1,y2-y1);
+  b+=w([x1+(x2-x1)*r/d,y1+(y2-y1)*r/d],[x2-(x2-x1)*r/d,y2-(y2-y1)*r/d]);});
+ Object.values(N).forEach(([x,y,t,l,right])=>{b+=`<circle cx="${x}" cy="${y}" r="${r}" class="bl"/>`+tx(x,y+5,t,'middle','lab')+tx(right?x+r+5:x-r-5,y-r+6,l,right?'start':'end','lab','fill:var(--gold);font-weight:700');});
+ put('fig-tree',svg('0 0 460 244','The tree of (A + B) × (C − (D + E)) with a register count beside each node. The leaves A, B, C, D and E get 1. A + B joins two 1s and gets 2. D + E gets 2. C − (D + E) joins 1 and 2 and gets 2. The root × joins two 2s and gets 3.',b,460));}
+
+/* chapter 4: the 32-bit example */
+put('fig-bar',svg('0 0 480 104','A 32-bit instruction split into a 7-bit opcode for 70 opcodes, two 6-bit register fields for 40 registers, and a 13-bit immediate field made of the bits that are left.',
+ fields(10,26,460,[{t:'opcode',b:7,c:'var(--tg)',s:'70 opcodes'},{t:'register',b:6,c:'var(--tb)',s:'40 registers'},{t:'register',b:6,c:'var(--tb)',s:'40 registers'},{t:'immediate',b:13,c:'var(--tn)',s:'what is left'}]),480));
+
+/* chapter 5: an expanding opcode */
+{let b='';const x0=10,cw=80,h=32,y0=30,p=44,F={e:'var(--bm)',o:'var(--be)',a:''};
+ const R=[[['0000–1110','o'],['A1','a'],['A2','a'],['A3','a'],'15 three-address'],
+  [['1111','e'],['0000–1101','o'],['A1','a'],['A2','a'],'14 two-address'],
+  [['1111','e'],['1110','e'],['0000–1111','o'],['A1','a'],'16 one-address'],
+  [['1111','e'],['1111','e'],['0000–1110','o'],['A1','a'],'15 one-address'],
+  [['1111','e'],['1111','e'],['1111','e'],['0000–1111','o'],'16 zero-address']];
+ ['bits 15–12','11–8','7–4','3–0'].forEach((t,i)=>{b+=tx(x0+i*cw+cw/2,20,t,'middle','sm');});
+ R.forEach((row,r)=>{const y=y0+r*p;
+  for(let i=0;i<4;i++){const [t,k]=row[i];b+=cell(x0+i*cw,y,cw,h,t,F[k],k==='a'?'':`;${mono}`);}
+  b+=tx(x0+4*cw+12,y+h/2+5,row[4],'start','lab');});
+ const ya=y0+2*p+h/2,yb=y0+3*p+h/2;
+ b+=`<path d="M470 ${ya}H476V${yb}H470" class="w" style="stroke-width:1.4"/>`+tx(481,(ya+yb)/2+5,'31','start','lab');
+ put('fig-expand',svg('0 0 504 246','A 16-bit instruction drawn as four 4-bit fields, in five rows. Row 1: opcodes 0000 to 1110 and three address fields, 15 three-address instructions. Row 2: escape 1111, opcodes 0000 to 1101 and two address fields, 14 two-address instructions. Row 3: 1111, 1110, opcodes 0000 to 1111 and one address field, 16 one-address instructions. Row 4: 1111, 1111, opcodes 0000 to 1110 and one address field, 15 more one-address instructions, 31 in all. Row 5: 1111, 1111, 1111 and opcodes 0000 to 1111, 16 zero-address instructions.',b,504));}
+
+/* chapter 6: four addressing modes */
+{const OP='var(--be)',PT='var(--bm)',mx=152,mw=64,rh=28;
+ const ins=f=>cell(10,14,56,30,'LOAD','',';font-weight:600')+cell(66,14,58,30,f,'',`;font-weight:600;${mono}`);
+ const mem=rows=>tx(mx+mw/2,9,'memory','middle','sm')+rows.map(([a,v,f,y])=>cell(mx,y,mw,rh,v,f,f===OP?';font-weight:700':'')+tx(mx+mw+6,y+rh/2+5,a,'start','sm')).join('');
+ const reg=(x,y,v)=>cell(x,y,50,30,v,'',';font-weight:600')+tx(x-6,y+20,'R1','end','sm',strong);
+ const one=(b,cap,lab)=>`<div>${svg('0 0 250 112',lab,b,260)}<p class="cap">${cap}</p></div>`;
+ let h=one(ins('400')+mem([['300','650','',16],['400','500',OP,44],['500','825','',72]])+arrow(124,29,152,58),
+  'Direct: EA = 400','Direct mode. The field 400 is the address of the operand, so the operand is the 500 stored at address 400.');
+ h+=one(ins('@400')+mem([['400','500',PT,16],['500','825',OP,72]])+arrow(124,29,152,30)+curve(152,36,122,62,152,86),
+  'Indirect: EA = M[400] = 500','Indirect mode. Address 400 holds 500, which is the address of the operand, so the operand is the 825 stored at address 500.');
+ h+=one(ins('(R1)')+reg(74,66,'300')+mem([['299','75','',16],['300','650',OP,44]])+arrow(99,44,99,66)+arrow(124,81,152,60),
+  'Register indirect: EA = R1 = 300','Register indirect mode. The instruction names R1, which holds 300, the address of the operand, so the operand is the 650 stored at address 300.');
+ h+=one(ins('400')+reg(24,66,'300')+`<circle cx="95" cy="81" r="11" class="bl"/>`+tx(95,86,'+','middle','lab')+arrow(95,44,95,70)+arrow(74,81,84,81)+mem([['400','500','',16],['700','960',OP,72]])+arrow(106,81,152,86)+tx(128,77,'700','middle','sm',strong),
+  'Indexed: EA = 400 + R1 = 700','Indexed mode. The field 400 is added to R1, which holds 300, giving the address 700, so the operand is the 960 stored at address 700.');
+ put('fig-modes',h);
+ for(const s of $('fig-modes')?.querySelectorAll('svg')||[])s.style.margin='0 auto';}
+
+/* chapter 7: a PC-relative branch */
+{let b='';const x0=110,cw=170,rh=30,y0=14;
+ [[600,'LOOP: …',''],[604,'…',''],[608,'…',''],[612,'…',''],[616,'BNZ LOOP','var(--bm)'],[620,'next instruction','var(--be)']].forEach(([a,t,f],i)=>{const y=y0+i*rh;
+  b+=cell(x0,y,cw,rh,t,f,i>3?';font-weight:600':'')+tx(x0-8,y+rh/2+5,a,'end','sm','opacity:1');});
+ const ya=y0+rh/2,yb=y0+5*rh+rh/2,xe=x0+cw;
+ b+=curve(xe,yb,xe+84,(ya+yb)/2,xe,ya,'var(--blue)');
+ b+=tx(xe+50,(ya+yb)/2-4,'offset','start','sm',strong)+tx(xe+50,(ya+yb)/2+13,'600 − 620 = −20','start','sm',strong);
+ b+=tx(8,yb+5,'PC','start','lab')+arrow(32,yb,72,yb);
+ put('fig-rel',svg('0 0 440 200','A loop of 4-byte instructions at addresses 600, 604, 608, 612 and 616; the branch BNZ LOOP is at 616 and the next instruction at 620. When the branch executes, PC holds 620, and an arrow from 620 back to 600 shows the offset, 600 − 620 = −20.',b,440));}
+
+/* chapter 8: the stack before and after the CALL */
+{let b='';const rh=32,y0=30,cw=90,A=['0x0400','0x03FE','0x03FC','0x03FA'];
+ const col=(x,vals,sp,title)=>{let s=tx(x+cw/2,16,title,'middle','lab');
+  A.forEach((a,i)=>{const y=y0+i*rh,[t,f]=vals[i]||['',''];s+=cell(x,y,cw,rh,t,f,';font-weight:600')+tx(x-6,y+rh/2+5,a,'end','sm',`${mono};opacity:1`);});
+  const ys=y0+sp*rh+rh/2;return s+arrow(x+cw+44,ys,x+cw+2,ys,'var(--blue)')+tx(x+cw+48,ys+5,'SP','start','lab');};
+ b+=col(64,[['old top','']],0,'Before the CALL')+col(306,[['old top',''],['0x1204','var(--be)'],['PSW','var(--bm)']],2,'After the CALL');
+ b+=tx(351,y0+4*rh+24,'0x1204 is the return address','middle','sm',strong);
+ put('fig-stack',svg('0 0 480 190','Two views of the stack, which grows downward. Before the CALL, SP points to the old top item at 0x0400. After the CALL, 0x03FE holds the return address 0x1204, 0x03FC holds the PSW, and SP points to 0x03FC.',b,480));}
+
+/* chapter 9: memory after the program */
+{let b='';const x0=10,cw=42,y=28,h=36;
+ for(let i=0;i<10;i++){const x=x0+i*cw,d=i<6;b+=tx(x+cw/2,18,200+i,'middle','sm')+cell(x,y,cw,h,d?30:15,d?'var(--be)':'',d?';font-weight:700':'');}
+ const brk=(i0,i1,t)=>`<path d="M${x0+i0*cw+3} ${y+h+8}v6H${x0+(i1+1)*cw-3}v-6" class="w" style="stroke-width:1.4"/>`+tx(x0+(i0+i1+1)*cw/2,y+h+32,t,'middle','sm','opacity:1');
+ b+=brk(0,5,'doubled: 6 passes')+brk(6,9,'never touched');
+ put('fig-trace',svg('0 0 440 106','Memory words 200 to 209 after the program. Words 200 to 205 hold 30, doubled by the 6 passes of the loop; words 206 to 209 still hold 15.',b,440));}
+
+/* chapter 10: byte order */
+{let b='';const x0=126,cw=58,h=34;
+ [1000,1001,1002,1003].forEach((a,i)=>{b+=tx(x0+i*cw+cw/2,16,a,'middle','sm');});
+ [['Big-endian',['12','34','56','78']],['Little-endian',['78','56','34','12']]].forEach(([n,v],r)=>{const y=24+r*48;
+  b+=tx(8,y+h/2+5,n,'start','lab');
+  v.forEach((t,i)=>{b+=cell(x0+i*cw,y,cw,h,t,t==='12'?'var(--bm)':t==='78'?'var(--be)':'',`;font-weight:600;${mono}`);});});
+ put('fig-endian',svg('0 0 372 116','The word 0x12345678 stored at addresses 1000 to 1003. Big-endian: 12, 34, 56, 78. Little-endian: 78, 56, 34, 12.',b,372));}
+
+/* chapter 11: where the cycles of an average instruction go */
+{let b='';const x0=150,sc=300,bh=20,p=46,top=26,col='light-dark(#257de0,#338ced)';
+ const D=[['Load','20% × 4 cycles',0.8],['ALU','50% × 1 cycle',0.5],['Branch','20% × 2 cycles',0.4],['Store','10% × 3 cycles',0.3]];
+ b+=tx(x0-12,14,'instructions × CPI','end','sm')+tx(x0,14,'share of the cycles','start','sm');
+ D.forEach(([n,s,v],i)=>{const yc=top+i*p+p/2,y=yc-bh/2,x1=x0+v*sc,pct=Math.round(v/2*100);
+  b+=tx(x0-12,yc-3,n,'end','lab')+tx(x0-12,yc+14,s,'end','sm');
+  b+=`<path d="M${x0} ${y}H${x1-4}A4 4 0 0 1 ${x1} ${y+4}V${y+bh-4}A4 4 0 0 1 ${x1-4} ${y+bh}H${x0}Z" style="fill:${col}"/>`;
+  b+=tx(x1+8,yc+5,pct+'%','start','lab',i?'font-weight:400':'');
+  b+=`<rect x="0" y="${yc-p/2}" width="460" height="${p}" style="fill:transparent"><title>${n}: ${s} = ${v} of the 2.0 cycles, ${pct}% of the time</title></rect>`;});
+ b+=`<line x1="${x0}" y1="${top}" x2="${x0}" y2="${top+4*p}" style="stroke:currentColor;stroke-opacity:.4;stroke-width:1"/>`;
+ put('fig-cpi',svg(`0 0 460 ${top+4*p+6}`,'Bar chart of where the 2.0 cycles of an average instruction go. Loads, 20% of instructions at 4 cycles, give 0.8 cycles, 40% of the time. ALU instructions, 50% at 1 cycle, give 0.5, 25%. Branches, 20% at 2 cycles, give 0.4, 20%. Stores, 10% at 3 cycles, give 0.3, 15%.',b,460));}
+
+/* chapter 12: a single-bus datapath */
+{let b='';const X=230,bus=(y,x)=>w([x,y],[X,y])+`<circle class="dot" cx="${X}" cy="${y}" r="3.5"/>`;
+ b+=`<line x1="${X}" y1="14" x2="${X}" y2="306" class="w" style="stroke-width:4"/>`+tx(X,324,'bus','middle','sm',strong);
+ b+=blk(150,24,56,30,'PC')+bus(39,206)+blk(150,80,56,30,'MAR')+bus(95,206)+blk(150,136,56,30,'MDR')+bus(151,206)+blk(150,200,56,30,'IR')+bus(215,206);
+ b+=blk(10,74,74,98,'Memory')+arrow(150,95,84,95)+tx(117,88,'address','middle','sm')+dbl(84,151,150,151)+tx(117,144,'data','middle','sm');
+ b+=blk(10,192,74,46,'Control','logic')+arrow(150,215,84,215);
+ b+=blk(262,24,116,46,'R0 … Rn−1','registers')+bus(47,262);
+ b+=blk(316,118,44,30,'Y')+bus(133,316);
+ b+=`<path class="bl" d="M318 164H398L382 190H334Z"/>`+tx(358,182,'MUX','middle','sm',strong);
+ b+=arrow(338,148,338,164)+tx(378,128,'4','middle','lab')+arrow(378,134,378,164);
+ b+=w([390,177],[408,177])+tx(412,182,'Select','start','sm');
+ b+=aluV(252,388,208,254)+arrow(358,190,358,208)+tx(367,203,'A','start','sm',strong);
+ b+=bus(184,282)+arrow(282,184,282,208)+tx(274,203,'B','end','sm',strong);
+ b+=tx(392,238,'Add, Sub, …','start','sm');
+ b+=blk(292,272,56,30,'Z')+arrow(320,254,320,272)+bus(287,292);
+ put('fig-bus1',svg('0 0 480 334','A single-bus datapath. One bus runs down the middle. On its left are PC, MAR, MDR and IR; MAR sends addresses to memory, MDR exchanges data with memory, and IR feeds the control logic. On its right are the registers R0 to Rn−1, the register Y, and the ALU. A multiplexer picks Y or the constant 4 for ALU input A; input B comes from the bus. The ALU result goes into Z, which can put it back on the bus.',b,480));}
+
+/* chapter 12: a three-bus datapath */
+{let b=`<rect x="16" y="56" width="112" height="128" rx="6" class="bl"/>`+tx(72,114,'Register','middle','lab')+tx(72,132,'file','middle','lab');
+ b+=arrow(128,84,292,84)+tx(244,76,'bus A: R2','middle','sm',strong);
+ b+=arrow(128,148,292,148)+tx(244,140,'bus B: R3','middle','sm',strong);
+ b+=aluH(292,360,60,172);
+ b+=w([360,116],[400,116],[400,218],[72,218])+arrow(72,218,72,184)+tx(236,236,'bus C: the sum goes to R1','middle','sm',strong);
+ b+=blk(160,8,56,30,'PC')+w([188,38],[188,84])+`<circle class="dot" cx="188" cy="84" r="3.5"/>`;
+ b+=blk(256,8,104,30,'Incrementer')+arrow(216,18,256,18)+arrow(256,30,216,30);
+ put('fig-bus3',svg('0 0 420 246','A three-bus datapath. The register file sends R2 to the ALU on bus A and R3 on bus B in the same cycle, and bus C carries the sum back into the register file, to R1. PC has its own incrementer.',b,420));}
+
+/* chapter 13: a hardwired control unit */
+{let b=tx(8,75,'Clock','start','lab')+arrow(54,70,76,70);
+ b+=box2(76,48,104,44,'Step','counter')+arrow(128,92,128,122)+box2(76,122,104,44,'Step','decoder');
+ [130,144,158].forEach(y=>{b+=arrow(180,y,322,y);});b+=tx(251,124,'T1, T2, …','middle','sm',strong);
+ b+=blk(8,206,50,40,'IR')+arrow(58,226,76,226)+box2(76,204,104,44,'Instruction','decoder');
+ [212,226,240].forEach(y=>{b+=arrow(180,y,322,y);});b+=tx(251,206,'ADD, BR, …','middle','sm',strong);
+ b+=arrow(262,272,322,272)+tx(256,277,'flags, MFC','end','sm',strong);
+ b+=blk(322,48,76,240,'Encoder');
+ [110,130,150].forEach(y=>{b+=arrow(398,y,426,y);});b+=tx(432,126,'control','start','sm',strong)+tx(432,142,'signals','start','sm',strong);
+ b+=w([360,48],[360,24],[128,24])+arrow(128,24,128,48)+tx(244,18,'End: back to T1','middle','sm',strong);
+ put('fig-hw',svg('0 0 480 300','A hardwired control unit. The clock drives a step counter, whose decoder gives one line per step, T1, T2 and so on. IR drives an instruction decoder, which gives one line per instruction, such as ADD and BR. The encoder combines the step lines, the instruction lines, the flags and the memory-function-complete signal into the control signals. Its End signal sends the counter back to T1.',b,480));}
+
+/* chapter 14: a microprogrammed control unit */
+{let b=blk(10,14,56,34,'IR')+arrow(66,31,110,31)+blk(110,12,132,38,'Mapping logic')+arrow(176,50,176,80);
+ b+=blk(156,80,140,44,'Sequencer','next-address logic');
+ b+=tx(36,98,'flags','end','sm',strong)+arrow(40,94,156,94);
+ b+=blk(96,150,48,32,'+1')+arrow(186,166,144,166)+w([120,150],[120,112])+arrow(120,112,156,112);
+ b+=arrow(226,124,226,150)+blk(186,150,80,32,'CAR');
+ b+=arrow(226,182,226,208)+blk(146,208,160,44,'Control memory','the microprogram');
+ b+=arrow(226,252,226,276)+blk(146,276,160,32,'CDR');
+ b+=arrow(226,308,226,330)+tx(226,346,'control signals to the datapath','middle','sm',strong);
+ b+=w([306,292],[340,292],[340,102])+arrow(340,102,296,102)+tx(346,196,'next address','start','sm',strong)+tx(346,212,'and condition','start','sm',strong);
+ put('fig-micro',svg('0 0 440 354','A microprogrammed control unit. The mapping logic turns the opcode in IR into a start address for the sequencer. The sequencer also takes the flags, CAR + 1, and the next-address and condition fields from CDR, and chooses the next value of CAR. CAR addresses the control memory, whose word goes into CDR, and the bits of CDR drive the control signals.',b,440));}
+
+/* chapter 14: the microinstruction format */
+{const fs=[{t:'Control field',b:16,c:'var(--tb)'},{t:'Condition select',b:11,c:'var(--tg)'},{t:'Next address',b:11,c:'var(--tn)'}];
+ let b=fields(10,12,460,fs,{bits:false,nums:false}),x=10;
+ const notes=[['one bit per signal,','or encoded fields'],['which flag to test,','or “always”'],['where to go','if the test succeeds']];
+ fs.forEach((f,i)=>{const fw=460*f.b/38;b+=tx(x+fw/2,78,notes[i][0],'middle','sm')+tx(x+fw/2,95,notes[i][1],'middle','sm');x+=fw;});
+ put('fig-mformat',svg('0 0 480 104','A microinstruction with three fields: the control field, one bit per signal or encoded fields; the condition select field, which picks the flag to test, or always; and the next address, where to go if the test succeeds.',b,480));}
+
+/* chapter 14: horizontal and vertical control fields */
+{let b='';const cw=24,y=34,h=28,yl=146,on=new Set([2,5]);
+ b+=tx(115,16,'Horizontal: 8 bits','middle','lab');
+ [0,1,0,0,1,0,0,0].forEach((v,i)=>{const x=19+i*cw,c=x+cw/2,a=on.has(i+1);
+  b+=cell(x,y,cw,h,v,v?'var(--be)':'',`;font-weight:600;${mono}`)+arrow(c,y+h,c,yl,a?'var(--blue)':'currentColor')+tx(c,yl+16,'s'+(i+1),'middle','sm',a?strong:'');});
+ b+=tx(370,16,'Vertical: 2 + 3 = 5 bits','middle','lab');
+ const grp=(x0,vals,dx,dw,outs,first)=>{let s='';const fx=x0+dx+dw/2;
+  vals.forEach((v,i)=>{s+=cell(fx-vals.length*cw/2+i*cw,y,cw,h,v,'var(--be)',`;font-weight:600;${mono}`);});
+  s+=arrow(fx,y+h,fx,86)+`<rect x="${x0+dx}" y="86" width="${dw}" height="28" rx="6" class="bl"/>`+tx(fx,105,'decoder','middle','sm',strong);
+  outs.forEach((ox,i)=>{const a=on.has(first+i);s+=arrow(ox,114,ox,yl,a?'var(--blue)':'currentColor')+tx(ox,yl+16,'s'+(first+i),'middle','sm',a?strong:'');});
+  return s;};
+ b+=grp(262,['1','0'],4,72,[280,302,324],1)+grp(354,['0','1','0'],4,108,[368,390,412,434,456],4);
+ b+=tx(370,184,'code 0 means no signal','middle','sm');
+ put('fig-hv',svg('0 0 470 192','Eight control signals, s1 to s8, two ways. Horizontal: 8 bits, one per signal; here bits 2 and 5 are 1, so s2 and s5 are on. Vertical: s1 to s3 form one group with a 2-bit field and a decoder, and s4 to s8 another group with a 3-bit field and a decoder, 5 bits in all. The fields hold 10 and 010, both the number 2, so again s2 and s5 are on. Code 0 means no signal.',b,470));}
+
+/* chapter 14: a two-level control store */
+{let b='';const rh=26,y0=46,yc=i=>y0+i*rh+rh/2;
+ b+=tx(80,16,'Micro-memory','middle','lab')+tx(80,34,'1024 × 7 bits','middle','sm');
+ b+=tx(340,16,'Nano-memory','middle','lab')+tx(340,34,'128 × 64 bits','middle','sm');
+ [['0','5'],['1','17'],['2','5'],['…','…'],['1023','42']].forEach(([a,v],i)=>{b+=cell(40,y0+i*rh,80,rh,v,'',';font-weight:600')+tx(34,yc(i)+5,a,'end','sm');});
+ [['0','…'],['5','control word 5'],['17','control word 17'],['42','control word 42'],['127','…']].forEach(([a,v],i)=>{b+=cell(240,y0+i*rh,200,rh,v,i===1?'var(--be)':'',i===1?';font-weight:600':'')+tx(446,yc(i)+5,a,'start','sm');});
+ [[0,1],[2,1],[1,2],[4,3]].forEach(([m,n])=>{b+=arrow(120,yc(m),240,yc(n),m===1||m===4?'currentColor':'var(--blue)');});
+ b+=tx(80,y0+5*rh+22,'7-bit pointers','middle','sm',strong)+tx(340,y0+5*rh+22,'each different word once','middle','sm',strong);
+ put('fig-nano',svg('0 0 480 206','A two-level control store. The micro-memory has 1024 words of 7 bits; each is a pointer into the nano-memory, which has 128 words of 64 bits. Micro-memory words 0 and 2 both hold 5, so they share nano-memory word 5. Word 1 holds 17 and word 1023 holds 42.',b,480));}
+}
+</script>
+</body>
+</html>
