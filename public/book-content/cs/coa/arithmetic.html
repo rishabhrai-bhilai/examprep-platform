@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Computer Arithmetic for GATE</title>
+<meta name="description" content="A study book on computer arithmetic for GATE CS, in plain language: numbers in a register, the ALU and its flags, adding and subtracting with overflow, ripple-carry and carry look-ahead adders and their delays, carry-select and carry-save adders, shift-and-add multiplication, Booth's algorithm and bit-pair recoding, restoring and non-restoring division, IEEE 754 floating point, converting and calculating with floats, and rounding, with diagrams, tricks, traps and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%88%9A%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Organization &amp; Architecture</p>
+   <h1>Computer arithmetic, made simple</h1>
+   <p class="lead">How a processor adds, subtracts, multiplies and divides, with whole numbers and with floating point, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE CS asks about computer arithmetic almost every year: the past questions in this book come from 17 of the last 20 years, and every year from 2020 to 2026 had a question on IEEE 754 floating point. Most are short: decode or encode a float, spot an overflow, time an adder, or count the steps of Booth's algorithm. This book works through each kind step by step, along with the past GATE questions on them.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">6 + 3 = 9, but 4 bits stop at 7, so V = 1</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#numbers">Numbers</a><a href="#alu">ALU &amp; flags</a><a href="#addsub">Add &amp; subtract</a><a href="#ripple">Ripple carry</a><a href="#cla">Look-ahead</a><a href="#fast">Faster adders</a><a href="#mult">Multiply</a><a href="#booth">Booth</a><a href="#div">Divide</a><a href="#float">IEEE 754</a><a href="#convert">Converting</a><a href="#farith">Float maths</a><a href="#round">Rounding</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 NUMBERS ============ -->
+<section id="numbers" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Numbers in a register: the same bits, read two ways</h2>
+ <div class="text">
+  <p>Every number inside a processor sits in a register with a fixed number of bits, n: usually 8, 16, 32 or 64. That one fact shapes all of computer arithmetic. There are only 2<sup>n</sup> bit patterns, so only 2<sup>n</sup> different numbers fit, and any answer that needs more bits than the register has gets cut off.</p>
+  <p>The bits carry no meaning of their own. The same 8 bits can be read as an unsigned number or as a signed one, and the hardware does not know which you mean. The instruction decides: an unsigned compare and a signed compare read the very same bits differently (Chapter 2).</p>
+ </div>
+ <h3>The ranges to know</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>How the bits are read</th><th>Smallest</th><th>Largest</th><th>With 8 bits</th></tr></thead>
+  <tbody>
+   <tr><td>Unsigned</td><td>0</td><td>2<sup>n</sup> − 1</td><td>0 to 255</td></tr>
+   <tr><td>2's complement</td><td>−2<sup>n−1</sup></td><td>2<sup>n−1</sup> − 1</td><td>−128 to 127</td></tr>
+   <tr><td>Sign-magnitude</td><td>−(2<sup>n−1</sup> − 1)</td><td>2<sup>n−1</sup> − 1</td><td>−127 to 127, and two zeros</td></tr>
+   <tr><td>1's complement</td><td>−(2<sup>n−1</sup> − 1)</td><td>2<sup>n−1</sup> − 1</td><td>−127 to 127, and two zeros</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Almost every processor stores signed whole numbers in 2's complement, so this book does too unless a question says otherwise. The Number systems book in Digital Logic covers base conversion and the other codes in more detail.</p></div>
+
+ <h3>Reading a 2's complement number</h3>
+ <div class="text"><p>Give the leftmost bit the place value −2<sup>n−1</sup> instead of +2<sup>n−1</sup>, and read the other bits as usual.</p></div>
+ <figure>
+  <div id="fig-weights"></div>
+  <figcaption>1001 0110 read as 2's complement: −128 + 16 + 4 + 2 = −106. Read as unsigned, the first bit is worth +128 instead, and the same bits mean 150.</figcaption>
+ </figure>
+ <div class="text"><p>A quicker way for a negative number: take its unsigned value and subtract 2<sup>n</sup>. 1001 0110 is 150 as unsigned, and 150 − 256 = −106.</p></div>
+
+ <h3>Why 2's complement won: one adder for both</h3>
+ <div class="text"><p>Adding in n bits means adding modulo 2<sup>n</sup>: a carry out of the leftmost bit is simply lost. A 2's complement number is stored as its value modulo 2<sup>n</sup>, so the same adder gives the right bits whether the numbers are read as signed or as unsigned. Only the check for "did the answer fit?" is different (Chapter 3).</p></div>
+ <pre class="calc">   1111 1111    255 or −1
+ + 0000 0001      1 or +1
+ 1 0000 0000    the carry out is lost</pre>
+ <div class="text"><p>Read as signed, −1 + 1 = 0 is right. Read as unsigned, 255 + 1 = 256 does not fit in 8 bits, and the carry out is the warning.</p></div>
+
+ <h3>Negating, widening and narrowing</h3>
+ <div class="text"><ul>
+  <li><b>Negate:</b> flip every bit and add 1. In other words, −x is stored as 2<sup>n</sup> − x. The most negative number has no positive partner: in 8 bits, negating 1000 0000 (−128) gives 1000 0000 again.</li>
+  <li><b>Widen (sign extension):</b> copy the sign bit into every new place on the left. −6 is 1010 in 4 bits and 1111 1010 in 8 bits. Loading a signed byte into a wider register does exactly this; an unsigned byte is filled with 0s instead.</li>
+  <li><b>Narrow (truncation):</b> drop bits on the left. The value survives only if every dropped bit equals the new sign bit. 1111 1010 (−6) narrows to 1010 (−6), but 0000 1010 (10) narrows to 1010, which is −6.</li>
+ </ul></div>
+
+ <h3>Shifts: the fastest multiply and divide</h3>
+ <div class="text"><ul>
+  <li><b>Shift left by k</b> multiplies by 2<sup>k</sup>, as long as the answer fits: the bits shifted out, and the new sign bit, must all equal the old sign bit.</li>
+  <li><b>Arithmetic shift right by k</b> divides by 2<sup>k</sup> and rounds down, towards −∞. It copies the sign bit in from the left. −7 = 1001 shifted right once gives 1100 = −4, not −3.</li>
+  <li><b>Logical shift right</b> brings in 0s. That is right for unsigned numbers and wrong for negative ones.</li>
+ </ul></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>2010:</b> P is the 16-bit 2's complement number F87B. Then 8 × P is P shifted left by 3: 1111 1000 0111 1011 becomes 1100 0011 1101 1000 = C3D8. The three bits shifted out (111) and the new sign bit (1) all equal the old sign bit, so the answer fits: F87B = −1925 and C3D8 = −15,400.</p>
+  <p><b>2013:</b> the smallest number an 8-bit 2's complement register holds is −128 (1000 0000).</p>
+  <p><b>2016:</b> 16-bit 2's complement holds 65,536 different integers; 16-bit sign-magnitude holds 65,535, because +0 and −0 are the same integer. The difference is 1.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Ranges in one line: n-bit 2's complement holds −2<sup>n−1</sup> to 2<sup>n−1</sup> − 1. So 8 bits hold −128 to 127, 16 bits hold −32,768 to 32,767, and there is always one more negative number than positive.</p></div>
+ <div class="box trap"><b>Trap</b><p>Sign-magnitude and 1's complement are symmetric: 8 bits give −127 to +127, not −128. Only 2's complement reaches −2<sup>n−1</sup>, and that one value cannot be negated without overflow.</p></div>
+</div></section>
+
+<!-- ============ 2 ALU ============ -->
+<section id="alu" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>The ALU and its flags</h2>
+ <div class="text"><p>The arithmetic logic unit (ALU) is the calculator inside the CPU. It takes two n-bit inputs, A and B, and a few control bits that choose the operation. It gives back an n-bit result and a handful of single-bit <b>flags</b> that describe the result.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>Operations</th></tr></thead>
+  <tbody>
+   <tr><td>Arithmetic</td><td>Add, subtract, increment, decrement, negate, compare</td></tr>
+   <tr><td>Logic</td><td>AND, OR, XOR, NOT, done bit by bit with no carries</td></tr>
+   <tr><td>Shift and rotate</td><td>Shift left, logical or arithmetic shift right, rotate</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Multiplication and division are built from these: a loop of add-and-shift or subtract-and-shift steps (Chapters 7 to 9), or a separate, faster unit.</p></div>
+
+ <h3>An n-bit ALU is n copies of a 1-bit ALU</h3>
+ <div class="text"><p>Each 1-bit slice looks after one bit position. Inside it, an AND gate, an OR gate and a full adder all work on a<sub>i</sub> and b<sub>i</sub> at the same time, and a multiplexer passes on the one the operation asks for. The carry-out of each slice feeds the carry-in of the next one, exactly as in a ripple-carry adder.</p></div>
+ <figure>
+  <div id="fig-slice"></div>
+  <figcaption>One slice of an ALU. All three circuits work in parallel; the operation code (op) tells the multiplexer which answer to pass on. "B invert" flips b<sub>i</sub> for subtraction.</figcaption>
+ </figure>
+ <div class="text"><p>Subtraction uses the same slices. Setting B invert flips every b<sub>i</sub>, and setting the carry-in of slice 0 to 1 adds the extra 1, so the adders work out A + B′ + 1 = A − B.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A datapath fed the ALU through two multiplexers: one chose between register RA and an immediate value, the other between RB and another immediate. Because each input chooses on its own, the datapath can do arithmetic on two registers, on a register and an immediate, or on two immediates.</p></div>
+
+ <h3>The four flags</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Flag</th><th>How it is made</th><th>What a 1 means</th></tr></thead>
+  <tbody>
+   <tr><td>N (negative, or sign)</td><td>The leftmost bit of the result</td><td>The result, read as signed, is negative</td></tr>
+   <tr><td>Z (zero)</td><td>A NOR of all the result bits</td><td>Every bit of the result is 0</td></tr>
+   <tr><td>C (carry)</td><td>The carry out of the leftmost bit</td><td>For unsigned addition: the true sum did not fit</td></tr>
+   <tr><td>V (overflow)</td><td>The carry into the leftmost bit XOR the carry out of it</td><td>For signed numbers: the true answer did not fit</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The ALU sets all four after every arithmetic operation, without knowing whether the numbers are signed. The next instruction reads the flag that fits its own meaning. Four 4-bit additions, one for each combination of C and V, show how independent the two are:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>A + B</th><th>Result</th><th>N Z C V</th><th>As unsigned</th><th>As signed</th></tr></thead>
+  <tbody>
+   <tr><td>1110 + 0001</td><td>1111</td><td>1 0 0 0</td><td>14 + 1 = 15, fits</td><td>−2 + 1 = −1, fits</td></tr>
+   <tr><td>0110 + 0011</td><td>1001</td><td>1 0 0 1</td><td>6 + 3 = 9, fits</td><td>6 + 3 = 9 does not fit: the bits read −7</td></tr>
+   <tr><td>1100 + 0101</td><td>0001</td><td>0 0 1 0</td><td>12 + 5 = 17 does not fit: the bits read 1</td><td>−4 + 5 = 1, fits</td></tr>
+   <tr><td>1000 + 1000</td><td>0000</td><td>0 1 1 1</td><td>8 + 8 = 16 does not fit</td><td>−8 + (−8) = −16 does not fit</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>C is the alarm for unsigned numbers and V is the alarm for signed ones. They are independent: all four combinations of C and V can happen.</p></div>
+
+ <h3>Comparing: subtract, keep the flags, drop the result</h3>
+ <div class="text"><p>A compare instruction, CMP A, B, works out A − B only to set the flags, and throws the difference away. A conditional branch then reads the flags:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Branch if</th><th>Flags</th></tr></thead>
+  <tbody>
+   <tr><td>A = B</td><td>Z = 1</td></tr>
+   <tr><td>A ≠ B</td><td>Z = 0</td></tr>
+   <tr><td>A &lt; B, unsigned</td><td>A − B needed a borrow: A + B′ + 1 gave a carry out of 0</td></tr>
+   <tr><td>A ≥ B, unsigned</td><td>No borrow: the carry out was 1</td></tr>
+   <tr><td>A &lt; B, signed</td><td>N ⊕ V = 1</td></tr>
+   <tr><td>A ≥ B, signed</td><td>N ⊕ V = 0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Why N ⊕ V? Without overflow, the sign of A − B says directly whether A &lt; B. With overflow, that sign bit is wrong, so it has to be flipped.</p>
+ <p>Take A = 0010 and B = 1110 in 4 bits. The ALU works out 0010 + 0001 + 1 = 0 0100: carry out 0, N = 0, V = 0.</p>
+ <ul>
+  <li>As unsigned numbers, A = 2 and B = 14. The carry out of 0 means a borrow, so A &lt; B. Right.</li>
+  <li>As signed numbers, A = 2 and B = −2. N ⊕ V = 0, so A ≥ B. Also right.</li>
+ </ul>
+ <p>One subtraction, two different answers, and both are correct: the branch instruction decides which question is being asked.</p></div>
+ <div class="box trap"><b>Trap</b><p>Don't test signed "less than" with N alone. With A = 0111 (7) and B = 1000 (−8), A − B = 15 overflows, and the result 1111 has N = 1, which would claim that 7 &lt; −8. But V = 1 too, so N ⊕ V = 0: A ≥ B, which is right.</p></div>
+ <div class="box key"><b>Carry or borrow?</b><p>Processors store the result of an unsigned subtraction in two different ways. Some keep the adder's carry out in C, so C = 0 means a borrow. Others keep the borrow itself, so C = 1 means a borrow. A question will say which; the idea that a borrow means A &lt; B is the same either way.</p></div>
+</div></section>
+
+<!-- ============ 3 ADD AND SUBTRACT ============ -->
+<section id="addsub" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Adding and subtracting, and knowing when the answer is wrong</h2>
+ <div class="text"><p>In 2's complement, addition is plain binary addition: add the bits and drop any carry out of the left end. Subtraction is addition too, because A − B = A + B′ + 1, where B′ is B with every bit flipped. So a single adder, with a row of XOR gates in front of B, does both.</p></div>
+ <figure>
+  <div id="fig-addsub"></div>
+  <figcaption>A 4-bit adder–subtractor. With SUB = 0 the XOR gates pass B unchanged and the circuit adds. With SUB = 1 they flip every bit of B, and SUB also enters as the first carry, so the circuit works out A + B′ + 1 = A − B. C is the carry out; V compares the carries into and out of the sign bit.</figcaption>
+ </figure>
+
+ <h3>Overflow for unsigned numbers</h3>
+ <div class="text"><p>An unsigned sum fits exactly when the carry out is 0. An unsigned difference A − B is negative, so it cannot be stored, exactly when it needs a borrow, which shows up as a carry out of 0 from A + B′ + 1.</p></div>
+
+ <h3>Overflow for signed numbers: three tests that always agree</h3>
+ <ol class="steps text">
+  <li><b>Sign test.</b> Two numbers with the same sign gave a result with the other sign. Two numbers with different signs can never overflow, because their sum lies between them.</li>
+  <li><b>Carry test.</b> V = C<sub>n</sub> ⊕ C<sub>n−1</sub>: the carry into the sign bit differs from the carry out of it.</li>
+  <li><b>Formula.</b> With sign bits a and b of the inputs and s of the sum: V = a b s′ + a′ b′ s.</li>
+ </ol>
+ <pre class="calc">   0111 0010    114
+ + 0101 1001    +89
+   1110 0000    carry into each bit
+   1100 1011    the bits read −53</pre>
+ <div class="text"><p>The true sum is 203, more than 127, so it cannot fit. All three tests see it: two positive inputs gave a result whose sign bit is 1; a carry goes into the sign bit (C<sub>7</sub> = 1) but none comes out (C<sub>8</sub> = 0), so V = 1; and a′b′s = 1. Read as unsigned, though, 114 + 89 = 203 fits in 8 bits, and C = 0 says so.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Two 8-bit 2's complement numbers A<sub>7</sub>…A<sub>0</sub> and B<sub>7</sub>…B<sub>0</sub> are added by a ripple-carry adder, giving sum bits S<sub>7</sub>…S<sub>0</sub> and carry bits C<sub>7</sub>…C<sub>0</sub>, where C<sub>i</sub> is the carry out of bit i. Overflow happens when A<sub>7</sub>B<sub>7</sub>S′<sub>7</sub> + A′<sub>7</sub>B′<sub>7</sub>S<sub>7</sub> = 1: the two sign bits agree and the sum's sign bit differs. The wrong options: "C<sub>7</sub> is 1" (the last carry out; −1 + 1 makes one, and 0 is the right answer), "all carry bits are 1" (neither needed nor enough), and the same formula on bit 0 (bit 0 is not the sign bit).</p></div>
+
+ <h3>Overflow in subtraction</h3>
+ <div class="text"><p>A − B can overflow only when A and B have different signs, and it does when the result's sign differs from A's. The easy way: flip the sign of B in your head and use the addition test.</p></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>2022:</b> in 4 bits, 1100 + 1010 overflows. That is −4 + (−6) = −10, below −8, and the adder gives 0110: a positive result from two negatives.</p>
+  <p><b>2024:</b> in 5 bits (−16 to 15), with A = 01010 (10) and B = 11010 (−6), only A − B overflows: 10 − (−6) = 16. B − A = −16 just fits, A + B = 4 and 2B = −12 fit easily.</p>
+  <p><b>2026:</b> in 4 bits, with N1 = 1011 (−5), N2 = 1101 (−3), N3 = 1010 (−6) and N4 = 1001 (−7): N2 + N3 = −9 and N1 + N4 = −12 overflow. N1 + N2 = −8 just fits, and N3 − N4 = 1.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>For signed numbers a carry out is not overflow. −5 + (−2) in 4 bits is 1011 + 1110 = 1 1001: the carry out is 1, and 1001 = −7 is the right answer.</p></div>
+
+ <h3>Sign-magnitude and 1's complement</h3>
+ <div class="text"><p>Sign-magnitude hardware works the way you do on paper. If the signs agree, add the magnitudes and keep the sign. If they differ, subtract the smaller magnitude from the larger and take the sign of the larger. The answer overflows when its magnitude is more than 2<sup>n−1</sup> − 1.</p>
+ <p>1's complement adds like 2's complement, except that a carry out of the left end is added back in at the right, the <b>end-around carry</b>: 0111 (7) + 1101 (−2) = 1 0100, and 0100 + 1 = 0101 (5).</p></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>2019:</b> X and Y are n-bit sign-magnitude numbers. Z = X − Y needs n + 1 bits to be safe, because its magnitude can reach (2<sup>n−1</sup> − 1) + (2<sup>n−1</sup> − 1) = 2<sup>n</sup> − 2, which needs n magnitude bits plus the sign.</p>
+  <p><b>2026:</b> in 8-bit sign-magnitude, X = 1011 0100 (−52) and Y = 0100 1100 (+76). X − Y = −128 and −X + Y = 128 overflow, because the limit is ±127. X + Y = 24 and −X − Y = −24 fit.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Overflow at a glance: same signs in, other sign out. For A − B, flip B's sign first. Different signs in: no overflow, ever.</p></div>
+</div></section>
+
+<!-- ============ 4 RIPPLE CARRY ============ -->
+<section id="ripple" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>The ripple-carry adder: simple, and as slow as its longest carry</h2>
+ <div class="text"><p>A full adder adds three bits: a<sub>i</sub>, b<sub>i</sub> and the carry c<sub>i</sub> from the position on its right.</p></div>
+ <p class="eq">s<sub>i</sub> = a<sub>i</sub> ⊕ b<sub>i</sub> ⊕ c<sub>i</sub>      c<sub>i+1</sub> = a<sub>i</sub>b<sub>i</sub> + c<sub>i</sub>(a<sub>i</sub> ⊕ b<sub>i</sub>)</p>
+ <div class="text"><p>Put n full adders side by side, feed each carry-out into the next carry-in, and you can add two n-bit numbers. The catch is time. A full adder cannot finish until its carry-in has arrived, so in the worst case the carry ripples through every stage, one after another.</p></div>
+ <figure>
+  <div id="fig-rca"></div>
+  <figcaption>A 4-bit ripple-carry adder, bit 0 on the right as on paper. If each full adder takes t<sub>c</sub> to pass a carry on, the carries are ready at t<sub>c</sub>, 2t<sub>c</sub>, 3t<sub>c</sub> and 4t<sub>c</sub>.</figcaption>
+ </figure>
+
+ <h3>The delay formula</h3>
+ <div class="text"><p>Say each full adder makes its carry-out t<sub>c</sub> after its carry-in arrives, and its sum t<sub>s</sub> after it. Then:</p></div>
+ <p class="eq">last carry: n · t<sub>c</sub>      last sum: (n − 1) · t<sub>c</sub> + t<sub>s</sub></p>
+ <div class="text"><p>The carry passes through the n − 1 stages before the last full adder, which then needs t<sub>s</sub> for its sum, or t<sub>c</sub> for the final carry. The delay grows in proportion to n: it is Θ(n).</p></div>
+ <pre class="calc">16-bit adder, tc = 2 ns, ts = 3 ns
+Last carry: 16 × 2 = 32 ns
+Last sum:   15 × 2 + 3 = 33 ns
+All bits are ready after 33 ns.</pre>
+
+ <h3>Gate by gate: the GATE 2015 question</h3>
+ <div class="text"><p>GATE 2015 built each full adder from two half adders (an XOR and an AND each) and an OR gate. The XOR took 2.4 µs and AND and OR took 1.2 µs. It asked for the total propagation time of a 4-bit ripple-carry adder. The longest path through one full adder is XOR → AND → OR = 4.8 µs, and the official answer was <b>4 × 4.8 = 19.2 µs</b>: each full adder treated as a 4.8 µs block, one after the other.</p>
+ <p>A careful trace, gate by gate, gives less. All four first XORs (a<sub>i</sub> ⊕ b<sub>i</sub>) start at time 0 and are ready at 2.4 µs. After the first stage, the carry only has to pass one AND and one OR per stage:</p></div>
+ <pre class="calc">c1 = 2.4 + 1.2 + 1.2 = 4.8 µs
+c2 = 4.8 + 2.4       = 7.2 µs
+c3 = 7.2 + 2.4       = 9.6 µs
+c4 = 9.6 + 2.4       = 12.0 µs
+s3 = c3 + XOR = 9.6 + 2.4 = 12.0 µs</pre>
+ <figure>
+  <div id="fig-rtime"></div>
+  <figcaption>The same 4-bit adder timed two ways. Top: each full adder as a 4.8 µs block, one after another, giving 19.2 µs. Bottom: gate by gate. Every first XOR works at the same time, and then the carry needs only an AND and an OR per stage, so everything is ready at 12.0 µs.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap: which answer?</b><p>For a question set up like GATE 2015 (full adders from gates, "the total propagation time"), the official key used the block model: n × the longest path through one full adder. If a question instead asks when a particular signal is ready, or says that a<sub>i</sub> ⊕ b<sub>i</sub> is worked out in advance, do the gate-by-gate trace.</p></div>
+
+ <h3>When does the carry travel the furthest?</h3>
+ <div class="text"><p>The worst case is a carry that is born at bit 0 and passed on by every other bit. Bit i <b>generates</b> a carry when a<sub>i</sub> = b<sub>i</sub> = 1, and <b>propagates</b> (passes on) an incoming carry when exactly one of a<sub>i</sub>, b<sub>i</sub> is 1.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>In an 8-bit ripple-carry adder for 2's complement numbers, A = 1. Which B makes the sum take longest to settle? Bit 0 must generate a carry, so b<sub>0</sub> = 1. Bits 1 to 7 have a<sub>i</sub> = 0, so to pass the carry on each needs b<sub>i</sub> = 1. So B = 1111 1111 = <b>−1</b>, and 0000 0001 + 1111 1111 = 1 0000 0000 ripples through all eight stages.</p></div>
+ <div class="box trick"><b>Trick</b><p>For any adder timing question, write down the time at which each signal is ready: the inputs at 0, then every P and G, then the carries one by one, then the sums. The answer is the latest time on the page.</p></div>
+</div></section>
+
+<!-- ============ 5 CARRY LOOK-AHEAD ============ -->
+<section id="cla" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Carry look-ahead: work out every carry at once</h2>
+ <div class="text"><p>A ripple-carry adder waits for its carries. A carry look-ahead adder (CLA) works every carry out directly from the inputs, so nothing waits. It rests on two signals for each bit position:</p>
+ <ul>
+  <li><b>Generate</b> G<sub>i</sub> = a<sub>i</sub>b<sub>i</sub>: this position makes a carry by itself.</li>
+  <li><b>Propagate</b> P<sub>i</sub> = a<sub>i</sub> ⊕ b<sub>i</sub>: this position passes an incoming carry on.</li>
+ </ul></div>
+ <p class="eq">c<sub>i+1</sub> = G<sub>i</sub> + P<sub>i</sub>c<sub>i</sub>      s<sub>i</sub> = P<sub>i</sub> ⊕ c<sub>i</sub></p>
+ <div class="text"><p>Put each carry into the next one until only G, P and c<sub>0</sub> are left:</p></div>
+ <pre class="calc">c1 = G0 + P0·c0
+c2 = G1 + P1·G0 + P1·P0·c0
+c3 = G2 + P2·G1 + P2·P1·G0
+        + P2·P1·P0·c0
+c4 = G3 + P3·G2 + P3·P2·G1
+        + P3·P2·P1·G0
+        + P3·P2·P1·P0·c0</pre>
+ <div class="text"><p>Read each term as a short story. P<sub>2</sub>P<sub>1</sub>G<sub>0</sub> in c<sub>3</sub> says: "bit 0 made a carry, and bits 1 and 2 passed it on."</p></div>
+ <figure>
+  <div id="fig-cla"></div>
+  <figcaption>A 4-bit carry look-ahead adder in three layers, with the time (in gate delays) at which each layer is ready. Every P and G at 1, every carry at 3, every sum at 4.</figcaption>
+ </figure>
+
+ <h3>Gates in the carry unit</h3>
+ <div class="text"><p>Built in two levels, AND gates for the product terms and then one OR gate per carry, carry c<sub>i</sub> has i product terms that need an AND gate (its G<sub>i−1</sub> term goes straight into the OR). For n bits:</p></div>
+ <p class="eq">AND gates = 1 + 2 + … + n = n(n + 1)/2      OR gates = n</p>
+ <div class="text"><p>The biggest gates sit in c<sub>n</sub>: its last product term and its OR gate each have n + 1 inputs.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>A two-level look-ahead carry generator for a 4-bit adder, with S<sub>3</sub> to S<sub>0</sub> and C<sub>4</sub> as outputs. The sums need c<sub>1</sub>, c<sub>2</sub>, c<sub>3</sub>, and C<sub>4</sub> is an output, so the unit makes c<sub>1</sub> to c<sub>4</sub> (the sums use XOR gates, which were not counted). That takes 1 + 2 + 3 + 4 = <b>10 AND gates</b> and <b>4 OR gates</b>.</p></div>
+
+ <h3>How fast is it?</h3>
+ <div class="text"><p>If gates may have as many inputs as needed, the delay is fixed: P and G take one gate delay, every carry two more (AND, then OR), and every sum one more XOR. All the sums are ready after 4 gate delays, whatever n is: Θ(1).</p>
+ <p>Real gates have a limited number of inputs (fan-in). With 2-input gates, an AND of n + 1 signals has to be built as a tree about log<sub>2</sub> n levels deep, and so does the OR. Then the addition takes Θ(log n) time.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A carry look-ahead adder for two n-bit integers, built from gates of fan-in at most two, adds in <b>Θ(log n)</b> time.</p></div>
+
+ <h3>Bigger adders from 4-bit blocks</h3>
+ <div class="text"><p>The carry unit grows fast: a 16-bit one would need 136 AND gates, and the largest would have 17 inputs. So real adders join 4-bit look-ahead blocks, in one of two ways.</p>
+ <ol>
+  <li><b>Ripple between blocks.</b> Each block hands its carry-out to the next block. Inside a block everything is look-ahead, but the blocks wait for each other.</li>
+  <li><b>A second level of look-ahead.</b> Each block also makes a group generate G* = G<sub>3</sub> + P<sub>3</sub>G<sub>2</sub> + P<sub>3</sub>P<sub>2</sub>G<sub>1</sub> + P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>G<sub>0</sub> (the block makes a carry by itself) and a group propagate P* = P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>P<sub>0</sub> (it passes one straight through). A second carry unit works out every block's carry from G*, P* and c<sub>0</sub> at once.</li>
+ </ol></div>
+ <figure>
+  <div id="fig-blocks"></div>
+  <figcaption>A 16-bit adder from four 4-bit look-ahead blocks that ripple their carries. Each block needs 2 gate delays after its carry-in arrives, so the block carries are ready at 3, 5, 7 and 9, and the last sums at 10.</figcaption>
+ </figure>
+ <div class="text"><p>Counting gate delays (1 per gate, P and G at 1, each carry 2 levels after its inputs, each sum 1 XOR):</p></div>
+ <pre class="calc">Four 4-bit blocks, rippling:
+ P, G of every bit          1
+ c4, c8, c12, c16     3, 5, 7, 9
+ c13 to c15 (last block)    9
+ last sums                 10
+
+Two levels of look-ahead:
+ P* 2, G* 3
+ c4, c8, c12, c16 at once   5
+ carries inside blocks      7
+ last sums                  8</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>16-bit adder</th><th>Gate delays to the last sum</th></tr></thead>
+  <tbody>
+   <tr><td>Ripple-carry (an AND and an OR per bit)</td><td>32</td></tr>
+   <tr><td>Four 4-bit look-ahead blocks, rippling</td><td>10</td></tr>
+   <tr><td>Two levels of look-ahead</td><td>8</td></tr>
+   <tr><td>One 16-bit look-ahead unit</td><td>4, but with 17-input gates</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap: two versions of P</b><p>Some books define P<sub>i</sub> = a<sub>i</sub> + b<sub>i</sub> (OR). The carries still come out right with it, but s<sub>i</sub> = P<sub>i</sub> ⊕ c<sub>i</sub> then fails when a<sub>i</sub> = b<sub>i</sub> = 1. GATE 2007 used P<sub>i</sub> = a<sub>i</sub> ⊕ b<sub>i</sub>.</p></div>
+ <div class="box trap"><b>Trap: the delay model</b><p>Questions charge delays differently: 1 per gate level, a bigger delay for XOR, or P and G given for free. Take the model from the question and write the time each signal is ready; don't reuse a number you remember.</p></div>
+</div></section>
+
+<!-- ============ 6 FASTER ADDERS ============ -->
+<section id="fast" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Two more tricks for speed: carry-select and carry-save</h2>
+
+ <h3>Carry-select: work out both answers in advance</h3>
+ <div class="text"><p>The upper half of a sum depends on one thing it does not know yet: the carry coming out of the lower half. A carry-select adder doesn't wait for it. It adds the upper half twice at the same time, once assuming that carry is 0 and once assuming it is 1. When the real carry arrives, a multiplexer simply picks the right answer.</p></div>
+ <figure>
+  <div id="fig-select"></div>
+  <figcaption>A 16-bit carry-select adder. The two upper adders work at the same time as the lower one. The lower half's carry-out c<sub>8</sub> then steers the multiplexer, which passes on the correct upper sum and the final carry.</figcaption>
+ </figure>
+ <div class="text"><p>Say a ripple-carry adder passes a carry on in 1 ns per bit and a multiplexer takes 1 ns. A plain 16-bit ripple-carry adder needs about 16 ns. The carry-select adder above needs 8 ns for the lower half, while both upper adders finish at the same time, and then 1 ns for the multiplexer: <b>9 ns</b>. With four 4-bit blocks it is 4 ns for the first block and then 1 ns per multiplexer: 4 + 3 × 1 = <b>7 ns</b>. The price is a spare adder for every block after the first, plus the multiplexers.</p></div>
+ <div class="text"><p><b>Carry-skip</b>, in one line: each block gets a shortcut, so that if every bit of the block propagates (all P<sub>i</sub> = 1), the incoming carry jumps straight past the block instead of rippling through it.</p></div>
+
+ <h3>Carry-save: add three numbers without waiting at all</h3>
+ <div class="text"><p>When many numbers have to be added, as in a multiplier, waiting for carries every time is wasteful. A <b>carry-save adder</b> (CSA) takes three numbers and gives back two, with no carry chain at all. It is just a row of independent full adders, one per bit position:</p>
+ <ul>
+  <li>the <b>sum word</b> S holds each position's sum bit, x ⊕ y ⊕ z;</li>
+  <li>the <b>carry word</b> C holds each position's carry bit, moved one place to the left.</li>
+ </ul>
+ <p>Then x + y + z = S + C, and the CSA takes the time of one full adder, however wide the numbers are.</p></div>
+ <pre class="calc">x       0101    5
+y       0110    6
+z       0111    7
+S       0100    4  sum bits
+C      01110   14  carry bits &lt;&lt; 1
+S + C          18  = 5 + 6 + 7</pre>
+ <div class="text"><p>To add many numbers, use a tree of CSAs. Each layer turns every group of three numbers into two. Eight numbers become 6, then 4, then 3, then 2: four layers, each as fast as one full adder. One ordinary fast adder then adds the last two. A tree like this (a Wallace tree) is how fast multipliers add up their partial products.</p></div>
+ <figure>
+  <div id="fig-csatree"></div>
+  <figcaption>Reducing eight numbers to two with carry-save adders. Each box takes three numbers and gives back two; a number that is not part of a group of three waits for the next layer.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Adder</th><th>Delay for n bits</th><th>Extra hardware</th></tr></thead>
+  <tbody>
+   <tr><td>Ripple-carry</td><td>Θ(n)</td><td>None: n full adders</td></tr>
+   <tr><td>Carry-select</td><td>About Θ(√n) with well-chosen blocks</td><td>A spare adder per block, and multiplexers</td></tr>
+   <tr><td>Carry look-ahead</td><td>Θ(log n) with gates of limited fan-in</td><td>The carry unit</td></tr>
+   <tr><td>Carry-save</td><td>One full adder, but it leaves two numbers to add</td><td>n full adders per layer</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>For GATE</b><p>Past GATE CS papers have asked about ripple-carry and look-ahead adders. Carry-select and carry-save are here because fast multipliers are built from them, and because a short question on the idea behind each is fair game.</p></div>
+</div></section>
+
+<!-- ============ 7 MULTIPLY ============ -->
+<section id="mult" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Multiplication: shift and add, the way you do it on paper</h2>
+ <div class="text"><p>Binary long multiplication is easier than decimal: every digit of the multiplier is 0 or 1, so every partial product is either 0 or the multiplicand itself, shifted left.</p></div>
+ <pre class="calc">        1101    13  multiplicand
+      × 1011    11  multiplier
+        1101       bit 0 is 1
+       1101        bit 1 is 1
+      0000         bit 2 is 0
+   + 1101          bit 3 is 1
+    10001111   143</pre>
+ <div class="text"><p>Two n-bit numbers can give a product of up to 2n bits, because (2<sup>n</sup> − 1)<sup>2</sup> &lt; 2<sup>2n</sup>. So the product of two 32-bit registers needs 64 bits: two registers.</p></div>
+
+ <h3>The sequential multiplier</h3>
+ <div class="text"><p>Hardware does the same thing one multiplier bit per step, with three registers and an adder:</p>
+ <ul>
+  <li><b>M</b> holds the multiplicand.</li>
+  <li><b>Q</b> holds the multiplier. Its rightmost bit, Q<sub>0</sub>, decides each step.</li>
+  <li><b>A</b>, the accumulator, starts at 0, with a carry bit <b>C</b> on its left.</li>
+ </ul>
+ <p>Repeat n times: if Q<sub>0</sub> = 1, add M to A (the carry goes into C); then shift C, A and Q one place to the right, together. After n steps, A and Q together hold the 2n-bit product.</p></div>
+ <figure>
+  <div id="fig-seqmul"></div>
+  <figcaption>The shift-and-add multiplier. The control looks at Q<sub>0</sub>: if it is 1, the adder adds M to A. Then C, A and Q shift right as one long register, so the multiplier bits leave on the right while the product fills in from the left.</figcaption>
+ </figure>
+ <pre class="calc">M = 1101 (13)       C  A     Q
+start               0  0000  1011
+1 Q0=1  A = A + M   0  1101  1011
+        shift       0  0110  1101
+2 Q0=1  A = A + M   1  0011  1101
+        shift       0  1001  1110
+3 Q0=0  shift       0  0100  1111
+4 Q0=1  A = A + M   1  0001  1111
+        shift       0  1000  1111
+A:Q = 1000 1111 = 143</pre>
+ <div class="text"><p>Each step either adds M or doesn't, so the number of additions equals the number of 1s in the multiplier: three here. The number of shifts is always n.</p></div>
+
+ <h3>Signed numbers</h3>
+ <div class="text"><p>Shift-and-add as shown works on unsigned numbers. For signed numbers you can multiply the magnitudes and then fix the sign (negative when exactly one input is negative), or use Booth's algorithm (next chapter), which works on 2's complement numbers directly.</p></div>
+
+ <h3>The array multiplier: every partial product at once</h3>
+ <div class="text"><p>A combinational multiplier makes every partial-product bit at the same moment with an AND gate (a<sub>i</sub>b<sub>j</sub>) and then adds the rows with adders, without any clocked steps. For a j-bit multiplier and a k-bit multiplicand it needs <b>j × k AND gates</b> and <b>j − 1 adders of k bits</b>, and it gives a (j + k)-bit product. A 4 × 4 array multiplier: 16 AND gates and three 4-bit adders.</p></div>
+ <div class="box trick"><b>Trick</b><p>Shift-and-add makes one addition per 1 in the multiplier and always n shifts. And multiplying by a constant needs only shifts and a few additions: x × 10 = (x &lt;&lt; 3) + (x &lt;&lt; 1), and x × 7 = (x &lt;&lt; 3) − x. That last one, a subtraction instead of two additions, is Booth's idea in a nutshell.</p></div>
+</div></section>
+
+<!-- ============ 8 BOOTH ============ -->
+<section id="booth" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Booth's algorithm: fewer additions, and signed numbers for free</h2>
+ <div class="text"><p>Shift-and-add makes one addition for every 1 in the multiplier. Booth noticed that a whole run of 1s can be handled with two operations, because a run of 1s is the difference of two powers of 2:</p></div>
+ <p class="eq">0011 1100 = 0100 0000 − 0000 0100   (60 = 64 − 4)</p>
+ <div class="text"><p>So instead of adding M four times, once for each 1, subtract M at the bit where the run starts (its right end) and add M once at the bit just past its left end.</p></div>
+ <figure>
+  <div id="fig-run"></div>
+  <figcaption>A run of four 1s. Shift-and-add makes four additions (one per 1). Booth makes two operations: subtract M × 4 where the run starts and add M × 64 just after it ends.</figcaption>
+ </figure>
+
+ <h3>The rule</h3>
+ <div class="text"><p>Look at each multiplier bit Q<sub>i</sub> together with the bit to its right, Q<sub>i−1</sub>. To the right of Q<sub>0</sub>, imagine an extra 0, called Q<sub>−1</sub>.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Q<sub>i</sub> Q<sub>i−1</sub></th><th>What it means</th><th>Action</th></tr></thead>
+  <tbody>
+   <tr><td>0 0</td><td>Inside a run of 0s</td><td>Nothing</td></tr>
+   <tr><td>1 1</td><td>Inside a run of 1s</td><td>Nothing</td></tr>
+   <tr><td>1 0</td><td>A run of 1s starts here</td><td>Subtract M: A = A − M</td></tr>
+   <tr><td>0 1</td><td>A run of 1s has just ended</td><td>Add M: A = A + M</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The hardware keeps A (starts at 0), Q (the multiplier) and the single bit Q<sub>−1</sub> (starts at 0). Each of the n steps looks at Q<sub>0</sub>Q<sub>−1</sub>, adds or subtracts M into A if the rule says so, and then shifts A, Q and Q<sub>−1</sub> right together with an <b>arithmetic</b> shift: the sign bit of A is copied, not replaced by 0.</p></div>
+ <pre class="calc">M = 1010 (−6)    −M = 0110
+Q = 0111 (7)
+step pair action  A     Q     Q−1
+start             0000  0111  0
+1    10   A − M   0110  0111  0
+          shift   0011  0011  1
+2    11   shift   0001  1001  1
+3    11   shift   0000  1100  1
+4    01   A + M   1010  1100  1
+          shift   1101  0110  0
+A:Q = 1101 0110 = −42</pre>
+ <div class="text"><p>The multiplier 0111 has three 1s, but Booth needed only two operations: one subtraction where the run starts and one addition where it ends. And the negative multiplicand needed no special handling.</p></div>
+
+ <h3>Counting the additions and subtractions</h3>
+ <div class="text"><p>Every 10 pair is a subtraction and every 01 pair is an addition. So the number of operations is the number of places where neighbouring bits differ, reading the multiplier with the extra 0 on its right. The multiplicand does not matter at all.</p>
+ <ul>
+  <li><b>Worst case:</b> alternating bits ending in 1, like 0101 0101: an operation at every one of the n steps, no better than shift-and-add.</li>
+  <li><b>Best case:</b> long runs. 0000 0000 needs none, and 1111 1111 needs one (a single subtraction at the start).</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2025</b><p>Booth's algorithm multiplies a 16-bit multiplicand by the multiplier Q = 1010 0100 1010 1010. How many additions and subtractions? Write Q with the extra 0: 1010 0100 1010 1010 0. Of its 16 neighbouring pairs, only 3 are equal, all of them 00: where 1010 meets 0100, at the end of 0100, and the last bit with the extra 0. So the answer is 16 − 3 = <b>13</b>. The multiplicand 1100 1101 1110 1101 is there only to distract you.</p></div>
+ <div class="box trick"><b>Trick: Booth count in seconds</b><p>Write the multiplier with a 0 after it. There are n neighbouring pairs; count whichever is easier, the pairs that differ or the pairs that are equal, and subtract from n if you counted the equal ones.</p></div>
+
+ <h3>Booth recoding: the same idea written as digits</h3>
+ <div class="text"><p>Each pair gives a digit d<sub>i</sub> = Q<sub>i−1</sub> − Q<sub>i</sub>, which is 0, +1 or −1. The multiplier equals the sum of d<sub>i</sub> × 2<sup>i</sup>, and the product is the sum of d<sub>i</sub> × M × 2<sup>i</sup>. For 0111 the digits are +1, 0, 0, −1, and 8 − 1 = 7.</p></div>
+
+ <h3>Bit-pair recoding: half the partial products</h3>
+ <div class="text"><p>Booth can still need up to n operations. <b>Bit-pair recoding</b> (also called radix-4 or modified Booth) handles two bits per step. It looks at overlapping groups of three bits, Q<sub>i+1</sub>Q<sub>i</sub>Q<sub>i−1</sub> for i = 0, 2, 4, …, and turns each group into one digit from −2 to +2:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Group</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th><th>111</th></tr></thead>
+  <tbody><tr><td>Digit</td><td>0</td><td>+1</td><td>+1</td><td>+2</td><td>−2</td><td>−1</td><td>−1</td><td>0</td></tr></tbody>
+ </table></div>
+ <p class="eq">digit = −2Q<sub>i+1</sub> + Q<sub>i</sub> + Q<sub>i−1</sub></p>
+ <div class="text"><p>Each digit stands for 0, ±M or ±2M (2M is M shifted left once), weighted by 4 for each step. So an n-bit multiplier needs only n/2 partial products.</p></div>
+ <figure>
+  <div id="fig-bitpair"></div>
+  <figcaption>Bit-pair recoding of 0110 0111 (103). The windows of three bits overlap by one bit, and the first window uses the extra 0. The digits are +2, −2, +2, −1, with weights 64, 16, 4 and 1.</figcaption>
+ </figure>
+ <pre class="calc">+2 × 64 − 2 × 16 + 2 × 4 − 1 × 1
+= 128 − 32 + 8 − 1 = 103</pre>
+ <div class="text"><p>Four partial products instead of eight. Plain Booth on the same multiplier, 0110 0111 with a 0 after it, needs 4 operations; here the four digits need four operations too, but they come in four steps instead of eight.</p></div>
+ <div class="box trap"><b>Trap</b><p>The two classic slips: forgetting the extra 0 on the right (both Booth's first pair and bit-pair's first group use it), and shifting A right logically instead of arithmetically.</p></div>
+</div></section>
+
+<!-- ============ 9 DIVIDE ============ -->
+<section id="div" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Division: subtract if it fits, and two ways to handle a wrong guess</h2>
+ <div class="text"><p>Binary long division works like decimal long division, but each quotient bit only asks "does the divisor fit?" If it fits, subtract it and write 1; if not, write 0. Either way, bring down the next bit.</p></div>
+ <pre class="calc">1011 ÷ 11  (11 ÷ 3)
+1     less than 11  → 0
+10    less than 11  → 0
+101   fits: 101 − 11 = 10  → 1
+101   fits: 101 − 11 = 10  → 1
+quotient 0011 = 3, remainder 10 = 2</pre>
+
+ <h3>The hardware</h3>
+ <div class="text"><p>Three registers again. <b>Q</b> starts with the n-bit dividend and ends with the quotient. <b>M</b> holds the divisor. <b>A</b> starts at 0 and ends with the remainder. A and M get one extra bit on the left (n + 1 bits), so that A can go negative and show it with its sign bit.</p></div>
+
+ <h3>Restoring division</h3>
+ <ol class="steps text">
+  <li>Shift A and Q left together by one place: the top bit of Q moves into A.</li>
+  <li>Subtract: A = A − M.</li>
+  <li>If A is now negative, the divisor did not fit: set Q<sub>0</sub> = 0 and <b>restore</b> A = A + M. Otherwise set Q<sub>0</sub> = 1.</li>
+ </ol>
+ <div class="text"><p>Repeat n times. Q then holds the quotient and A the remainder.</p></div>
+ <figure>
+  <div id="fig-divflow"></div>
+  <figcaption>One step of restoring division. The subtraction is a guess that the divisor fits; when the guess is wrong (A goes negative), the step adds M back.</figcaption>
+ </figure>
+ <pre class="calc">11 ÷ 3: M = 00011, −M = 11101
+                       A      Q
+start                  00000  1011
+1  shift               00001  011_
+   A − M = 11110 &lt; 0
+   restore, Q0 = 0     00001  0110
+2  shift               00010  110_
+   A − M = 11111 &lt; 0
+   restore, Q0 = 0     00010  1100
+3  shift               00101  100_
+   A − M ≥ 0, Q0 = 1   00010  1001
+4  shift               00101  001_
+   A − M ≥ 0, Q0 = 1   00010  0011
+Q = 0011 = 3, A = 00010 = 2</pre>
+ <div class="text"><p>Four subtractions and two restoring additions: six operations. A restore happens exactly when a quotient bit is 0, so restoring division always makes n subtractions plus one addition for every 0 in the quotient (0011 has two). In the worst case that is 2n.</p></div>
+
+ <h3>Non-restoring division: never undo, fix it next time</h3>
+ <div class="text"><p>Look at what restoring does after a wrong guess: it adds M back, then the next step shifts (doubling A) and subtracts M. Altogether that is 2(A + M) − M = 2A + M. So skip the restore. If A is negative, the next step shifts and <b>adds</b> M instead of subtracting it.</p></div>
+ <ol class="steps text">
+  <li>If A ≥ 0: shift A and Q left, then A = A − M. If A &lt; 0: shift A and Q left, then A = A + M.</li>
+  <li>Set Q<sub>0</sub> = 1 if the new A ≥ 0, otherwise Q<sub>0</sub> = 0.</li>
+ </ol>
+ <div class="text"><p>Repeat n times. At the end, if A is negative, add M once more to get the true remainder.</p></div>
+ <pre class="calc">11 ÷ 3 again           A      Q
+start                  00000  1011
+1  A ≥ 0: shift, A − M 11110  0110
+2  A &lt; 0: shift, A + M 11111  1100
+3  A &lt; 0: shift, A + M 00010  1001
+4  A ≥ 0: shift, A − M 00010  0011
+A ≥ 0, so no correction:
+quotient 3, remainder 2</pre>
+ <div class="text"><p>One addition or subtraction per step: four operations, and at most one more for the final correction.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th></th><th>Restoring</th><th>Non-restoring</th></tr></thead>
+  <tbody>
+   <tr><td>Operations in a step</td><td>1 or 2: subtract, and maybe restore</td><td>Exactly 1: add or subtract</td></tr>
+   <tr><td>Worst case for n bits</td><td>2n</td><td>n + 1, counting the final correction</td></tr>
+   <tr><td>Quotient bit</td><td>1 when A − M ≥ 0</td><td>1 when the new A ≥ 0</td></tr>
+   <tr><td>At the end</td><td>Nothing to fix</td><td>Add M if the remainder is negative</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Signed division</h3>
+ <div class="text"><p>Divide the magnitudes, then fix the signs. The quotient is negative when the signs differ, and the remainder takes the sign of the dividend, so that dividend = divisor × quotient + remainder. −11 ÷ 3 gives quotient −3 and remainder −2, because 3 × (−3) + (−2) = −11.</p></div>
+ <div class="box trap"><b>Trap</b><p>Two divisions break the hardware: dividing by 0, and −2<sup>n−1</sup> ÷ (−1), whose answer 2<sup>n−1</sup> does not fit in n bits. Processors report both as errors.</p></div>
+ <div class="box key"><b>For GATE</b><p>GATE CS has asked about Booth's algorithm and IEEE 754 far more often than about division. Still, counting the operations of restoring or non-restoring division is a short, fair question, and the registers work just as they do in multiplication.</p></div>
+</div></section>
+
+<!-- ============ 10 IEEE 754 ============ -->
+<section id="float" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>IEEE 754: how a float is laid out</h2>
+ <div class="text"><p>Integers cannot hold 6.02 × 10<sup>23</sup> or 0.000001 in a sensible number of bits. Floating point solves this the way scientific notation does: it stores a number as ±1.F × 2<sup>e</sup>, keeping a fixed number of significant bits and letting the binary point "float" with the exponent. Every float has three fields:</p>
+ <ul>
+  <li><b>Sign S</b>: 0 for positive, 1 for negative.</li>
+  <li><b>Exponent E</b>: the real exponent e plus a fixed <b>bias</b>, stored as an unsigned number.</li>
+  <li><b>Fraction F</b> (also called the mantissa): the bits after the point. The 1 before the point is not stored, because a normalised binary number always starts with 1. This <b>hidden bit</b> gives one bit of precision for free.</li>
+ </ul>
+ <p>The Number systems book in Digital Logic introduces these ideas. This chapter and the next three go further and collect what GATE asks.</p></div>
+ <figure>
+  <div id="fig-ieee"></div>
+  <figcaption>The three IEEE 754 formats GATE uses, drawn to scale. Each has 1 sign bit; the exponent grows from 5 to 8 to 11 bits and the fraction from 10 to 23 to 52.</figcaption>
+ </figure>
+ <p class="eq">normal number = (−1)<sup>S</sup> × 1.F × 2<sup>E − bias</sup></p>
+ <p class="eq">denormal (E = 0) = (−1)<sup>S</sup> × 0.F × 2<sup>1 − bias</sup></p>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Format</th><th>Bits</th><th>Exponent</th><th>Fraction</th><th>Bias</th><th>Significant bits</th></tr></thead>
+  <tbody>
+   <tr><td>Half</td><td>16</td><td>5</td><td>10</td><td>15</td><td>11, about 3 decimal digits</td></tr>
+   <tr><td>Single (float)</td><td>32</td><td>8</td><td>23</td><td>127</td><td>24, about 7 decimal digits</td></tr>
+   <tr><td>Double</td><td>64</td><td>11</td><td>52</td><td>1023</td><td>53, about 16 decimal digits</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>With k exponent bits the bias is 2<sup>k−1</sup> − 1. Why a bias instead of 2's complement? With a biased exponent sitting to the left of the fraction, the bit patterns of positive floats sort exactly like unsigned integers. So the hardware can compare two floats with the same circuit it uses to compare integers, and the smallest exponent is the all-0 pattern.</p></div>
+
+ <h3>Every 32-bit pattern, in order</h3>
+ <div class="text"><p>The exponent values 0 and 255 (all 0s and all 1s) are kept for special values, so normal numbers use E = 1 to 254, that is e = −126 to +127. Here is where every positive pattern lands:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Patterns (hex)</th><th>E</th><th>F</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td>0000 0000</td><td>0</td><td>0</td><td>+0</td></tr>
+   <tr><td>0000 0001 to 007F FFFF</td><td>0</td><td>not 0</td><td>Denormals: 0.F × 2<sup>−126</sup></td></tr>
+   <tr><td>0080 0000 to 7F7F FFFF</td><td>1 to 254</td><td>any</td><td>Normal numbers</td></tr>
+   <tr><td>7F80 0000</td><td>255</td><td>0</td><td>+∞</td></tr>
+   <tr><td>7F80 0001 to 7FFF FFFF</td><td>255</td><td>not 0</td><td>NaN (not a number)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The negative patterns are the same with the sign bit set, which adds 8 to the first hex digit: 8000 0000 is −0, FF80 0000 is −∞, and FF80 0001 to FFFF FFFF are NaNs too.</p></div>
+
+ <h3>Denormals fill the gap near zero</h3>
+ <div class="text"><p>Without denormals, the smallest positive float would be 2<sup>−126</sup>, and the next one down would be 0: a big hole. Denormals (also called subnormals) fill it evenly. With E = 0 there is no hidden 1, and the exponent is fixed at 1 − bias = −126, the same as for E = 1. So the largest denormal, 0.111…1 × 2<sup>−126</sup>, sits just below the smallest normal number, and the steps between them are all 2<sup>−149</sup>. Results that get too small fade out gradually through the denormals instead of jumping to 0.</p></div>
+
+ <h3>The edges of each format</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Format</th><th>Smallest denormal</th><th>Smallest normal</th><th>Largest</th></tr></thead>
+  <tbody>
+   <tr><td>Half</td><td>2<sup>−24</sup> ≈ 5.96 × 10<sup>−8</sup></td><td>2<sup>−14</sup> ≈ 6.10 × 10<sup>−5</sup></td><td>(2 − 2<sup>−10</sup>) × 2<sup>15</sup> = 65,504</td></tr>
+   <tr><td>Single</td><td>2<sup>−149</sup> ≈ 1.40 × 10<sup>−45</sup></td><td>2<sup>−126</sup> ≈ 1.18 × 10<sup>−38</sup></td><td>(2 − 2<sup>−23</sup>) × 2<sup>127</sup> ≈ 3.40 × 10<sup>38</sup></td></tr>
+   <tr><td>Double</td><td>2<sup>−1074</sup> ≈ 4.94 × 10<sup>−324</sup></td><td>2<sup>−1022</sup> ≈ 2.23 × 10<sup>−308</sup></td><td>(2 − 2<sup>−52</sup>) × 2<sup>1023</sup> ≈ 1.80 × 10<sup>308</sup></td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick: the edges of any format</b><p>For k exponent bits and f fraction bits, with bias b: the largest number is (2 − 2<sup>−f</sup>) × 2<sup>(2<sup>k</sup> − 2 − b)</sup>, the smallest normal is 2<sup>1 − b</sup>, and the smallest denormal is 2<sup>1 − b − f</sup>. Check with single precision: 256 − 2 − 127 = 127, 1 − 127 = −126 and 1 − 127 − 23 = −149.</p></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>2008:</b> 0x00000000 is the special value +0. It is not "the normalised value +0": zero cannot be normalised, because a normal number always has a hidden 1.</p>
+  <p><b>2021:</b> the smallest normalised positive number has exponent 00000001 and fraction 000…0: that is 1.0 × 2<sup>−126</sup>. Exponent 00000000 would make it a denormal.</p>
+  <p><b>2024:</b> the largest of four options is 0 11111110 111…1, about 3.4 × 10<sup>38</sup>. The tempting option 0 11111111 111…1 has E = 255 with F ≠ 0, so it is a NaN, not a number at all.</p>
+  <p><b>2012:</b> 0.5 = 1.0 × 2<sup>−1</sup>, so its fraction bits are 000…0 and its exponent value is −1. The stored field is 126, but the question asked for the exponent value.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>E = 0 does not mean 2<sup>−127</sup>. It means zero or a denormal, and a denormal's exponent is −126, the same as E = 1. And "exponent" can mean the stored field (126) or the real exponent (−1): check which one the question wants.</p></div>
+</div></section>
+
+<!-- ============ 11 CONVERTING ============ -->
+<section id="convert" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Converting to and from IEEE 754, fast</h2>
+ <ol class="steps text">
+  <li><b>Sign.</b> S = 1 for a negative number.</li>
+  <li><b>Binary.</b> Write the magnitude in binary: the whole part by dividing by 2, the fraction by multiplying by 2.</li>
+  <li><b>Normalise.</b> Move the point to just after the first 1, and count how far it moved: that is the real exponent e.</li>
+  <li><b>Exponent.</b> E = e + 127, written in 8 bits.</li>
+  <li><b>Fraction.</b> The bits after the point, without the leading 1, padded with 0s to 23 bits. Then group all 32 bits in fours to get the hex.</li>
+ </ol>
+ <div class="text"><h3>GATE 2014: −14.25</h3>
+ <p>S = 1. 14 = 1110 and 0.25 = 0.01, so 14.25 = 1110.01. Moving the point 3 places: 1.11001 × 2<sup>3</sup>. E = 3 + 127 = 130 = 1000 0010. The fraction is 11001 followed by 0s.</p></div>
+ <figure>
+  <div class="bits" data-bits="1 10000010 11001000000000000000000" data-hex></div>
+  <p class="legend"><span class="fs">sign S</span><span class="fe">exponent E</span><span class="fm">fraction F</span></p>
+  <figcaption>−14.25 in single precision: C1640000. The fields do not line up with the hex digits, so always go through the bits.</figcaption>
+ </figure>
+ <div class="text"><p>The wrong options were 41640000 (the sign was lost) and two patterns with 6C, which are ±14.75.</p></div>
+
+ <h3>Two more: one exact, one not</h3>
+ <pre class="calc">0.375 = 0.011 = 1.1 × 2<sup>−2</sup>
+E = −2 + 127 = 125 = 0111 1101
+0 01111101 1000…
+= 0011 1110 1100 0… = 3EC00000</pre>
+ <div class="text"><p>0.1 is a different story. In binary it never ends: 0.1 = 0.000110011001100…, which is 1.1001 1001 1001… × 2<sup>−4</sup>. The 23 fraction bits are cut off in the middle of the repeating pattern, and the next bits (1 1001…) are more than half of the last place, so the fraction is rounded up:</p></div>
+ <pre class="calc">E = −4 + 127 = 123 = 0111 1011
+F = 1001 1001 1001 1001 1001 101
+0.1 → 3DCCCCCD
+stored value 0.100000001490116…</pre>
+ <div class="text"><p>So the float 0.1 is slightly more than 0.1. Any fraction whose denominator is not a power of 2 (0.1, 0.2, 1/3) cannot be stored exactly in binary.</p></div>
+
+ <h3>Decoding: GATE 2026, 0xC2710000</h3>
+ <pre class="calc">C2710000
+= 1100 0010 0111 0001 0000 …
+S = 1
+E = 1000 0100 = 132, e = 5
+F = 1110 0010 0…
+1.1110001 × 2<sup>5</sup> = 111100.01
+= 60.25, so the value is −60.25</pre>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>2021:</b> S = 1, E = 1000 0001 (129, so e = 2), F = 1111 0…: the value is −1.1111 × 2<sup>2</sup> = −111.11 = <b>−7.75</b>.</p>
+  <p><b>2017:</b> 0011 1110 0110 1101 0… = 3E6D0000. E = 0111 1100 = 124, so e = −3, and F = 1101 101: the value is 1.1101101 × 2<sup>−3</sup> = 0.2314…, closest to the option 2.27 × 10<sup>−1</sup>.</p>
+ </div>
+
+ <h3>Reading the size from the first three hex digits</h3>
+ <div class="text"><p>The first three hex digits hold the sign, the 8 exponent bits and the first 3 fraction bits. Without the sign, they equal 8 × E plus those 3 bits. So each block of eight values (3F8 to 3FF, 400 to 407, and so on) is one power of 2, and you can tell a float's size at a glance:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>First 3 hex digits</th><th>E</th><th>Value lies in</th></tr></thead>
+  <tbody>
+   <tr><td>3E0 to 3E7</td><td>124</td><td>[0.125, 0.25)</td></tr>
+   <tr><td>3E8 to 3EF</td><td>125</td><td>[0.25, 0.5)</td></tr>
+   <tr><td>3F0 to 3F7</td><td>126</td><td>[0.5, 1)</td></tr>
+   <tr><td>3F8 to 3FF</td><td>127</td><td>[1, 2)</td></tr>
+   <tr><td>400 to 407</td><td>128</td><td>[2, 4)</td></tr>
+   <tr><td>408 to 40F</td><td>129</td><td>[4, 8)</td></tr>
+   <tr><td>410 to 417</td><td>130</td><td>[8, 16)</td></tr>
+   <tr><td>418 to 41F</td><td>131</td><td>[16, 32)</td></tr>
+   <tr><td>420 to 427</td><td>132</td><td>[32, 64)</td></tr>
+   <tr><td>428 to 42F</td><td>133</td><td>[64, 128)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>For a negative number, the first digit is 8 more: B instead of 3, C instead of 4. C2710000 starts with C27, like 427, so it lies between −32 and −64, and −60.25 fits. C1640000 starts like 416, so it lies between −8 and −16: −14.25.</p></div>
+ <div class="box trick"><b>Trick</b><p>In a multiple-choice question, read the first three hex digits of each option before doing any arithmetic. Usually only one or two options are the right size, and the sign digit (3 or 4 versus B or C) removes more.</p></div>
+
+ <h3>Double precision works the same way</h3>
+ <div class="text"><p>Use bias 1023, an 11-bit exponent and a 52-bit fraction. The first three hex digits are now exactly the sign and the exponent.</p></div>
+ <pre class="calc">−2.5 = −1.01 × 2<sup>1</sup>
+E = 1 + 1023 = 1024
+  = 100 0000 0000
+1 10000000000 0100 0…
+= C004 0000 0000 0000
+1.0 = 3FF0 0000 0000 0000
+0.1 = 3FB9 9999 9999 999A</pre>
+</div></section>
+
+<!-- ============ 12 FLOAT ARITHMETIC ============ -->
+<section id="farith" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Floating-point maths: what the hardware does</h2>
+
+ <h3>Addition and subtraction</h3>
+ <ol class="steps text">
+  <li><b>Compare the exponents.</b> Subtract them to see which number is smaller and by how much.</li>
+  <li><b>Align.</b> Shift the smaller number's significand (1.F) right by the difference, so both have the same exponent. Bits that fall off the end are kept as guard bits for rounding (Chapter 13).</li>
+  <li><b>Add or subtract</b> the significands, using the signs.</li>
+  <li><b>Normalise.</b> If the result is 2 or more, shift it right once and add 1 to the exponent. If it starts with 0s, shift it left until the first bit is 1, taking 1 off the exponent for each place.</li>
+  <li><b>Round</b> to 23 fraction bits. If rounding carries all the way out (1.111…1 rounding up to 10.000…0), normalise once more.</li>
+ </ol>
+ <figure>
+  <div id="fig-fadd"></div>
+  <figcaption>A floating-point adder as four stages. Because each stage only passes its result to the next, the adder is easy to pipeline (as in the Pipelining book). The dashed path is the rare second normalisation after rounding.</figcaption>
+ </figure>
+ <div class="text"><h3>GATE 2026: 35C00000 + 34A00000</h3></div>
+ <pre class="calc">X = 35C00000
+  = 0 01101011 1000…
+  = 1.1 × 2<sup>−20</sup>     (E = 107)
+Y = 34A00000
+  = 0 01101001 0100…
+  = 1.01 × 2<sup>−22</sup>    (E = 105)
+align Y: shift right 2
+  = 0.0101 × 2<sup>−20</sup>
+1.1000 + 0.0101 = 1.1101
+already normal, E = 107
+0 01101011 1101 0…
+= 35E80000</pre>
+ <div class="text"><p>Subtraction can need a big shift to the left. Take 8 − 7.5:</p></div>
+ <pre class="calc">8   = 1.0000 × 2<sup>3</sup>
+7.5 = 1.1110 × 2<sup>2</sup> = 0.1111 × 2<sup>3</sup>
+1.0000 − 0.1111 = 0.0001 × 2<sup>3</sup>
+shift left 4: 1.0000 × 2<sup>−1</sup> = 0.5</pre>
+ <div class="text"><p>Subtracting two nearly equal numbers wipes out the leading bits, here four at once. This is called <b>cancellation</b>. It is why the normalise step needs a circuit that counts leading zeros and a shifter that can move left by any amount.</p></div>
+
+ <h3>Multiplication</h3>
+ <ol class="steps text">
+  <li><b>Sign:</b> S = S<sub>1</sub> ⊕ S<sub>2</sub>.</li>
+  <li><b>Exponent:</b> E = E<sub>1</sub> + E<sub>2</sub> − 127. Each stored exponent carries one bias, so one bias must come off.</li>
+  <li><b>Significands:</b> multiply 1.F<sub>1</sub> × 1.F<sub>2</sub> (24 × 24 bits, using the multipliers of Chapters 7 and 8). The product lies between 1 and 4.</li>
+  <li><b>Normalise:</b> if the product is 2 or more, shift right once and add 1 to E. Then round.</li>
+ </ol>
+ <pre class="calc">6   = 40C00000 = 1.1 × 2<sup>2</sup>
+3.5 = 40600000 = 1.11 × 2<sup>1</sup>
+sign  0 ⊕ 0 = 0
+E     129 + 128 − 127 = 130
+1.1 × 1.11 = 10.101
+normalise: 1.0101, E = 131
+0 10000011 0101 0…
+= 41A80000 = 21</pre>
+ <div class="text"><p><b>Division</b> is the mirror image: S = S<sub>1</sub> ⊕ S<sub>2</sub>, E = E<sub>1</sub> − E<sub>2</sub> + 127, divide the significands (the result lies between 0.5 and 2), and if it is below 1, shift left once and take 1 off E.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>P = 0xC1800000 and Q = 0x3F5C2EF4. What is P × Q? P = −1.0 × 2<sup>4</sup> = −16, so the product is Q with its sign flipped and 4 added to its exponent; the fraction does not change. Q's exponent is 126, so the product's is 130: 1 10000010 and Q's fraction = <b>0xC15C2EF4</b>. In hex, adding 4 to E adds 4 × 0080 0000 = 0200 0000, and flipping the sign adds 8000 0000: 3F5C2EF4 + 82000000 = C15C2EF4.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>R1 = 0x42200000 = 1.01 × 2<sup>5</sup> = 40 and R2 = 0xC1200000 = −1.01 × 2<sup>3</sup> = −10. R1 ÷ R2: the significands cancel to 1.0, the sign is negative and E = 132 − 130 + 127 = 129. So R3 = −1.0 × 2<sup>2</sup> = −4 = <b>0xC0800000</b>.</p></div>
+ <div class="box key"><b>Several registers: GATE 2022 and 2025</b>
+  <p><b>2022:</b> R<sub>A</sub> = C1400000 = −12, R<sub>B</sub> = 42100000 = 36 and R<sub>C</sub> = 41400000 = 12. The false statement is C = A + B, because A + B = 24. Notice that R<sub>A</sub> and R<sub>C</sub> differ only in the sign digit (C versus 4), so A = −C at a glance.</p>
+  <p><b>2025:</b> X = C1100000 = −9, Y = 40C00000 = 6 and Z = 41400000 = 12. Then 4(X + Y) + Z = 0, 2Y − Z = 0 and 4X + 3Z = 0 are all correct, but X + Y + Z = 9.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Decode every register first and write down the decimal values. These questions only use small, exact numbers, so the rest is school arithmetic. And multiplying by 2<sup>k</sup> adds k × 0080 0000 to the hex pattern, as long as the result stays a normal number.</p></div>
+ <div class="box trap"><b>Trap</b><p>When multiplying, E<sub>1</sub> + E<sub>2</sub> counts the bias twice: take 127 off. When dividing, E<sub>1</sub> − E<sub>2</sub> cancels the bias: add 127 back.</p></div>
+</div></section>
+
+<!-- ============ 13 ROUNDING ============ -->
+<section id="round" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Rounding, precision and the special values</h2>
+
+ <h3>Floats are not evenly spaced</h3>
+ <div class="text"><p>A single-precision float keeps 24 significant bits. Between 2<sup>e</sup> and 2<sup>e+1</sup> there are 2<sup>23</sup> floats, evenly spaced. The gap between neighbours, called one <b>ulp</b> (unit in the last place), is 2<sup>e−23</sup>, so it doubles at every power of 2.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Numbers between</th><th>Gap between neighbouring floats</th></tr></thead>
+  <tbody>
+   <tr><td>1 and 2</td><td>2<sup>−23</sup> ≈ 1.19 × 10<sup>−7</sup></td></tr>
+   <tr><td>1024 and 2048</td><td>2<sup>10−23</sup> = 2<sup>−13</sup></td></tr>
+   <tr><td>2<sup>23</sup> and 2<sup>24</sup></td><td>1: only whole numbers</td></tr>
+   <tr><td>2<sup>24</sup> and 2<sup>25</sup></td><td>2: only even numbers</td></tr>
+   <tr><td>2<sup>25</sup> and 2<sup>26</sup></td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>So every whole number up to 2<sup>24</sup> = 16,777,216 is exact in single precision, but 2<sup>24</sup> + 1 = 16,777,217 is not: it is stored as 16,777,216. In double precision the limit is 2<sup>53</sup>.</p></div>
+
+ <h3>Guard, round and sticky bits</h3>
+ <div class="text"><p>When the adder shifts a significand right to align it, bits fall off the end. To round correctly without keeping all of them, the hardware keeps three extra bits after the last fraction bit:</p>
+ <ul>
+  <li><b>Guard (G):</b> the first bit after the last kept bit. It says whether the dropped part is at least half an ulp.</li>
+  <li><b>Round (R):</b> the second bit after it.</li>
+  <li><b>Sticky (S):</b> the OR of every bit after that. It "sticks" at 1 once any 1 has fallen off.</li>
+ </ul></div>
+
+ <h3>Round to nearest, ties to even</h3>
+ <div class="text"><p>The default rounding mode picks the nearer neighbour. When the dropped part is exactly half (G = 1 and R = S = 0), it picks the neighbour whose last bit is 0, the "even" one. Ties then go up half the time and down half the time, so errors do not pile up in one direction.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Dropped bits G R S</th><th>Meaning</th><th>Action</th></tr></thead>
+  <tbody>
+   <tr><td>0 x x</td><td>Less than half an ulp</td><td>Round down (just drop them)</td></tr>
+   <tr><td>1 0 0</td><td>Exactly half</td><td>Round to the one ending in 0</td></tr>
+   <tr><td>1 0 1, 1 1 x</td><td>More than half</td><td>Round up (add 1 ulp)</td></tr>
+  </tbody>
+ </table></div>
+ <pre class="calc">keep 4 bits   dropped     result
+1.0110|011    below half  1.0110
+1.0110|101    above half  1.0111
+1.0110|100    tie, even   1.0110
+1.0111|100    tie, odd    1.1000</pre>
+ <figure>
+  <div id="fig-round"></div>
+  <figcaption>The four examples on a number line, with 4 fraction bits kept. The dotted lines are the half-way points. The two ties (c and d) both go to a neighbour whose last bit is 0, so one rounds down and the other rounds up.</figcaption>
+ </figure>
+ <div class="text"><p>The other three modes are simpler: <b>toward 0</b> drops the extra bits (truncation), <b>toward +∞</b> rounds up and <b>toward −∞</b> rounds down. Back to 2<sup>24</sup> + 1: it lies exactly half-way between 16,777,216 and 16,777,218, and ties to even picks 16,777,216, whose last fraction bit is 0.</p></div>
+
+ <h3>Overflow, underflow and the special values</h3>
+ <div class="text"><p>A result too big for the format <b>overflows</b> to ±∞. A result too small <b>underflows</b>: it becomes a denormal, with fewer significant bits, or 0. The special values follow simple rules:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operation</th><th>Result</th></tr></thead>
+  <tbody>
+   <tr><td>x ÷ 0, for x ≠ 0</td><td>±∞ (the sign follows the usual sign rule)</td></tr>
+   <tr><td>0 ÷ 0, ∞ − ∞, 0 × ∞, ∞ ÷ ∞, √(−1)</td><td>NaN</td></tr>
+   <tr><td>x ÷ ∞, for finite x</td><td>0</td></tr>
+   <tr><td>∞ + x, for finite x</td><td>∞</td></tr>
+   <tr><td>Any operation with a NaN</td><td>NaN</td></tr>
+   <tr><td>NaN == NaN</td><td>False: a NaN is not equal even to itself</td></tr>
+   <tr><td>+0 == −0</td><td>True, although the patterns differ</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Float maths is not quite real maths</h3>
+ <div class="text"><p>Because every result is rounded, the order of operations matters. In single precision:</p></div>
+ <pre class="calc">(1 + 2<sup>24</sup>) − 2<sup>24</sup> = 2<sup>24</sup> − 2<sup>24</sup> = 0
+1 + (2<sup>24</sup> − 2<sup>24</sup>) = 1 + 0 = 1</pre>
+ <div class="text"><p>So floating-point addition is commutative but not associative, and a compiler may not reorder a float sum on its own. For the same reason, two results that should be equal (like 0.1 + 0.2 and 0.3 in double precision) can differ in the last bit. Compare floats with a tolerance, |a − b| &lt; ε, instead of ==.</p></div>
+
+ <h3>Made-up formats</h3>
+ <div class="text"><p>Questions often invent a small format. Work out the bias and the edges with the rules from Chapter 10. For a 16-bit format with 1 sign bit, a 6-bit exponent with bias 31 and a 9-bit fraction, where E = 63 is kept for ∞ and NaN:</p></div>
+ <pre class="calc">largest E = 62, e = 62 − 31 = 31
+largest = (2 − 2<sup>−9</sup>) × 2<sup>31</sup>
+        = 2<sup>32</sup> − 2<sup>22</sup> = 4,290,772,992
+smallest normal = 2<sup>1 − 31</sup> = 2<sup>−30</sup>
+smallest denormal = 2<sup>−30 − 9</sup> = 2<sup>−39</sup></pre>
+ <div class="box trap"><b>Trap</b><p>Some questions define a format that does not keep the top exponent for special values, or does not use a hidden bit. Then the largest exponent is one more, or the significand is 0.F instead of 1.F. Use exactly the rules the question states.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Ranges in n bits</td><td>Unsigned 0 to 2<sup>n</sup> − 1. 2's complement −2<sup>n−1</sup> to 2<sup>n−1</sup> − 1. Sign-magnitude and 1's complement ±(2<sup>n−1</sup> − 1), with two zeros.</td></tr>
+   <tr><td>Reading 2's complement</td><td>The first bit is worth −2<sup>n−1</sup>, the rest as usual: 1001 0110 = −128 + 22 = −106.</td></tr>
+   <tr><td>Negating</td><td>Flip every bit and add 1. Or copy the bits from the right up to and including the first 1, and flip the rest.</td></tr>
+   <tr><td>Widening</td><td>Sign extension copies the first bit to the left: 0x9C becomes 0xFF9C. Unsigned numbers get 0s.</td></tr>
+   <tr><td>Shifting right</td><td>Logical: fill with 0 (unsigned ÷ 2). Arithmetic: copy the sign bit (signed ÷ 2, rounding down, so −105 &gt;&gt; 2 = −27).</td></tr>
+   <tr><td>The four flags</td><td>N = first bit of the result. Z = result all 0. C = carry out of the top bit. V = signed overflow.</td></tr>
+   <tr><td>C or V?</td><td>C is about unsigned numbers, V about signed ones. The same addition can set either, both or neither.</td></tr>
+   <tr><td>Unsigned compare</td><td>CMP A, B works out A + B′ + 1. A carry out of 0 means a borrow, so A &lt; B.</td></tr>
+   <tr><td>Signed compare</td><td>A &lt; B when N ⊕ V = 1. Never trust N alone.</td></tr>
+   <tr><td>Subtracting with an adder</td><td>A − B = A + B′ + 1: XOR gates flip B and the carry-in supplies the 1.</td></tr>
+   <tr><td>Signed overflow</td><td>Same signs in, other sign out. Equivalently V = C<sub>n</sub> ⊕ C<sub>n−1</sub>. Different signs in never overflow.</td></tr>
+   <tr><td>Overflow in A − B</td><td>Flip B's sign in your head, then use the addition rule.</td></tr>
+   <tr><td>1's complement addition</td><td>Add the carry out back in at the right (end-around carry).</td></tr>
+   <tr><td>Ripple-carry delay</td><td>Last carry n·t<sub>c</sub>, last sum (n − 1)·t<sub>c</sub> + t<sub>s</sub>: Θ(n).</td></tr>
+   <tr><td>Gate by gate</td><td>Every a<sub>i</sub> ⊕ b<sub>i</sub> starts at time 0, so after the first stage each carry costs only an AND and an OR.</td></tr>
+   <tr><td>Longest ripple</td><td>Bit 0 generates a carry and every other bit passes it on (b<sub>i</sub> = a<sub>i</sub>′). With A = 1, B = −1.</td></tr>
+   <tr><td>Generate and propagate</td><td>G<sub>i</sub> = a<sub>i</sub>b<sub>i</sub> makes a carry; P<sub>i</sub> = a<sub>i</sub> ⊕ b<sub>i</sub> passes one on; c<sub>i+1</sub> = G<sub>i</sub> + P<sub>i</sub>c<sub>i</sub>.</td></tr>
+   <tr><td>Look-ahead gate count</td><td>n(n + 1)/2 AND gates and n OR gates; the biggest gate has n + 1 inputs. 4 bits: 10 AND, 4 OR.</td></tr>
+   <tr><td>Look-ahead speed</td><td>Any fan-in: Θ(1), all sums after 4 gate delays. Fan-in 2: Θ(log n).</td></tr>
+   <tr><td>Look-ahead blocks in a chain</td><td>First block carry at 3, then 2 more per block, last sums 1 after the last inner carries: 16 bits 10, 32 bits 18.</td></tr>
+   <tr><td>Two levels of look-ahead</td><td>P* = P<sub>3</sub>P<sub>2</sub>P<sub>1</sub>P<sub>0</sub> at 2, G* at 3, block carries at 5, last sums at 8 (16 bits).</td></tr>
+   <tr><td>Carry-select</td><td>Work out each upper block for carry-in 0 and 1 and pick with a multiplexer: first block's time + one multiplexer per later block.</td></tr>
+   <tr><td>Carry-save</td><td>Three numbers in, two out (sum bits, and carry bits moved left), in one full-adder delay. Layers: 8 → 6 → 4 → 3 → 2.</td></tr>
+   <tr><td>Product size</td><td>n bits × n bits needs 2n bits.</td></tr>
+   <tr><td>Shift-and-add</td><td>n shifts, and one addition for each 1 in the multiplier.</td></tr>
+   <tr><td>Array multiplier</td><td>j × k AND gates, j − 1 adders of k bits (j = multiplier bits), and a (j + k)-bit product.</td></tr>
+   <tr><td>Booth's rule</td><td>Pair Q<sub>i</sub>Q<sub>i−1</sub> with an extra 0 on the right: 10 subtract M, 01 add M, 00 and 11 nothing. Then an arithmetic shift right.</td></tr>
+   <tr><td>Booth count</td><td>Places where neighbouring bits differ, the extra 0 included; or n minus the equal pairs. The multiplicand does not matter.</td></tr>
+   <tr><td>Booth's best and worst</td><td>Worst: …0101 (n operations). Best: 0000 (none) and 1111 (one).</td></tr>
+   <tr><td>Bit-pair recoding</td><td>Groups Q<sub>i+1</sub>Q<sub>i</sub>Q<sub>i−1</sub>, digit −2Q<sub>i+1</sub> + Q<sub>i</sub> + Q<sub>i−1</sub>: 011 → +2, 100 → −2. Half as many partial products.</td></tr>
+   <tr><td>Restoring division</td><td>Shift, subtract; if A goes negative, quotient bit 0 and add M back. Operations = n + the number of 0s in the quotient; worst case 2n.</td></tr>
+   <tr><td>Non-restoring division</td><td>A ≥ 0: shift and subtract. A &lt; 0: shift and add. Quotient bit 1 when the new A ≥ 0. One fix at the end if A &lt; 0: at most n + 1 operations.</td></tr>
+   <tr><td>Signed division</td><td>The remainder takes the dividend's sign: −11 ÷ 3 = −3, remainder −2.</td></tr>
+   <tr><td>IEEE value</td><td>(−1)<sup>S</sup> × 1.F × 2<sup>E − bias</sup>. Denormal (E = 0): 0.F × 2<sup>1 − bias</sup>.</td></tr>
+   <tr><td>Bias</td><td>2<sup>k−1</sup> − 1 for k exponent bits: 15, 127 and 1023 for half, single and double.</td></tr>
+   <tr><td>Special exponents</td><td>E = 0: zero or a denormal. E = all 1s: ∞ if F = 0, NaN otherwise.</td></tr>
+   <tr><td>Edges of single precision</td><td>Smallest denormal 2<sup>−149</sup>. Smallest normal 2<sup>−126</sup> (E = 1, F = 0). Largest (2 − 2<sup>−23</sup>) × 2<sup>127</sup> (E = 254, F all 1s).</td></tr>
+   <tr><td>Edges of any format</td><td>Largest (2 − 2<sup>−f</sup>) × 2<sup>(2<sup>k</sup> − 2 − bias)</sup>, smallest normal 2<sup>1 − bias</sup>, smallest denormal 2<sup>1 − bias − f</sup>.</td></tr>
+   <tr><td>Encoding</td><td>Sign, binary, normalise, E = e + 127, drop the hidden 1, pad to 23 bits, then read the hex in fours.</td></tr>
+   <tr><td>Size from the hex</td><td>The first 3 hex digits (sign removed) are 8 × E + 3 fraction bits. 3F8 is [1, 2), 400 is [2, 4), and every 8 more doubles it.</td></tr>
+   <tr><td>Sign from the hex</td><td>First digit 0 to 7: positive. 8 to F: negative. Flipping the sign adds 8 to the first digit.</td></tr>
+   <tr><td>Not exact in binary</td><td>Any fraction whose denominator is not a power of 2: 0.1 is stored as 3DCCCCCD, a little more than 0.1.</td></tr>
+   <tr><td>Float addition</td><td>Shift the smaller number right to the bigger exponent, add, normalise, round.</td></tr>
+   <tr><td>Float multiplication</td><td>S = S<sub>1</sub> ⊕ S<sub>2</sub>, E = E<sub>1</sub> + E<sub>2</sub> − 127, multiply the significands, normalise.</td></tr>
+   <tr><td>Float division</td><td>E = E<sub>1</sub> − E<sub>2</sub> + 127, divide the significands, normalise.</td></tr>
+   <tr><td>Times 2<sup>k</sup></td><td>Add k × 0080 0000 to the hex pattern (while the result stays normal).</td></tr>
+   <tr><td>Gap between floats</td><td>In [2<sup>e</sup>, 2<sup>e+1</sup>) it is 2<sup>e−23</sup>. Whole numbers are exact up to 2<sup>24</sup> (single) and 2<sup>53</sup> (double).</td></tr>
+   <tr><td>Rounding with G, R, S</td><td>G = 0: round down. G = 1 and R or S = 1: round up. G = 1, R = S = 0: a tie, so go to the neighbour ending in 0.</td></tr>
+   <tr><td>Special results</td><td>0 ÷ 0, ∞ − ∞ and 0 × ∞ give NaN; x ÷ 0 gives ±∞. NaN ≠ NaN, and +0 = −0.</td></tr>
+   <tr><td>Order matters</td><td>Float addition is not associative: (1 + 2<sup>24</sup>) − 2<sup>24</sup> = 0, but 1 + (2<sup>24</sup> − 2<sup>24</sup>) = 1.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · The range of 12 bits <span class="meta">NAT · 1 mark</span></h3>
+  <p>The sum of the smallest and the largest number that a 12-bit 2's complement register can hold is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −1</p>
+  <p>The range is −2<sup>11</sup> to 2<sup>11</sup> − 1, that is −2048 to 2047. Their sum is −1. In any width, 2's complement has one more negative number than positive ones.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · One pattern, two meanings <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The 8-bit pattern 1110 1100, read as an unsigned number and as a 2's complement number, is:</p>
+  <ol class="op"><li>(A) 236 and −20</li><li>(B) 236 and −108</li><li>(C) 220 and −20</li><li>(D) 236 and −19</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Unsigned: 128 + 64 + 32 + 8 + 4 = 236. 2's complement: −128 + 64 + 32 + 8 + 4 = −20, or simply 236 − 256. (B) is the sign-magnitude reading and (D) the 1's complement reading.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Sign extension <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The 8-bit 2's complement number 0x9C is copied into a 16-bit register with sign extension. The register then holds:</p>
+  <ol class="op"><li>(A) 0x009C</li><li>(B) 0xFF9C</li><li>(C) 0x809C</li><li>(D) 0xFF64</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>0x9C = 1001 1100 starts with 1, so it is negative (−100), and the upper byte is filled with 1s: 0xFF9C, which is still −100. (A) is zero extension, which would make it +156.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · An arithmetic shift <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-bit register holds the 2's complement number 1001 0111. After an arithmetic shift right by 2 places, its value in decimal is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −27</p>
+  <pre class="calc">1001 0111 = −128 + 23 = −105
+shift right 2, copying the sign:
+1110 0101 = −128 + 101 = −27</pre>
+  <p>An arithmetic shift divides by 4 and rounds down: −105 ÷ 4 = −26.25, rounded toward −∞ gives −27.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Flags after an addition <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A 4-bit ALU adds 1011 and 0101. Which flags are set to 1?</p>
+  <ol class="op"><li>(A) N (negative)</li><li>(B) Z (zero)</li><li>(C) C (carry)</li><li>(D) V (overflow)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>1011 + 0101 = 1 0000. The 4-bit result 0000 is zero, so Z = 1 and N = 0, and the carry out is 1, so C = 1. As signed numbers this is −5 + 5 = 0: different signs can never overflow, so V = 0.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · One compare, two answers <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A processor executes CMP A, B with the 8-bit values A = 1000 0001 and B = 0111 1111. Which is correct?</p>
+  <ol class="op"><li>(A) A &gt; B as unsigned numbers, and A &lt; B as signed numbers</li><li>(B) A &lt; B both as unsigned and as signed numbers</li><li>(C) A &gt; B both as unsigned and as signed numbers</li><li>(D) A &lt; B as unsigned numbers, and A &gt; B as signed numbers</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">A + B′ + 1
+= 1000 0001 + 1000 0000 + 1
+= 1 0000 0010
+carry out 1, Z = 0, N = 0, V = 1</pre>
+  <p>Unsigned: a carry out of 1 means no borrow, and Z = 0, so A &gt; B (129 &gt; 127). Signed: N ⊕ V = 1, so A &lt; B (−127 &lt; 127). The subtraction −127 − 127 = −254 overflowed, which is why N alone would have been wrong.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Which ones overflow? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>P = 01101 and Q = 10110 are 5-bit 2's complement numbers. Which of these overflow when worked out in 5 bits?</p>
+  <ol class="op"><li>(A) P + Q</li><li>(B) P − Q</li><li>(C) Q − P</li><li>(D) Q + Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>P = 13 and Q = −10, and 5 bits hold −16 to 15. P + Q = 3 fits. P − Q = 23 is too big, Q − P = −23 and Q + Q = −20 are too small.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Reading the carries <span class="meta">MCQ · 1 mark</span></h3>
+  <p>While two 2's complement numbers are added, the carry into the sign bit is 0 and the carry out of the sign bit is 1. Then:</p>
+  <ol class="op"><li>(A) there is no overflow, and the result is correct</li><li>(B) there is an overflow: two negative numbers gave a positive result</li><li>(C) there is an overflow: two positive numbers gave a negative result</li><li>(D) it cannot be decided without the numbers</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The two carries differ, so V = 1. A carry out of the sign column with no carry into it needs both sign bits to be 1 (1 + 1 + 0 = 10), and it leaves a sign bit of 0: two negatives gave a positive.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Two zeros <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of different values that an 8-bit sign-magnitude number can represent is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 255</p>
+  <p>There are 256 patterns, but 0000 0000 (+0) and 1000 0000 (−0) are the same value. The range is −127 to +127: 255 values.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · A 32-bit ripple-carry adder <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 32-bit ripple-carry adder is built from full adders. Each full adder produces its carry 2 ns and its sum 3 ns after its carry-in arrives, and every a and b input is ready at time 0. The time, in ns, after which every output (all the sums and the final carry) is ready is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65</p>
+  <pre class="calc">last carry: 32 × 2 = 64
+last sum: 31 × 2 + 3 = 65</pre>
+  <p>The last sum comes after the last carry, so everything is ready at 65 ns.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Full adders as blocks <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-bit ripple-carry adder uses full adders built from gates, with c<sub>i+1</sub> = a<sub>i</sub>b<sub>i</sub> + c<sub>i</sub>(a<sub>i</sub> ⊕ b<sub>i</sub>) and s<sub>i</sub> = a<sub>i</sub> ⊕ b<sub>i</sub> ⊕ c<sub>i</sub>. An XOR gate takes 3 ns, and AND and OR gates take 2 ns. Treating each full adder as a block whose delay is its longest path, the total delay of the adder, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 56</p>
+  <p>The longest path through one full adder is XOR → AND → OR = 3 + 2 + 2 = 7 ns (the sum path is only XOR → XOR = 6 ns). Eight blocks one after another: 8 × 7 = 56 ns.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · The same adder, gate by gate <span class="meta">NAT · 2 marks</span></h3>
+  <p>Trace the adder of Q11 gate by gate instead: every a<sub>i</sub>, b<sub>i</sub> and c<sub>0</sub> arrives at time 0, and each gate starts as soon as its inputs are ready. The final carry c<sub>8</sub> is ready at ____ ns.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 35</p>
+  <pre class="calc">every a ⊕ b ready at 3
+every a·b ready at 2
+c1: AND at 3 + 2 = 5
+    OR  at 5 + 2 = 7
+then AND + OR = 4 per stage
+c8 = 7 + 7 × 4 = 35</pre>
+  <p>The block model of Q11 charged the XOR again in every stage. In reality all the XORs work at the same time at the start.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · The slowest input <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 6-bit ripple-carry adder adds two 2's complement numbers, and A = 000011. The decimal value of B that makes the adder take longest for all its outputs, including the carry out, to settle is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −3</p>
+  <p>The longest wait is a carry made in bit 0 that travels through every other bit. Bit 0 must generate: a<sub>0</sub> = 1, so b<sub>0</sub> = 1. Every other bit must propagate, so b<sub>i</sub> = a<sub>i</sub>′: b<sub>1</sub> = 0 and b<sub>2</sub> to b<sub>5</sub> = 1. So B = 111101 = −3, and 000011 + 111101 = 1 000000 ripples through all six stages.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Gates in a look-ahead unit <span class="meta">NAT · 1 mark</span></h3>
+  <p>A two-level carry look-ahead unit for a 6-bit adder produces c<sub>1</sub> to c<sub>6</sub> from the G<sub>i</sub>, P<sub>i</sub> and c<sub>0</sub>. The number of AND gates it needs is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 21</p>
+  <p>Carry c<sub>i</sub> has i product terms besides its G term, each needing an AND gate: 1 + 2 + 3 + 4 + 5 + 6 = 21. The unit also needs 6 OR gates, and its largest gate has 7 inputs.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Statements about adders <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) The delay of a ripple-carry adder grows in proportion to the number of bits.</li><li>(B) In a carry look-ahead adder, every carry is worked out directly from the G and P signals and c<sub>0</sub>.</li><li>(C) A carry look-ahead adder built only from 2-input gates still adds in constant time, whatever n is.</li><li>(D) A carry-save adder takes three numbers and produces two.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(C) is false: with 2-input gates, the wide AND and OR gates of the carry unit become trees about log<sub>2</sub> n levels deep, so the delay is Θ(log n), not constant.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Look-ahead blocks in a chain <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 32-bit adder is built from eight 4-bit carry look-ahead blocks, and each block passes its carry-out to the next block. Every gate takes 1 time unit: P and G are ready at 1, a carry is ready 2 units after the signals it depends on (an AND, then an OR), and a sum 1 unit after its carry. The last sum bit is ready at time ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <pre class="calc">P, G of every bit       1
+c4                      3
+c8, c12, …, c28    5, 7, …, 15
+c29 to c31             17
+last sums              18</pre></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Carry-select <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 32-bit carry-select adder is made of four 8-bit blocks. Each block is a ripple-carry adder that passes the carry on in 1 ns per bit, the upper three blocks have two copies (for carry-in 0 and 1), and a multiplexer takes 1 ns to pick the right result. The total delay, in ns, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>All the blocks work at the same time and finish at 8 ns. The lowest block's carry-out steers the first multiplexer (9 ns), whose carry steers the second (10 ns) and then the third (11 ns): 8 + 3 × 1 = 11.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · A carry-save tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>Sixteen numbers are reduced to two by layers of carry-save adders. In each layer every group of three numbers becomes two, and numbers left over wait for the next layer. The number of layers needed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <pre class="calc">16 → 11 → 8 → 6 → 4 → 3 → 2</pre>
+  <p>For example 16 numbers make 5 groups of three, giving 10, plus 1 left over: 11.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · One carry-save step <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A carry-save adder takes x = 0110, y = 1011 and z = 1101. Its sum word S and its carry word C (already moved one place left) are:</p>
+  <ol class="op"><li>(A) S = 0000 and C = 11110</li><li>(B) S = 1110 and C = 01110</li><li>(C) S = 0000 and C = 01111</li><li>(D) S = 1111 and C = 01111</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">x ⊕ y ⊕ z by column: 0000
+majority by column:  1111
+moved left:         11110 = 30
+check: 6 + 11 + 13 = 30</pre>
+  <p>(C) forgets to move the carries one place left.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Additions in shift-and-add <span class="meta">NAT · 1 mark</span></h3>
+  <p>An 8-bit unsigned shift-and-add multiplier multiplies by Q = 0101 1101. The number of times it adds the multiplicand is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>It adds once for every 1 in the multiplier, and 0101 1101 has five 1s. It shifts 8 times whatever the multiplier is.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · An array multiplier <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An array multiplier multiplies a 6-bit multiplicand by a 4-bit multiplier, adding one row of partial products for each multiplier bit. It needs:</p>
+  <ol class="op"><li>(A) 24 AND gates and three 6-bit adders, giving a 10-bit product</li><li>(B) 24 AND gates and four 6-bit adders, giving a 10-bit product</li><li>(C) 24 AND gates and three 6-bit adders, giving a 24-bit product</li><li>(D) 10 AND gates and three 6-bit adders, giving a 10-bit product</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>One AND gate for each pair of bits: 6 × 4 = 24. Four rows of partial products need 4 − 1 = 3 adders, each as wide as the multiplicand. The product has 6 + 4 = 10 bits.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Booth on 16 bits <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 16-bit multiplicand is multiplied by the multiplier Q = 1101 1001 1100 0110 using Booth's algorithm. The total number of additions and subtractions is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <pre class="calc">1101 1001 1100 0110 0
+runs: 11 0 11 00 111 000 11 00
+8 runs, so 7 changes</pre>
+  <p>Every boundary between two runs is one operation. Reading from the right, a run of 1s starts four times (4 subtractions) and ends three times (3 additions); the last run of 1s, at the left end, never ends. Shift-and-add would have needed 9 additions, one per 1.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Booth's worst multiplier <span class="meta">MCQ · 1 mark</span></h3>
+  <p>For 8-bit Booth multiplication, which multiplier needs the most additions and subtractions?</p>
+  <ol class="op"><li>(A) 0101 0101</li><li>(B) 1010 1010</li><li>(C) 1111 1111</li><li>(D) 0011 0011</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Add the extra 0 and count the changes: 0101 0101 0 has 8, 1010 1010 0 has 7, 1111 1111 0 has 1 and 0011 0011 0 has 4. (B) looks just as bad, but its last bit matches the extra 0.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Adds and subtracts <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Booth's algorithm multiplies by the 5-bit multiplier 11010. It performs:</p>
+  <ol class="op"><li>(A) 2 subtractions and 1 addition</li><li>(B) 1 subtraction and 2 additions</li><li>(C) 3 subtractions</li><li>(D) 2 subtractions and 2 additions</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">11010 with the extra 0: 110100
+pairs from the right:
+Q0 Q−1 = 00  nothing
+Q1 Q0  = 10  subtract
+Q2 Q1  = 01  add
+Q3 Q2  = 10  subtract
+Q4 Q3  = 11  nothing</pre></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Booth digits <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The Booth recoding of the multiplier 0011 1010, most significant digit first, is:</p>
+  <ol class="op"><li>(A) 0 +1 0 0 −1 +1 −1 0</li><li>(B) 0 +1 0 −1 +1 −1 0 0</li><li>(C) +1 0 0 −1 +1 −1 0 0</li><li>(D) 0 −1 0 0 +1 −1 +1 0</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Each digit is d<sub>i</sub> = Q<sub>i−1</sub> − Q<sub>i</sub>, with the extra Q<sub>−1</sub> = 0. Check the value: 64 − 8 + 4 − 2 = 58, and 0011 1010 = 58. (D) has every sign flipped, so it stands for −58.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Bit-pair recoding <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The bit-pair (radix-4) recoding of the 8-bit 2's complement multiplier 1011 0110, most significant digit first, is:</p>
+  <ol class="op"><li>(A) −1 −1 +2 −2</li><li>(B) −1 +2 −1 −2</li><li>(C) +1 −1 +2 −2</li><li>(D) −1 −1 +1 −2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">groups from the right, extra 0:
+Q1 Q0 Q−1 = 100 → −2
+Q3 Q2 Q1  = 011 → +2
+Q5 Q4 Q3  = 110 → −1
+Q7 Q6 Q5  = 101 → −1
+−64 − 16 + 8 − 2 = −74</pre>
+  <p>And 1011 0110 is indeed −128 + 54 = −74.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Counting restoring steps <span class="meta">NAT · 2 marks</span></h3>
+  <p>13 (1101) is divided by 5 (0101) using restoring division with a 4-bit Q register and a 5-bit A register. Counting every subtraction and every restoring addition, the number of add or subtract operations is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <pre class="calc">                    A      Q
+start               00000  1101
+1 shift             00001  101_
+  &lt; 0, restore      00001  1010
+2 shift             00011  010_
+  &lt; 0, restore      00011  0100
+3 shift             00110  100_
+  A − M ≥ 0, q = 1  00001  1001
+4 shift             00011  001_
+  &lt; 0, restore      00011  0010</pre>
+  <p>Quotient 0010 = 2 and remainder 3. Four subtractions and three restores make 7. The shortcut: n plus the number of 0s in the quotient, 4 + 3.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Non-restoring division <span class="meta">NAT · 2 marks</span></h3>
+  <p>14 (1110) is divided by 3 (0011) using non-restoring division with a 4-bit Q register and a 5-bit A register. Counting the final correction if one is needed, the number of add or subtract operations is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <pre class="calc">                    A      Q
+start               00000  1110
+1 A ≥ 0: shift, −M  11110  1100
+2 A &lt; 0: shift, +M  00000  1001
+3 A ≥ 0: shift, −M  11110  0010
+4 A &lt; 0: shift, +M  11111  0100
+A &lt; 0: add M        00010  0100</pre>
+  <p>Four steps and one correction: 5 operations. The quotient is 0100 = 4 and the remainder 00010 = 2.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Statements about division <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements about n-bit division hardware are true?</p>
+  <ol class="op"><li>(A) In restoring division, each step makes one subtraction and, if the result is negative, one more addition.</li><li>(B) Non-restoring division makes exactly one addition or subtraction per step, plus at most one correction at the end.</li><li>(C) In non-restoring division, the quotient bit is set to 1 when the new value of A is negative.</li><li>(D) The A register has one more bit than the divisor, so that a negative partial remainder can be recognised.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(C) has it backwards: the quotient bit is 1 when the new A is 0 or more, because then the divisor "fitted".</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Decoding a float <span class="meta">NAT · 1 mark</span></h3>
+  <p>The IEEE 754 single-precision pattern 0xC1C80000 stands for the decimal number ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −25</p>
+  <pre class="calc">1100 0001 1100 1000 0…
+S = 1
+E = 1000 0011 = 131, e = 4
+F = 1001 0…
+−1.1001 × 2<sup>4</sup> = −11001 = −25</pre></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Encoding a fraction <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The number 0.8125 in IEEE 754 single precision is:</p>
+  <ol class="op"><li>(A) 3F500000</li><li>(B) 3F680000</li><li>(C) 3E500000</li><li>(D) BF500000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">0.8125 = 0.1101 = 1.101 × 2<sup>−1</sup>
+E = 126 = 0111 1110
+0 01111110 1010…
+= 0011 1111 0101 0… = 3F500000</pre>
+  <p>(B) keeps the leading 1 in the fraction, (C) has the wrong exponent and (D) is −0.8125.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Double precision <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The number −0.75 in IEEE 754 double precision is:</p>
+  <ol class="op"><li>(A) BFE8 0000 0000 0000</li><li>(B) BF40 0000 0000 0000</li><li>(C) 3FE8 0000 0000 0000</li><li>(D) BFF8 0000 0000 0000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>−0.75 = −1.1 × 2<sup>−1</sup>. E = −1 + 1023 = 1022 = 011 1111 1110, so the sign and exponent make the first three hex digits 1011 1111 1110 = BFE, and the fraction 1000… makes the next digit 8. (B) is the single-precision pattern BF400000, (C) is +0.75 and (D) has E = 1023, which is −1.5.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Spot the NaNs <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these single-precision patterns are NaN?</p>
+  <ol class="op"><li>(A) 7F800000</li><li>(B) 7FC00000</li><li>(C) FF800000</li><li>(D) 7F800001</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>A NaN has E = 255 and F ≠ 0. All four have E = 255, but 7F800000 (+∞) and FF800000 (−∞) have F = 0. 7FC00000 has F = 100…0 and 7F800001 has F = 000…01.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · A denormal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The single-precision pattern 0x00400000 stands for:</p>
+  <ol class="op"><li>(A) 2<sup>−127</sup></li><li>(B) 1.5 × 2<sup>−127</sup></li><li>(C) 2<sup>−128</sup></li><li>(D) 1.5 × 2<sup>−126</sup></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>0000 0000 0100 0… has E = 0 and F = 100…0: a denormal, so there is no hidden 1 and the exponent is −126. The value is 0.1<sub>2</sub> × 2<sup>−126</sup> = 2<sup>−127</sup>. (B) wrongly adds a hidden 1 and uses 0 − 127.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Adding two floats <span class="meta">MCQ · 2 marks</span></h3>
+  <p>X = 0x41100000 and Y = 0x3EC00000 are IEEE 754 single-precision numbers. X + Y in the same format is:</p>
+  <ol class="op"><li>(A) 41160000</li><li>(B) 41180000</li><li>(C) 41120000</li><li>(D) 41560000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">X = 1.001 × 2<sup>3</sup> = 9
+Y = 1.1 × 2<sup>−2</sup> = 0.375
+align Y: 0.000011 × 2<sup>3</sup>
+sum 1.001011 × 2<sup>3</sup> = 9.375
+0 10000010 0010110…
+= 4116 0000</pre></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Multiplying two floats <span class="meta">MCQ · 2 marks</span></h3>
+  <p>X = 0x40400000 and Y = 0xC0E00000 are IEEE 754 single-precision numbers. X × Y in the same format is:</p>
+  <ol class="op"><li>(A) C1A80000</li><li>(B) 41A80000</li><li>(C) C1280000</li><li>(D) C2280000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">X = 1.1 × 2<sup>1</sup> = 3  (E 128)
+Y = −1.11 × 2<sup>2</sup> = −7  (E 129)
+S = 0 ⊕ 1 = 1
+E = 128 + 129 − 127 = 130
+1.1 × 1.11 = 10.101
+normalise: 1.0101, E = 131
+1 10000011 0101… = C1A80000</pre>
+  <p>That is −21. (C) forgets to add 1 to the exponent when normalising, and (B) loses the sign.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The gap at 1500 <span class="meta">NAT · 1 mark</span></h3>
+  <p>In IEEE 754 single precision, the gap between 1500 and the next larger float is 2<sup>k</sup>. The value of k is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −13</p>
+  <p>1500 lies between 1024 = 2<sup>10</sup> and 2048, so its exponent is 10. The 23 fraction bits then step in units of 2<sup>10 − 23</sup> = 2<sup>−13</sup>.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Whole numbers in a double <span class="meta">NAT · 1 mark</span></h3>
+  <p>The smallest positive whole number that cannot be stored exactly in IEEE 754 double precision is 2<sup>n</sup> + 1. The value of n is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 53</p>
+  <p>A double has 53 significant bits (52 stored plus the hidden 1), so every whole number up to 2<sup>53</sup> is exact. 2<sup>53</sup> + 1 would need 54.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Rounding a tie <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The significand 1.0101 1000 (8 fraction bits) must be rounded to 4 fraction bits, using round to nearest, ties to even. The result is:</p>
+  <ol class="op"><li>(A) 1.0110</li><li>(B) 1.0101</li><li>(C) 1.0100</li><li>(D) 1.1000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The dropped bits 1000 are exactly half (G = 1, R = S = 0): a tie. Ties go to the neighbour ending in 0. The kept part 1.0101 ends in 1, so it rounds up to 1.0110.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · A 12-bit float <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 12-bit floating-point format has 1 sign bit, a 5-bit exponent with bias 15 and a 6-bit fraction with a hidden 1. It follows the IEEE 754 rules, so the all-1 exponent is kept for ∞ and NaN. The largest number it can represent is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65024</p>
+  <pre class="calc">largest E = 30, e = 30 − 15 = 15
+(2 − 2<sup>−6</sup>) × 2<sup>15</sup>
+= 2<sup>16</sup> − 2<sup>9</sup> = 65,536 − 512
+= 65,024</pre></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (number ranges and readings, flags and comparisons, overflow tests, adder delays and gate counts, carry-select and carry-save results, every multiplication and division trace, Booth counts and recodings, IEEE 754 encodings, decodings, sums, products, quotients and rounding, and the edges of every format) was checked by computer, by direct calculation or by simulating the hardware step by step. The same checks reproduced the official answers to the numerical past GATE questions mentioned in the text.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,head,blk,gt,pin,out,mux}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const strong='opacity:1;font-weight:600';
+const goldst='opacity:1;font-weight:700;fill:var(--gold)';
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+/* text with subscripts: sb('c','i',' in') → c with subscript i, then " in" */
+const sb=(...p)=>{let s='',d=0;for(let i=0;i<p.length;i+=2){s+=`<tspan dy="${-d}">${p[i]}</tspan>`;d=0;if(p[i+1]){s+=`<tspan dy="4" style="font-size:72%">${p[i+1]}</tspan>`;d=4;}}return s;};
+/* one cell of a table drawn in SVG, with an optional fill and text */
+const cell=(x,y,wd,h,t,f,st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${h}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1'+st));
+const dot=(x,y,r=3)=>`<circle cx="${x}" cy="${y}" r="${r}" class="dot"/>`;
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="${st}"/>`;
+/* a quadratic arc from (x1,y) to (x2,y) rising h above the line, with an arrow head at the end */
+const arc=(x1,x2,y,h,c)=>{const cx=(x1+x2)/2,cy=y-2*h,a=Math.atan2(y-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y-Math.sin(a)*6;
+ return `<path d="M${x1} ${y}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}"/>`+head(x2,y,a,c);};
+/* an XOR gate turned to point down: inputs on top at (X−12, Y) and (X−28, Y), output at (X−20, Y+48) */
+const xorDown=(X,Y)=>`<g transform="translate(${X} ${Y}) rotate(90)">${gt('XOR',0,0)}</g>`;
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+
+/* hero: an ALU adding 6 and 3 in 4 bits */
+{const gold='#ffd166',ink='rgba(255,255,255,.85)';
+ let b=`<path d="M110 62H198L220 84L242 62H330L282 152H158Z" style="fill:rgba(255,255,255,.1);stroke:${ink};stroke-width:2;stroke-linejoin:round"/>`;
+ b+=tx(220,124,'ALU','middle','lab','font-size:18px');
+ b+=tx(154,22,'A = 0110 (6)','middle','lab')+arrow(154,30,154,62);
+ b+=tx(286,22,'B = 0011 (3)','middle','lab')+arrow(286,30,286,62);
+ b+=tx(36,99,'op = ADD','start','lab')+arrow(36,107,134,107);
+ b+=arrow(306,107,341,107)+tx(388,76,'flags','middle','sm');
+ [['N','1'],['Z','0'],['C','0'],['V','1']].forEach(([f,v],i)=>{const x=342+i*23,hot=f==='V',fill=hot?'rgba(255,209,102,.3)':'rgba(255,255,255,.08)';
+  b+=rect(x,84,23,20,`fill:${fill};stroke:rgba(255,255,255,.55);stroke-width:1.2`)+rect(x,104,23,24,`fill:${fill};stroke:rgba(255,255,255,.55);stroke-width:1.2`);
+  b+=tx(x+11.5,99,f,'middle','sm','opacity:1;font-weight:600'+(hot?`;fill:${gold}`:''))+tx(x+11.5,121,v,'middle','lab',`${mono}${hot?`;fill:${gold}`:''}`);});
+ b+=arrow(220,152,220,180);
+ b+=tx(220,203,'1001','middle','lab',`${mono};font-size:20px;fill:${gold}`)+tx(220,223,'9 unsigned, but −7 signed','middle','sm');
+ put('hero',svg('0 0 440 232','An ALU adds A = 0110 (6) and B = 0011 (3) with the operation ADD. The 4-bit result is 1001: 9 as an unsigned number, but −7 as a signed one. The flags are N = 1, Z = 0, C = 0 and V = 1, a signed overflow.',b,440));
+ centre('hero');}
+
+/* chapter 1: the weights of 1001 0110 */
+{const ws=['−128','64','32','16','8','4','2','1'],bs='10010110',x0=18,cw=48;
+ let b='';
+ ws.forEach((t,i)=>{const x=x0+i*cw,one=bs[i]==='1';
+  b+=cell(x,14,cw,28,t,i===0?'var(--tr)':'',i===0?';fill:var(--red);font-weight:700':'');
+  b+=`<rect x="${x}" y="42" width="${cw}" height="38" class="cl"${one?' style="fill:var(--tb)"':''}/>`;
+  b+=tx(x+cw/2,68,bs[i],'middle','lab',`${mono};font-size:20px${one?'':';opacity:.45'}`);});
+ b+=tx(210,108,"2's complement: −128 + 16 + 4 + 2 = −106",'middle','lab');
+ b+=tx(210,132,'unsigned: 128 + 16 + 4 + 2 = 150','middle','sm',strong);
+ put('fig-weights',svg('0 0 420 142','The bits 1001 0110 under their weights −128, 64, 32, 16, 8, 4, 2 and 1. The 1s sit under −128, 16, 4 and 2, so the 2\'s complement value is −128 + 16 + 4 + 2 = −106. Read as unsigned, the first weight is +128 and the value is 150.',b,420));}
+
+/* chapter 2: one slice of an ALU */
+{let b='';
+ b+=gt('AND',190,12)+gt('OR',190,74)+blk(186,130,60,64,'FA');
+ b+=tx(8,29,sb('a','i'),'start','lab')+w([28,24],[190,24])+w([136,24],[136,146],[186,146])+w([136,86],[196,86])+dot(136,24)+dot(136,86);
+ b+=tx(8,167,sb('b','i'),'start','lab')+w([28,162],[56,162])+gt('XOR',56,150);
+ b+=w([56,178],[40,178],[40,226])+tx(40,242,'B invert','middle','sm',strong);
+ b+=w([104,170],[186,170])+w([156,170],[156,40],[190,40])+w([156,102],[196,102])+dot(156,170)+dot(156,102);
+ b+=arrow(232,222,232,194)+tx(238,218,sb('c','i'),'start','sm',strong);
+ b+=arrow(200,194,200,222)+tx(194,218,sb('c','i+1'),'end','sm',strong);
+ const m=mux(300,24,{n:3,gap:56,sel:['op']});
+ b+=m.s+w([235,32],[272,32],[272,60],[300,60])+w([238,94],[282,94],[282,116],[300,116])+w([246,162],[290,162],[290,172],[300,172]);
+ b+=w(m.out,[m.out[0]+26,m.out[1]])+tx(m.out[0]+32,m.out[1]+5,sb('result','i'));
+ put('fig-slice',svg('0 0 450 250','One slice of an ALU. Input a_i goes to an AND gate, an OR gate and a full adder. Input b_i first passes an XOR gate controlled by B invert, and the result goes to the same three circuits. The full adder takes carry c_i in and sends carry c_i+1 out. A three-input multiplexer, controlled by op, picks the AND, the OR or the sum as result_i.',b,450));}
+
+/* chapter 3: a 4-bit adder–subtractor */
+{let b=tx(8,35,'SUB','start','lab')+w([40,30],[486,30],[486,138])+arrow(486,138,466,138)+tx(476,130,sb('c','0'),'middle','sm',strong);
+ for(let i=3;i>=0;i--){const x=100+(3-i)*100,k=String(i);
+  b+=tx(x+16,14,sb('a',k),'middle')+arrow(x+16,20,x+16,110);
+  b+=tx(x+54,14,sb('b',k),'middle')+w([x+54,20],[x+54,44]);
+  b+=w([x+38,30],[x+38,44])+dot(x+38,30)+xorDown(x+66,44)+arrow(x+46,92,x+46,110);
+  b+=blk(x,110,66,56,'FA');
+  b+=arrow(x+33,166,x+33,186)+tx(x+33,203,sb('s',k),'middle');
+  if(i<3)b+=arrow(x,138,x-34,138)+tx(x-17,130,sb('c',String(i+1)),'middle','sm',strong);}
+ b+=w([100,138],[12,138],[12,218],[30,218])+dot(56,138)+arrow(56,138,56,100)+tx(56,92,'C','middle','lab');
+ b+=dot(183,138)+w([183,138],[183,256],[20,256],[20,234],[30,234]);
+ b+=gt('XOR',30,206)+arrow(78,226,96,226)+tx(100,231,'V','start','lab');
+ put('fig-addsub',svg('0 0 500 268','A 4-bit adder–subtractor. Each bit b_i passes an XOR gate whose other input is SUB, then enters a full adder with a_i. SUB is also the carry-in c0 of the rightmost full adder. The carries ripple from right to left. The last carry c4 is the flag C, and an XOR of c4 and c3 gives the flag V.',b,500));}
+
+/* chapter 4: a 4-bit ripple-carry adder and when its carries are ready */
+{let b='';
+ const tc=n=>sb((n>1?n:'')+'t','c');
+ for(let i=3;i>=0;i--){const x=70+(3-i)*104,k=String(i);
+  b+=tx(x+18,14,sb('a',k),'middle')+arrow(x+18,20,x+18,46)+tx(x+46,14,sb('b',k),'middle')+arrow(x+46,20,x+46,46);
+  b+=blk(x,46,64,56,'FA')+arrow(x+32,102,x+32,128)+tx(x+32,146,sb('s',k),'middle');
+  if(i>0)b+=arrow(x+104,74,x+64,74)+tx(x+84,66,sb('c',k),'middle','sm',strong)+tx(x+84,93,tc(i),'middle','sm',goldst);}
+ b+=arrow(478,74,446,74)+tx(482,79,sb('c','0'),'start','sm',strong);
+ b+=arrow(70,74,30,74)+tx(50,66,sb('c','4'),'middle','sm',strong)+tx(50,93,tc(4),'middle','sm',goldst);
+ put('fig-rca',svg('0 0 500 156','A 4-bit ripple-carry adder: four full adders in a row, bit 3 on the left and bit 0 on the right. Carry c0 enters on the right, and each full adder passes its carry to the one on its left. The carries c1, c2, c3 and c4 are ready after tc, 2tc, 3tc and 4tc.',b,500));}
+
+/* chapter 4: GATE 2015 timed as blocks and gate by gate */
+{const X=t=>64+t*21;let b='';
+ b+=tx(8,60,'Blocks','start','lab')+tx(8,130,'Gates','start','lab');
+ for(let k=0;k<4;k++){b+=rect(X(4.8*k),40,100.8,30,`fill:${k%2?'var(--tg)':'var(--tb)'};stroke:currentColor;stroke-width:1.2`)+tx(X(4.8*k)+50.4,60,'FA '+k,'middle','sm',strong);}
+ b+=rect(X(0),110,50.4,30,'fill:var(--tn);stroke:currentColor;stroke-width:1.2')+tx(X(1.2),130,'a ⊕ b','middle','sm',strong);
+ for(let k=1;k<=4;k++){const t=2.4*k;b+=rect(X(t),110,50.4,30,`fill:${k%2?'var(--tb)':'var(--tg)'};stroke:currentColor;stroke-width:1.2`)+tx(X(t+1.2),130,sb('c',String(k)),'middle','sm',strong);}
+ b+=line(X(19.2),36,X(19.2),156,'stroke:var(--gold);stroke-width:1.6;stroke-dasharray:4 4')+tx(X(19.2),30,'19.2 µs','middle','sm',goldst);
+ b+=line(X(12),104,X(12),156,'stroke:var(--gold);stroke-width:1.6;stroke-dasharray:4 4')+tx(X(12),98,'12.0 µs','middle','sm',goldst);
+ b+=line(X(0),156,X(20),156,'stroke:currentColor;stroke-width:1.4');
+ [0,4.8,9.6,14.4,19.2].forEach(t=>{b+=line(X(t),152,X(t),160,'stroke:currentColor;stroke-width:1.4')+tx(X(t),176,String(t),'middle','sm');});
+ b+=tx(498,176,'µs','end','sm');
+ put('fig-rtime',svg('0 0 500 184','Two timelines for the 4-bit adder of GATE 2015. Top: four full-adder blocks of 4.8 µs each, one after another, ending at 19.2 µs. Bottom: all the XORs a ⊕ b take the first 2.4 µs together, then carries c1, c2, c3 and c4 follow every 2.4 µs, ending at 12.0 µs.',b,500));}
+
+/* chapter 5: a 4-bit carry look-ahead adder in three layers */
+{let b='';
+ for(let i=3;i>=0;i--){const x=44+(3-i)*104,k=String(i);
+  b+=tx(x+28,12,sb('a',k),'middle','sm',strong)+tx(x+60,12,sb('b',k),'middle','sm',strong)+arrow(x+28,18,x+28,36)+arrow(x+60,18,x+60,36);
+  b+=blk(x,36,88,44)+tx(x+44,55,sb('P',k,', G',k),'middle','lab')+tx(x+44,72,'at 1','middle','sm',goldst);
+  b+=arrow(x+44,80,x+44,104);
+  b+=arrow(x+44,148,x+44,180)+tx(x+50,168,sb('c',k),'start','sm',strong);
+  b+=blk(x,180,88,44)+tx(x+44,199,sb('s',k),'middle','lab')+tx(x+44,216,'at 4','middle','sm',goldst);}
+ b+=blk(44,104,400,44)+tx(244,123,'Look-ahead carry unit','middle','lab')+tx(244,140,'every carry at 3','middle','sm',goldst);
+ b+=arrow(476,126,444,126)+tx(480,131,sb('c','0'),'start','sm',strong);
+ b+=arrow(44,126,10,126)+tx(26,118,sb('c','4'),'middle','sm',strong);
+ put('fig-cla',svg('0 0 500 230','A 4-bit carry look-ahead adder in three layers. Top: P and G for every bit, ready after 1 gate delay. Middle: the look-ahead carry unit makes every carry, c1 to c4, from P, G and c0, ready at 3. Bottom: every sum, ready at 4.',b,500));}
+
+/* chapter 5: four 4-bit look-ahead blocks that ripple their carries */
+{let b=tx(250,14,'A and B, four bits to each block','middle','sm');
+ const names=['bits 15–12','bits 11–8','bits 7–4','bits 3–0'],sums=[10,8,6,4],cs=[['12','7'],['8','5'],['4','3']];
+ for(let k=0;k<4;k++){const x=64+k*104;
+  b+=arrow(x+40,24,x+40,46)+blk(x,46,80,56)+tx(x+40,70,'4-bit CLA','middle','sm',strong)+tx(x+40,88,names[k],'middle','sm');
+  b+=arrow(x+40,102,x+40,124)+tx(x+40,140,'sums at '+sums[k],'middle','sm',goldst);
+  if(k<3)b+=arrow(x+104,74,x+80,74)+tx(x+92,66,sb('c',cs[k][0]),'middle','sm',strong)+tx(x+92,93,cs[k][1],'middle','sm',goldst);}
+ b+=arrow(494,74,456,74)+tx(475,66,sb('c','0'),'middle','sm',strong);
+ b+=arrow(64,74,24,74)+tx(44,66,sb('c','16'),'middle','sm',strong)+tx(44,93,'9','middle','sm',goldst);
+ put('fig-blocks',svg('0 0 500 150','Four 4-bit carry look-ahead blocks for bits 15–12, 11–8, 7–4 and 3–0, from left to right. Carry c0 enters the right block. The carries between blocks, c4, c8 and c12, are ready at 3, 5 and 7, and c16 leaves at 9. The blocks finish their sums at 4, 6, 8 and 10.',b,500));}
+
+/* chapter 6: a 16-bit carry-select adder */
+{let b=blk(30,30,150,50,'bits 15–8','carry-in 0')+blk(210,30,150,50,'bits 15–8','carry-in 1');
+ b+=tx(118,99,'8 ns','start','sm',goldst)+tx(298,99,'8 ns','start','sm',goldst);
+ b+=arrow(105,80,105,112)+arrow(285,80,285,112);
+ b+=`<path d="M80 112H310L286 146H104Z" class="bl"/>`+tx(112,134,'0','middle','sm',strong)+tx(278,134,'1','middle','sm',strong)+tx(195,134,'multiplexer','middle','sm');
+ b+=blk(330,128,140,50,'bits 7–0')+tx(400,122,'8 ns','middle','sm',goldst);
+ b+=arrow(494,153,470,153)+tx(482,145,sb('c','0'),'middle','sm',strong);
+ b+=w([330,153],[318,153],[318,129])+arrow(318,129,298,129)+tx(322,120,sb('c','8'),'start','sm',strong);
+ b+=arrow(195,146,195,176)+tx(207,168,'9 ns','start','sm',goldst)+tx(195,194,sb('sums 15–8 and c','16'),'middle','sm',strong);
+ b+=arrow(400,178,400,200)+tx(400,216,'sums 7–0','middle','sm',strong);
+ put('fig-select',svg('0 0 500 224','A 16-bit carry-select adder. Two 8-bit adders work out bits 15 to 8, one with carry-in 0 and one with carry-in 1, while a third adds bits 7 to 0 with carry-in c0. All three finish at 8 ns. The carry c8 from the lower adder steers a multiplexer that passes on the right upper sums and c16 at 9 ns.',b,500));}
+
+/* chapter 6: a carry-save tree for eight numbers */
+{let b='';const R=8,tok=(x,y)=>`<circle cx="${x}" cy="${y}" r="${R}" style="fill:var(--tb);stroke:currentColor;stroke-width:1.4"/>`;
+ const rows=[[20,[60,110,160,210,260,310,380,440]],[96,[85,135,235,285,380,440]],[172,[130,190,330,400]],[248,[200,260,400]],[324,[270,330]]];
+ const boxes=[[44,[[45,175,[60,110,160],[85,135]],[195,325,[210,260,310],[235,285]]],[380,440]],
+  [120,[[70,250,[85,135,235],[130,190]],[270,455,[285,380,440],[330,400]]],[]],
+  [196,[[115,345,[130,190,330],[200,260]]],[400]],
+  [272,[[185,415,[200,260,400],[270,330]]],[]]];
+ boxes.forEach(([y,bx,pass],L)=>{const y0=rows[L][0],y1=rows[L+1][0];
+  bx.forEach(([xa,xb,ins,outs])=>{b+=blk(xa,y,xb-xa,26)+tx((xa+xb)/2,y+18,'CSA','middle','sm',strong);
+   ins.forEach(x=>{b+=line(x,y0+R,x,y,'stroke:currentColor;stroke-width:1.4');});
+   outs.forEach(x=>{b+=line(x,y+26,x,y1-R,'stroke:currentColor;stroke-width:1.4');});});
+  pass.forEach(x=>{b+=line(x,y0+R,x,y1-R,'stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 4');});});
+ rows.forEach(([y,xs])=>{xs.forEach(x=>{b+=tok(x,y);});b+=tx(14,y+5,String(xs.length),'middle','lab','fill:var(--gold)');});
+ b+=arrow(270,332,270,350)+arrow(330,332,330,350)+blk(210,350,180,34,'one fast adder');
+ put('fig-csatree',svg('0 0 470 392','Eight numbers, drawn as circles, pass through layers of carry-save adders. Layer 1: two CSAs turn six numbers into four, and two numbers wait, leaving 6. Layer 2: two CSAs leave 4. Layer 3: one CSA and one waiting number leave 3. Layer 4: one CSA leaves 2, which go to one fast adder.',b,470));
+ centre('fig-csatree');}
+
+/* chapter 7: the shift-and-add multiplier */
+{let b=blk(70,14,160,36,'M: multiplicand')+arrow(150,50,150,74)+blk(70,74,160,36,'n-bit adder');
+ b+=arrow(200,110,200,134)+arrow(100,134,100,110);
+ b+=w([70,92],[51,92])+arrow(51,92,51,134)+tx(46,84,'carry','end','sm',strong);
+ b+=cell(36,134,30,36,'C')+cell(66,134,164,36,'A')+cell(230,134,140,36,'Q')+cell(370,134,24,36,sb('Q','0'),'var(--tg)');
+ b+=blk(412,62,80,56,'Control');
+ b+=arrow(412,92,230,92)+tx(321,84,sb('add if Q','0',' = 1'),'middle','sm',strong);
+ b+=w([382,170],[382,190],[452,190])+arrow(452,190,452,118)+tx(458,160,sb('Q','0'),'start','sm',strong);
+ b+=arrow(40,206,390,206)+tx(215,226,'then shift C, A and Q right, together','middle','sm',strong);
+ put('fig-seqmul',svg('0 0 500 234','The shift-and-add multiplier. The register M holds the multiplicand and feeds an n-bit adder, whose other input is A. The adder writes its sum back into A and its carry into C. C, A and Q form one long register. The control reads Q0: if it is 1, it tells the adder to add M to A. Then C, A and Q shift right together.',b,500));}
+
+/* chapter 8: a run of 1s */
+{const cx=j=>64+(7-j)*48,bs='00111100';let b='';
+ for(let j=7;j>=0;j--){const x=40+(7-j)*48,one=bs[7-j]==='1';
+  b+=tx(cx(j),16,String(j),'middle','sm')+`<rect x="${x}" y="22" width="48" height="38" class="cl"${one?' style="fill:var(--tb)"':''}/>`;
+  b+=tx(cx(j),48,bs[7-j],'middle','lab',`${mono};font-size:20px${one?'':';opacity:.45'}`);}
+ b+=tx(132,96,'Shift-and-add','end','sm',strong);
+ [[5,'+32M'],[4,'+16M'],[3,'+8M'],[2,'+4M']].forEach(([j,t])=>{b+=tx(cx(j),96,t,'middle','sm','opacity:1;font-weight:700;fill:var(--blue)');});
+ b+=tx(448,96,'4 additions','end','sm');
+ b+=tx(84,134,'Booth','end','sm',strong)+tx(cx(6),134,'+64M','middle','sm','opacity:1;font-weight:700;fill:var(--green)')+tx(cx(2),134,'−4M','middle','sm','opacity:1;font-weight:700;fill:var(--red)');
+ b+=tx(448,134,'2 operations','end','sm');
+ b+=w([cx(6),142],[cx(6),148],[cx(2),148],[cx(2),142]);
+ b+=tx(208,168,'60M = 64M − 4M','middle','lab');
+ put('fig-run',svg('0 0 460 176','The multiplier 0011 1100 with bit numbers 7 to 0. Its run of four 1s covers bits 5 to 2. Shift-and-add makes four additions: +32M, +16M, +8M and +4M. Booth makes two operations: −4M at bit 2, where the run starts, and +64M at bit 6, just past its end, because 60M = 64M − 4M.',b,460));}
+
+/* chapter 8: bit-pair recoding of 0110 0111 */
+{const bs='011001110',lab=['7','6','5','4','3','2','1','0','−1'],x0=24,cw=44;let b='';
+ for(let k=0;k<9;k++){const x=x0+k*cw,extra=k===8;
+  b+=tx(x+cw/2,14,lab[k],'middle','sm');
+  b+=`<rect x="${x}" y="20" width="${cw}" height="36" class="cl"${extra?' style="fill:none;stroke-dasharray:4 3"':(bs[k]==='1'?' style="fill:var(--tb)"':'')}/>`;
+  b+=tx(x+cw/2,45,bs[k],'middle','lab',`${mono};font-size:20px${bs[k]==='1'?'':';opacity:.45'}`);}
+ const win=[[0,70,'+2 × 64','var(--green)'],[2,114,'−2 × 16','var(--red)'],[4,70,'+2 × 4','var(--green)'],[6,114,'−1 × 1','var(--red)']];
+ win.forEach(([k,y,t,c])=>{const xa=x0+k*cw+4,xb=x0+(k+3)*cw-4;
+  b+=`<polyline points="${xa},${y-8} ${xa},${y} ${xb},${y} ${xb},${y-8}" style="fill:none;stroke:${c};stroke-width:2"/>`;
+  b+=tx((xa+xb)/2,y+22,t,'middle','lab',`fill:${c}`);});
+ b+=tx(222,180,'128 − 32 + 8 − 1 = 103','middle','lab');
+ put('fig-bitpair',svg('0 0 444 192','The multiplier 0110 0111 written as bits 7 to 0, plus an extra 0 as bit −1. Four windows of three bits overlap by one bit: bits 7, 6, 5 give +2 with weight 64; bits 5, 4, 3 give −2 with weight 16; bits 3, 2, 1 give +2 with weight 4; bits 1, 0, −1 give −1 with weight 1. 128 − 32 + 8 − 1 = 103.',b,444));
+ centre('fig-bitpair');}
+
+/* chapter 9: one step of restoring division */
+{let b=tx(14,34,'one step;','start','sm')+tx(14,50,'repeat n times','start','sm');
+ b+=blk(150,12,160,44,'Shift A, Q left')+arrow(230,56,230,80)+blk(150,80,160,44,'A = A − M','guess that M fits')+arrow(230,124,230,146);
+ b+=`<path d="M230 146L310 178L230 210L150 178Z" class="bl"/>`+tx(230,183,'A &lt; 0?','middle','lab');
+ b+=w([150,178],[86,178])+arrow(86,178,86,232)+tx(118,170,'yes','middle','sm',strong);
+ b+=w([310,178],[374,178])+arrow(374,178,374,232)+tx(342,170,'no','middle','sm',strong);
+ b+=blk(14,232,144,52,sb('Q','0',' = 0'),'restore: A = A + M','fill:var(--tr)');
+ b+=blk(302,232,144,52,sb('Q','0',' = 1'),'keep A','fill:var(--tn)');
+ put('fig-divflow',svg('0 0 460 292','A flowchart of one step of restoring division. Shift A and Q left. Subtract: A = A − M, a guess that M fits. Is A negative? If yes, set Q0 = 0 and restore A = A + M. If no, set Q0 = 1 and keep A. Repeat n times.',b,460));
+ centre('fig-divflow');}
+
+/* chapter 10: the three IEEE 754 formats, to scale */
+{const u=470/64,x0=16;let b='';
+ [['Half: 16 bits, bias 15',5,10,28],['Single: 32 bits, bias 127',8,23,104],['Double: 64 bits, bias 1023',11,52,180]].forEach(([n,e,f,y])=>{
+  const xe=x0+u,xf=xe+e*u;
+  b+=tx(x0,y-8,n,'start','lab');
+  b+=rect(x0,y,u,26,'fill:var(--bs);stroke:currentColor;stroke-width:1.4')+rect(xe,y,e*u,26,'fill:var(--be);stroke:currentColor;stroke-width:1.4')+rect(xf,y,f*u,26,'fill:var(--bm);stroke:currentColor;stroke-width:1.4');
+  b+=tx(xe+e*u/2,y+18,'E','middle','sm',strong)+tx(xf+f*u/2,y+18,'F','middle','sm',strong);
+  b+=tx(x0+u/2,y+42,'1','middle','sm')+tx(xe+e*u/2,y+42,String(e),'middle','sm')+tx(xf+f*u/2,y+42,String(f),'middle','sm');});
+ put('fig-ieee',svg('0 0 500 230','Three bars drawn to the same scale. Half precision: 16 bits, bias 15, with 1 sign bit, 5 exponent bits and 10 fraction bits. Single precision: 32 bits, bias 127, with 1, 8 and 23. Double precision: 64 bits, bias 1023, with 1, 11 and 52.',b,500));}
+
+/* chapter 12: a floating-point adder as four stages */
+{let b='';const st=[['Compare','and align'],['Add','significands'],['Normalise','shift, fix E'],['Round','to 23 bits']];
+ st.forEach(([t,s],k)=>{const x=10+k*124;b+=blk(x,44,100,56,t,s);if(k<3)b+=arrow(x+100,72,x+124,72);});
+ b+=arrow(60,14,60,44)+tx(70,26,'X, Y','start','sm',strong);
+ b+=arrow(432,100,432,128)+tx(432,144,'X + Y','middle','sm',strong);
+ b+=`<polyline points="420,44 420,26 320,26 320,38" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 4"/>`+head(320,44,Math.PI/2);
+ b+=tx(370,18,'if rounding carries out','middle','sm');
+ put('fig-fadd',svg('0 0 500 150','A floating-point adder as four stages in a row: compare the exponents and align, add the significands, normalise, and round. X and Y enter the first stage, and X + Y leaves the last. A dashed path leads from round back to normalise, used when rounding carries out.',b,500));}
+
+/* chapter 13: rounding to nearest, ties to even, on a number line */
+{const X=e=>40+e*26,y=140;let b='';
+ b+=line(30,y,466,y,'stroke:currentColor;stroke-width:1.6');
+ for(let e=0;e<=16;e++){const big=e%8===0;b+=line(X(e),big?y-10:y-4,X(e),big?y+10:y+4,`stroke:currentColor;stroke-width:${big?1.8:1};stroke-opacity:${big?1:.45}`);}
+ [[0,'1.0110','ends in 0'],[8,'1.0111','ends in 1'],[16,'1.1000','ends in 0']].forEach(([e,t,s])=>{b+=tx(X(e),166,t,'middle','sm',`${mono};opacity:1;font-weight:600`)+tx(X(e),183,s,'middle','sm');});
+ [4,12].forEach(e=>{b+=line(X(e),44,X(e),y,'stroke:currentColor;stroke-width:1.2;stroke-dasharray:2 4')+tx(X(e),36,'half-way','middle','sm');});
+ b+=arc(X(3),X(0),y-6,26,'var(--blue)')+arc(X(4),X(0),y-6,50,'var(--blue)')+arc(X(5),X(8),y-6,26,'var(--red)')+arc(X(12),X(16),y-6,40,'var(--red)');
+ b+=tx(92,76,'tie → even','middle','sm',strong)+tx(404,84,'tie → even','middle','sm',strong);
+ [[3,'a'],[4,'c'],[5,'b'],[12,'d']].forEach(([e,t])=>{b+=dot(X(e),y,4.5)+tx(X(e),162,t,'middle','lab');});
+ put('fig-round',svg('0 0 500 192','A number line from 1.0110 to 1.1000 in steps of one eighth of the last kept place, with dotted half-way lines between the kept values. a = 1.0110|011 lies below half-way and rounds down to 1.0110. b = 1.0110|101 lies above and rounds up to 1.0111. c = 1.0110|100 lies exactly half-way and goes to 1.0110, which ends in 0. d = 1.0111|100 is also a tie and goes up to 1.1000, which ends in 0.',b,500));}
+}
+</script>
+</body>
+</html>

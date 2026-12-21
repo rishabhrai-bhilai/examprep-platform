@@ -83,5 +83,15 @@ export const BOOKS = [
     chapters: { 'Secondary Memories': '', 'IO Organization': 'io' },
     summary: 'Kinds of storage and their speeds, how a disk is built and its capacity, seek time, rotational delay and transfer time, disk addresses and block numbers, reading files kept together or spread out, disk scheduling with FCFS, SSTF, SCAN, LOOK, C-SCAN and C-LOOK, I/O modules and ports, memory-mapped and isolated I/O, polling, interrupts and their priority, vectored interrupts and daisy chains, DMA with burst and cycle-stealing modes, and how the three ways of moving data compare, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-coa-arithmetic',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'Computer arithmetic, made simple',
+    file: '/book-content/cs/coa/arithmetic.html',
+    chapters: { 'Computer Arithmetic': '' },
+    summary: 'Signed and unsigned numbers in a register, the ALU and its N, Z, C and V flags, overflow in addition and subtraction, ripple-carry, carry look-ahead, carry-select and carry-save adders and their delays, shift-and-add and array multipliers, Booth’s algorithm and bit-pair recoding, restoring and non-restoring division, the IEEE 754 formats, converting to and from floats, float addition and multiplication, and rounding with guard, round and sticky bits, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
