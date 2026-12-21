@@ -103,5 +103,15 @@ export const BOOKS = [
     chapters: { 'Arrays': '' },
     summary: 'How C stores an array and finds any element, array names and pointer arithmetic, strings and the null character, row-major and column-major order, 2D and 3D arrays in C, arrays of pointers and pointers to arrays, triangular, tridiagonal and sparse matrices, linear and binary search, the largest and smallest elements, subarray sums with Kadane’s algorithm and prefix sums, rotating, transposing and sorting in place, sorted matrices and Young tableaux, and what each operation costs, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-stacks-lists',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Stacks, queues and linked lists, made simple',
+    file: '/book-content/cs/pds/stacks-queues-lists.html',
+    chapters: { 'Stacks & Queues': '', 'Linked Lists': 'lists' },
+    summary: 'Stacks and their array code, which orders a stack can print and the Catalan numbers, infix, prefix and postfix with conversion and evaluation, expression trees, bracket checking, recursion and the call stack, the next greater element, queues and circular queues, deques, priority queues and binary heaps, queues built from stacks and stacks built from queues, linked lists in C with insertion and deletion, reversing a list, finding its middle or a loop, merging sorted lists, doubly linked and circular lists, linked stacks and queues, and what each operation costs, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

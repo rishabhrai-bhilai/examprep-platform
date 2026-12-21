@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Stacks, Queues and Linked Lists for GATE</title>
+<meta name="description" content="A study book on stacks, queues and linked lists for GATE CS, in plain language: stacks in arrays, which orders a stack can produce, infix, prefix and postfix expressions, recursion and other stack jobs, circular queues, deques and priority queues, building one structure from another, linked lists in C, inserting and deleting nodes, reversing a list, finding the middle and loops, doubly linked and circular lists, linked stacks and queues, and what each operation costs, with 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Stacks, queues and linked lists, made simple</h1>
+   <p class="lead">Three ways to keep things in a line. A stack takes from the top, a queue from the front, and a linked list chains its items together with pointers. This book explains how each one works in C, what each operation costs, and the tracing questions GATE keeps setting, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">These three topics turn up in GATE CS almost every year: the 30 past questions on them come from 17 of the 20 years from 2007 to 2026. Some ask you to trace pushes, pops and pointers; others ask what an operation costs. This book works through each kind step by step, along with the ideas behind them.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Stack: last in, first out. Queue: first in, first out.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#stack">Stacks</a><a href="#perm">Stack orders</a><a href="#expr">Expressions</a><a href="#uses">Stack jobs</a><a href="#queue">Queues</a><a href="#pq">Deques &amp; heaps</a><a href="#build">One from another</a><a href="#lists">Linked lists</a><a href="#insdel">Insert &amp; delete</a><a href="#algos">List algorithms</a><a href="#dll">Doubly &amp; circular</a><a href="#linked">Linked stacks &amp; queues</a><a href="#costs">Costs</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 STACKS ============ -->
+<section id="stack" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>A stack: last in, first out</h2>
+ <div class="text">
+  <p>A stack is a pile. You add on top and you take from the top, like plates in a canteen: the plate put down last is the first one picked up. This rule is called <b>LIFO</b>, last in, first out. A stack has a few operations:</p>
+  <ul>
+   <li><b>push(x)</b> puts x on top;</li>
+   <li><b>pop()</b> removes the top element and gives it back;</li>
+   <li><b>top()</b> (also called peek) reads the top element without removing it;</li>
+   <li><b>isEmpty()</b> and <b>isFull()</b> say whether a pop or a push is allowed.</li>
+  </ul>
+  <p>Each of them touches only the top, so each takes O(1) time, however many elements the stack holds. Popping an empty stack is an error called <b>underflow</b>; pushing onto a full stack (one kept in a fixed-size array) is <b>overflow</b>.</p>
+ </div>
+
+ <h3>Tracing a stack</h3>
+ <div class="text">
+  <p>Most stack questions are traces. Write the stack bottom to top and change only its right end. Here are push(4), push(7), pop(), push(9), push(2), pop() and push(5):</p>
+ </div>
+<pre class="calc">push 4   4
+push 7   4 7
+pop      4          gives 7
+push 9   4 9
+push 2   4 9 2
+pop      4 9        gives 2
+push 5   4 9 5</pre>
+ <div class="text">
+  <p>The pops give 7 and then 2, and the stack ends as 4 9 5 with 5 on top. Chapter 5 runs the same operations on a queue, with different results.</p>
+ </div>
+
+ <h3>A stack in an array</h3>
+ <div class="text">
+  <p>The simplest stack is an array <code>s</code> plus an index <code>top</code>. The bottom of the stack is <code>s[0]</code>, and the stack grows towards higher indexes:</p>
+ </div>
+<pre class="calc">#define MAX 100
+int s[MAX];
+int top = -1;        /* empty */
+
+void push(int x) {
+  if (top == MAX - 1)
+    printf("overflow");
+  else
+    s[++top] = x;
+}
+
+int pop(void) {
+  if (top == -1) {
+    printf("underflow");
+    return -1;
+  }
+  return s[top--];
+}</pre>
+ <div class="text">
+  <p>Here <code>top</code> is the index of the top element, so −1 means empty. <code>s[++top] = x</code> first moves <code>top</code> up one place and then stores x there; <code>s[top--]</code> first reads the top element and then moves <code>top</code> down. Some code uses the other choice: <code>top</code> is the index of the next free place, so it starts at 0. GATE uses both, so look at the code before you trace it.</p>
+ </div>
+ <figure>
+  <div id="fig-stack"></div>
+  <figcaption>The same stack, after 4, 9 and 5 are pushed, kept both ways. On the left top = 2 is the place of the top element; on the right top = 3 is the next free place.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>top = place of the top element</th><th>top = next free place</th></tr></thead>
+  <tbody>
+   <tr><td>Empty stack</td><td><code>top = -1</code></td><td><code>top = 0</code></td></tr>
+   <tr><td>push(x)</td><td><code>s[++top] = x</code></td><td><code>s[top++] = x</code></td></tr>
+   <tr><td>pop()</td><td><code>return s[top--]</code></td><td><code>return s[--top]</code></td></tr>
+   <tr><td>Full</td><td><code>top == MAX - 1</code></td><td><code>top == MAX</code></td></tr>
+   <tr><td>Number of elements</td><td>top + 1</td><td>top</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>Mixing the two styles breaks the stack. If push stores with <code>s[top++]</code> (next free place) but pop reads <code>s[top--]</code> (top element), pop returns the empty place above the top, and the real top element stays behind. In a trace, write down what <code>top</code> means before the first step.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A C function kept its stack in static local variables <code>size</code> and <code>stkTop</code>, and <code>main</code> set a global <code>stkTop = -1</code>. The local static variable hides the global one inside the function, so <code>main</code>’s assignment never reached the stack. The function pushed 5 and 10 (next-free-place style), and two pops gave 10 and 5, so the program printed 10 + 5 = 15. Before tracing, check which variable each name refers to.</p></div>
+
+ <h3>Two stacks in one array</h3>
+ <div class="text">
+  <p>Two stacks can share one array of n cells without wasting any space. Stack 1 starts at the left end and grows to the right; stack 2 starts at the right end and grows to the left:</p>
+ </div>
+<pre class="calc">top1 = -1;          top2 = n;
+push1(x):  s[++top1] = x;
+push2(x):  s[--top2] = x;
+full:      top1 + 1 == top2</pre>
+ <figure>
+  <div id="fig-two"></div>
+  <figcaption>Two stacks in A[0 … 9]. Stack 1 holds 3 elements (top1 = 2) and stack 2 holds 4 (top2 = 6). They meet only when top1 + 1 = top2; here 3 cells are still free for either stack.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Overflow happens only when all n cells are in use, whichever stack holds them. The number of free cells is top2 − top1 − 1. Splitting the array into two fixed halves would be worse: one half could overflow while the other half is empty.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Only two stacks can share an array this way, because an array has only two ends. Three or more stacks need fixed parts (which can overflow early) or moving whole stacks around when one fills up.</p></div>
+
+ <h3>Where stacks are used</h3>
+ <div class="text">
+  <p>Whenever the most recent thing must be handled first, a stack is the right tool: function calls and recursion, undo in an editor, the back button of a browser, checking brackets, evaluating expressions, depth-first search of a graph and reversing a sequence (push everything, then pop everything). Chapters 3 and 4 work through the ones GATE asks about.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 STACK ORDERS ============ -->
+<section id="perm" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Which orders can a stack produce?</h2>
+ <div class="text">
+  <p>A favourite GATE question: the numbers 1, 2, 3, …, n arrive in that order. At any moment you may push the next number that arrives, or pop the top of the stack and print it. Which printed orders are possible? Think of a railway siding: cars come in from the right, may wait in a dead-end siding, and leave to the left. The siding is a stack, because the last car in is the first one out.</p>
+ </div>
+ <figure>
+  <div id="fig-perm"></div>
+  <figcaption>The stack as a railway siding. Cars 1, 2, 3 come in from the right and leave to the left. To send 3 out first, cars 1 and 2 must wait in the siding with 2 on top, so 1 cannot leave before 2: the order 3 1 2 is impossible.</figcaption>
+ </figure>
+
+ <h3>Check an order by simulation</h3>
+ <div class="text">
+  <p>Go through the wanted order one number at a time:</p>
+  <ol>
+   <li>If the number is on top of the stack, pop it.</li>
+   <li>If it has not arrived yet, push arriving numbers until it arrives, then pop it.</li>
+   <li>If it is in the stack but not on top, the order is impossible.</li>
+  </ol>
+  <p>Is 3 2 5 4 1 possible? The stack is shown in brackets:</p>
+ </div>
+<pre class="calc">want 3: push 1 2 3, pop   [1 2]
+want 2: on top, pop       [1]
+want 5: push 4 5, pop     [1 4]
+want 4: on top, pop       [1]
+want 1: on top, pop       []</pre>
+ <div class="text">
+  <p>Every number came out, so 3 2 5 4 1 is possible. Now 4 2 3 1 5:</p>
+ </div>
+<pre class="calc">want 4: push 1 2 3 4, pop [1 2 3]
+want 2: 3 is on top. Stuck.</pre>
+ <div class="text">
+  <p>Each possible order comes from exactly one sequence of pushes and pops. Writing P for push and O for pop, 3 2 5 4 1 comes from P P P O O P P O O O.</p>
+ </div>
+
+ <h3>The quick test</h3>
+ <div class="box key"><b>Remember</b><p>After any number x in the printed order, the numbers smaller than x that come later must appear in decreasing order.</p></div>
+ <div class="text">
+  <p>Why: when x is printed, every smaller number that has not been printed yet has already arrived, so it is waiting in the stack. Numbers enter the stack in increasing order, so they sit there in increasing order from bottom to top, and they can only leave largest first.</p>
+  <p>Using the test on the two orders above: in 4 2 3 1 5, the numbers after 4 that are smaller than 4 are 2, 3, 1, and 2 before 3 is not decreasing, so the order is impossible. In 3 2 5 4 1, after 3 come 2 and 1 (decreasing), after 5 come 4 and 1 (decreasing), and after 2 and after 4 comes only 1, so it is possible.</p>
+  <p>Put another way, an order is impossible exactly when it contains a large number, then later a small number, then later a middle number: the pattern of 3 1 2. Look for that pattern in each option.</p>
+ </div>
+
+ <h3>How many orders are possible?</h3>
+ <div class="text">
+  <p>For n numbers, the number of possible printed orders is the <b>Catalan number</b></p>
+ </div>
+ <p class="eq">C(n) = (2n)! / ((n + 1)! × n!)</p>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n</th><th>All orders, n!</th><th>Orders a stack can print, C(n)</th></tr></thead>
+  <tbody>
+   <tr><td>3</td><td>6</td><td>5 (all but 3 1 2)</td></tr>
+   <tr><td>4</td><td>24</td><td>14</td></tr>
+   <tr><td>5</td><td>120</td><td>42</td></tr>
+   <tr><td>6</td><td>720</td><td>132</td></tr>
+   <tr><td>7</td><td>5040</td><td>429</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The same numbers count other things GATE asks about: the valid sequences of n pushes and n pops (sequences that never pop an empty stack), the binary trees with n nodes, and the ways to put brackets into a product of n + 1 numbers.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Learn the start of the list: 1, 2, 5, 14, 42, 132, 429. A question asking how many orders a stack can produce from 1, 2, 3, 4 wants 14, not 24. One asking how many it cannot produce wants 24 − 14 = 10.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Stack S1 held 100, 200, 300, 400 with 400 on top, and stack S2 could hold only 2 elements. The only moves were S1 to S2, S2 to S1 and S1 to the output. The orders 200 300 400 100, 400 200 100 300 and 300 200 400 100 can all be made. 100 200 400 300 cannot: printing 100 first needs 400, 300 and 200 parked somewhere, and S2 holds only two. When the helper stack is small, count how many elements must wait at the worst moment.</p></div>
+</div></section>
+
+<!-- ============ 3 EXPRESSIONS ============ -->
+<section id="expr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Infix, prefix and postfix</h2>
+ <div class="text">
+  <p>We write a + b with the operator between its operands. That is <b>infix</b>. The operator can also go first, + a b, which is <b>prefix</b> (also called Polish notation), or last, a b +, which is <b>postfix</b> (reverse Polish). Prefix and postfix need no brackets and no precedence rules: the order of the symbols alone says what to do. That is why compilers and calculators turn expressions into postfix and evaluate them with a stack.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Infix</th><th>Prefix</th><th>Postfix</th></tr></thead>
+  <tbody>
+   <tr><td>a + b</td><td>+ a b</td><td>a b +</td></tr>
+   <tr><td>a + b * c</td><td>+ a * b c</td><td>a b c * +</td></tr>
+   <tr><td>(a + b) * c</td><td>* + a b c</td><td>a b + c *</td></tr>
+   <tr><td>a + b * c − d / e</td><td>− + a * b c / d e</td><td>a b c * + d e / −</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>The operands keep their left-to-right order in all three forms; only the operators move. An option that changes the order of the letters or numbers is wrong straight away.</p></div>
+
+ <h3>Precedence and associativity</h3>
+ <div class="text">
+  <p>To read infix, you must know which operator goes first. Unless a question says otherwise, use the usual rules:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operator</th><th>Precedence</th><th>Associativity</th></tr></thead>
+  <tbody>
+   <tr><td>^ (power)</td><td>highest</td><td>right to left: a ^ b ^ c = a ^ (b ^ c)</td></tr>
+   <tr><td>* and /</td><td>middle</td><td>left to right: a / b * c = (a / b) * c</td></tr>
+   <tr><td>+ and −</td><td>lowest</td><td>left to right: a − b − c = (a − b) − c</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>^ groups from the right. 2 ^ 3 ^ 2 is 2 ^ 9 = 512, not 8 ^ 2 = 64, and its postfix form is 2 3 2 ^ ^, not 2 3 ^ 2 ^. When a GATE question gives its own precedence or associativity, use the question’s rules, even if they look unusual.</p></div>
+
+ <h3>Converting by hand</h3>
+ <div class="text">
+  <p>Put brackets around every operation in the order it is done. Then move each operator just after its closing bracket for postfix, or just before its opening bracket for prefix, and drop the brackets:</p>
+ </div>
+<pre class="calc">a + b * c − d / e
+((a + (b * c)) − (d / e))
+postfix: a b c * + d e / −
+prefix:  − + a * b c / d e</pre>
+
+ <h3>Evaluating postfix with a stack</h3>
+ <div class="text">
+  <p>Read the postfix expression from left to right:</p>
+  <ul>
+   <li>an operand: push it;</li>
+   <li>an operator: pop the <b>right</b> operand first, then the left operand, apply the operator, and push the result.</li>
+  </ul>
+  <p>At the end the stack holds a single number, the value of the expression.</p>
+ </div>
+ <figure>
+  <div id="fig-post"></div>
+  <figcaption>Evaluating 4 2 5 * + 6 3 / −. After each symbol the stack is shown bottom to top. * turns 2 and 5 into 10, + turns 4 and 10 into 14, / turns 6 and 3 into 2, and − turns 14 and 2 into 12. The stack never holds more than 3 numbers.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>The first number popped is the right operand. For 8 2 /, pop 2, then pop 8, and compute 8 / 2 = 4, not 2 / 8. The order matters for −, / and ^.</p></div>
+ <div class="box key"><b>Past GATE questions</b><p><b>2007:</b> what are the top two elements after the first * in 8 2 3 ^ / 2 3 * + 5 1 * −? Trace: 8, 2, 3; ^ gives 2 ^ 3 = 8, leaving 8 8; / gives 8 / 8 = 1; then 2 and 3 are pushed and * gives 6. The stack is 1 6, so the top two are 6 and 1.</p><p><b>2015:</b> the value of 10 5 + 60 6 / * 8 − is (10 + 5) × (60 / 6) − 8 = 142.</p></div>
+
+ <h3>Evaluating prefix</h3>
+ <div class="text">
+  <p>Do the same from right to left. Now the first number popped is the <b>left</b> operand. For − * + 2 3 4 / 8 2:</p>
+ </div>
+<pre class="calc">read 2, 8         stack 2 8
+/ : 8 / 2 = 4     stack 4
+read 4, 3, 2      stack 4 4 3 2
++ : 2 + 3 = 5     stack 4 4 5
+* : 5 × 4 = 20    stack 4 20
+− : 20 − 4 = 16   stack 16</pre>
+ <div class="text">
+  <p>The value is (2 + 3) × 4 − 8 / 2 = 16.</p>
+ </div>
+
+ <h3>Infix to postfix with a stack</h3>
+ <div class="text">
+  <p>A compiler converts infix to postfix in one pass from left to right, holding operators on a stack until it is their turn:</p>
+  <ul>
+   <li>an operand goes straight to the output;</li>
+   <li>( is pushed;</li>
+   <li>) pops operators to the output until the matching (, which is popped and dropped;</li>
+   <li>an operator first pops every operator on top of the stack that must be done before it: one of higher precedence, or of equal precedence when the operators group from the left. It stops at a ( . Then it is pushed;</li>
+   <li>at the end, everything left on the stack is popped to the output.</li>
+  </ul>
+  <p>Here is a + b * (c − d) / e:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Read</th><th>Stack, bottom to top</th><th>Output so far</th></tr></thead>
+  <tbody>
+   <tr><td>a</td><td>empty</td><td>a</td></tr>
+   <tr><td>+</td><td>+</td><td>a</td></tr>
+   <tr><td>b</td><td>+</td><td>a b</td></tr>
+   <tr><td>*</td><td>+ *</td><td>a b</td></tr>
+   <tr><td>(</td><td>+ * (</td><td>a b</td></tr>
+   <tr><td>c</td><td>+ * (</td><td>a b c</td></tr>
+   <tr><td>−</td><td>+ * ( −</td><td>a b c</td></tr>
+   <tr><td>d</td><td>+ * ( −</td><td>a b c d</td></tr>
+   <tr><td>)</td><td>+ *</td><td>a b c d −</td></tr>
+   <tr><td>/</td><td>+ /</td><td>a b c d − *</td></tr>
+   <tr><td>e</td><td>+ /</td><td>a b c d − * e</td></tr>
+   <tr><td>end</td><td>empty</td><td>a b c d − * e / +</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Two moments matter. At ), the − inside the brackets goes out. At /, the * on top of the stack has the same precedence and groups from the left, so it leaves before / is pushed; the + below it stays, because + is done after both. The stack is deepest, 4 symbols, just after − is pushed.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>^ is the exception to the equal-precedence rule. An incoming ^ does not pop a ^ already on the stack, because a ^ b ^ c must do b ^ c first: a b c ^ ^.</p></div>
+ <div class="box key"><b>Remember</b><p>GATE likes to ask for the largest number of symbols on the stack during a conversion or an evaluation. Trace it with a table like the one above and watch the stack column; do not guess from the length of the expression. Check whether the question counts the brackets on the stack too.</p></div>
+
+ <h3>Expression trees</h3>
+ <div class="text">
+  <p>An expression is also a tree. Operands are the leaves, and each operator is a node whose two children are its operands. The three standard ways of walking a tree give the three forms:</p>
+  <ul>
+   <li><b>preorder</b> (node, then left subtree, then right subtree) gives prefix;</li>
+   <li><b>inorder</b> (left, node, right) gives infix, without the brackets;</li>
+   <li><b>postorder</b> (left, right, node) gives postfix.</li>
+  </ul>
+  <p>To build the tree from postfix, keep a stack of trees. An operand becomes a one-node tree and is pushed. An operator pops the right tree, then the left tree, and pushes a new tree with itself on top of the two.</p>
+ </div>
+ <figure>
+  <div id="fig-tree"></div>
+  <figcaption>The tree of a + b * (c − d) / e. Preorder gives + a / * b − c d e, and postorder gives a b c d − * e / +.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2016</b><p>GATE defined a “New-order” walk: the node, then the right subtree, then the left subtree. It asked for this walk of the tree of 3 4 * 5 − 2 ^ 6 7 * 1 + −. Node-right-left is postorder (left-right-node) done backwards, so the answer is the postfix expression read from the end: − + 1 * 7 6 ^ 2 − 5 * 4 3. No tree needed.</p></div>
+ <div class="box trick"><b>Trick</b><p>Mirror walks are reversals. Node, right, left is postfix reversed. Right, left, node is prefix reversed.</p></div>
+</div></section>
+
+<!-- ============ 4 STACK JOBS ============ -->
+<section id="uses" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>More jobs for a stack</h2>
+
+ <h3>Checking brackets</h3>
+ <div class="text">
+  <p>Read the string from left to right. Push every opening bracket. For a closing bracket, the top of the stack must be the matching opening bracket: pop it. The string is balanced if every closing bracket finds its match and the stack is empty at the end.</p>
+ </div>
+<pre class="calc">{ [ ( ) ( ) ] }   balanced
+( [ ) ]           ) meets [ : wrong
+( ( )             one ( left over</pre>
+ <div class="text">
+  <p>The deepest the stack gets is the deepest nesting. In { [ ( ) ( ) ] } that is 3.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Counting is not enough. ( [ ) ] has one opening and one closing bracket of each kind, yet it is not balanced. A counter works only when there is a single kind of bracket: add 1 for (, subtract 1 for ), and the string is balanced if the count never goes below 0 and ends at 0.</p></div>
+
+ <h3>Function calls and recursion</h3>
+ <div class="text">
+  <p>Every function call pushes a record onto the <b>call stack</b>. This <b>activation record</b> (or stack frame) holds the call’s parameters, its local variables and the place to return to. When the function returns, its frame is popped. So the deepest point of a recursion is the largest number of frames on the stack at once.</p>
+ </div>
+<pre class="calc">int sum(int n) {
+  if (n == 0)
+    return 0;
+  return n + sum(n - 1);
+}</pre>
+ <figure>
+  <div id="fig-call"></div>
+  <figcaption>The call stack at the deepest point of sum(3): four frames. They are popped from the top as the calls return 0, 1, 3 and finally 6.</figcaption>
+ </figure>
+ <div class="text">
+  <p>sum(3) calls sum(2), which calls sum(1), which calls sum(0): four frames at the deepest point. The answers then come back in the opposite order: sum(0) returns 0, sum(1) returns 1, sum(2) returns 3 and sum(3) returns 6.</p>
+ </div>
+ <div class="box key"><b>Remember</b><p>Recursion uses memory even when it keeps no array: a recursion that goes n calls deep needs O(n) stack space. A function that never reaches its base case keeps pushing frames until the stack overflows and the program crashes.</p></div>
+ <div class="box trick"><b>Trick</b><p>Print before the recursive call and the output comes in forward order. Print after it and the output comes in reverse order, because those prints run while the frames are being popped. A function that calls itself on p->next and then prints p->data prints a list backwards.</p></div>
+
+ <h3>The next greater element</h3>
+ <div class="text">
+  <p>For each number in a list, find the first larger number to its right. Checking every pair takes O(n²) time. A stack does it in O(n): read from left to right and keep a stack of numbers still waiting for their answer. When a number x arrives, pop every waiting number smaller than x (x is their answer), then push x. Numbers still waiting at the end have no larger number, written −1.</p>
+ </div>
+<pre class="calc">read 2: push              [2]
+read 7: 2 gets 7; push    [7]
+read 3: push              [7 3]
+read 5: 3 gets 5; push    [7 5]
+read 4: push              [7 5 4]
+read 6: 4, 5 get 6; push  [7 6]
+read 8: 6, 7 get 8; push  [8]
+end:    8 gets −1</pre>
+ <div class="text">
+  <p>For 2 7 3 5 4 6 8 the answers are 7 8 5 6 6 8 −1. There is a loop inside a loop, yet the time is O(n): each number is pushed once and popped at most once, so the whole pass makes at most 2n stack moves. Here it makes 13: 7 pushes and 6 pops.</p>
+ </div>
+ <div class="box key"><b>Remember</b><p>“Each element goes in once and comes out at most once” is the standard way to show that a loop nested inside a loop is still O(n) in total. Chapter 7 uses the same argument for queues.</p></div>
+
+ <h3>A stack that knows its minimum</h3>
+ <div class="text">
+  <p>Suppose a MIN operation must give the smallest element of the stack in O(1) time, while push and pop stay O(1). Store, with every element, the smallest value at or below it. Push x stores the smaller of x and the minimum kept with the old top. Pop just removes the top: the new top already knows the minimum of everything below it.</p>
+ </div>
+<pre class="calc">push 5   5 (min 5)
+push 3   5 3 (min 3)
+push 7   5 3 7 (min 3)
+push 2   5 3 7 2 (min 2)
+pop      5 3 7 (min 3)</pre>
+ <div class="box key"><b>GATE 2025</b><p>Which ways give an O(1) MIN without making push and pop slower? Keeping with every record a pointer to the record with the smallest key below it works, as above. A single pointer to the smallest record does not: once that record is popped, finding the next smallest needs a scan. Keeping the keys in a sorted array makes push and pop O(n), and a min-heap makes them O(log n).</p></div>
+</div></section>
+
+<!-- ============ 5 QUEUES ============ -->
+<section id="queue" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>A queue: first in, first out</h2>
+ <div class="text">
+  <p>A queue is a line at a ticket counter. People join at the back, called the <b>rear</b>, and leave from the <b>front</b>. The first to join is the first to leave: <b>FIFO</b>, first in, first out. Its operations are <b>enqueue(x)</b>, which adds x at the rear, <b>dequeue()</b>, which removes and returns the front element, and <b>front()</b>, <b>isEmpty()</b> and <b>isFull()</b>. Done properly, each takes O(1) time.</p>
+  <p>Here are the operations of Chapter 1 again, now on a queue (front on the left): enqueue 4, enqueue 7, dequeue, enqueue 9, enqueue 2, dequeue, enqueue 5.</p>
+ </div>
+<pre class="calc">enq 4    4
+enq 7    4 7
+deq      7          gives 4
+enq 9    7 9
+enq 2    7 9 2
+deq      9 2        gives 7
+enq 5    9 2 5</pre>
+ <div class="text">
+  <p>The stack gave back 7 and 2; the queue gives back 4 and 7, the two oldest elements.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>A stack got push(54), push(52), pop(), push(55), push(62) and s = pop(); a queue got enqueue(21), enqueue(24), dequeue(), enqueue(28), enqueue(32) and q = dequeue(). The stack gives back the most recent element, s = 62; the queue gives back the oldest one still inside, q = 24. So s + q = 86.</p></div>
+
+ <h3>A queue in an array, and why it drifts</h3>
+ <div class="text">
+  <p>Keep the elements in an array with two indexes: <code>front</code>, where the next dequeue happens, and <code>rear</code>, where the next enqueue goes. Enqueue writes at <code>rear</code> and moves it right; dequeue moves <code>front</code> right. Both indexes only ever move right. After enough operations <code>rear</code> reaches the end of the array even if most cells are free again: the queue has drifted off the end. Shifting all the elements back to the start fixes this but costs O(n) each time.</p>
+ </div>
+
+ <h3>The circular queue</h3>
+ <div class="text">
+  <p>The fix is to let both indexes wrap around: after the last cell comes cell 0 again. With n cells, every step is taken modulo n:</p>
+ </div>
+<pre class="calc">enqueue: Q[rear] = x;
+         rear = (rear + 1) % n;
+dequeue: x = Q[front];
+         front = (front + 1) % n;</pre>
+ <div class="text">
+  <p>Start with <code>front = rear = 0</code>. Both operations are now O(1), whatever happened before. But there is a catch. The queue is empty when <code>front == rear</code>. If all n cells were allowed to fill, <code>rear</code> would come round to <code>front</code> again, and a full queue would look exactly like an empty one. The usual fix is to leave one cell unused:</p>
+ </div>
+ <p class="eq">empty: front == rear      full: (rear + 1) mod n == front</p>
+ <div class="text">
+  <p>So an array of n cells holds at most n − 1 elements. At any moment the number of elements is</p>
+ </div>
+ <p class="eq">count = (rear − front + n) mod n</p>
+ <figure>
+  <div id="fig-ring"></div>
+  <figcaption>A circular queue of 8 cells. The elements sit in cells 6, 7, 0 and 1; front = 6 marks the first of them and rear = 2 the next free cell. Count = (2 − 6 + 8) mod 8 = 4.</figcaption>
+ </figure>
+ <div class="text">
+  <p>A trace with n = 5, so at most 4 elements (f is front, r is rear):</p>
+ </div>
+<pre class="calc">start         f=0 r=0  empty
+enq 1, 2, 3   f=0 r=3  1 2 3
+deq gives 1   f=1 r=3  2 3
+enq 4         f=1 r=4  2 3 4
+enq 5         f=1 r=0  2 3 4 5
+full: (0 + 1) % 5 == 1 == f</pre>
+ <div class="text">
+  <p>After enqueue 5, <code>rear</code> wrapped round to 0, and one step further would reach <code>front</code>: the queue is full with 4 elements, and cell 0 stays empty.</p>
+ </div>
+ <div class="box key"><b>Past GATE questions</b><p><b>2012:</b> a circular queue of capacity n − 1 in an array of n elements, with REAR used for insertion and FRONT for deletion, both starting at 0. Full is (REAR + 1) mod n == FRONT and empty is REAR == FRONT, exactly as above.</p><p><b>2016:</b> how fast can enqueue and dequeue be in an array queue? Both O(1), using the circular array.</p></div>
+
+ <h3>Other ways to write it</h3>
+ <div class="text">
+  <ul>
+   <li><b>Keep a count.</b> A variable <code>count</code> holds the number of elements. Empty is <code>count == 0</code> and full is <code>count == n</code>, so all n cells can be used. With only <code>front</code> and <code>count</code> stored, the next free cell is (front + count) mod n and the newest element is at (front + count − 1) mod n.</li>
+   <li><b>rear at the last element.</b> Some code keeps <code>rear</code> at the newest element instead of the next free cell, and starts with <code>front = rear = -1</code>. Enqueue moves <code>rear</code> first and then writes; the dequeue that removes the last element sets both back to −1. Full is (rear + 1) mod n == front, with all n cells in use.</li>
+  </ul>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Before tracing, settle two things from the code: is <code>rear</code> the newest element or the next free cell, and can the array hold n elements or only n − 1? The full test and the count both change with the answers.</p></div>
+</div></section>
+
+<!-- ============ 6 DEQUES AND PRIORITY QUEUES ============ -->
+<section id="pq" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Deques and priority queues</h2>
+
+ <h3>A deque: a queue with two ends</h3>
+ <div class="text">
+  <p>A <b>deque</b> (double-ended queue, said “deck”) allows insert and delete at both ends: insertFront, insertRear, deleteFront and deleteRear. A circular array or a doubly linked list does all four in O(1). Using only one end turns it into a stack; inserting at one end and deleting at the other turns it into a queue. Two restricted kinds come up in questions:</p>
+  <ul>
+   <li><b>input-restricted:</b> insert at one end only, delete at both ends;</li>
+   <li><b>output-restricted:</b> insert at both ends, delete at one end only.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-deque"></div>
+  <figcaption>A deque can take elements in and give them out at both ends. An input-restricted deque closes one way in; an output-restricted deque closes one way out.</figcaption>
+ </figure>
+ <div class="text">
+  <p>With input 1, 2, 3, 4, a stack can print 14 of the 24 orders. Either kind of restricted deque can print 22:</p>
+  <ul>
+   <li>the input-restricted deque cannot print 4 2 1 3 or 4 2 3 1. To print 4 first, 1, 2 and 3 must all be inside, in the order 1 2 3 (they all came in at the same end). Only 1 or 3 is at an end, so 2 cannot come next;</li>
+   <li>the output-restricted deque cannot print 4 1 3 2 or 4 2 3 1. After 4 leaves, the rest leave from the front in the order they sit. 3 came in last of the three, at one end or the other, so it can never sit between 1 and 2.</li>
+  </ul>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For an order starting with the largest number, everything else is already inside. Draw the deque at that moment and ask which elements are at the ends. This settles most deque questions in a few seconds.</p></div>
+
+ <h3>Priority queues</h3>
+ <div class="text">
+  <p>In a <b>priority queue</b> every element has a priority, and a delete always removes the most important element (the largest, in a max-priority queue), whatever the order of arrival. Hospital emergency rooms and process schedulers work like this. How it is stored decides the costs:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kept as</th><th>Insert</th><th>Find max</th><th>Delete max</th></tr></thead>
+  <tbody>
+   <tr><td>Unsorted array or list</td><td>O(1)</td><td>O(n)</td><td>O(n)</td></tr>
+   <tr><td>Sorted array, max at the end</td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+   <tr><td>Sorted linked list, max first</td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+   <tr><td>Binary max-heap</td><td>O(log n)</td><td>O(1)</td><td>O(log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The heap is the usual choice because none of its operations is slow. Building a heap from n elements given all at once takes only O(n).</p>
+ </div>
+
+ <h3>The binary heap in brief</h3>
+ <div class="text">
+  <p>A <b>max-heap</b> is a complete binary tree (every level full except perhaps the last, which fills from the left) in which every parent is at least as large as its children. So the largest element sits at the root. The tree is stored level by level in an array: with the root at index 1, the children of index i are 2i and 2i + 1, and its parent is ⌊i / 2⌋. (With the root at index 0, the children are 2i + 1 and 2i + 2, and the parent is ⌊(i − 1) / 2⌋.)</p>
+  <ul>
+   <li><b>Insert:</b> put the new element in the next free place at the end of the array, then swap it with its parent while it is larger (sift up). At most one swap per level, so O(log n).</li>
+   <li><b>Delete max:</b> remove the root, move the last element into its place, then swap it with its larger child while it is smaller than that child (sift down). Also O(log n).</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-heap"></div>
+  <figcaption>Inserting 8 into the max-heap 9 7 6 3 5 4. 8 goes to place 7, whose parent (place 3) holds 6. 8 is larger, so they swap. Its new parent, 9, is larger, so it stops: 9 7 8 3 5 4 6.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Deleting the max from 9 7 8 3 5 4 6 removes 9 and moves the last element, 6, to the root. Its children are 7 and 8; the larger is 8, and 6 is smaller, so they swap. 6 now has only the child 4, which is smaller, so it stops: 8 7 6 3 5 4.</p>
+ </div>
+ <div class="box key"><b>Past GATE questions</b><p><b>2014:</b> 1 and then 7 were inserted into the max-heap 10 8 5 3 2. 1 stays at place 6, because its parent 5 is larger. 7 goes to place 7 and swaps with its parent 5, then stops below 10: 10 8 7 3 2 1 5.</p><p><b>2023:</b> on a max-heap of n elements, Insert and Extract-Max both take O(log n) in the worst case.</p><p><b>2025:</b> how fast can two structures of size n be joined into one (a meld)? Two unsorted doubly linked lists with head and tail pointers: link one tail to the other head, Θ(1). Two array heaps: put the arrays together and build one heap, Θ(n). Two binary search trees: Θ(n), by merging their sorted orders and rebuilding.</p></div>
+</div></section>
+
+<!-- ============ 7 ONE FROM ANOTHER ============ -->
+<section id="build" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Making one from the other</h2>
+ <div class="text">
+  <p>GATE often hands you one structure and asks you to behave like another: a queue made of stacks, a stack made of queues, or a stack and a queue working together. The questions are about what goes where and how many operations it costs.</p>
+ </div>
+
+ <h3>A queue from two stacks</h3>
+ <div class="text">
+  <p>Use two stacks, In and Out. Enqueue pushes onto In. Dequeue pops from Out, but if Out is empty it first pops everything from In and pushes it onto Out. Moving reverses the order, so the oldest element ends up on top of Out. The stacks below are written bottom to top:</p>
+ </div>
+<pre class="calc">enq 1, 2, 3   In: 1 2 3   Out: −
+deq: move     In: −       Out: 3 2 1
+     pop                  gives 1
+enq 4         In: 4       Out: 3 2
+deq           gives 2     Out: 3
+deq           gives 3     Out: −
+deq: move 4, then pop     gives 4</pre>
+ <figure>
+  <div id="fig-twostack"></div>
+  <figcaption>A queue made of two stacks. New elements go onto In. When Out is empty, In is emptied onto Out, which turns the order round, so the oldest element is on top of Out and leaves first.</figcaption>
+ </figure>
+ <div class="text">
+  <p>One dequeue can be slow: if Out is empty and In holds n elements, it costs n pops and n pushes. But an element is moved only once in its life: one push onto In, one pop from In, one push onto Out and one pop from Out. That is at most 4 stack operations per element, so any sequence of m queue operations costs O(m) in total, which is O(1) per operation on average. Such an average over a whole sequence is called the <b>amortized</b> cost.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To count stack operations, count per element, not per queue operation: every element that is dequeued cost exactly 4 (push In, pop In, push Out, pop Out). n enqueues followed by n dequeues make 2n pushes and 2n pops.</p></div>
+
+ <h3>A stack from two queues</h3>
+ <div class="text">
+  <p>Keep the elements in queue Q1. Push is an enqueue on Q1: O(1). Pop must return the newest element, which is at the rear. So dequeue the other k − 1 elements from Q1 and enqueue them on Q2, dequeue the last one (that is the answer), and swap the names of Q1 and Q2. A pop with k elements costs 2(k − 1) + 1 = 2k − 1 queue operations: O(n).</p>
+  <p>Or make push the slow one: enqueue the new element on the empty Q2, move all of Q1 behind it, and swap the names. Now the newest element is at the front, and pop is a single dequeue. Even one queue is enough: enqueue x, then dequeue and re-enqueue the k − 1 older elements so that x comes round to the front.</p>
+ </div>
+
+ <h3>A queue from a stack that can reverse</h3>
+ <div class="box key"><b>GATE 2014</b><p>A stack offered PUSH, POP and a third instruction, REVERSE, which reverses the whole stack. Keep the front of the queue on top. Dequeue is then one POP. Enqueue x must put x at the bottom: REVERSE, PUSH x, REVERSE, three instructions. That was the answer: enqueue takes three instructions and dequeue one.</p></div>
+
+ <h3>Reversing a queue</h3>
+ <div class="text">
+  <p>With a stack: dequeue every element and push it, then pop every element and enqueue it. Each element is moved twice, so it takes 2n moves. With queues alone, use rotation: dequeue the front and enqueue it at the rear, which turns the queue round by one place without any other storage.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p>Q1 held 1 2 3 4 and Q2 was empty, and the goal was Q2 = 4 3 2 1 using only enqueue and dequeue and no other storage. Move each element from Q1 to Q2 and rotate Q2 until the newcomer is at the front: 1; then 2 1; then 3 2 1; then 4 3 2 1. Every enqueue went into Q2, so the minimum number of enqueues on Q1 was 0.</p></div>
+
+ <h3>Sorting with a stack</h3>
+ <div class="text">
+  <p>GATE 2016 gave this loop for a queue Q and an empty stack S:</p>
+ </div>
+<pre class="calc">while Q is not empty:
+  if S is empty or Top(S) ≤ Head(Q):
+    Push(S, Dequeue(Q))
+  else:
+    Enqueue(Q, Pop(S))</pre>
+ <div class="text">
+  <p>It keeps S sorted, with the largest element on top. An element that is too small sends the larger ones back to the rear of Q until it fits. The worst case is a queue in decreasing order: the k-th element has k − 1 larger ones above it in S, which go back to Q, and then all k are pushed, so it costs (k − 1) + k = 2k − 1 iterations. In total</p>
+ </div>
+ <p class="eq">1 + 3 + 5 + … + (2n − 1) = n²</p>
+ <div class="text">
+  <p>GATE asked for the maximum number of iterations with sixteen numbers: 16² = 256. (Checking every possible order of up to 7 numbers by computer confirms that no order needs more than n².)</p>
+ </div>
+
+ <h3>Counting a whole sequence: amortized cost</h3>
+ <div class="box key"><b>GATE 2013</b><p>A queue had a MultiDequeue operation that removes up to k elements. One call can cost k, so n operations might seem to cost Θ(nk). But each element can be dequeued only once after it is enqueued, and n operations enqueue at most n elements, so the whole sequence removes at most n elements: it costs Θ(n).</p></div>
+ <div class="box key"><b>Remember</b><p>Charge each element for its whole life: it goes in once and comes out at most once. When nothing can be handled more than a fixed number of times, n operations cost O(n) in total, even if a single operation can be slow.</p></div>
+
+ <h3>A stack and a queue together</h3>
+ <div class="text">
+  <p>Many traces send the same numbers through a stack and a queue. Keep two lines on paper and update one at a time; write the stack bottom to top and the queue front to rear, so both change only at their ends.</p>
+ </div>
+ <div class="box key"><b>Past GATE questions</b><p><b>2023:</b> 1 5 7 8 9 2 were pushed onto S and also enqueued on Q. Then S was popped (2 goes), Q dequeued (1 goes), S popped (9 goes) and Q dequeued (5 goes), leaving S = 1 5 7 8 and Q = 7 8 9 2. Four times an element moved from Q to S, giving S = 1 5 7 8 7 8 9 2, and two pops removed 2 and 9. The top was 8.</p><p><b>2026:</b> the numbers 1 to 5 were each sent to a stack S or a queue Q; then S was emptied, then Q. The output was 4 3 1 2 5. The stack part comes out in decreasing order and the queue part in increasing order, so the output must split into a decreasing run followed by an increasing run. Both 4 3 1 | 2 5 (S got 1, 3, 4) and 4 3 | 1 2 5 (S got 3, 4) work.</p></div>
+</div></section>
+
+<!-- ============ 8 LINKED LISTS ============ -->
+<section id="lists" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>A linked list: nodes joined by pointers</h2>
+ <div class="text">
+  <p>An array keeps its elements side by side. A <b>linked list</b> lets them live anywhere in memory: each element sits in a <b>node</b> together with the address of the next node. To go through the list you follow these addresses one node after another, like a treasure hunt in which every clue tells you where the next clue is.</p>
+ </div>
+
+ <h3>A node in C</h3>
+<pre class="calc">typedef struct node {
+  int data;
+  struct node *next;
+} Node;
+
+Node *head = NULL;   /* empty */</pre>
+ <div class="text">
+  <p><code>head</code> holds the address of the first node. The last node’s <code>next</code> is NULL, which marks the end, and an empty list is simply <code>head == NULL</code>. Inside the struct the name <code>Node</code> does not exist yet (the typedef is finished only at the closing line), so the pointer field must be written <code>struct node *next</code>.</p>
+ </div>
+ <figure>
+  <div id="fig-list"></div>
+  <figcaption>The list 10, 20, 30. Its nodes are scattered in memory, at 2000, 3500 and 1200. Each next field holds the address of the following node, and the last holds NULL.</figcaption>
+ </figure>
+
+ <h3>Making a node</h3>
+<pre class="calc">Node *make(int x) {
+  Node *t = malloc(sizeof(Node));
+  t->data = x;
+  t->next = NULL;
+  return t;
+}</pre>
+ <div class="text">
+  <p><code>malloc</code> takes memory from the heap; it stays reserved until <code>free</code> gives it back, even after <code>make</code> returns. <code>t->data</code> is short for <code>(*t).data</code>: the data field of the node that <code>t</code> points to.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p><code>malloc</code> does not clear the memory it gives: any field you do not set holds garbage. A GATE 2021 program built four nodes this way but never set the last node’s <code>next</code>, then walked the list one node too far. The answer was that it “dereferences an uninitialized pointer that may result in a run-time error”. Set <code>next</code>, usually to NULL, as soon as you make a node. (<code>calloc</code>, unlike <code>malloc</code>, fills the memory with zeros.)</p></div>
+ <div class="text">
+  <p>Every node pays for its pointer. On a 64-bit machine an <code>int</code> takes 4 bytes and a pointer 8, and a pointer must start at a multiple of 8. So the compiler puts 4 empty bytes (padding) after <code>data</code>, and <code>sizeof(Node)</code> is 16, not 12. A list of n ints uses about 16n bytes where an array uses 4n.</p>
+ </div>
+
+ <h3>Walking the list</h3>
+<pre class="calc">int length(Node *p) {
+  int n = 0;
+  while (p != NULL) {
+    n++;
+    p = p->next;
+  }
+  return n;
+}</pre>
+ <div class="text">
+  <p>The same count, written with recursion:</p>
+ </div>
+<pre class="calc">int len(Node *p) {
+  if (p == NULL)
+    return 0;
+  return 1 + len(p->next);
+}</pre>
+ <div class="box key"><b>GATE 2026</b><p>A function counted the nodes of a non-empty list with the base case <code>if (head->next == NULL) return 1;</code> and the step <code>return 1 + getListSize(head->next);</code>. That base case is right only because the list is never empty. The version above, which returns 0 for NULL, works for every list, including the empty one.</p></div>
+ <div class="text">
+  <p>Searching walks the list too:</p>
+ </div>
+<pre class="calc">Node *find(Node *p, int x) {
+  while (p != NULL && p->data != x)
+    p = p->next;
+  return p;   /* NULL if absent */
+}</pre>
+ <div class="text">
+  <p>The order of the two tests matters. <code>&amp;&amp;</code> checks <code>p != NULL</code> first and stops if it is false, so <code>p->data</code> is never read through a NULL pointer. Search takes O(n) even when the list is sorted: binary search needs to jump to the middle, and a list can only be walked from the front.</p>
+ </div>
+
+ <h3>Arrays or linked lists?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Task</th><th>Array</th><th>Linked list</th></tr></thead>
+  <tbody>
+   <tr><td>Reach the i-th element</td><td>O(1): base + i × size</td><td>O(i): walk from the head</td></tr>
+   <tr><td>Insert or delete at the front</td><td>O(n): shift everything</td><td>O(1)</td></tr>
+   <tr><td>Insert after a node you hold, or delete the node after it</td><td>O(n): shift the rest</td><td>O(1)</td></tr>
+   <tr><td>Size</td><td>fixed when created</td><td>grows and shrinks a node at a time</td></tr>
+   <tr><td>Extra memory</td><td>none</td><td>a pointer per node</td></tr>
+   <tr><td>Binary search when sorted</td><td>yes, O(log n)</td><td>no, O(n)</td></tr>
+   <tr><td>Speed in practice</td><td>neighbours in memory, cache-friendly</td><td>scattered nodes, slower to walk</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 9 INSERT AND DELETE ============ -->
+<section id="insdel" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Inserting and deleting nodes</h2>
+ <div class="text">
+  <p>Every insertion or deletion is a few pointer changes. The skill is to do them in the right order and not to forget the special cases: an empty list, the first node and the last node. In the code below, <code>t</code> is a new node made with <code>make</code> from Chapter 8.</p>
+ </div>
+
+ <h3>Insert at the front</h3>
+<pre class="calc">t->next = head;
+head = t;</pre>
+ <div class="text">
+  <p>This is O(1). Swapping the two lines loses the whole list: once <code>head = t</code> has run, nothing remembers where the old first node was, and <code>t->next = head</code> then makes t point to itself.</p>
+ </div>
+
+ <h3>Insert after a node p</h3>
+<pre class="calc">t->next = p->next;   /* 1 */
+p->next = t;         /* 2 */</pre>
+ <figure>
+  <div id="fig-ins"></div>
+  <figcaption>Inserting t after p. Step 1 points t at p’s old successor, q; step 2 points p at t. In the other order, p->next = t would run first, and t->next = p->next would then point t at itself, cutting q and the rest of the list off.</figcaption>
+ </figure>
+ <div class="text">
+  <p>To insert at the end, walk to the last node and insert after it: O(n), or O(1) if the list also keeps a pointer to its last node (a <b>tail</b> pointer).</p>
+ </div>
+
+ <h3>Delete</h3>
+ <div class="text">
+  <p>To remove a node, make the node before it skip over it, then give its memory back:</p>
+ </div>
+<pre class="calc">/* delete the first node */
+t = head;
+head = head->next;
+free(t);
+
+/* delete the node after p */
+t = p->next;
+p->next = t->next;
+free(t);</pre>
+ <div class="text">
+  <p>Deleting needs the node <i>before</i> the one that goes. If all you have is a pointer to the node itself, a singly linked list has to be walked from the head to find its predecessor: O(n). GATE 2023 asked exactly this: deleting a given node is O(n) in a singly linked list and O(1) in a doubly linked list (Chapter 11), where every node points to its predecessor.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To delete the node p points to without its predecessor, copy the next node into it and delete the next node instead: <code>p->data = p->next->data;</code> and then unlink <code>p->next</code>. That is O(1). But it cannot delete the last node (there is no next node to copy), and any other pointer to the copied node is left pointing at freed memory.</p></div>
+ <div class="box trap"><b>Trap</b><p><code>free(t)</code> gives the node’s memory back, and after that <code>t->next</code> must not be read. To free a whole list, save the next address first: <code>n = t->next; free(t); t = n;</code></p></div>
+
+ <h3>Functions that change the head</h3>
+ <div class="text">
+  <p>C passes every argument by value, pointers included. A function that receives <code>head</code> can change the nodes it points to, but assigning to its own copy of <code>head</code> changes nothing for the caller:</p>
+ </div>
+<pre class="calc">void add(Node *h, int x) {
+  Node *t = make(x);
+  t->next = h;
+  h = t;        /* lost on return */
+}</pre>
+ <div class="text">
+  <p>Either return the new head and let the caller store it (<code>head = add(head, x);</code>), or pass the address of <code>head</code>:</p>
+ </div>
+<pre class="calc">void add(Node **hp, int x) {
+  Node *t = make(x);
+  t->next = *hp;
+  *hp = t;
+}
+/* call: add(&amp;head, 5); */</pre>
+ <div class="box key"><b>Past GATE questions</b><p><b>2010:</b> <code>move_to_front</code> walked p to the last node and q to the node before it. The missing line had to be <code>q->next = NULL; p->next = head; head = p;</code>. With <code>head = p</code> before <code>p->next = head</code>, p would point to itself.</p><p><b>2017:</b> <code>join(m, n)</code> walked p from n to its last node and set <code>p->next = m</code>, which appends m to the end of n. But it tested <code>p->next</code> straight away, so if n was an empty list (NULL) it dereferenced a null pointer. The answer: it either appends m to n or dereferences NULL.</p></div>
+
+ <h3>Inserting into a sorted list</h3>
+<pre class="calc">Node *ins(Node *h, int x) {
+  Node *t = make(x);
+  if (h == NULL || x &lt; h->data) {
+    t->next = h;
+    return t;
+  }
+  Node *p = h;
+  while (p->next != NULL &amp;&amp;
+         p->next->data &lt; x)
+    p = p->next;
+  t->next = p->next;
+  p->next = t;
+  return h;
+}</pre>
+ <div class="text">
+  <p>The new node goes in front when the list is empty or x is the smallest. Otherwise p walks until the next node is not smaller than x, and t goes in after p. Each insert may walk the whole list. Inserting n numbers one by one into an empty sorted list can take 0 + 1 + 2 + … + (n − 1) = n(n − 1)/2 steps, which is Θ(n²). That is the answer GATE 2020 wanted. The worst case is when every new number belongs at the end, for example numbers arriving in increasing order.</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 LIST ALGORITHMS ============ -->
+<section id="algos" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Classic linked-list algorithms</h2>
+
+ <h3>Reversing a list</h3>
+ <div class="text">
+  <p>Walk the list once and turn every <code>next</code> pointer round. Three pointers keep track: <code>prev</code> is the part already reversed, <code>h</code> the node being turned, and <code>next</code> the rest of the list, saved before it is lost.</p>
+ </div>
+<pre class="calc">Node *reverse(Node *h) {
+  Node *prev = NULL, *next;
+  while (h != NULL) {
+    next = h->next;
+    h->next = prev;
+    prev = h;
+    h = next;
+  }
+  return prev;
+}</pre>
+ <figure>
+  <div id="fig-rev"></div>
+  <figcaption>Halfway through reversing 1 2 3 4 5. Nodes 1 and 2 already point backwards. prev holds 2 and h holds 3; next has saved 4, because the next step turns 3’s pointer round to 2.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Each node is visited once, so reversing takes Θ(n) time and O(1) extra space. GATE 2022 asked for exactly this: the best algorithm that reverses a list in O(1) space takes Θ(n) time. A recursive version is shorter, but its n stack frames use O(n) space:</p>
+ </div>
+<pre class="calc">Node *rev(Node *h) {
+  if (h == NULL || h->next == NULL)
+    return h;
+  Node *r = rev(h->next);
+  h->next->next = h;
+  h->next = NULL;
+  return r;
+}</pre>
+ <div class="text">
+  <p>After <code>rev(h->next)</code> has reversed the rest, the node after h is the last node of the reversed part, so <code>h->next->next = h</code> hangs h at the end.</p>
+ </div>
+
+ <h3>Two pointers at different speeds</h3>
+ <div class="text">
+  <p>To find the middle in one pass, move a slow pointer one node at a time and a fast pointer two nodes at a time. When fast reaches the end, slow is halfway:</p>
+ </div>
+<pre class="calc">Node *mid(Node *h) {
+  Node *s = h, *f = h;
+  while (f != NULL &amp;&amp;
+         f->next != NULL) {
+    s = s->next;
+    f = f->next->next;
+  }
+  return s;
+}</pre>
+ <div class="text">
+  <p>For 1 2 3 4 5 it returns the node holding 3. For an even length, 1 2 3 4 5 6, it returns 4, the second of the two middle nodes. To find the k-th node from the end, move one pointer k nodes ahead, then move both together; when the front one falls off the end, the other is k-th from the end.</p>
+ </div>
+
+ <h3>Finding a loop</h3>
+ <div class="text">
+  <p>If the last node points back into the list instead of to NULL, a walk never ends. <b>Floyd’s method</b> (the tortoise and the hare) moves slow by one node and fast by two at each step. If there is no loop, fast reaches NULL. If there is one, both end up going round it, and fast gains one node on slow at each step, so it must catch up: they meet.</p>
+ </div>
+ <figure>
+  <div id="fig-cycle"></div>
+  <figcaption>Node 8 points back to node 3, making a loop of 6 nodes. Slow and fast both start at node 1. After 6 steps slow has walked 6 nodes and fast 12, and they meet at node 7. Then a pointer from node 1 and one from node 7, both moving one step at a time, meet after 2 steps at node 3, where the loop starts.</figcaption>
+ </figure>
+ <div class="text">
+  <p>To find where the loop starts, put one pointer back at the head and leave the other at the meeting point, then move both one step at a time: they meet at the first node of the loop. The whole method takes O(n) time and O(1) space. (Remembering every visited node in a set also works, but needs O(n) space.)</p>
+ </div>
+
+ <h3>Merging two sorted lists</h3>
+ <div class="text">
+  <p>Compare the first nodes of the two lists, move the smaller one to the result, and repeat; when one list runs out, attach the rest of the other. Lists of m and n nodes need at most m + n − 1 comparisons, and no new nodes: the existing nodes are relinked. Merging 2 5 9 with 3 4 10 12 compares 2 with 3, 5 with 3, 5 with 4, 5 with 10 and 9 with 10. After those 5 comparisons the first list is empty, and 10 12 is attached: 2 3 4 5 9 10 12. Because merging needs no extra space here, merge sort is the natural way to sort a linked list, in O(n log n).</p>
+ </div>
+ <div class="text">
+  <p>In a sorted list, equal values sit next to each other, so one pass removes duplicates: while <code>p->next</code> holds the same value as <code>p</code>, unlink <code>p->next</code>.</p>
+ </div>
+
+ <h3>Tracing list code from GATE</h3>
+ <div class="box key"><b>Past GATE questions</b><p><b>2008:</b> <code>rearrange</code> swapped the values of each pair of neighbours, p and q = p->next, and then jumped p two nodes ahead. 1 2 3 4 5 6 7 became 2 1 4 3 6 5 7; the last value, 7, had no partner and stayed.</p><p><b>2025:</b> a loop deleted from L1 = 1 7 12 3 9 5 11 15 8 every node after the first whose value also appears in L2 = 1 11 6 9 15 12 4. 12, 9, 11 and 15 go. The first node, 1, is never tested, even though L2 contains 1. 5 nodes remain: 1 7 3 5 8.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check which nodes a loop never looks at. A loop written <code>while (p->next != NULL)</code> tests the node <i>after</i> p, so the first node is never tested, and the loop needs a non-empty list before it starts.</p></div>
+</div></section>
+
+<!-- ============ 11 DOUBLY AND CIRCULAR ============ -->
+<section id="dll" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Doubly linked and circular lists</h2>
+
+ <h3>Doubly linked lists</h3>
+<pre class="calc">typedef struct dnode {
+  int data;
+  struct dnode *prev, *next;
+} DNode;</pre>
+ <div class="text">
+  <p>Every node also points back to the node before it. The list can be walked in both directions, and a node can be removed when all you hold is a pointer to it, because the node knows its own predecessor:</p>
+ </div>
+<pre class="calc">/* remove the node x */
+if (x->prev != NULL)
+  x->prev->next = x->next;
+else
+  head = x->next;
+if (x->next != NULL)
+  x->next->prev = x->prev;
+free(x);</pre>
+ <div class="text">
+  <p>That is O(1), which is why GATE 2023 said deleting a given node costs O(1) in a doubly linked list but O(n) in a singly linked one. Inserting a node t after p takes four pointer changes:</p>
+ </div>
+<pre class="calc">t->prev = p;             /* 1 */
+t->next = p->next;       /* 2 */
+if (p->next != NULL)
+  p->next->prev = t;     /* 3 */
+p->next = t;             /* 4 */</pre>
+ <figure>
+  <div id="fig-dll"></div>
+  <figcaption>Inserting t between p and q. t’s own two pointers are set first (1 and 2); then q’s prev (3) and p’s next (4) are turned to t. If step 4 ran before step 3, p->next->prev would mean t->prev, and q would still point back at p.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The price is one more pointer in every node (a node with an int and two pointers takes 24 bytes on a 64-bit machine) and two pointers to fix in every insert and delete.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>A sorted doubly linked list of N items had Θ(N) deletes, O(log N) inserts, O(log N) finds and Θ(N) decrease-keys, with a pointer to the node given for delete and decrease-key. Delete is O(1) each. Insert and find walk the list, O(N) each, because a list allows no binary search. Decrease-key may have to move the node up to N places to keep the list sorted, O(N) each. Total: O(N) + O(N log N) + O(N log N) + O(N²) = O(N²).</p></div>
+
+ <h3>Circular lists</h3>
+ <div class="text">
+  <p>In a <b>circular</b> singly linked list, the last node points back to the first instead of to NULL. There is no end to stop at, so a walk stops when it gets back to where it started; a do-while loop visits every node once, even when there is only one:</p>
+ </div>
+<pre class="calc">Node *p = first;
+do {
+  printf("%d ", p->data);
+  p = p->next;
+} while (p != first);</pre>
+ <div class="text">
+  <p>The best handle on a circular list is a pointer to its <i>last</i> node, often called <code>tail</code>. The first node is just <code>tail->next</code>, so both ends are one step away:</p>
+  <ul>
+   <li>insert at the front: <code>t->next = tail->next; tail->next = t;</code> O(1);</li>
+   <li>insert at the end: the same two lines, then <code>tail = t;</code> O(1);</li>
+   <li>delete the first node: <code>f = tail->next; tail->next = f->next;</code> O(1);</li>
+   <li>delete the last node: needs the node before <code>tail</code>, so a walk round the list, O(n).</li>
+  </ul>
+  <p>(An empty list has <code>tail == NULL</code>, and a list of one node points to itself; both need a special case.)</p>
+ </div>
+ <figure>
+  <div id="fig-circ"></div>
+  <figcaption>A circular list of four nodes, reached through tail, which points at the last node. The first node is tail->next, one step away, so new nodes can go in at either end in O(1).</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2017</b><p>A circular queue on a singly linked list kept two pointers, FRONT and REAR, and needed O(1) insert and delete. The rear node’s next must point to the front node (statement II). The front node’s next points to the second node, not to the rear (statement I is false). Answer: II only.</p></div>
+
+ <h3>Header nodes</h3>
+ <div class="text">
+  <p>A <b>header</b> (or sentinel) node is a dummy node that always sits at the front, even when the list is empty; the real data starts at <code>header->next</code>. Since every real node now has a node before it, insert and delete need no special case for the first node. An empty list is a header whose next is NULL, or, in a circular list, a header that points to itself.</p>
+ </div>
+</div></section>
+
+<!-- ============ 12 LINKED STACKS AND QUEUES ============ -->
+<section id="linked" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Stacks and queues made of nodes</h2>
+
+ <h3>A linked stack</h3>
+ <div class="text">
+  <p>Let the top of the stack be the head of a list. Push inserts at the front and pop deletes at the front, both O(1), and the stack never overflows until memory runs out:</p>
+ </div>
+<pre class="calc">void push(Node **top, int x) {
+  Node *t = make(x);
+  t->next = *top;
+  *top = t;
+}
+
+int pop(Node **top) {
+  Node *t = *top;
+  int x = t->data;
+  *top = t->next;
+  free(t);
+  return x;
+}</pre>
+ <div class="text">
+  <p>(A careful pop first checks <code>*top == NULL</code>, which would be underflow.)</p>
+ </div>
+
+ <h3>A linked queue</h3>
+ <div class="text">
+  <p>Keep two pointers: <code>front</code> at the first node and <code>rear</code> at the last. Enqueue adds after <code>rear</code>; dequeue removes <code>front</code>. Both are O(1):</p>
+ </div>
+<pre class="calc">Node *front = NULL, *rear = NULL;
+
+void enq(int x) {
+  Node *t = make(x);
+  if (rear == NULL)
+    front = t;
+  else
+    rear->next = t;
+  rear = t;
+}
+
+int deq(void) {
+  Node *t = front;
+  int x = t->data;
+  front = t->next;
+  if (front == NULL)
+    rear = NULL;
+  free(t);
+  return x;
+}</pre>
+ <figure>
+  <div id="fig-lq"></div>
+  <figcaption>A linked queue. Dequeue takes the node at front and moves front one step along; enqueue links a new node after rear and moves rear onto it. Neither needs a walk.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>When the last node is dequeued, <code>rear</code> must become NULL too. Otherwise it still points at the freed node, and the next enqueue writes into memory that no longer belongs to the queue.</p></div>
+ <div class="box key"><b>Remember</b><p>Which end does what matters. Insert at the rear and delete at the front: both O(1). The other way round, deleting at the rear needs the node before <code>rear</code>, so every dequeue walks the list: O(n).</p></div>
+ <div class="box key"><b>GATE 2018</b><p>A queue on a non-circular singly linked list with head and tail pointers enqueued at the head and dequeued at the tail. Enqueue at the head is Θ(1). Dequeue at the tail must find the node before the tail, which takes a walk: Θ(n). Answer: Θ(1) and Θ(n).</p></div>
+
+ <h3>A queue with one pointer</h3>
+ <div class="text">
+  <p>A circular list needs only <code>rear</code>, because the front is <code>rear->next</code>. Enqueue a node t:</p>
+ </div>
+<pre class="calc">if (rear == NULL)
+  t->next = t;      /* alone */
+else {
+  t->next = rear->next;
+  rear->next = t;
+}
+rear = t;</pre>
+ <div class="text">
+  <p>Dequeue removes <code>rear->next</code>, and sets <code>rear = NULL</code> if that was the only node. Both stay O(1).</p>
+ </div>
+</div></section>
+
+<!-- ============ 13 COSTS ============ -->
+<section id="costs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>What each operation costs</h2>
+ <div class="text">
+  <p>Cost questions turn on a few words: sorted, doubly, circular, a tail pointer, a pointer to the node is given. Each one changes the answer. These tables collect the costs from the whole book; n is the number of elements.</p>
+ </div>
+
+ <h3>Adding and removing at the ends</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kept as</th><th>Insert at front</th><th>Insert at end</th><th>Delete at front</th><th>Delete at end</th></tr></thead>
+  <tbody>
+   <tr><td>Array (with free room at the end)</td><td>O(n)</td><td>O(1)</td><td>O(n)</td><td>O(1)</td></tr>
+   <tr><td>Singly linked, head only</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>O(n)</td></tr>
+   <tr><td>Singly linked, head and tail</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(n)</td></tr>
+   <tr><td>Circular singly linked, tail only</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(n)</td></tr>
+   <tr><td>Doubly linked, head and tail</td><td>O(1)</td><td>O(1)</td><td>O(1)</td><td>O(1)</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>When a pointer to the node is given</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Task</th><th>Singly linked</th><th>Doubly linked</th></tr></thead>
+  <tbody>
+   <tr><td>Insert after the node</td><td>O(1)</td><td>O(1)</td></tr>
+   <tr><td>Insert before the node</td><td>O(n)</td><td>O(1)</td></tr>
+   <tr><td>Delete the node</td><td>O(n)</td><td>O(1)</td></tr>
+   <tr><td>Reach the previous node</td><td>O(n)</td><td>O(1)</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Sorted data</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Task</th><th>Sorted array</th><th>Sorted linked list</th></tr></thead>
+  <tbody>
+   <tr><td>Search</td><td>O(log n), binary search</td><td>O(n), a walk</td></tr>
+   <tr><td>Insert one element</td><td>O(n): find the place, then shift</td><td>O(n): walk to the place, then O(1) to link</td></tr>
+   <tr><td>Insert n elements, starting empty</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
+   <tr><td>Merge two of sizes m and n</td><td>O(m + n), into a new array</td><td>O(m + n), relinking the nodes</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Stacks, queues and their cousins</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Structure</th><th>Operation</th><th>Cost</th></tr></thead>
+  <tbody>
+   <tr><td>Stack (array or linked)</td><td>push, pop, top</td><td>O(1)</td></tr>
+   <tr><td>Queue (circular array, or list with front and rear)</td><td>enqueue, dequeue</td><td>O(1)</td></tr>
+   <tr><td>Deque (circular array or doubly linked list)</td><td>insert or delete at either end</td><td>O(1)</td></tr>
+   <tr><td>Priority queue as a binary heap</td><td>insert, delete max</td><td>O(log n); find max O(1); build from n elements O(n)</td></tr>
+   <tr><td>Queue made of two stacks</td><td>enqueue, dequeue</td><td>O(1) amortized; one dequeue can be O(n)</td></tr>
+   <tr><td>Stack made of two queues</td><td>push, pop</td><td>one of the two is O(n), the other O(1)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2022</b><p>Reversing a singly linked list in O(1) extra space: the best algorithm takes Θ(n) time, the three-pointer walk of Chapter 10.</p></div>
+ <div class="box trick"><b>Trick</b><p>For each operation in a cost question, ask two things: does it need to <i>find</i> something (a position, a value, a predecessor), and can it <i>reach</i> that thing in one step? Finding by value or by position in a list is O(n); everything reachable through a stored pointer is O(1).</p></div>
+ <div class="box trap"><b>Trap</b><p>“Worst case of one operation” and “total over a sequence” are different questions. A queue made of two stacks has an O(n) worst-case dequeue, yet n operations cost only O(n) in total. Read which one the question asks for.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Stack</td><td>Last in, first out. push, pop and top touch only the top: O(1) each.</td></tr>
+   <tr><td>Queue</td><td>First in, first out. Enqueue at the rear, dequeue at the front: O(1) each.</td></tr>
+   <tr><td>Tracing</td><td>Write the stack bottom to top and the queue front to rear; both then change only at the right end (the queue also loses its left end).</td></tr>
+   <tr><td>Array stack, top at the top element</td><td>Empty top = −1; push <code>s[++top]</code>; pop <code>s[top--]</code>; full top = MAX − 1; count top + 1.</td></tr>
+   <tr><td>Array stack, top at the next free place</td><td>Empty top = 0; push <code>s[top++]</code>; pop <code>s[--top]</code>; full top = MAX; count top.</td></tr>
+   <tr><td>Two stacks in one array</td><td>Grow from both ends. Full only when top1 + 1 = top2; free cells = top2 − top1 − 1.</td></tr>
+   <tr><td>Static local variables</td><td>A static local hides a global of the same name inside its function and keeps its value between calls.</td></tr>
+   <tr><td>Possible stack orders: simulate</td><td>Wanted number on top: pop. Not yet arrived: push until it arrives. In the stack but not on top: impossible.</td></tr>
+   <tr><td>Possible stack orders: quick test</td><td>After any number x, the smaller numbers that come later must be decreasing. Impossible means a 3 1 2 pattern: big, small, middle.</td></tr>
+   <tr><td>How many stack orders</td><td>Catalan numbers C(n) = (2n)! / ((n + 1)! n!): 1, 2, 5, 14, 42, 132, 429. Also valid push-pop sequences and binary trees with n nodes.</td></tr>
+   <tr><td>Small helper stack</td><td>Count how many elements must wait at the worst moment; if that is more than the helper holds, the order is impossible.</td></tr>
+   <tr><td>Three notations</td><td>Infix a + b, prefix + a b, postfix a b +. Operands keep their order in all three; only operators move.</td></tr>
+   <tr><td>Precedence</td><td>^ first, then * and /, then + and −. ^ groups from the right; the others from the left. A question’s own rules win.</td></tr>
+   <tr><td>2 ^ 3 ^ 2</td><td>= 2 ^ 9 = 512. Postfix 2 3 2 ^ ^.</td></tr>
+   <tr><td>Hand conversion</td><td>Bracket every operation, then move each operator past its closing bracket (postfix) or before its opening bracket (prefix).</td></tr>
+   <tr><td>Evaluate postfix</td><td>Left to right. Operand: push. Operator: pop right, pop left, push left op right.</td></tr>
+   <tr><td>Evaluate prefix</td><td>Right to left. Operator: the first pop is the left operand.</td></tr>
+   <tr><td>Infix to postfix</td><td>Operands out at once. An operator pops higher precedence, and equal precedence unless it is ^, then is pushed. ) pops down to (.</td></tr>
+   <tr><td>Largest stack size</td><td>Trace with a table and watch the stack column. Check whether the question counts brackets.</td></tr>
+   <tr><td>Expression tree walks</td><td>Preorder = prefix, inorder = infix, postorder = postfix. Node-right-left = postfix reversed.</td></tr>
+   <tr><td>Brackets</td><td>Push openers; each closer must match the top. Balanced if every closer matched and the stack ends empty. Counting works only for one kind of bracket.</td></tr>
+   <tr><td>Recursion</td><td>Each call pushes a frame. Deepest recursion = most frames at once; n levels use O(n) stack space.</td></tr>
+   <tr><td>Print before or after the call</td><td>Before the recursive call: forward order. After it: reverse order.</td></tr>
+   <tr><td>Next greater element</td><td>Keep waiting numbers on a stack; a new x answers every smaller one on top. Each number pushed once and popped at most once: O(n).</td></tr>
+   <tr><td>O(1) minimum (or maximum)</td><td>Store with each element the minimum at or below it. One variable for the overall minimum fails once it is popped.</td></tr>
+   <tr><td>Drifting array queue</td><td>Without wrap-around, rear reaches the end while cells at the front are free.</td></tr>
+   <tr><td>Circular queue</td><td>rear = next free cell: empty front == rear, full (rear + 1) mod n == front, holds n − 1.</td></tr>
+   <tr><td>Circular queue count</td><td>(rear − front + n) mod n. With a count variable all n cells can be used.</td></tr>
+   <tr><td>Newest element, from front and count</td><td>At (front + count − 1) mod n; the next free cell is (front + count) mod n.</td></tr>
+   <tr><td>Deque</td><td>Insert and delete at both ends, O(1) each. Input-restricted: one way in. Output-restricted: one way out.</td></tr>
+   <tr><td>Deque orders of 1 2 3 4</td><td>Each restricted kind prints 22 of 24. Input-restricted cannot print 4 2 1 3, 4 2 3 1; output-restricted cannot print 4 1 3 2, 4 2 3 1.</td></tr>
+   <tr><td>Priority queue costs</td><td>Unsorted: insert O(1), delete max O(n). Sorted: insert O(n), delete max O(1). Heap: both O(log n), find max O(1), build O(n).</td></tr>
+   <tr><td>Heap in an array, root at 1</td><td>Children 2i and 2i + 1, parent ⌊i / 2⌋. Root at 0: children 2i + 1 and 2i + 2, parent ⌊(i − 1) / 2⌋.</td></tr>
+   <tr><td>Heap insert and delete max</td><td>Insert at the end and sift up. Delete max: last element to the root, sift down towards the larger child.</td></tr>
+   <tr><td>Meld two structures of size n</td><td>Doubly linked lists with head and tail Θ(1); array heaps Θ(n) by build-heap; binary search trees Θ(n).</td></tr>
+   <tr><td>Queue from two stacks</td><td>Push onto In; pop from Out, refilling Out from In when it is empty. 4 stack operations per element: O(1) amortized, O(n) worst for one dequeue.</td></tr>
+   <tr><td>Stack from two queues</td><td>Push O(1), pop moves k − 1 elements: 2k − 1 queue operations. Or make push the slow one.</td></tr>
+   <tr><td>Stack with REVERSE as a queue</td><td>Front on top: dequeue = POP; enqueue = REVERSE, PUSH, REVERSE.</td></tr>
+   <tr><td>Reverse a queue</td><td>Through a stack: 2n moves. With queues only: rotate (dequeue and enqueue again).</td></tr>
+   <tr><td>Sorting a queue with a stack</td><td>The GATE 2016 loop needs at most n² iterations (decreasing input): 1 + 3 + … + (2n − 1).</td></tr>
+   <tr><td>Amortized cost</td><td>An element enters once and leaves once, so n operations cost O(n) in total even if one can be slow.</td></tr>
+   <tr><td>Stack then queue output</td><td>The stack part comes out decreasing, the queue part increasing: split the output into a falling run and a rising run.</td></tr>
+   <tr><td>Node in C</td><td><code>struct node *next</code> inside the struct; the typedef name is not ready until the end.</td></tr>
+   <tr><td>malloc</td><td>Memory is not cleared: set next = NULL at once. calloc clears it to zero.</td></tr>
+   <tr><td>Size of a node</td><td>64-bit: int 4 + 4 padding + pointer 8 = 16 bytes; doubly linked 24. Padding puts each field at a multiple of its size.</td></tr>
+   <tr><td>Safe tests</td><td><code>p != NULL &amp;&amp; p->data …</code>: test NULL first; && stops early.</td></tr>
+   <tr><td>Search in a list</td><td>O(n), even when sorted: no binary search without jumps.</td></tr>
+   <tr><td>Pointer order</td><td>Link the new node first (<code>t->next = p->next</code>), then the old one (<code>p->next = t</code>). Front: <code>t->next = head; head = t</code>.</td></tr>
+   <tr><td>Deleting a node</td><td>Needs its predecessor: O(n) in a singly linked list, O(1) doubly linked. Copying the next node in works except for the last node.</td></tr>
+   <tr><td>free</td><td>Save <code>t->next</code> before <code>free(t)</code>; never read a freed node.</td></tr>
+   <tr><td>Changing head in a function</td><td>Assigning to a parameter is lost. Return the new head, or pass <code>Node **</code>.</td></tr>
+   <tr><td>NULL checks</td><td>Code that reads <code>p->next</code> at once fails on an empty list. Loops on <code>p->next</code> never test the first node.</td></tr>
+   <tr><td>Sorted insert, n times</td><td>0 + 1 + … + (n − 1) = Θ(n²) in the worst case.</td></tr>
+   <tr><td>Reverse a list</td><td>prev, h, next: save next, turn h->next to prev, move on. Θ(n) time, O(1) space; recursive O(n) stack.</td></tr>
+   <tr><td>Middle</td><td>Slow 1, fast 2. Odd length: the middle; even: the second middle.</td></tr>
+   <tr><td>Loop (Floyd)</td><td>Slow 1, fast 2: they meet if there is a loop. Then one from the head and one from the meeting point, both by 1, meet at the loop’s start.</td></tr>
+   <tr><td>Merge two sorted lists</td><td>At most m + n − 1 comparisons, no new nodes. Merge sort suits lists: O(n log n).</td></tr>
+   <tr><td>Doubly linked insert</td><td>Set t->prev and t->next first, then q->prev, then p->next.</td></tr>
+   <tr><td>Circular list</td><td>Keep a pointer to the last node: first = tail->next. Insert at either end and delete the first in O(1); delete the last O(n).</td></tr>
+   <tr><td>Circular queue on a list</td><td>Rear node’s next points to the front node.</td></tr>
+   <tr><td>Linked queue</td><td>Enqueue at rear, dequeue at front: both O(1). Reset rear to NULL when the queue empties.</td></tr>
+   <tr><td>Wrong ends</td><td>Dequeue at the tail of a singly linked list is Θ(n): it needs the node before the tail.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer: each C fragment was compiled and run, and each trace was replayed by a small simulator. Unless a question says otherwise, <code>Node</code> is the list node of Chapter 8, an int takes 4 bytes and a pointer 8 bytes. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · A stack trace <span class="meta">NAT · 1 mark</span></h3>
+  <p>Starting from an empty stack, these operations run in order: push(6), push(1), push(8), pop(), push(3), pop(), pop(), push(9), push(4), x = pop(), y = pop(). The value of 10x + y is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 49</p>
+<pre class="calc">push 6, 1, 8   6 1 8
+pop            6 1     gives 8
+push 3         6 1 3
+pop, pop       6       gives 3, 1
+push 9, 4      6 9 4
+x = pop        6 9     x = 4
+y = pop        6       y = 9</pre>
+  <p>10x + y = 40 + 9 = 49.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Which way does top point? <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">int s[5], t = 0;
+void push(int x) { s[t++] = x; }
+int pop(void) { return s[--t]; }</pre>
+  <p>After push(2); push(4); push(6); pop(); push(8); which statement is true?</p>
+  <ol class="op"><li>(A) t is 4, and the stack is full when t == 5</li><li>(B) t is 3, and the stack is full when t == 4</li><li>(C) t is 3, and the stack is full when t == 5</li><li>(D) t is 2, and the stack is full when t == 4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>t is the next free place. Three pushes make it 3, the pop makes it 2, and push(8) makes it 3 again; the stack holds 2, 4, 8, so t is also the number of elements. A push with t == 5 would write s[5], past the end, so the stack is full when t == 5. (B) uses the full test of the other style, where t is the place of the top element.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Two stacks, one array <span class="meta">NAT · 2 marks</span></h3>
+  <p>Stacks S1 and S2 share an array of 20 cells: S1 grows up from cell 0 and S2 grows down from cell 19. Starting empty, S1 gets 7 pushes and 2 pops, and S2 gets 9 pushes and 3 pops, and no pop is made on an empty stack. How many more pushes, on either stack in any mix, can succeed before an overflow?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>S1 holds 7 − 2 = 5 elements, in cells 0 to 4, so top1 = 4. S2 holds 9 − 3 = 6, in cells 19 down to 14, so top2 = 14. The free cells are top2 − top1 − 1 = 14 − 4 − 1 = 9. Overflow comes only when the two tops meet, so any 9 more pushes fit, whichever stack they go to.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Orders a stack can print <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The numbers 1, 2, 3, 4, 5 arrive in that order. Each is pushed onto a stack when it arrives, and a pop, which prints the popped number, may happen at any time. Which of these orders can be printed?</p>
+  <ol class="op"><li>(A) 2 4 3 5 1</li><li>(B) 3 1 2 5 4</li><li>(C) 5 4 1 2 3</li><li>(D) 1 3 5 4 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>Use the quick test: after each number, the smaller numbers that follow it must be decreasing.</p>
+  <p>(A): after 2 comes 1; after 4 come 3 and 1; after 3 and after 5 comes 1. All decreasing, so possible (push 1, push 2, pop, push 3, push 4, pop, pop, push 5, pop, pop).</p>
+  <p>(B): after 3 come 1 and then 2, which is increasing: the 3 1 2 pattern. Impossible.</p>
+  <p>(C): after 5 come 4, 1, 2, 3, and 1 2 3 is increasing. Impossible.</p>
+  <p>(D): after 3 comes 2; after 5 come 4 and 2; after 4 comes 2. Possible (push 1, pop, push 2, push 3, pop, push 4, push 5, pop, pop, pop).</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Orders a stack cannot print <span class="meta">NAT · 1 mark</span></h3>
+  <p>The numbers 1 to 5 arrive in order and pass through one stack, as in Q4. Of the 120 possible orders of 1 to 5, how many can not be printed?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 78</p>
+  <p>A stack can print C(5) = 10! / (6! × 5!) = 42 orders. The other 120 − 42 = 78 cannot be printed.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · From pushes and pops to an order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The numbers 1, 2, 3, 4, 5 arrive in order. The operations are P P O P O O P P O O, where P pushes the next number and O pops the top and prints it. What is printed?</p>
+  <ol class="op"><li>(A) 2 1 3 5 4</li><li>(B) 2 3 1 5 4</li><li>(C) 2 3 1 4 5</li><li>(D) 1 2 3 5 4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">P P   1 2
+O     1        prints 2
+P     1 3
+O O   empty    prints 3, 1
+P P   4 5
+O O   empty    prints 5, 4</pre>
+  <p>The output is 2 3 1 5 4.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Evaluating postfix <span class="meta">NAT · 1 mark</span></h3>
+  <p>With ^ as the power operator, the value of the postfix expression 8 2 3 ^ * 4 2 * − 5 + is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 61</p>
+<pre class="calc">8 2 3 ^    8 8     (2 ^ 3 = 8)
+*          64
+4 2 *      64 8
+−          56
+5 +        61</pre>
+  <p>In infix it is 8 × 2³ − 4 × 2 + 5 = 64 − 8 + 5 = 61.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The top two <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The postfix expression 7 2 3 * − 4 2 ^ + 6 3 / − is evaluated with a stack (^ is power). Just after the ^ is applied, the top two elements of the stack, top first, are:</p>
+  <ol class="op"><li>(A) 1, 16</li><li>(B) 16, 4</li><li>(C) 16, 1</li><li>(D) 8, 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">7 2 3 *    7 6
+−          1
+4 2        1 4 2
+^          1 16</pre>
+  <p>The top is 16 and the element below it is 1. (A) lists them bottom first. To finish: + gives 17, 6 3 / gives 2, and − gives 15.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Infix to postfix <span class="meta">MCQ · 2 marks</span></h3>
+  <p>^ has the highest precedence and groups from the right; * and / come next, then + and −, and these four group from the left. The postfix form of a − b * c ^ d ^ e / f + g is:</p>
+  <ol class="op"><li>(A) a b c d ^ e ^ * f / − g +</li><li>(B) a b c d e ^ ^ * f / g + −</li><li>(C) a b c d e ^ ^ f / * − g +</li><li>(D) a b c d e ^ ^ * f / − g +</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Bracket every operation: ((a − ((b * (c ^ (d ^ e))) / f)) + g). The ^s group from the right, so d ^ e is done first; * and / go left to right, so the product is then divided by f; − and + go left to right, so the subtraction happens before + g. Moving each operator after its closing bracket gives a b c d e ^ ^ * f / − g +. (A) groups ^ from the left, (B) adds g before subtracting, and (C) divides by f before multiplying by b.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · The fullest stack <span class="meta">NAT · 2 marks</span></h3>
+  <p>a + b * (c − d / (e + f)) − g is converted to postfix with the operator stack of Chapter 3, which pushes ( as well as operators. The largest number of symbols on the stack at any one time is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">read      stack after it
+a + b *   + *
+( c −     + * ( −
+d /       + * ( − /
+( e +     + * ( − / ( +
+f )       + * ( − /
+)         + *
+− g       −</pre>
+  <p>The stack holds 7 symbols just after the second + is pushed. The first ) pops that +; the second pops / and −; then − pops * and +, which must be done before it. The output is a b c d e f + / − * + g −.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Evaluating prefix <span class="meta">NAT · 1 mark</span></h3>
+  <p>With ^ as power, the value of the prefix expression − + * 3 4 / 8 2 ^ 2 3 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>Read from right to left; the first number popped is the left operand. 2 ^ 3 = 8, then 8 / 2 = 4, then 3 * 4 = 12, then 12 + 4 = 16, and finally 16 − 8 = 8. In infix: (3 × 4 + 8 / 2) − 2 ^ 3 = 16 − 8 = 8.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · A mirror walk <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The expression tree of the postfix expression x y + z w − * v / is walked in this order: the right subtree, then the left subtree, then the node, with each subtree walked the same way. The result is:</p>
+  <ol class="op"><li>(A) v w z − y x + * /</li><li>(B) / v * − w z + y x</li><li>(C) v z w − x y + * /</li><li>(D) x y + z w − * v /</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Right, left, node is preorder (node, left, right) read backwards. The tree is ((x + y) * (z − w)) / v, whose preorder is / * + x y − z w v; backwards, v w z − y x + * /. (B) is node, right, left, which is the postfix read backwards, and (D) is the postfix itself.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · How deep do the brackets go? <span class="meta">NAT · 1 mark</span></h3>
+  <p>A stack checks the string ( [ { } ( ) ] [ ( { } ) ] ) for balance, pushing every opening bracket and popping on every closing one. The largest number of brackets on the stack at any time is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Count up at each opening bracket and down at each closing one: 1, 2, 3, 2, 3, 2, 1, 2, 3, 4, 3, 2, 1, 0. The peak, 4, is reached at the { inside [ ( . Every closing bracket matched the top and the stack ends empty, so the string is balanced.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Frames on the call stack <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int f(int n) {
+  if (n &lt;= 1)
+    return 1;
+  return f(n - 1) + f(n - 2);
+}</pre>
+  <p>While f(6) runs, the largest number of frames of f on the call stack at one time is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>The deepest chain of calls takes the n − 1 branch every time: f(6), f(5), f(4), f(3), f(2), f(1), six frames, and f(1) returns at once. Every f(n − 2) call starts from a frame higher up the chain, so it never goes deeper. In all, f is called 25 times, but never more than 6 calls are waiting at once.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Next greater, counted <span class="meta">NAT · 2 marks</span></h3>
+  <p>The stack method of Chapter 4 finds the next greater element of each number in 5 3 8 1 2 7 4 9 6. Counting each push and each pop as one stack operation, how many are made? Numbers still on the stack at the end are not popped.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+<pre class="calc">5  push             [5]
+3  push             [5 3]
+8  pop 3 5, push    [8]
+1  push             [8 1]
+2  pop 1, push      [8 2]
+7  pop 2, push      [8 7]
+4  push             [8 7 4]
+9  pop 4 7 8, push  [9]
+6  push             [9 6]</pre>
+  <p>9 pushes and 7 pops make 16 operations. The answers are 8 8 9 2 7 9 9 −1 −1.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · A stack with a fast MAX <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A stack must answer MAX, the largest element now in it, in O(1) time, while push and pop stay O(1). Which of these work?</p>
+  <ol class="op"><li>(A) Keep one extra variable holding the largest value pushed so far.</li><li>(B) Store, with every element, the largest value at or below it.</li><li>(C) Keep a second stack: push x onto it when it is empty or x is at least its top; when the main stack pops a value equal to the second stack’s top, pop that too. MAX is the second stack’s top.</li><li>(D) Keep all the elements in a sorted linked list as well.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>(B) is the minimum trick of Chapter 4 turned round: MAX reads the top element’s stored value, and a pop uncovers the right value for what is left. (C) keeps on the second stack each value that was a new maximum when pushed; “at least” keeps repeated maximums, so popping one copy leaves the other. (A) fails once the maximum is popped: the variable still holds it, and finding the new maximum needs a scan. (D) makes every push O(n), to find the place in the sorted list.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · How full is the ring? <span class="meta">NAT · 1 mark</span></h3>
+  <p>A circular queue uses an array of 12 cells. FRONT is the index of the first element and REAR the index where the next element will go. If FRONT = 9 and REAR = 4, the queue holds ____ elements.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>(REAR − FRONT + n) mod n = (4 − 9 + 12) mod 12 = 7. The elements are in cells 9, 10, 11, 0, 1, 2 and 3.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · A circular trace <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A circular queue in an array of 6 cells starts with FRONT = REAR = 0. REAR is the next free cell, and the queue is full when (REAR + 1) mod 6 == FRONT. The operations are: enqueue 10, 20, 30, 40; dequeue twice; enqueue 50, 60, 70; dequeue once. Afterwards:</p>
+  <ol class="op"><li>(A) FRONT = 2 and REAR = 1</li><li>(B) FRONT = 3 and REAR = 0</li><li>(C) the enqueue of 70 failed, because the queue was full</li><li>(D) FRONT = 3 and REAR = 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+<pre class="calc">enq 10 20 30 40   F=0  R=4
+deq twice         F=2  R=4
+enq 50            F=2  R=5
+enq 60            F=2  R=0
+enq 70            F=2  R=1
+deq               F=3  R=1</pre>
+  <p>Before enqueue 70, (0 + 1) mod 6 = 1 is not 2, so there is room; after it the queue is full, with 5 elements in 6 cells. The last dequeue removes 30, leaving 40 50 60 70.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · The newest element <span class="meta">NAT · 1 mark</span></h3>
+  <p>A circular queue in Q[0 … 7] stores only FRONT, the index of the first element, and COUNT, the number of elements. With FRONT = 6 and COUNT = 5, the most recently enqueued element is at index ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>The elements fill COUNT cells starting at FRONT: 6, 7, 0, 1, 2. The newest is the last of them, (FRONT + COUNT − 1) mod 8 = 10 mod 8 = 2. The next enqueue would go to index 3.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · A queue that drifts <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A queue uses an array of 10 cells with no wrap-around: enqueue writes at REAR and adds 1 to it, dequeue adds 1 to FRONT, both start at 0, and enqueue fails when REAR == 10. After 8 enqueues and 6 dequeues, how many more enqueues succeed?</p>
+  <ol class="op"><li>(A) 8</li><li>(B) 4</li><li>(C) 2</li><li>(D) 0</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>REAR = 8, so only cells 8 and 9 are left: 2 enqueues. The queue holds just 2 elements and cells 0 to 5 are free, but without wrap-around they cannot be used again. (A) counts the free cells, as a circular queue could.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · An input-restricted deque <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The numbers 1, 2, 3, 4 enter a deque in that order. Insertion is allowed only at the rear; deletion is allowed at both ends, and each deleted number is printed. Which orders can be printed?</p>
+  <ol class="op"><li>(A) 4 1 2 3</li><li>(B) 4 2 3 1</li><li>(C) 2 4 1 3</li><li>(D) 4 3 1 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(A): insert 1 2 3 4, delete 4 at the rear, then 1, 2 and 3 at the front.</p>
+  <p>(C): insert 1 2 and delete 2 at the rear; insert 3 4 and delete 4 at the rear. The deque is now 1 3: delete 1 at the front, then 3.</p>
+  <p>(D): insert all four, delete 4 and 3 at the rear, then 1 and 2 at the front.</p>
+  <p>(B): printing 4 first leaves 1 2 3 inside in that order, and 2 is at neither end. Impossible.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Two inserts into a heap <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A max-heap, stored level by level in an array, is 20 14 17 8 6 9. After inserting 15 and then 25, the array is:</p>
+  <ol class="op"><li>(A) 25 20 17 14 6 9 15 8</li><li>(B) 25 20 17 8 6 9 15 14</li><li>(C) 25 14 20 8 6 9 15 17</li><li>(D) 20 14 17 8 6 9 15 25</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>15 goes to place 7. Its parent, place 3, holds 17, which is larger, so 15 stays. 25 goes to place 8. Its parent is place 4, holding 8: swap. At place 4 its parent is place 2, holding 14: swap. At place 2 its parent is the root, 20: swap. The result is 25 20 17 14 6 9 15 8.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Counting swaps <span class="meta">NAT · 2 marks</span></h3>
+  <p>Delete-max is done twice on the max-heap 50 40 45 30 35 42 20 (level order). Counting each exchange of a parent with a child during the sift-downs, how many exchanges are made in total?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">delete 50, 20 to the root:
+20 40 45 30 35 42
+with 45:  45 40 20 30 35 42
+with 42:  45 40 42 30 35 20
+delete 45, 20 to the root:
+20 40 42 30 35
+with 42:  42 40 20 30 35</pre>
+  <p>2 exchanges, then 1: 3 in all. In the second delete, 20 lands at place 3, which has no children, so it stops after one exchange.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A queue of two stacks, counted <span class="meta">NAT · 2 marks</span></h3>
+  <p>A queue is built from two stacks, In and Out, as in Chapter 7. Starting empty: enqueue 1, 2, 3; dequeue; enqueue 4, 5; dequeue; dequeue; dequeue. Counting every push and every pop on either stack, how many stack operations are made?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 19</p>
+<pre class="calc">                      running
+enq 1 2 3: 3 pushes         3
+deq: move 3 (3 pops,
+     3 pushes), pop 1      10
+enq 4 5: 2 pushes          12
+deq: pop 2                 13
+deq: pop 3                 14
+deq: move 2 (2 pops,
+     2 pushes), pop 4      19</pre>
+  <p>Counted by element: 1, 2, 3 and 4 were dequeued, 4 operations each, which is 16; 5 was pushed on In, popped and pushed on Out, 3 operations. 16 + 3 = 19.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · A stack of two queues, counted <span class="meta">NAT · 2 marks</span></h3>
+  <p>A stack is built from two queues so that push is one enqueue, and pop moves all but the newest element to the other queue (Chapter 7). Starting empty, 10 elements are pushed and then all 10 are popped. Counting every enqueue and every dequeue, how many queue operations are made?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 110</p>
+  <p>The 10 pushes cost 10. A pop with k elements costs 2k − 1: k − 1 dequeues and k − 1 enqueues to move the older elements, and one dequeue for the answer. The pops find k = 10, 9, …, 1, so they cost 19 + 17 + … + 3 + 1 = 10² = 100. The total is 10 + 100 = 110.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A stack and a queue <span class="meta">NAT · 2 marks</span></h3>
+  <p>The numbers 4, 9, 2, 6, 3, 8 are pushed in this order onto an empty stack S and also enqueued in this order on an empty queue Q. Then: pop S once; dequeue Q twice; three times, dequeue an element from Q and push it onto S; pop S once. The element now on top of S is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">S = 4 9 2 6 3 8
+Q = 4 9 2 6 3 8
+pop S:     S = 4 9 2 6 3
+deq twice: Q = 2 6 3 8
+move 3:    S = 4 9 2 6 3 2 6 3
+           Q = 8
+pop S:     S = 4 9 2 6 3 2 6</pre>
+  <p>The stack is written bottom to top, so the top is 6.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Stack or queue? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The numbers 1 to 6 arrive in order, and each one is pushed onto a stack S or enqueued on a queue Q. When all have arrived, S is emptied by popping and then Q by dequeuing. The output is 5 4 2 1 3 6. Which assignments are possible? (xS means x went to S; xQ means x went to Q.)</p>
+  <ol class="op"><li>(A) 1S 2S 3Q 4S 5S 6Q</li><li>(B) 1Q 2Q 3Q 4S 5S 6Q</li><li>(C) 1Q 2S 3Q 4S 5S 6Q</li><li>(D) 1S 2S 3S 4S 5S 6Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>The output is S’s numbers in decreasing order followed by Q’s numbers in increasing order.</p>
+  <p>(A): S = 1 2 4 5 pops 5 4 2 1, then Q gives 3 6. Output 5 4 2 1 3 6. ✓</p>
+  <p>(B): S = 4 5 pops 5 4, then Q gives 1 2 3 6. Output 5 4 1 2 3 6. ✗</p>
+  <p>(C): S = 2 4 5 pops 5 4 2, then Q gives 1 3 6. Output 5 4 2 1 3 6. ✓</p>
+  <p>(D): S pops 5 4 3 2 1, then 6. ✗</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Sorting a queue with a stack <span class="meta">NAT · 2 marks</span></h3>
+  <p>The GATE 2016 loop of Chapter 7 runs on a queue Q holding 4 1 3 5 2, with 4 at the head, and an empty stack S. How many times does the while loop run?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17</p>
+  <p>Below, “push” moves the head of Q onto S, and “back” pops S and puts the element at the rear of Q. Each move is one iteration.</p>
+<pre class="calc">1-2    push 4, back 4
+       S: −        Q: 1 3 5 2 4
+3-5    push 1 3 5
+       S: 1 3 5    Q: 2 4
+6-7    back 5 3
+       S: 1        Q: 2 4 5 3
+8-10   push 2 4 5
+       S: 1 2 4 5  Q: 3
+11-12  back 5 4
+       S: 1 2      Q: 3 5 4
+13-14  push 3 5
+       S: 1 2 3 5  Q: 4
+15     back 5
+       S: 1 2 3    Q: 4 5
+16-17  push 4 5
+       S: 1 2 3 4 5</pre>
+  <p>The loop stops when Q is empty, after 17 iterations, with S sorted. A decreasing queue of 5 would take the most, 5² = 25.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · The size of a node <span class="meta">NAT · 1 mark</span></h3>
+<pre class="calc">struct node {
+  char tag;
+  double val;
+  int count;
+  struct node *next;
+};</pre>
+  <p>On a 64-bit machine where char, int, double and pointers take 1, 4, 8 and 8 bytes, each placed at a multiple of its own size, sizeof(struct node) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+<pre class="calc">tag     0
+pad     1 … 7
+val     8 … 15
+count   16 … 19
+pad     20 … 23
+next    24 … 31</pre>
+  <p>The fields take 32 bytes, padding included, and 32 is already a multiple of 8, the largest alignment. Ordering the fields val, next, count, tag would need only 24.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Printing on the way down and up <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">void f(Node *p) {
+  if (p == NULL) return;
+  printf("%d ", p->data);
+  if (p->next != NULL)
+    f(p->next->next);
+  printf("%d ", p->data);
+}</pre>
+  <p>For the list 1 2 3 4 5, f(head) prints:</p>
+  <ol class="op"><li>(A) 1 3 5 3 1</li><li>(B) 1 3 5 5 3 1</li><li>(C) 1 2 3 4 5 5 4 3 2 1</li><li>(D) 1 3 5 4 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>f(1) prints 1 and calls f(3), which prints 3 and calls f(5). Node 5 has no next, so f(5) prints 5, skips the call and prints 5 again. Then f(3) prints 3 and f(1) prints 1: 1 3 5 5 3 1. Each call prints once on the way down and once on the way back up.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Removing from a doubly linked list <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a doubly linked list, x points to a node that is neither the first nor the last. Which code removes it from the list?</p>
+  <ol class="op"><li>(A) x->prev->next = x->prev; x->next->prev = x->next;</li><li>(B) x->prev = x->next; x->next = x->prev;</li><li>(C) x->prev->next = x->next; x->next->prev = x->prev;</li><li>(D) x->next->prev = x->next; x->prev->next = x->next;</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The node before x must point forward to the node after x, and the node after x must point back to the node before x. (A) makes both neighbours point to themselves. (B) changes only x’s own pointers, so the list still runs through x. (D) makes the node after x point back to itself.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · One step at a time <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">void g(Node *p) {
+  while (p &amp;&amp; p->next) {
+    int t = p->data;
+    p->data = p->next->data;
+    p->next->data = t;
+    p = p->next;
+  }
+}</pre>
+  <p>(<code>p &amp;&amp; p->next</code> is true when both pointers are non-NULL.) For the list 1 2 3 4 5, after g(head) the list holds:</p>
+  <ol class="op"><li>(A) 2 1 4 3 5</li><li>(B) 5 4 3 2 1</li><li>(C) 1 2 3 4 5</li><li>(D) 2 3 4 5 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>p moves one node at a time, and each step swaps p’s value with the next node’s. The value 1 is carried along to the end: 2 1 3 4 5, then 2 3 1 4 5, then 2 3 4 1 5, then 2 3 4 5 1. (A) is what happens when p jumps two nodes at a time, as in GATE 2008.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · An empty list <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">int last(Node *h) {
+  while (h->next != NULL)
+    h = h->next;
+  return h->data;
+}</pre>
+  <p>h is a valid NULL-terminated list, which may be empty. Then last(h):</p>
+  <ol class="op"><li>(A) returns the last value for every list</li><li>(B) always dereferences a NULL pointer</li><li>(C) returns the first value</li><li>(D) returns the last value, or dereferences a NULL pointer when the list is empty</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>For a non-empty list the loop stops at the last node and returns its value. For an empty list h is NULL, and the very first test reads h->next through NULL. So (A) is too strong and (B) too weak.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Where is the middle? <span class="meta">NAT · 1 mark</span></h3>
+  <p>mid() of Chapter 10 is called on a list of 10 nodes holding 1, 2, …, 10 in order. It returns the node holding ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">slow  1  2  3  4  5  6
+fast  1  3  5  7  9  NULL</pre>
+  <p>When fast is at 9, its next is not NULL, so one more step moves slow to 6 and fast to NULL, and the loop ends. With an even length, mid returns the second of the two middle nodes.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · The hare meets the tortoise <span class="meta">NAT · 2 marks</span></h3>
+  <p>A list’s nodes hold 1, 2, …, 10 in order, but node 10’s next points back to node 4, making a loop. Slow and fast both start at node 1; at each step slow moves one node and fast moves two. After at least one step, they first meet at the node holding ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">step  1  2  3  4  5  6  7
+slow  2  3  4  5  6  7  8
+fast  3  5  7  9  4  6  8</pre>
+  <p>From 9, fast goes to 10 and then back to 4. They meet at node 8 after 7 steps.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Deleting as you go <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">Node *p = L1;
+while (p->next != NULL) {
+  if (p->next->data % 3 == 0)
+    p->next = p->next->next;
+  else
+    p = p->next;
+}</pre>
+  <p>L1 is 6 4 9 12 5 3 3 7. How many nodes does L1 have after this code runs?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The loop tests the node after p, so the first node, 6, is never tested and stays, although 6 is a multiple of 3. After an unlink p does not move, so neighbours that both go are both caught: 9 and 12, and later 3 and 3. What is left is 6 4 5 7: 4 nodes.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A circular list with a tail pointer <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A circular singly linked list of n nodes is reached only through a pointer tail to its last node. Which of these take O(1) time?</p>
+  <ol class="op"><li>(A) inserting a node at the front</li><li>(B) inserting a node at the end</li><li>(C) deleting the first node</li><li>(D) deleting the last node</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>The first node is tail->next. Inserting t at the front is <code>t->next = tail->next; tail->next = t;</code>. Inserting at the end is the same, followed by <code>tail = t;</code>. Deleting the first node is <code>tail->next = tail->next->next;</code>. Deleting the last node needs the node before tail, which is n − 1 steps round the circle: O(n).</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · A reversal with a bug <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">Node *prev = NULL, *cur = head;
+while (cur != NULL) {
+  cur->next = prev;
+  prev = cur;
+  cur = cur->next;
+}
+head = prev;</pre>
+  <p>For the list 1 2 3, what does this code do?</p>
+  <ol class="op"><li>(A) head becomes the single node 1, and nodes 2 and 3 are lost</li><li>(B) head becomes 3 2 1</li><li>(C) it loops forever</li><li>(D) it dereferences a NULL pointer</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The next node is never saved. In the first round, cur->next is set to prev, which is NULL; prev becomes node 1; and cur = cur->next reads the pointer just changed, NULL. The loop ends after one round with head = node 1, whose next is NULL. Nodes 2 and 3 are still in memory, but nothing points to them. Saving the next node first, as in Chapter 10, fixes the code.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Comparisons in a merge <span class="meta">NAT · 2 marks</span></h3>
+  <p>The sorted lists 1 4 7 10 13 and 2 3 8 9 are merged by comparing their first nodes and moving the smaller one to the result; when one list is empty, the rest of the other is attached without comparisons. How many comparisons are made?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">1:2   takes 1     7:8    takes 7
+4:2   takes 2     10:8   takes 8
+4:3   takes 3     10:9   takes 9
+4:8   takes 4</pre>
+  <p>After 9 the second list is empty, so 10 13 is attached: 7 comparisons, one fewer than the most possible, m + n − 1 = 8.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · A head that does not change <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">void addFront(Node *h, int x) {
+  Node *t = malloc(sizeof(Node));
+  t->data = x;
+  t->next = h;
+  h = t;
+}</pre>
+  <p>head points to the list 5 8. After <code>addFront(head, 2);</code> the caller prints the list from head. It prints:</p>
+  <ol class="op"><li>(A) 2 5 8</li><li>(B) 5 8</li><li>(C) 2</li><li>(D) nothing, because the program crashes</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>h is a copy of head. Setting h = t changes only the copy, which disappears when the function returns, so head still points to 5. The new node holding 2 points to 5, but nothing points to it, so its memory is lost (a memory leak). Return t and store it in head, or pass &amp;head and write *hp = t.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (stack and queue traces, possible and impossible orders, conversions and evaluations of expressions, stack depths, circular queue indexes, deque orders, heap arrays, operation counts, node sizes and the results of every list function) was checked by computer: each C fragment was compiled with GCC and run, and each trace was replayed by a small simulator. The past GATE questions quoted in the chapters agree with their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const goldst='opacity:1;font-weight:700;fill:var(--gold)';
+const one='opacity:1';
+/* a cell with optional fill and centred text; cls 'lab' for values, 'sm' for small labels */
+const box=(x,y,wd,h,t,f,cls='lab',st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle',cls,st));
+const rect=(x,y,wd,h,st)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="${st}"/>`;
+const path=(d,st)=>`<path d="${d}" style="fill:none;${st}"/>`;
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const dash='stroke-dasharray:5 4';
+/* a quadratic curve from (x1,y1) to (x2,y2) through a control point (cx,cy), with an arrow head at the end */
+const curve=(x1,y1,cx,cy,x2,y2,c='currentColor',st='')=>{const a=Math.atan2(y2-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y2-Math.sin(a)*6;
+ return `<path d="M${r1(x1)} ${r1(y1)}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}${st?';'+st:''}"/>`+head(x2,y2,a,c);};
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+/* a numbered badge */
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="10" style="fill:${c}"/>`+tx(x,y+4.5,String(n),'middle','sm','opacity:1;fill:var(--bg);font-weight:700');
+/* a list node: a data cell and a pointer cell; ptr 'dot' (default) draws the pointer's tail, 'null' a slash, any other text is written in the cell */
+const DW=44,PW=28,NH=34;
+const lnode=(x,y,val,o={})=>{const dw=o.dw||DW,pw=o.pw||PW;
+ let s=box(x,y,dw,NH,String(val),o.f||'','lab',o.st||`${mono};font-size:16px`)+box(x+dw,y,pw,NH,'',o.pf||'');
+ if(o.ptr==='null')s+=line(x+dw+5,y+NH-5,x+dw+pw-5,y+5,'stroke:currentColor;stroke-width:1.4;opacity:.7');
+ else if(o.ptr&&o.ptr!=='dot')s+=tx(x+dw+pw/2,y+NH/2+5,o.ptr,'middle','sm',`${mono};opacity:1`);
+ else s+=`<circle cx="${r1(x+dw+pw/2)}" cy="${r1(y+NH/2)}" r="3.2" class="dot"/>`;
+ return s;};
+const ptrAt=(x,y,o={})=>[x+(o.dw||DW)+(o.pw||PW)/2,y+NH/2];
+/* a tree node */
+const tnode=(x,y,t,o={})=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="${o.r||17}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+tx(x,y+5,t,'middle','lab',o.st||'');
+const tedge=(x1,y1,x2,y2,r=17,st='')=>{const a=Math.atan2(y2-y1,x2-x1);return line(x1+Math.cos(a)*r,y1+Math.sin(a)*r,x2-Math.cos(a)*r,y2-Math.sin(a)*r,`stroke:currentColor;stroke-width:1.6${st?';'+st:''}`);};
+
+/* hero: a stack, a queue and a linked list, on the blue band */
+{const gold='#ffd166',cell='fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.65);stroke-width:1.4',hot='fill:rgba(255,209,102,.3);stroke:rgba(255,255,255,.8);stroke-width:1.4';
+ const val=(x,y,v,g)=>tx(x,y,v,'middle','lab',`${mono};font-size:18px${g?`;fill:${gold}`:''}`);
+ let b='';
+ /* stack */
+ b+=path('M28 70V200H104V70','stroke:rgba(255,255,255,.7);stroke-width:2');
+ [['1',160],['2',126],['3',92]].forEach(([v,y],i)=>{b+=rect(36,y,60,32,i===2?hot:cell);b+=val(66,y+22,v,i===2);});
+ b+=arrow(66,86,66,46,gold);
+ b+=tx(66,32,'pop gives 3','middle','sm',`opacity:1;fill:${gold};font-weight:700`);
+ b+=tx(66,224,'stack','middle','sm','opacity:.9');
+ /* queue */
+ b+=tx(306,30,'queue','middle','sm','opacity:.9');
+ [['1',240],['2',284],['3',328]].forEach(([v,x],i)=>{b+=rect(x,60,44,34,i===0?hot:cell);b+=val(x+22,83,v,i===0);});
+ b+=arrow(236,77,184,77,gold);
+ b+=tx(210,64,'out: 1','middle','sm',`opacity:1;fill:${gold};font-weight:700`);
+ b+=arrow(430,77,376,77,'#fff');
+ b+=tx(403,64,'in','middle','sm','opacity:.9');
+ b+=tx(262,112,'front','middle','sm','opacity:.85')+tx(350,112,'rear','middle','sm','opacity:.85');
+ /* linked list */
+ b+=tx(160,180,'head','middle','sm','opacity:.9');
+ b+=arrow(182,175,206,175,'#fff');
+ [[206,'1'],[290,'2'],[374,'3']].forEach(([x,v],i)=>{b+=rect(x,158,36,34,cell);b+=val(x+18,181,v,false);b+=rect(x+36,158,26,34,cell);
+  if(i<2){b+=`<circle cx="${x+49}" cy="175" r="3.2" style="fill:#fff"/>`;b+=arrow(x+49,175,x+84,175,'#fff');}
+  else b+=line(x+41,187,x+57,163,'stroke:#fff;stroke-width:1.4;opacity:.8');});
+ b+=tx(306,214,'linked list','middle','sm','opacity:.9');
+ put('hero',svg('0 0 450 232','Three structures. A stack holding 1, 2 and 3 with 3 on top: a pop gives 3, the last one in. A queue holding 1, 2 and 3 with 1 at the front: a dequeue gives 1, the first one in, and new elements join at the rear. A linked list: head points to a node holding 1, which points to a node holding 2, which points to a node holding 3, whose pointer is NULL.',b,450));
+ centre('hero');}
+
+/* chapter 1: the two meanings of top */
+{let b='';
+ const col=(x0,topAt,lab)=>{let s='';
+  for(let i=0;i<5;i++){const y=190-34*(i+1),v=[4,9,5][i];
+   s+=box(x0,y,64,34,v===undefined?'':String(v),i===topAt?'var(--tg)':'','lab',`${mono};font-size:16px`);
+   s+=tx(x0-10,y+22,`s[${i}]`,'end','sm',mono);}
+  const yc=190-34*(topAt+1)+17;
+  s+=arrow(x0+106,yc,x0+68,yc,'var(--gold)');
+  s+=tx(x0+112,yc+5,`top = ${topAt}`,'start','lab',`${mono};fill:var(--gold)`);
+  s+=tx(x0+32,214,lab,'middle','sm',one);
+  return s;};
+ b+=col(50,2,'top at the top element');
+ b+=col(310,3,'top at the next free place');
+ put('fig-stack',svg('0 0 500 226','Two copies of an array s[0] to s[4] holding 4, 9 and 5 in s[0], s[1] and s[2]. On the left an arrow marks top = 2, the place of the top element, 5. On the right an arrow marks top = 3, the next free place above it.',b,500));
+ centre('fig-stack');}
+
+/* chapter 1: two stacks in one array */
+{const cw=44,x0=10,y0=58,h=40,vals=[7,3,8,'','','',2,6,1,5];
+ let b='';
+ vals.forEach((v,i)=>{const x=x0+i*cw,s1=i<=2,s2=i>=6;
+  b+=box(x,y0,cw,h,String(v),s1?'var(--tb)':s2?'var(--tg)':'','lab',`${mono};font-size:16px`);
+  b+=tx(x+cw/2,y0-8,String(i),'middle','sm');});
+ b+=arrow(x0+4,30,x0+120,30,'var(--blue)')+tx(x0+4,22,'stack 1 grows','start','sm',one);
+ b+=arrow(x0+10*cw-4,30,x0+10*cw-120,30,'var(--gold)')+tx(x0+10*cw-4,22,'stack 2 grows','end','sm',one);
+ b+=arrow(x0+2.5*cw,y0+h+34,x0+2.5*cw,y0+h+4,'var(--blue)')+tx(x0+2.5*cw,y0+h+50,'top1 = 2','middle','lab',mono);
+ b+=arrow(x0+6.5*cw,y0+h+34,x0+6.5*cw,y0+h+4,'var(--gold)')+tx(x0+6.5*cw,y0+h+50,'top2 = 6','middle','lab',mono);
+ b+=tx(x0+4.5*cw,y0+h+22,'3 free','middle','sm',one);
+ put('fig-two',svg('0 0 460 156','An array of ten cells, numbered 0 to 9. Cells 0 to 2 hold stack 1 (7, 3, 8), which grows to the right, with top1 = 2. Cells 6 to 9 hold stack 2 (2, 6, 1, 5 from left to right), which grows to the left, with top2 = 6. Cells 3, 4 and 5 are free for either stack.',b,460));
+ centre('fig-two');}
+
+/* chapter 2: the railway siding */
+{let b='';
+ const car=(x,y,t,f,st='')=>`<rect x="${x}" y="${y}" width="40" height="28" rx="6" class="bl" style="stroke-width:1.6${f?`;fill:${f}`:''}"/>`+tx(x+20,y+19,t,'middle','lab',`${mono};font-size:16px${st?';'+st:''}`);
+ b+=line(14,66,206,66,'stroke:currentColor;stroke-width:2.4;opacity:.45')+line(254,66,446,66,'stroke:currentColor;stroke-width:2.4;opacity:.45');
+ b+=path('M206 66V190H254V66','stroke:currentColor;stroke-width:2.4;opacity:.45');
+ b+=car(80,36,'3','var(--tg)',goldst);
+ b+=arrow(70,24,20,24)+tx(24,14,'out','start','sm',one);
+ b+=arrow(440,24,390,24)+tx(436,14,'in','end','sm',one);
+ b+=tx(350,56,'1, 2, 3 have all arrived','middle','sm');
+ b+=car(210,156,'1','var(--tr)')+car(210,124,'2','');
+ b+=tx(262,146,'2 is on top,','start','sm',one)+tx(262,164,'so 1 cannot leave','start','sm',one)+tx(262,182,'before it','start','sm',one);
+ b+=tx(196,112,'siding','end','sm',one)+tx(196,128,'= stack','end','sm',one);
+ b+=tx(100,104,'want next: 1','middle','lab','fill:var(--red)');
+ put('fig-perm',svg('0 0 460 200','A railway track with a dead-end siding going down from its middle. Cars arrive from the right and leave to the left. Car 3 has already left on the left. Cars 1 and 2 wait in the siding with 2 on top, so the wanted next car, 1, cannot leave before 2.',b,460));
+ centre('fig-perm');}
+
+/* chapter 3: evaluating 4 2 5 * + 6 3 / − */
+{const toks=['4','2','5','*','+','6','3','/','−'],st=[[4],[4,2],[4,2,5],[4,10],[14],[14,6],[14,6,3],[14,2],[12]];
+ const cw=50,x0=5,base=150,bh=28;
+ let b='';
+ toks.forEach((t,i)=>{const x=x0+i*cw,op='*+/−'.includes(t);
+  b+=tx(x+cw/2,22,t,'middle','lab',`${mono};font-size:18px${op?';fill:var(--blue)':''}`);
+  st[i].forEach((v,k)=>{const y=base-(k+1)*bh,top=k===st[i].length-1;
+   b+=box(x+5,y,cw-10,bh,String(v),op&&top?'var(--tg)':'','lab',`${mono}${op&&top?';'+goldst:''}`);});
+  b+=line(x+3,base+2,x+cw-3,base+2,'stroke:currentColor;stroke-width:1.6;opacity:.6');});
+ b+=tx(x0+cw*4.5,base+26,'value = 12','middle','lab');
+ put('fig-post',svg('0 0 460 184','Nine snapshots of the stack while 4 2 5 * + 6 3 / − is evaluated, one after each symbol: 4; 4 2; 4 2 5; then * gives 4 10; + gives 14; 6 gives 14 6; 3 gives 14 6 3; / gives 14 2; and − gives 12, the value.',b,460));
+ centre('fig-post');}
+
+/* chapter 3: the expression tree of a + b * (c − d) / e */
+{const N={p:[150,30,'+'],a:[80,92,'a'],d:[220,92,'/'],m:[170,154,'*'],e:[270,154,'e'],b:[120,216,'b'],s:[220,216,'−'],c:[180,278,'c'],dd:[260,278,'d']};
+ const E=[['p','a'],['p','d'],['d','m'],['d','e'],['m','b'],['m','s'],['s','c'],['s','dd']];
+ let b='';
+ E.forEach(([u,v])=>{b+=tedge(N[u][0],N[u][1],N[v][0],N[v][1]);});
+ for(const [x,y,t] of Object.values(N)){const op='+/*−'.includes(t);b+=tnode(x,y,t,op?{c:'var(--blue)',st:'fill:var(--blue);font-size:20px'}:{st:mono});}
+ put('fig-tree',svg('0 0 340 300','An expression tree. The root + has the leaf a on the left and / on the right. / has * on the left and the leaf e on the right. * has the leaf b on the left and − on the right, and − has the leaves c and d.',b,340));
+ centre('fig-tree');}
+
+/* chapter 4: the call stack of sum(3) */
+{const fr=[['sum(0)','n = 0: returns 0 now'],['sum(1)','n = 1: waits to add 1 + sum(0)'],['sum(2)','n = 2: waits to add 2 + sum(1)'],['sum(3)','n = 3: waits to add 3 + sum(2)']];
+ const x0=20,wd=270,h=40,y0=24;
+ let b='';
+ fr.forEach(([f,t],i)=>{const y=y0+i*h,hot=i===0;
+  b+=rect(x0,y,wd,h,`fill:${hot?'var(--tg)':'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.3`);
+  b+=tx(x0+12,y+25,f,'start','lab',`${mono}${hot?';fill:var(--gold)':''}`);
+  b+=tx(x0+80,y+25,t,'start','sm',one);});
+ b+=tx(x0,16,'top of the call stack','start','sm');
+ ['0','1','3'].forEach((v,i)=>{const y1=y0+i*h+h/2,y2=y1+h;
+  b+=curve(x0+wd+4,y1,x0+wd+40,(y1+y2)/2,x0+wd+4,y2,'var(--gold)');
+  b+=tx(x0+wd+40,(y1+y2)/2+5,`gives ${v}`,'start','sm','opacity:1;fill:var(--gold);font-weight:700');});
+ b+=curve(x0+wd+4,y0+3.5*h,x0+wd+30,y0+4*h+14,x0+wd-30,y0+4*h+22,'var(--gold)');
+ b+=tx(x0+wd-36,y0+4*h+27,'gives 6 to the caller','end','sm','opacity:1;fill:var(--gold);font-weight:700');
+ put('fig-call',svg('0 0 420 216','Four stack frames, with sum(0) on top, then sum(1), sum(2) and sum(3) at the bottom. sum(0) returns 0 now; sum(1), sum(2) and sum(3) each wait to add their n to the result of the call above. Arrows on the right show the answers 0, 1 and 3 passed down the stack, and sum(3) finally gives 6 to its caller.',b,420));
+ centre('fig-call');}
+
+/* chapter 5: a circular queue of 8 cells */
+{const cx=230,cy=128,R=84,vals={6:'15',7:'22',0:'8',1:'31'};
+ let b='';
+ b+=`<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:none;stroke:currentColor;stroke-opacity:.18;stroke-width:18"/>`;
+ for(let i=0;i<8;i++){const a=(-90+45*i)*Math.PI/180,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a),v=vals[i];
+  b+=box(x-20,y-18,40,36,v||'',v?'var(--tb)':'','lab',`${mono};font-size:16px`);
+  b+=tx(cx+(R+34)*Math.cos(a),cy+(R+34)*Math.sin(a)+5,String(i),'middle','sm',one);}
+ b+=curve(cx-30,cy-38,cx,cy-56,cx+30,cy-38,'currentColor','opacity:.6');
+ b+=tx(cx,cy-12,'indexes','middle','sm')+tx(cx,cy+6,'go round','middle','sm')+tx(cx,cy+24,'mod 8','middle','sm');
+ b+=tx(16,52,'front = 6','start','lab',`${mono};fill:var(--blue)`)+arrow(62,62,cx-R-22,cy-20,'var(--blue)');
+ b+=tx(444,212,'rear = 2','end','lab',`${mono};fill:var(--gold)`)+tx(444,230,'next free cell','end','sm',one)+arrow(392,194,cx+R+22,cy+20,'var(--gold)');
+ b+=tx(cx,280,'count = (2 − 6 + 8) mod 8 = 4','middle','lab');
+ put('fig-ring',svg('0 0 460 290','Eight array cells, numbered 0 to 7, drawn in a ring with 0 at the top and the numbers going clockwise. Cells 6, 7, 0 and 1 hold 15, 22, 8 and 31. An arrow marks front = 6, the first element, and another marks rear = 2, the next free cell. The count is (2 − 6 + 8) mod 8 = 4.',b,460));
+ centre('fig-ring');}
+
+/* chapter 6: a deque and its two restricted kinds */
+{let b='';
+ const row=(y,t,ends)=>{let s=tx(230,y-12,t,'middle','sm',one);
+  [5,2,8].forEach((v,i)=>{s+=box(176+i*36,y,36,34,String(v),'','lab',`${mono};font-size:16px`);});
+  const L=176,Rr=284,yi=y+10,yo=y+25;
+  if(ends.includes('Li'))s+=arrow(110,yi,L-4,yi,'var(--blue)')+tx(104,yi+4,'in','end','sm','opacity:1;fill:var(--blue)');
+  if(ends.includes('Lo'))s+=arrow(L-4,yo,110,yo,'var(--gold)')+tx(104,yo+5,'out','end','sm','opacity:1;fill:var(--gold)');
+  if(ends.includes('Ri'))s+=arrow(350,yi,Rr+4,yi,'var(--blue)')+tx(356,yi+4,'in','start','sm','opacity:1;fill:var(--blue)');
+  if(ends.includes('Ro'))s+=arrow(Rr+4,yo,350,yo,'var(--gold)')+tx(356,yo+5,'out','start','sm','opacity:1;fill:var(--gold)');
+  return s;};
+ b+=row(30,'deque: in and out at both ends',['Li','Lo','Ri','Ro']);
+ b+=tx(176,80,'front','start','sm')+tx(284,80,'rear','end','sm');
+ b+=row(122,'input-restricted: in at the rear only',['Lo','Ri','Ro']);
+ b+=row(202,'output-restricted: out at the front only',['Li','Lo','Ri']);
+ put('fig-deque',svg('0 0 460 244','Three rows of a deque holding 5, 2 and 8, front on the left and rear on the right. In a deque, elements go in and come out at both ends. In an input-restricted deque, elements come out at both ends but go in only at the rear. In an output-restricted deque, elements go in at both ends but come out only at the front.',b,460));
+ centre('fig-deque');}
+
+/* chapter 6: inserting 8 into the max-heap 9 7 6 3 5 4 */
+{let b='';
+ const tree=(cx,vals,hot,cold)=>{const P=[[cx,30],[cx-56,86],[cx+56,86],[cx-84,142],[cx-28,142],[cx+28,142],[cx+84,142]];let s='';
+  [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]].forEach(([u,v])=>{s+=tedge(P[u][0],P[u][1],P[v][0],P[v][1],17);});
+  vals.forEach((v,i)=>{s+=tnode(P[i][0],P[i][1],String(v),i===hot?{f:'var(--tg)',c:'var(--gold)',st:goldst+';'+mono}:i===cold?{f:'var(--tb)',st:mono}:{st:mono});});
+  return {s,P};};
+ const L=tree(120,[9,7,6,3,5,4,8],6,2),R=tree(380,[9,7,8,3,5,4,6],2,6);
+ b+=L.s+R.s;
+ b+=curve(L.P[6][0]+15,L.P[6][1]-12,L.P[6][0]+26,L.P[2][1]+12,L.P[2][0]+19,L.P[2][1]+4,'var(--gold)');
+ b+=tx(L.P[6][0]+30,L.P[2][1]+30,'swap','start','sm','opacity:1;fill:var(--gold);font-weight:700');
+ b+=tx(120,184,'8 joins at place 7, below 6','middle','sm',one)+tx(380,184,'below 9 now: stop','middle','sm',one);
+ const arr=(x0,vals,hot)=>{let s='';vals.forEach((v,i)=>{s+=box(x0+i*26,196,26,26,String(v),i===hot?'var(--tg)':'','sm',`${mono};opacity:1${i===hot?';fill:var(--gold);font-weight:700':''}`);s+=tx(x0+i*26+13,238,String(i+1),'middle','ix');});return s;};
+ b+=arr(120-91,[9,7,6,3,5,4,8],6)+arr(380-91,[9,7,8,3,5,4,6],2);
+ put('fig-heap',svg('0 0 500 246','Two max-heaps drawn as trees with their arrays, places numbered 1 to 7. On the left, 9 7 6 3 5 4 with the new element 8 added at place 7, below 6, and an arrow showing that 8 and its parent 6 swap. On the right, the result 9 7 8 3 5 4 6: 8 is now below the root 9, which is larger, so it stops.',b,500));
+ centre('fig-heap');}
+
+/* chapter 7: a queue made of two stacks */
+{let b='';
+ const stk=(x,vals,lab,hot)=>{let s=path(`M${x} 52V170H${x+52}V52`,'stroke:currentColor;stroke-width:2;opacity:.7');
+  vals.forEach((v,i)=>{const y=136-i*30;s+=box(x+6,y,40,30,String(v),i===hot?'var(--tg)':'','lab',`${mono}${i===hot?';'+goldst:''}`);});
+  s+=tx(x+26,190,lab,'middle','sm',one);return s;};
+ b+=tx(100,16,'after enqueue 1, 2, 3','middle','sm',one);
+ b+=stk(40,[1,2,3],'In')+stk(110,[],'Out');
+ b+=arrow(184,100,262,100,'var(--blue)');
+ b+=tx(223,82,'dequeue:','middle','sm',one)+tx(223,124,'move all','middle','sm',one);
+ b+=tx(350,16,'In emptied onto Out','middle','sm',one);
+ b+=stk(290,[],'In')+stk(360,[3,2,1],'Out',2);
+ b+=arrow(386,72,386,34,'var(--gold)')+tx(398,42,'gives 1','start','sm','opacity:1;fill:var(--gold);font-weight:700');
+ put('fig-twostack',svg('0 0 460 200','Two pictures of the stacks In and Out. On the left, after enqueue 1, 2 and 3, In holds 1, 2, 3 with 3 on top and Out is empty. A dequeue moves everything from In onto Out. On the right, In is empty and Out holds 3, 2, 1 with 1 on top, and the pop gives 1, the oldest element.',b,460));
+ centre('fig-twostack');}
+
+/* chapter 8: a list in memory */
+{let b='';
+ const nodes=[[100,10,'3500','2000'],[225,20,'1200','3500'],[350,30,'NULL','1200']],o={pw:50};
+ b+=tx(35,48,'head','middle','sm',one)+box(10,60,50,NH,'2000','','sm',`${mono};opacity:1`);
+ b+=arrow(60,77,100,77);
+ nodes.forEach(([x,v,p,a],i)=>{b+=lnode(x,60,v,{...o,ptr:p});b+=tx(x+47,48,`at ${a}`,'middle','sm',mono);
+  if(i<2)b+=arrow(x+DW+50,77,nodes[i+1][0],77);});
+ b+=tx(122,114,'data','middle','sm')+tx(169,114,'next','middle','sm');
+ put('fig-list',svg('0 0 460 124','The list 10, 20, 30 in memory. head holds 2000. The node at 2000 holds 10 and next = 3500; the node at 3500 holds 20 and next = 1200; the node at 1200 holds 30 and next = NULL. Arrows follow the next fields from node to node.',b,460));
+ centre('fig-list');}
+
+/* chapter 9: inserting t after p */
+{let b='';
+ const px=40,qx=310,tX=170,y1=40,y2=120;
+ b+=lnode(px,y1,'10')+lnode(qx,y1,'30')+lnode(tX,y2,'20',{f:'var(--tg)'});
+ b+=tx(px+36,y1-12,'p','middle','lab','fill:var(--blue)')+tx(qx+36,y1-12,'q','middle','lab')+tx(tX+36,y2+NH+20,'t','middle','lab','fill:var(--gold)');
+ const [ppx,ppy]=ptrAt(px,y1),[tpx,tpy]=ptrAt(tX,y2);
+ b+=`<g opacity=".35">${arrow(ppx,ppy,qx,y1+NH/2)}</g>`+tx((ppx+qx)/2,y1+8,'old link','middle','sm');
+ b+=curve(tpx,tpy,qx+10,y2+18,qx+30,y1+NH+2,'var(--blue)');
+ b+=badge(qx+12,y2+26,1,'var(--blue)');
+ b+=curve(ppx,ppy,ppx+6,y2-6,tX-2,y2+NH/2,'var(--gold)');
+ b+=badge(ppx+38,y2-23,2,'var(--gold)');
+ put('fig-ins',svg('0 0 420 184','Node p (holding 10) used to point to node q (holding 30); that old link is shown faded. A new node t (holding 20) sits below them. Step 1, in blue: t->next is pointed at q. Step 2, in gold: p->next is pointed at t. The list now runs p, t, q.',b,420));
+ centre('fig-ins');}
+
+/* chapter 10: halfway through reversing 1 2 3 4 5 */
+{let b='';
+ const o={dw:36,pw:24},xs=[14,109,204,299,394],y=56;
+ xs.forEach((x,i)=>{b+=lnode(x,y,String(i+1),{...o,ptr:i===0||i===4?'null':'dot',f:i<2?'var(--tn)':''});});
+ /* 2 points back to 1 */
+ const [p2x,p2y]=ptrAt(xs[1],y,o);
+ b+=curve(p2x,p2y-6,(p2x+xs[0]+18)/2,y-44,xs[0]+18,y-2,'var(--green)');
+ /* 3 -> 4 -> 5 still point forwards */
+ [2,3].forEach(i=>{const [px,py]=ptrAt(xs[i],y,o);b+=arrow(px,py,xs[i+1],py);});
+ /* the pointer of 3 is about to turn round to 2 */
+ const [p3x]=ptrAt(xs[2],y,o);
+ b+=curve(p3x,y+NH-4,(p3x+xs[1]+52)/2,y+NH+34,xs[1]+52,y+NH+2,'var(--gold)',dash);
+ const lab=(i,t,c)=>tx(xs[i]+30,y+NH+42,t,'middle','lab',`fill:${c}`);
+ b+=lab(1,'prev','var(--green)')+lab(2,'h','currentColor')+lab(3,'next','var(--blue)');
+ b+=tx(xs[1]+60,y+NH+66,'next step: 3 points to 2','middle','sm','opacity:1;fill:var(--gold);font-weight:700');
+ b+=tx(xs[0]+50,20,'reversed part','middle','sm',one);
+ put('fig-rev',svg('0 0 460 166','Five nodes 1 to 5. Nodes 1 and 2 are already reversed: 2 points back to 1 and 1 points to NULL. prev marks node 2, h marks node 3, and next marks node 4. Node 3 still points to 4 and 4 to 5, whose pointer is NULL. A dashed arrow shows the next step: node 3 will point back to node 2.',b,460));
+ centre('fig-rev');}
+
+/* chapter 10: Floyd's method on 1 2 then a loop 3 … 8 */
+{let b='';
+ const cx=300,cy=112,R=78,P={1:[50,cy],2:[136,cy]};
+ [3,4,5,6,7,8].forEach((n,k)=>{const a=(180+60*k)*Math.PI/180;P[n]=[cx+R*Math.cos(a),cy+R*Math.sin(a)];});
+ const ed=(u,v,c='currentColor')=>{const [x1,y1]=P[u],[x2,y2]=P[v],a=Math.atan2(y2-y1,x2-x1);return arrow(x1+Math.cos(a)*18,y1+Math.sin(a)*18,x2-Math.cos(a)*18,y2-Math.sin(a)*18,c);};
+ b+=ed(1,2)+ed(2,3);
+ [[3,4],[4,5],[5,6],[6,7],[7,8],[8,3]].forEach(([u,v])=>{b+=ed(u,v,u===8?'var(--red)':'currentColor');});
+ for(const [n,[x,y]] of Object.entries(P)){const meet=n==='7',start=n==='3';
+  b+=tnode(x,y,n,meet?{f:'var(--tg)',c:'var(--gold)',st:goldst+';'+mono}:start?{f:'var(--tb)',c:'var(--blue)',st:mono}:{st:mono});}
+ ['slow and fast','meet here','after 6 steps'].forEach((t,k)=>{b+=tx(P[7][0]+23,P[7][1]-8+16*k,t,'start','sm','opacity:1;fill:var(--gold);font-weight:700');});
+ b+=tx(P[3][0]-12,P[3][1]-42,'the loop','end','sm','opacity:1;fill:var(--blue);font-weight:700')+tx(P[3][0]-12,P[3][1]-26,'starts here','end','sm','opacity:1;fill:var(--blue);font-weight:700');
+ b+=tx(P[8][0]-24,P[8][1]+30,'8 points back to 3','end','sm','opacity:1;fill:var(--red)');
+ put('fig-cycle',svg('0 0 460 226','Node 1 points to 2 and 2 to 3. Nodes 3, 4, 5, 6, 7 and 8 form a loop, because 8 points back to 3. Node 7, where slow and fast meet after 6 steps, is marked, and so is node 3, where the loop starts.',b,460));
+ centre('fig-cycle');}
+
+/* chapter 11: inserting t between p and q in a doubly linked list */
+{let b='';
+ const dn=(x,y,v,f='')=>box(x,y,24,NH,'',f)+box(x+24,y,40,NH,String(v),f,'lab',`${mono};font-size:16px`)+box(x+64,y,24,NH,'',f)+`<circle cx="${x+12}" cy="${y+NH/2}" r="3.2" class="dot"/><circle cx="${x+76}" cy="${y+NH/2}" r="3.2" class="dot"/>`;
+ const px=24,qx=318,tX=170,y1=40,y2=132;
+ b+=dn(px,y1,10)+dn(qx,y1,30)+dn(tX,y2,20,'var(--tg)');
+ b+=tx(px+44,y1-12,'p','middle','lab','fill:var(--blue)')+tx(qx+44,y1-12,'q','middle','lab')+tx(tX-10,y2+22,'t','end','lab','fill:var(--gold)');
+ b+=`<g opacity=".3">${arrow(px+76,y1+10,qx,y1+10)}${arrow(qx+12,y1+24,px+88,y1+24)}</g>`;
+ b+=curve(tX+12,y2+NH/2,tX-30,y2-14,px+60,y1+NH+2,'var(--blue)');
+ b+=badge(tX-44,y2-6,1);
+ b+=curve(tX+76,y2+NH/2,qx-12,y2+6,qx+24,y1+NH+2,'var(--blue)');
+ b+=badge(qx-12,y2+20,2);
+ b+=curve(qx+12,y1+NH/2+6,qx-4,y2-10,tX+80,y2-2,'var(--gold)');
+ b+=badge(qx-40,y2-30,3,'var(--gold)');
+ b+=curve(px+76,y1+NH/2+6,px+110,y2-30,tX+8,y2-2,'var(--gold)');
+ b+=badge(px+118,y2-46,4,'var(--gold)');
+ put('fig-dll',svg('0 0 420 180','Doubly linked nodes p (holding 10) and q (holding 30), whose old links to each other are faded, and a new node t (holding 20) below them. Step 1: t->prev points to p. Step 2: t->next points to q. Step 3: q->prev points to t. Step 4: p->next points to t.',b,420));
+ centre('fig-dll');}
+
+/* chapter 11: a circular list reached through tail */
+{let b='';
+ const xs=[30,130,230,330],vals=[4,7,2,9],y=62;
+ xs.forEach((x,i)=>{b+=lnode(x,y,vals[i],{f:i===3?'var(--tg)':i===0?'var(--tb)':''});
+  if(i<3){const [px,py]=ptrAt(x,y);b+=arrow(px,py,xs[i+1],py);}});
+ const [lx,ly]=ptrAt(xs[3],y);
+ b+=w([lx,ly],[lx,y+NH+24],[xs[0]+22,y+NH+24])+arrow(xs[0]+22,y+NH+24,xs[0]+22,y+NH+3);
+ b+=tx(xs[3]+36,20,'tail','middle','lab','fill:var(--gold)')+arrow(xs[3]+36,26,xs[3]+36,y-3,'var(--gold)');
+ b+=tx(xs[0]+8,20,'first = tail->next','start','sm','opacity:1;fill:var(--blue);font-weight:700')+arrow(xs[0]+22,27,xs[0]+22,y-3,'var(--blue)');
+ b+=tx(210,y+NH+40,'the last node points back to the first','middle','sm');
+ put('fig-circ',svg('0 0 440 148','Four nodes holding 4, 7, 2 and 9, each pointing to the next; the last node, 9, points back to the first, 4. The pointer tail points at node 9, and the first node is tail->next.',b,440));
+ centre('fig-circ');}
+
+/* chapter 12: a linked queue */
+{let b='';
+ const xs=[30,140,250],y=64;
+ xs.forEach((x,i)=>{b+=lnode(x,y,String(i+1),{ptr:i===2?'null':'dot',f:i===0?'var(--tg)':''});
+  if(i<2){const [px,py]=ptrAt(x,y);b+=arrow(px,py,xs[i+1],py);}});
+ b+=`<g opacity=".55">`+box(360,y,DW,NH,'4','','lab',`${mono};font-size:16px`)+box(360+DW,y,PW,NH,'')+line(365+DW,y+NH-5,360+DW+PW-5,y+5,'stroke:currentColor;stroke-width:1.4')+`</g>`;
+ b+=rect(360,y,DW+PW,NH,`fill:none;stroke:var(--blue);stroke-width:1.6;${dash}`);
+ b+=curve(ptrAt(250,y)[0],y+NH/2-4,330,y-26,362,y+4,'var(--blue)',dash);
+ b+=tx(66,22,'front','middle','lab','fill:var(--gold)')+arrow(66,28,66,y-3,'var(--gold)');
+ b+=tx(286,22,'rear','middle','lab')+arrow(286,28,286,y-3);
+ b+=tx(66,y+NH+24,'dequeue here','middle','sm','opacity:1;fill:var(--gold);font-weight:700');
+ b+=tx(396,y+NH+24,'enqueue here','middle','sm','opacity:1;fill:var(--blue);font-weight:700');
+ put('fig-lq',svg('0 0 440 128','A linked queue of three nodes, 1, 2 and 3, with front pointing at node 1 and rear at node 3, whose pointer is NULL. Dequeue happens at node 1, the front. A new node 4, drawn dashed, is linked after node 3, where enqueue happens.',b,440));
+ centre('fig-lq');}
+}
+</script>
+</body>
+</html>
