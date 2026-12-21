@@ -73,5 +73,15 @@ export const BOOKS = [
     chapters: { 'CPU Organization': '', 'Control Unit Design': 'control' },
     summary: 'Registers and buses, the instruction cycle and interrupts, instruction formats and field sizes, expanding opcodes, addressing modes and memory accesses, branches and offsets, the stack and return addresses, tracing programs, the ISA and RISC versus CISC, CPI and MIPS, single-bus and three-bus datapaths, hardwired and microprogrammed control, and nanoprogramming, in plain words with diagrams.',
     stats: ['14 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-coa-io',
+    branch: 'CS',
+    subject: 'Computer Organization & Architecture',
+    title: 'Disks and I/O, made simple',
+    file: '/book-content/cs/coa/io-disk.html',
+    chapters: { 'Secondary Memories': '', 'IO Organization': 'io' },
+    summary: 'Kinds of storage and their speeds, how a disk is built and its capacity, seek time, rotational delay and transfer time, disk addresses and block numbers, reading files kept together or spread out, disk scheduling with FCFS, SSTF, SCAN, LOOK, C-SCAN and C-LOOK, I/O modules and ports, memory-mapped and isolated I/O, polling, interrupts and their priority, vectored interrupts and daisy chains, DMA with burst and cycle-stealing modes, and how the three ways of moving data compare, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

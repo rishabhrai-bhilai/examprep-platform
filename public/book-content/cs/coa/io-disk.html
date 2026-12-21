@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Disks and I/O for GATE</title>
+<meta name="description" content="A study book on secondary storage and I/O organization for GATE CS, in plain language: how a hard disk is built and how much it holds, access time, sector addresses, reading files, disk scheduling, I/O interfaces and memory-mapped I/O, polling, interrupts and their priority, DMA and its modes, with diagrams, tricks, traps and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%88%9A%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Organization &amp; Architecture</p>
+   <h1>Disks and I/O, made simple</h1>
+   <p class="lead">How a hard disk stores data and why reading it takes so long, and how data travels between devices and memory: by polling, by interrupts or by DMA, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE CS has asked about disks or I/O in 15 of the last 20 years, usually one or two questions. Most are short calculations: disk access time, sector addresses, DMA cycle stealing, or what polling and interrupts cost. This book works through each one step by step.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">4 + 3 + 0.01 = 7.01 ms</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#storage">Storage</a><a href="#disk">Inside a disk</a><a href="#access">Access time</a><a href="#address">Addresses</a><a href="#files">Reading files</a><a href="#sched">Scheduling</a><a href="#io">I/O interface</a><a href="#polling">Polling</a><a href="#interrupts">Interrupts</a><a href="#priority">Priority</a><a href="#dma">DMA</a><a href="#modes">DMA modes</a><a href="#compare">Comparing</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 STORAGE ============ -->
+<section id="storage" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Secondary storage: big, cheap, permanent and slow</h2>
+ <div class="text">
+  <p>Main memory (RAM) is fast, but it has two problems: it forgets everything when the power goes off, and each gigabyte costs a lot. So every computer also has <b>secondary storage</b>, usually a hard disk or an SSD. It keeps programs and files while the computer is off, and it holds far more for the same money.</p>
+  <p>The CPU never runs a program straight from the disk. The operating system first copies the parts it needs into main memory. The disk is the bottom level of the memory hierarchy from the memory and caches book: the biggest, the cheapest per byte, and the slowest.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>How it stores data</th><th>How you reach the data</th></tr></thead>
+  <tbody>
+   <tr><td>Hard disk (HDD)</td><td>Magnetic coating on spinning platters, read by heads on a moving arm</td><td>Any sector directly, but each access first waits for the arm and the spin: milliseconds</td></tr>
+   <tr><td>SSD (solid-state drive)</td><td>Flash memory chips, no moving parts</td><td>Any block directly, in about 0.1 ms: no arm, no spin</td></tr>
+   <tr><td>Magnetic tape</td><td>A long tape on a reel</td><td>Only in order: to reach the middle you wind past everything before it. Used for backups</td></tr>
+   <tr><td>Optical disc (CD, DVD, Blu-ray)</td><td>Tiny pits on one long spiral track, read by a laser</td><td>Directly, but slowly. Used to distribute and archive data</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Main memory, hard disks and SSDs are all <b>random access</b>: you can go straight to any location. Tape is <b>sequential access</b>. GATE's calculations are almost always about the hard disk, because its times are the ones you have to work out: the arm has to move and the platter has to turn.</p></div>
+ <h3>How slow is slow?</h3>
+ <div class="text"><p>Nanoseconds and milliseconds are hard to feel. Pretend that one nanosecond lasts one second:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>One read from</th><th>Takes about</th><th>If 1 ns were 1 second</th></tr></thead>
+  <tbody>
+   <tr><td>a CPU register</td><td>1 ns</td><td>1 second</td></tr>
+   <tr><td>main memory (DRAM)</td><td>100 ns</td><td>almost 2 minutes</td></tr>
+   <tr><td>an SSD</td><td>0.1 ms = 100,000 ns</td><td>more than a day</td></tr>
+   <tr><td>a hard disk</td><td>10 ms = 10,000,000 ns</td><td>almost 4 months</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>One disk access costs as much time as millions of instructions. That is why operating systems read the disk as rarely as they can, keep a file's sectors close together (Chapter 5) and choose the order of disk requests carefully (Chapter 6). It is also why the CPU should never sit and wait for a device, which is what the second half of this book is about.</p></div>
+ <div class="box key"><b>Two kinds of K, M and G</b>
+  <p><b>Sizes</b> of memories and disks use powers of two: 1 KB = 2<sup>10</sup> = 1024 bytes, 1 MB = 2<sup>20</sup> bytes, 1 GB = 2<sup>30</sup> bytes.</p>
+  <p><b>Times and rates</b> use powers of ten: 1 ms = 10<sup>−3</sup> s, 1 µs = 10<sup>−6</sup> s, 1 ns = 10<sup>−9</sup> s, and 1 MHz = 10<sup>6</sup> cycles per second.</p>
+  <p><b>rpm</b> means rotations per minute; divide by 60 for rotations per second. If a question says otherwise, follow the question: GATE 2015 gave a transfer rate of 50 × 10<sup>6</sup> bytes per second.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Watch bits and bytes. A rate in bits per second is 8 times the same rate in bytes per second, and GATE 2021 and 2024 wanted their answers in bits per second. Also, 1 KB is 1024 bytes, but 1 kbps (kilobits per second) is 1000 bits per second.</p></div>
+</div></section>
+
+<!-- ============ 2 INSIDE A DISK ============ -->
+<section id="disk" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Inside a hard disk: surfaces, tracks, sectors, cylinders</h2>
+ <div class="text">
+  <p>A hard disk is a stack of round, flat <b>platters</b> fixed on one spindle. The spindle spins all of them together at a constant speed, such as 7200 rotations per minute. Each platter is coated with magnetic material on both sides, so each platter has two <b>surfaces</b>, and each surface has its own <b>read/write head</b>.</p>
+  <p>All the heads are fixed to one <b>arm assembly</b>, like the teeth of a comb, so they move together. When the arm moves, every head moves to the same distance from the centre, each on its own surface. Usually only one head reads or writes at a time.</p>
+ </div>
+ <figure>
+  <div class="figs" id="fig-disk"></div>
+  <figcaption>Left: a disk from the side, with three platters, six surfaces and six heads on one arm. The dashed box is a cylinder. Right: one surface from above. A track is a ring, and a sector is one piece of a track.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Word</th><th>What it means</th></tr></thead>
+  <tbody>
+   <tr><td>Platter</td><td>One disk of the stack. It has two surfaces, unless a question says otherwise.</td></tr>
+   <tr><td>Surface</td><td>One side of a platter. Each surface has one head, so heads = surfaces.</td></tr>
+   <tr><td>Track</td><td>One ring on a surface. While the arm stays still, the disk spins one whole track under the head.</td></tr>
+   <tr><td>Sector</td><td>A piece of a track: the smallest amount the disk reads or writes, often 512 bytes or 4 KB.</td></tr>
+   <tr><td>Cylinder</td><td>The tracks at the same arm position, one on each surface. The number of cylinders is the number of tracks on one surface.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>A whole cylinder can be read without moving the arm: the disk just switches from one head to the next, which is electronic and very fast. That is why data is stored cylinder by cylinder (Chapter 4).</p></div>
+ <h3>How much does a disk hold?</h3>
+ <p class="eq">capacity = surfaces × tracks per surface × sectors per track × bytes per sector</p>
+ <pre class="calc">4 platters = 8 surfaces = 2<sup>3</sup>
+2048 tracks per surface = 2<sup>11</sup>
+1024 sectors per track  = 2<sup>10</sup>
+4096 bytes per sector   = 2<sup>12</sup>
+Capacity = 2<sup>3+11+10+12</sup> = 2<sup>36</sup> bytes
+         = 64 GB</pre>
+ <div class="text"><p>Two smaller sizes are useful too. One track holds 1024 × 4096 bytes = 4 MB, and one cylinder holds 8 tracks, so 32 MB.</p></div>
+ <h3>How many bits name one sector?</h3>
+ <div class="text">
+  <p>Count all the sectors and take log<sub>2</sub>: 2<sup>3</sup> × 2<sup>11</sup> × 2<sup>10</sup> = 2<sup>24</sup> sectors, so 24 bits. When every count is a power of two, this is the same as 3 bits for the surface, 11 for the track and 10 for the sector, written side by side.</p>
+  <p>GATE 2007 asked for exactly this pair. With 16 surfaces, 128 tracks per surface, 256 sectors per track and 512 bytes per sector, the disk holds 2<sup>4+7+8+9</sup> = 2<sup>28</sup> bytes = 256 MB, and a sector needs 4 + 7 + 8 = 19 bits.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Write every number as a power of two first. The capacity is then 2 to the sum of all four exponents, and the sector address width is the same sum without the bytes-per-sector exponent.</p></div>
+ <div class="box trap"><b>Trap</b><p>Platters are not surfaces: 10 platters with two recording surfaces each give 20 surfaces and 20 heads. And the number of cylinders is the number of tracks on <i>one</i> surface, not the total number of tracks on the disk.</p></div>
+ <h3>Working backwards</h3>
+ <div class="text"><p>GATE 2024 gave the capacity and asked for the number of cylinders: a 512 GB disk with 32 surfaces, 4096 sectors per track and 1024-byte sectors. Find what one cylinder holds, then divide.</p></div>
+ <pre class="calc">Cylinder = 32 × 4096 × 1024 bytes
+         = 2<sup>5+12+10</sup> = 2<sup>27</sup> bytes
+Disk = 512 GB = 2<sup>9</sup> × 2<sup>30</sup> = 2<sup>39</sup> bytes
+Cylinders = 2<sup>39</sup> ÷ 2<sup>27</sup> = 2<sup>12</sup> = 4096</pre>
+ <h3>Does every track hold the same amount?</h3>
+ <div class="text">
+  <p>A track near the edge is much longer than one near the spindle. In the simple disks of GATE questions, every track still has the same number of sectors, so it holds the same amount of data. The disk turns at one speed and each track passes under the head in the same time. This is called <b>constant angular velocity</b> (CAV). The bits are packed most tightly on the innermost track, and the long outer tracks waste space.</p>
+  <p>To use the outer tracks better, the bits can be packed equally tightly everywhere, so that each track holds data in proportion to its length. Hard disks do this in zones, with more sectors per track in the outer zones (<b>zoned bit recording</b>). CDs and DVDs go further: one long spiral read at <b>constant linear velocity</b> (CLV), so the disc spins more slowly when the head is near the edge.</p>
+ </div>
+ <figure>
+  <div class="figs" id="fig-cav"></div>
+  <figcaption>Left: the same 8 sectors on every track, so the inner sectors are packed tightly and the outer ones are stretched. Right: the bits are packed equally tightly everywhere, so the longer outer tracks have more sectors.</figcaption>
+ </figure>
+ <div class="text"><p>An example: a disk has 6 tracks, with radii 2, 3, 4, 5, 6 and 7 cm, and the innermost track can hold at most 2 MB. How much does the disk hold in each case?</p></div>
+ <pre class="calc">Same data on every track (CAV):
+  6 × 2 MB = 12 MB
+Same bit density on every track:
+  radius r holds 2 × r/2 = r MB
+  2 + 3 + 4 + 5 + 6 + 7 = 27 MB</pre>
+ <div class="box key"><b>Remember</b>
+  <p><b>The innermost track sets the limit.</b> It is the shortest track, so even at the highest allowed density it holds the least. With the same number of sectors on every track, no track can hold more than that.</p>
+  <p><b>Formatted capacity.</b> A real disk also spends space on gaps between sectors, sector numbers and error-correcting codes. Capacity in a question means the data bytes only, unless it says "unformatted".</p>
+ </div>
+</div></section>
+
+<!-- ============ 3 ACCESS TIME ============ -->
+<section id="access" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Access time: seek, wait, read</h2>
+ <div class="text"><p>To read one sector, three things happen one after another:</p></div>
+ <ol class="steps text">
+  <li><b>Seek:</b> the arm moves the head to the right track. Questions give an average seek time, such as 4 ms, or a time for each track crossed.</li>
+  <li><b>Rotational latency:</b> the head waits until the start of the sector spins round to it. The wait can be anything from 0 (the sector was just arriving) to a full rotation (it had just gone past). On average it is <b>half a rotation</b>.</li>
+  <li><b>Transfer:</b> the sector passes under the head and is read. This takes one rotation divided by the number of sectors on the track.</li>
+ </ol>
+ <p class="eq">access time = seek + ½ rotation + transfer</p>
+ <div class="text"><p>Some questions add a <b>controller overhead</b>, the time the disk's electronics need for each request, or a <b>queuing delay</b>, the time a request waits behind others. If a question gives one, just add it.</p></div>
+ <figure>
+  <div id="fig-access"></div>
+  <figcaption>Reading one sector from a random place on the disk of the example below. The seek and the wait take almost all of the 8.51 ms; reading the sector itself takes 0.01 ms, too thin to see at this scale.</figcaption>
+ </figure>
+ <h3>From rpm to milliseconds</h3>
+ <p class="eq">one rotation = 60 ÷ rpm seconds = 60,000 ÷ rpm ms</p>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Speed</th><th>One rotation</th><th>Average latency (half)</th></tr></thead>
+  <tbody>
+   <tr><td>3600 rpm</td><td>16.67 ms</td><td>8.33 ms</td></tr>
+   <tr><td>5400 rpm</td><td>11.11 ms</td><td>5.56 ms</td></tr>
+   <tr><td>6000 rpm</td><td>10 ms</td><td>5 ms</td></tr>
+   <tr><td>7200 rpm</td><td>8.33 ms</td><td>4.17 ms</td></tr>
+   <tr><td>10,000 rpm</td><td>6 ms</td><td>3 ms</td></tr>
+   <tr><td>12,000 rpm</td><td>5 ms</td><td>2.5 ms</td></tr>
+   <tr><td>15,000 rpm</td><td>4 ms</td><td>2 ms</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Remember one pair: 6000 rpm is 10 ms per rotation. Then scale: 12,000 rpm turns twice as fast, so 5 ms, and 3000 rpm half as fast, so 20 ms.</p></div>
+ <h3>A worked example</h3>
+ <div class="text"><p>A disk spins at 12,000 rpm and has 500 sectors of 512 bytes on each track. Its average seek time is 6 ms. How long does it take to read one sector from a random place?</p></div>
+ <pre class="calc">Rotation: 60,000 ÷ 12,000 = 5 ms
+Latency:  5 ÷ 2 = 2.5 ms
+Transfer: 5 ÷ 500 = 0.01 ms
+Access:   6 + 2.5 + 0.01 = 8.51 ms</pre>
+ <div class="text"><p>Look at the sizes. Moving the arm and waiting take 8.5 ms, while reading the sector itself takes only 0.01 ms. For a single sector, nearly all of the time goes on mechanical movement. That is the main lesson of this chapter.</p></div>
+ <h3>The data transfer rate</h3>
+ <div class="text"><p>Once the head is in place, data streams off the disk at a fixed rate: one full track per rotation.</p></div>
+ <p class="eq">transfer rate = bytes per track × rotations per second</p>
+ <pre class="calc">Track: 500 × 512 = 256,000 bytes
+Rotations: 12,000 ÷ 60 = 200 per s
+Rate: 256,000 × 200
+    = 51,200,000 bytes per second</pre>
+ <div class="text"><p>The transfer time of any amount of data is its size divided by this rate. A 4 KB block (8 sectors) takes 4096 ÷ 51,200,000 s = 0.08 ms, the same as 8 × 0.01 ms.</p></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>GATE 2011:</b> an application loads 100 libraries from random places on a disk with a 10 ms seek, spinning at 6000 rpm, and the transfer time can be ignored. Each library costs 10 + 5 = 15 ms, so all of them take 1.5 s.</p>
+  <p><b>GATE 2015:</b> at 15,000 rpm the average latency is 2 ms, and the seek was twice that, 4 ms. A 512-byte sector at 50 × 10<sup>6</sup> bytes per second takes 0.01024 ms, and the controller took 10 times as long, 0.1024 ms. In all, 4 + 2 + 0.01024 + 0.1024 ≈ 6.11 ms.</p>
+ </div>
+ <h3>Why seek time is not proportional to distance</h3>
+ <div class="text"><p>Moving the arm across 100 tracks does not take 100 times as long as moving it across one. The arm is a physical object: it has to speed up, travel, slow down, and then settle exactly on the track. Starting and stopping cost about the same for every seek, so even a one-track seek takes noticeable time. GATE 2008 asked for this reason: the arm's inertia when it starts and stops.</p></div>
+ <figure>
+  <div id="fig-seek"></div>
+  <figcaption>Seek time against the number of tracks crossed. Even a short seek pays a fixed cost to start and stop, so the curve does not start at zero and is not a straight line through the origin.</figcaption>
+ </figure>
+ <div class="text"><p>Questions keep this simple in one of two ways. They give one average seek time for every request, or they give a fixed time for each track crossed (GATE 2026 used 1 ms per track). Use whichever the question gives.</p></div>
+ <div class="box trap"><b>Trap</b><p>The average rotational latency is <i>half</i> a rotation, not a whole one. And the transfer time of one sector is the <i>whole</i> rotation divided by the sectors per track: do not divide the latency by it.</p></div>
+</div></section>
+
+<!-- ============ 4 ADDRESSES ============ -->
+<section id="address" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Disk addresses: &lt;c, h, s&gt; and sector numbers</h2>
+ <div class="text">
+  <p>The operating system sees a disk as one long row of sectors numbered 0, 1, 2 and so on. This number is called the <b>logical block address</b> (LBA). The disk finds a sector by three numbers instead: the <b>cylinder</b> c (where the arm goes), the <b>head</b> h (which surface), and the <b>sector</b> s on that track. Converting between the two is a favourite GATE question.</p>
+  <p>Sectors are numbered so that the disk can read them in order with as little arm movement as possible: first every sector of one track, then the next surface of the same cylinder, and only then the next cylinder. It works like a car's odometer: s turns fastest, then h, then c.</p>
+ </div>
+ <figure>
+  <div id="fig-chs"></div>
+  <figcaption>Sector numbers on a tiny disk with 3 surfaces and 4 sectors per track. Each row is one track. A cylinder holds 3 × 4 = 12 sectors, so cylinder 1 starts at 12. The sector &lt;1, 2, 1&gt; is number (1 × 3 + 2) × 4 + 1 = 21.</figcaption>
+ </figure>
+ <p class="eq">sector number = (c × H + h) × S + s</p>
+ <div class="text"><p>Here H is the number of surfaces (heads) and S is the number of sectors per track, so H × S is the number of sectors in one cylinder. For a disk with 8 surfaces and 100 sectors per track:</p></div>
+ <pre class="calc">&lt;12, 5, 37&gt; = (12 × 8 + 5) × 100 + 37
+            = 101 × 100 + 37
+            = 10,137</pre>
+ <h3>Going back from a number</h3>
+ <div class="text"><p>To turn a sector number back into &lt;c, h, s&gt;, divide step by step, keeping the remainder each time. For sector 23,456 on the same disk:</p></div>
+ <pre class="calc">One cylinder: 8 × 100 = 800 sectors
+c = 23,456 ÷ 800 = 29, remainder 256
+h = 256 ÷ 100 = 2, remainder 56
+s = 56
+So sector 23,456 is &lt;29, 2, 56&gt;</pre>
+ <div class="text"><p>Check by going forward again: (29 × 8 + 2) × 100 + 56 = 234 × 100 + 56 = 23,456.</p></div>
+ <div class="box key"><b>GATE 2009</b>
+  <p>A disk had 63 sectors per track and 10 platters with 2 surfaces each, so H = 20 and one cylinder holds 20 × 63 = 1260 sectors. The address &lt;400, 16, 29&gt; is (400 × 20 + 16) × 63 + 29 = 505,037.</p>
+  <p>The second part went the other way. For sector 1039: 1039 ÷ 1260 = 0, remainder 1039; then 1039 ÷ 63 = 16, remainder 31. So the address is &lt;0, 16, 31&gt;.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Read how the question numbers things. If sectors are numbered from 1, as on real disks, use s − 1 in the formula. If the data is stored surface by surface instead of cylinder by cylinder, the order changes to (h × C + c) × S + s, where C is the number of cylinders. GATE's questions so far have used the cylinder order and numbering from 0.</p></div>
+ <h3>Bits in an address</h3>
+ <div class="text"><p>An address can be stored as three separate fields, or as one sector number. With 1000 cylinders, 10 surfaces and 100 sectors per track:</p></div>
+ <pre class="calc">Three separate fields:
+  cylinder ⌈log<sub>2</sub> 1000⌉ = 10 bits
+  surface  ⌈log<sub>2</sub> 10⌉   =  4 bits
+  sector   ⌈log<sub>2</sub> 100⌉  =  7 bits
+  together             21 bits
+One sector number:
+  1000 × 10 × 100 = 1,000,000
+  ⌈log<sub>2</sub> 1,000,000⌉     = 20 bits</pre>
+ <div class="text"><p>Each field wastes a little when its count is not a power of two, and the waste adds up. When every count is a power of two, both ways give the same number of bits.</p></div>
+</div></section>
+
+<!-- ============ 5 READING FILES ============ -->
+<section id="files" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Reading a file: scattered or in one piece</h2>
+ <div class="text"><p>A file is usually many sectors long. How long it takes to read depends far more on <i>where</i> those sectors are than on how many there are.</p></div>
+ <h3>Sectors in random places</h3>
+ <div class="text"><p>If every sector is somewhere else on the disk, every sector pays the full price: a seek, a rotational wait and a transfer.</p></div>
+ <p class="eq">time = sectors × (seek + ½ rotation + one sector's transfer)</p>
+ <h3>Sectors one after another</h3>
+ <div class="text">
+  <p>If the file fills whole tracks next to each other (it is stored <b>contiguously</b>), the head pays for a seek only once, at the start. After the first wait it reads a whole track in one rotation.</p>
+  <p>Moving on to the next track needs no real seek. It is either the next surface of the same cylinder, a head switch, or the next cylinder, a move of one track that questions treat as free. The usual assumption is that the head then lands at a random point of the new track, so it waits half a rotation again before reading it.</p>
+ </div>
+ <figure>
+  <div id="fig-file"></div>
+  <figcaption>Reading four sectors, not to scale. Scattered sectors pay a seek and a wait each time. Sectors stored one after another pay them once and then stream past the head.</figcaption>
+ </figure>
+ <div class="text"><p>An example: a disk spins at 10,000 rpm, so one rotation takes 6 ms and the average wait is 3 ms. Its average seek is 5 ms, and each track has 400 sectors. A file of 2000 sectors fills exactly 5 tracks.</p></div>
+ <div class="figs">
+  <div><pre class="calc">First track: 5 + 3 + 6 = 14 ms
+Next 4: 4 × (3 + 6)   = 36 ms
+Total:                  50 ms</pre><p class="cap">Stored in one piece</p></div>
+  <div><pre class="calc">Per sector: 5 + 3 + 6 ÷ 400
+          = 8.015 ms
+Total: 2000 × 8.015
+     = 16,030 ms ≈ 16 s</pre><p class="cap">Scattered at random</p></div>
+ </div>
+ <div class="text"><p>The same file takes 50 ms or 16 seconds, over 300 times longer, depending only on where its sectors are. This is why file systems try to keep a file's sectors together, and why "defragmenting" a disk used to make computers faster.</p></div>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>GATE 2015:</b> 2000 sectors, each needing a seek. At 10,000 rpm with 600 sectors per track and a 4 ms seek, each costs 4 + 3 + 0.01 = 7.01 ms, so the file takes 14,020 ms.</p>
+  <p><b>GATE 2024:</b> 3000 sectors in random places, 6000 rpm, 5 ms seek, 500 sectors per track. Each costs 5 + 5 + 0.02 = 10.02 ms, so 30.06 s in all.</p>
+ </div>
+ <h3>Blocks</h3>
+ <div class="text"><p>File systems read the disk in <b>blocks</b>, such as 4 KB = 8 sectors of 512 bytes, stored next to each other. One block costs one seek and one wait, then 8 sector transfers. On the disk above that is 5 + 3 + 8 × 0.015 = 8.12 ms, hardly more than one sector. That is why bigger blocks make reading faster.</p></div>
+ <h3>Visiting tracks in a given order</h3>
+ <div class="text"><p>GATE 2026 gave a seek time per track instead of an average: 1 ms to move to the next track. The head started at track 0 and had to read 10 sectors in random places on each of tracks 5, 12 and 7, in that order. The disk spun at 15,000 rpm (4 ms per rotation) with 400 sectors per track.</p></div>
+ <pre class="calc">Seek: 0 → 5 → 12 → 7
+      5 + 7 + 5 = 17 tracks = 17 ms
+Each sector: 2 + 4 ÷ 400 = 2.01 ms
+30 sectors: 30 × 2.01 = 60.3 ms
+Total: 17 + 60.3 = 77.3 ms</pre>
+ <div class="text"><p>Within one track no seek is needed, but each sector in a random place still costs a wait of half a rotation on average.</p></div>
+ <h3>Where does a file end?</h3>
+ <div class="text"><p>A file stored contiguously has consecutive sector numbers. So turn its start address into a number, add the file's length, and turn the result back into an address. GATE 2013 had 16 surfaces, 64 sectors of 512 bytes per track, data stored cylinder by cylinder, and a 42,797 KB file starting at &lt;1200, 9, 40&gt;.</p></div>
+ <pre class="calc">One cylinder: 16 × 64 = 1024 sectors
+Start: 1200 × 1024 + 9 × 64 + 40
+     = 1,229,416
+File: 42,797 KB = 85,594 sectors
+Last: 1,229,416 + 85,594 − 1
+    = 1,315,009
+Cylinder: 1,315,009 ÷ 1024 = 1284</pre>
+ <div class="box trap"><b>Trap</b><p>The last sector is start + length − 1, not start + length. It matters when the file ends at the last sector of a cylinder: adding the full length would point to the first sector of the next cylinder.</p></div>
+</div></section>
+
+<!-- ============ 6 SCHEDULING ============ -->
+<section id="sched" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Disk scheduling: which request goes first?</h2>
+ <div class="text">
+  <p>On a busy computer many disk requests wait at the same time. The disk can serve them in any order, and since moving the arm costs so much, a good order saves a lot of time. A <b>disk scheduling algorithm</b> picks the order.</p>
+  <p>Questions give the queue of requested cylinders and where the head is, and ask for the <b>total head movement</b>: the sum of all the distances the head travels, counted in cylinders. Here is one example worked with every algorithm.</p>
+ </div>
+ <div class="box key"><b>The example</b><p>The disk has cylinders 0 to 199. The head is at cylinder 50 and is moving towards higher numbers. The queue holds requests for cylinders 82, 170, 43, 140, 24, 16 and 190, in the order they arrived.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Rule</th><th>Order and total</th></tr></thead>
+  <tbody>
+   <tr><td>FCFS (first come, first served)</td><td>Serve requests in the order they arrived.</td><td>50, 82, 170, 43, 140, 24, 16, 190: 642 cylinders</td></tr>
+   <tr><td>SSTF (shortest seek time first)</td><td>Always go to the nearest waiting request.</td><td>50, 43, 24, 16, 82, 140, 170, 190: 208</td></tr>
+   <tr><td>SCAN (the elevator)</td><td>Keep going one way to the end of the disk, serving requests on the way, then turn back.</td><td>50, 82, 140, 170, 190, 199, 43, 24, 16: 332</td></tr>
+   <tr><td>LOOK</td><td>Like SCAN, but turn back at the last request instead of the end of the disk.</td><td>50, 82, 140, 170, 190, 43, 24, 16: 314</td></tr>
+   <tr><td>C-SCAN (circular SCAN)</td><td>Go up to the end of the disk, jump back to cylinder 0 without serving anything, and go up again.</td><td>50, …, 190, 199, then 0, 16, 24, 43: 192, plus 199 for the jump back</td></tr>
+   <tr><td>C-LOOK (circular LOOK)</td><td>Go up to the last request, jump to the lowest request, and go up again.</td><td>50, …, 190, then 16, 24, 43: 167, plus 174 for the jump</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div class="figs" id="fig-sched"></div>
+  <figcaption>The head's path under each algorithm. Across: the cylinder number. Down: the order of the moves. A dashed line is a jump back that serves no request.</figcaption>
+ </figure>
+ <h3>Totals without adding every hop</h3>
+ <div class="text"><p>For SCAN and LOOK you never need to add the hops one by one. The head goes one way to a turning point, then comes back to the farthest request on the other side:</p></div>
+ <pre class="calc">SCAN: (199 − 50) + (199 − 16) = 332
+LOOK: (190 − 50) + (190 − 16) = 314</pre>
+ <div class="text"><p>C-SCAN goes up to the end and then, after the jump, from 0 up to the highest request below the start: (199 − 50) + 43 = 192, and the jump adds 199 if it is counted. C-LOOK goes up to the last request, then from the lowest request up to the highest one below the start: (190 − 50) + (43 − 16) = 167, and the jump adds 190 − 16 = 174 if it is counted.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check three things before you start. Which way is the head moving? Does the question say SCAN, which goes to the end of the disk, or LOOK, which turns at the last request? And is the jump back of C-SCAN or C-LOOK counted as head movement? Textbooks differ, so take every one of these from the question, never from memory.</p></div>
+ <h3>Which one is best?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Good</th><th>Bad</th></tr></thead>
+  <tbody>
+   <tr><td>FCFS</td><td>Fair and simple: every request is served in turn.</td><td>The head zigzags across the disk, so the total movement is large.</td></tr>
+   <tr><td>SSTF</td><td>Little movement.</td><td>A request far from the head can wait forever if new requests keep arriving near the head. This is called <b>starvation</b>.</td></tr>
+   <tr><td>SCAN and LOOK</td><td>No starvation: the head sweeps past every cylinder.</td><td>The middle cylinders are served more often than the edges, because the head passes them in both directions.</td></tr>
+   <tr><td>C-SCAN and C-LOOK</td><td>More even waiting times: each cylinder is visited once per sweep, always in the same direction.</td><td>The jump back is movement that serves nothing.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>SSTF chooses the nearest request each time. That usually gives little movement, but not always the least possible: the nearest request now can lead the head away from where most of the others are.</p></div>
+ <h3>Counting reversals: GATE 2018</h3>
+ <div class="text"><p>GATE 2018 asked for the power used by SSTF: 20 mW for every 100 cylinders moved and 15 mW each time the head reverses its direction. The head was at cylinder 80, moving up, with requests for cylinders 72, 134, 20, 86, 116 and 16.</p></div>
+ <pre class="calc">80 → 86:     6 up
+86 → 72:    14 down  reversal 1
+72 → 116:   44 up    reversal 2
+116 → 134:  18 up
+134 → 20:  114 down  reversal 3
+20 → 16:     4 down
+Moved 200 cylinders:  40 mW
+3 reversals × 15 mW:  45 mW
+Total:                85 mW</pre>
+ <div class="box trick"><b>Trick</b><p>To count reversals, write "up" or "down" after each move and count the changes. The first move is not a reversal if the head was already moving that way, as here.</p></div>
+</div></section>
+
+<!-- ============ 7 THE I/O INTERFACE ============ -->
+<section id="io" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>The I/O interface: how the CPU talks to devices</h2>
+ <div class="text">
+  <p>A keyboard sends a few bytes a second, while a disk delivers hundreds of millions. Devices also use different signals and data formats. So a device is not wired to the CPU directly. It connects through an <b>I/O module</b>, also called a <b>device controller</b> or <b>interface</b>, which speaks to the device on one side and to the system bus on the other.</p>
+  <p>The I/O module offers the CPU a few registers. The CPU drives the device only by reading and writing them:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Register</th><th>What it is for</th></tr></thead>
+  <tbody>
+   <tr><td>Data register</td><td>Holds the byte or word passing between the CPU and the device: a small buffer.</td></tr>
+   <tr><td>Status register</td><td>Bits that report the device's state, such as ready, busy or error. The CPU reads it.</td></tr>
+   <tr><td>Control (command) register</td><td>The CPU writes commands here, such as start, read, write or "enable interrupts".</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-iface"></div>
+  <figcaption>The CPU and memory share the system bus with an I/O module. The CPU reaches the device only through the module's data, status and control registers.</figcaption>
+ </figure>
+ <h3>Memory-mapped I/O and isolated I/O</h3>
+ <div class="text">
+  <p>To read a device register, the CPU must name it with an address. There are two ways to give device registers addresses.</p>
+  <p><b>Memory-mapped I/O:</b> the device registers get addresses in the same address space as memory. A few addresses are set aside for them, and reading one of those addresses reads a device register instead of a memory word. So every instruction that can use memory can also talk to a device: LOAD, STORE, even an ADD with a memory operand.</p>
+  <p><b>Isolated I/O</b>, also called I/O-mapped or port-mapped I/O: devices have their own, separate address space of <b>I/O ports</b>. Only special instructions, IN and OUT, use it, and a control line (often called IO/<span style="text-decoration:overline">M</span>) tells the memory and the devices which space the address on the bus belongs to.</p>
+ </div>
+ <figure>
+  <div id="fig-map"></div>
+  <figcaption>Left: memory-mapped I/O. One address space, and its top 4 KB go to device registers. Right: isolated I/O. Memory keeps all 64 KB, and the devices have a separate space of ports that only IN and OUT can reach.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th></th><th>Memory-mapped I/O</th><th>Isolated I/O</th></tr></thead>
+  <tbody>
+   <tr><td>Address spaces</td><td>One, shared by memory and devices</td><td>Two: memory, and I/O ports</td></tr>
+   <tr><td>Instructions for devices</td><td>Any instruction that can access memory</td><td>Only the special IN and OUT instructions</td></tr>
+   <tr><td>Cost to memory</td><td>The device addresses cannot be used for memory</td><td>None: all memory addresses stay for memory</td></tr>
+   <tr><td>Extra hardware</td><td>None beyond the address decoding</td><td>A control line to tell the two spaces apart</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>For example, a 16-bit address bus gives 2<sup>16</sup> = 64 KB of addresses. If the devices are memory-mapped into the top 4 KB, only 60 KB of memory can be used. With isolated I/O, all 64 KB can be memory and the devices get their own port numbers.</p></div>
+ <div class="box key"><b>Remember</b><p>Memory-mapped device registers must not be cached. A cache would keep giving the CPU an old copy of the status register while the device has changed the real one.</p></div>
+ <h3>Three ways to move data</h3>
+ <div class="text"><p>Whichever kind of addresses is used, the transfer itself can be organised in three ways. The rest of this book takes them one by one.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>Who checks that the device is ready</th><th>Who moves each word</th><th>Is the CPU free meanwhile?</th></tr></thead>
+  <tbody>
+   <tr><td>Programmed I/O (polling), Chapter 8</td><td>The CPU, by reading the status register in a loop</td><td>The CPU</td><td>No</td></tr>
+   <tr><td>Interrupt-driven I/O, Chapters 9 and 10</td><td>The device, by sending an interrupt</td><td>The CPU, in an interrupt service routine</td><td>Yes, between words</td></tr>
+   <tr><td>DMA (direct memory access), Chapters 11 and 12</td><td>The DMA controller</td><td>The DMA controller</td><td>Yes, except for the bus cycles DMA uses</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Ask two questions: who waits, and who carries the data? With programmed I/O the CPU waits and carries. With interrupts the CPU only carries, when the device says it is ready. With DMA the CPU only starts the transfer and hears when it has ended.</p></div>
+</div></section>
+
+<!-- ============ 8 POLLING ============ -->
+<section id="polling" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Programmed I/O: polling and what it costs</h2>
+ <div class="text"><p>In programmed I/O the CPU does everything itself. To read a block of data from a device, it runs a loop like this one:</p></div>
+ <pre class="calc">loop: read STATUS
+      if READY = 0, go to loop
+      read DATA
+      store it in memory
+      if more data, go to loop</pre>
+ <div class="text"><p>The first two lines are the <b>polling</b>: the CPU keeps asking the device "are you ready?" This is called <b>busy waiting</b>, because the CPU is busy but gets nothing done. A slow device keeps the CPU in this loop almost all of the time.</p></div>
+ <figure>
+  <div id="fig-poll"></div>
+  <figcaption>The polling loop. The CPU goes round the small loop on the left until the device is ready, then moves one word, and starts again for the next word.</figcaption>
+ </figure>
+ <h3>Polling now and then</h3>
+ <div class="text"><p>Instead of waiting in the loop, the CPU can do other work and check the device at regular moments, say 100 times a second. Each check costs time even when there is nothing to do, so the cost is easy to work out:</p></div>
+ <p class="eq">CPU time spent = polls per second × time per poll</p>
+ <div class="text"><p>With the cost per poll given in clock cycles, divide by the clock rate: the fraction of the CPU used is polls per second × cycles per poll ÷ cycles per second. But the device must be checked at least as often as it produces data, or data is lost when its small buffer overflows. For a fast device, that decides the cost. Compare a mouse and a disk on a 1 GHz CPU, with 500 cycles for each poll:</p></div>
+ <div class="figs">
+  <div><pre class="calc">50 polls/s × 500 cycles
+  = 25,000 cycles/s
+25,000 ÷ 10<sup>9</sup> = 0.0025%</pre><p class="cap">A mouse, checked 50 times a second</p></div>
+  <div><pre class="calc">80,000,000 bytes/s
+  ÷ 16 bytes per poll
+  = 5,000,000 polls/s
+× 500 = 2.5 × 10<sup>9</sup> cycles/s
+= 250% of the CPU</pre><p class="cap">A disk, 80 × 10<sup>6</sup> bytes a second, 16 bytes per poll</p></div>
+ </div>
+ <div class="text"><p>Polling the mouse costs nothing worth mentioning. Polling the disk would need two and a half CPUs, which is impossible. Fast devices need DMA (Chapter 11).</p></div>
+ <div class="box trap"><b>Trap</b><p>Count every poll, not only the ones that find data. In GATE 2023 a keyboard was polled 100 times a second but pressed only once a second, and the 99 empty polls cost most of the time (Chapter 9).</p></div>
+ <div class="box trick"><b>Trick</b><p>Polling makes sense only when the device is almost always ready, or when the CPU has nothing else to do. Otherwise it wastes the CPU's time.</p></div>
+</div></section>
+
+<!-- ============ 9 INTERRUPTS ============ -->
+<section id="interrupts" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Interrupts: let the device call the CPU</h2>
+ <div class="text"><p>With interrupt-driven I/O the CPU does not keep asking. It starts the device and goes back to its own work. When the device is ready, it sends an <b>interrupt request</b> (often called IRQ or INTR), and the CPU stops to serve it.</p></div>
+ <h3>What happens, step by step</h3>
+ <ol class="steps text">
+  <li>The device raises its interrupt request.</li>
+  <li>The CPU finishes the instruction it is executing. It checks for interrupts only between instructions (GATE 2009), so no instruction is left half done.</li>
+  <li>If interrupts are enabled, the CPU acknowledges the request with an <b>INTA</b> (interrupt acknowledge) signal.</li>
+  <li>It saves the program counter and the status flags (the <b>PSW</b>, program status word), usually on the stack. The saved PC points to the <i>next</i> instruction of the interrupted program.</li>
+  <li>It disables further interrupts, or at least those of the same or lower priority, and switches to kernel mode.</li>
+  <li>It loads PC with the address of the <b>interrupt service routine</b> (ISR) for this device. Chapter 10 shows how it finds that address.</li>
+  <li>The ISR saves the registers it will use, serves the device (for example, reads the byte from its data register), restores those registers and ends with a <b>return-from-interrupt</b> instruction (RTI, IRET or RFE).</li>
+  <li>The return instruction restores the PSW and PC, and the program carries on as if nothing had happened.</li>
+ </ol>
+ <figure>
+  <div id="fig-int"></div>
+  <figcaption>An interrupt arrives while instruction i is running. The CPU finishes i, saves PC and the PSW, runs the ISR, restores them, and the program continues with instruction i + 1.</figcaption>
+ </figure>
+ <div class="box key"><b>Past GATE questions</b>
+  <p><b>GATE 2025</b> asked for the order of three of these steps: finish the current instruction, save PC, then load PC with the start address of the ISR.</p>
+  <p><b>GATE 2013</b> showed the same thing as micro-operations: MBR ← PC, MAR ← X, PC ← Y, Memory ← MBR. The old PC is saved at address X and PC jumps to Y, which is how an interrupt starts.</p>
+  <p><b>GATE 2007</b> asked which return address is saved when an interrupt comes during an instruction: the address of the instruction after it. The CPU and control unit book works this one through.</p>
+ </div>
+ <div class="text"><p>The return-from-interrupt instruction restores the PSW, and with it the bit that says whether the CPU is in user or kernel mode. If a user program could run it with a faked saved PSW, it could switch itself into kernel mode. So it is a <b>privileged</b> instruction that only the operating system may execute.</p></div>
+ <h3>Kinds of interrupts</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>Where it comes from</th><th>Examples</th></tr></thead>
+  <tbody>
+   <tr><td>External (hardware) interrupts</td><td>Devices and the timer. They are <b>asynchronous</b>: they can arrive at any moment, unrelated to the instruction running.</td><td>A key pressed, a disk transfer finished, a timer tick</td></tr>
+   <tr><td>Exceptions (internal interrupts)</td><td>The instruction being executed. They are <b>synchronous</b>: the same program with the same data causes them at the same place every time.</td><td>Divide by zero, an illegal opcode, overflow, a page fault</td></tr>
+   <tr><td>Software interrupts (traps)</td><td>An instruction that asks for one on purpose, to call the operating system.</td><td>A system call, a breakpoint</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p><b>Maskable</b> interrupts can be switched off by the program for a while, for example while the operating system updates a table that an ISR also uses. A <b>non-maskable interrupt</b> (NMI) cannot be switched off. It is kept for emergencies such as a power failure or a hardware fault.</p></div>
+ <div class="box trap"><b>Trap</b><p>A device interrupt waits for the current instruction to finish, and the saved PC points to the next instruction. A page fault is different. It happens in the middle of an instruction that cannot finish, because its operand is not in memory. The saved PC then points to the faulting instruction itself, so that it can run again from the start once the page has been loaded.</p></div>
+ <h3>What interrupts cost</h3>
+ <div class="text"><p>Every interrupt costs time: saving and restoring the state, finding the ISR, and running the ISR itself. If a device interrupts f times a second and each interrupt costs t seconds, the CPU spends f × t of every second on it.</p></div>
+ <div class="text"><p>For example, a serial line delivers 2000 characters a second, with one interrupt per character, and each interrupt costs 50 µs in all. That is 2000 × 50 µs = 0.1 s of every second, or 10% of the CPU. The other 90% is free for programs. With busy-wait polling, the CPU would be stuck in the loop the whole time.</p></div>
+ <h3>Interrupts against polling: GATE 2023</h3>
+ <div class="text"><p>A keyboard is pressed once a second. Polling it every 10 ms costs 100 µs per poll, plus 200 µs to process a key. With interrupts instead, each key costs 1 ms in all. Compare the time used per second:</p></div>
+ <pre class="calc">Polling: 100 polls × 100 µs = 10 ms
+       + 1 key × 200 µs   = 0.2 ms
+  T1 = 10.2 ms per second
+Interrupts: 1 key × 1 ms
+  T2 = 1 ms per second
+T1 ÷ T2 = 10.2</pre>
+ <div class="text"><p>An interrupt costs more per key than a poll does, 1 ms against 0.3 ms, but polling checks 100 times for every key that is actually pressed.</p></div>
+ <div class="box key"><b>Interrupt latency</b><p>The time from the request to the first instruction of the ISR. It includes finishing the current instruction (so long instructions make it worse), saving the state, finding the ISR, and any time during which interrupts are switched off.</p></div>
+</div></section>
+
+<!-- ============ 10 PRIORITY ============ -->
+<section id="priority" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Who interrupted, and who goes first?</h2>
+ <div class="text"><p>When several devices can interrupt, the CPU must answer two questions: which device is asking, and if several ask at once, which one goes first? There are three classic answers.</p></div>
+ <h3>1. Polling in software: non-vectored interrupts</h3>
+ <div class="text"><p>Every interrupt makes the CPU jump to one fixed address. The routine there reads each device's status register in turn, in order of priority, until it finds one that asked, and then jumps to that device's ISR. This is simple but slow: the more devices there are, the longer it takes to start the right ISR. The order of checking sets the priority.</p></div>
+ <h3>2. Vectored interrupts</h3>
+ <div class="text"><p>The device tells the CPU who it is. During the acknowledge, it puts a number, the <b>interrupt vector</b>, on the data bus. The CPU uses the number to look up the ISR's address in the <b>interrupt vector table</b>, which the operating system keeps in memory. No searching is needed, so the right ISR starts sooner. GATE 2024 and GATE 2026 both checked this: non-vectored interrupts take longer to start their ISR than vectored ones.</p></div>
+ <figure>
+  <div id="fig-vector"></div>
+  <figcaption>A vectored interrupt. The disk puts vector 9 on the data bus. The table starts at address 0 with 4-byte entries, so the CPU reads the ISR's address from 9 × 4 = 36 and jumps there.</figcaption>
+ </figure>
+ <div class="text"><p>The entry of vector n is at table start + n × entry size. With 256 vectors of 4 bytes each, the whole table takes 1 KB.</p></div>
+ <h3>3. Daisy chaining: priority by position</h3>
+ <div class="text">
+  <p>All devices share one interrupt request line, so the CPU only knows that someone asked. Its acknowledge signal, INTA, does not reach every device at once. It goes to the first device, which passes it on to the second only if it did not ask itself, and so on down the chain.</p>
+  <p>The first device in the chain that asked keeps the acknowledge and puts its vector on the data bus. So the priority is simply the position: the device nearest the CPU has the highest priority.</p>
+ </div>
+ <figure>
+  <div id="fig-daisy"></div>
+  <figcaption>A daisy chain. D2 and D3 both asked. INTA passes through D1, which did not ask, and stops at D2, which puts its vector on the bus. D3 must wait.</figcaption>
+ </figure>
+ <div class="text"><p>A daisy chain is cheap, with one shared request line, but the priorities are fixed by the wiring, a busy device near the CPU can starve the ones further down, and a faulty device can break the chain for everyone after it.</p></div>
+ <div class="box key"><b>GATE 2020 and 2026</b>
+  <p><b>GATE 2020</b> said that daisy chaining is used to assign priorities to interrupts (true), and that the CPU polls to find the source of a vectored interrupt (false: the device identifies itself).</p>
+  <p><b>GATE 2026</b> said that in a daisy chain the CPU polls every device one by one (false: the acknowledge signal finds the device in hardware; polling is the software method above).</p>
+ </div>
+ <h3>Priority controllers and masks</h3>
+ <div class="text"><p>Larger systems give each device its own request line into a <b>priority interrupt controller</b>. The controller picks the highest-priority request that is not masked and gives the CPU its vector. A <b>mask register</b> has one bit per line, and setting a bit makes the controller ignore that device for now.</p></div>
+ <h3>Nested interrupts</h3>
+ <div class="text"><p>An urgent device should not wait for the ISR of a slow, unimportant one. So an ISR runs with interrupts of its own and lower priority masked, but higher ones allowed. A higher-priority interrupt can then interrupt the ISR itself. When its own ISR ends, the lower one carries on from where it stopped.</p></div>
+ <figure>
+  <div id="fig-nest"></div>
+  <figcaption>Nested interrupts. The printer's ISR is running when the disk, which has higher priority, interrupts. The disk's ISR runs at once; the printer's ISR then finishes, and the program carries on.</figcaption>
+ </figure>
+ <div class="box trick"><b>Trick</b><p>Urgency sets priority: the event that does the most damage if it waits goes first. GATE 2011 asked which of four interrupts gets the highest priority: the CPU temperature sensor, ahead of the hard disk, the keyboard and the mouse. An overheating CPU can be damaged within moments, while the others can wait.</p></div>
+</div></section>
+
+<!-- ============ 11 DMA ============ -->
+<section id="dma" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>DMA: let a helper move the data</h2>
+ <div class="text">
+  <p>Interrupts free the CPU from waiting, but the CPU still moves every word itself. A disk delivering 50 million bytes a second would need millions of interrupts a second, and that would use up the whole CPU.</p>
+  <p><b>Direct memory access</b> (DMA) solves this. A separate <b>DMA controller</b> moves the data between the device and memory over the system bus, and the CPU only takes part at the start and the end of each block.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>DMA controller register</th><th>What it holds</th></tr></thead>
+  <tbody>
+   <tr><td>Address register</td><td>The memory address of the next word. It goes up after each word.</td></tr>
+   <tr><td>Word count register</td><td>How many words are still to move. It goes down after each word.</td></tr>
+   <tr><td>Control register</td><td>The direction (into memory or out of it), the mode, and a start bit.</td></tr>
+   <tr><td>Data register</td><td>The word on its way, in designs where the data passes through the controller.</td></tr>
+  </tbody>
+ </table></div>
+ <h3>A DMA transfer, step by step</h3>
+ <ol class="steps text">
+  <li>The CPU programs the DMA controller with the memory address, the word count and the direction, and tells the device (say, the disk controller) what to read. Then it goes back to other work.</li>
+  <li>When the device has a word ready, it sends a <b>DMA request</b> (DREQ) to the DMA controller.</li>
+  <li>The DMA controller asks the CPU for the system bus with a <b>bus request</b> (BR, also called HOLD).</li>
+  <li>The CPU finishes the bus cycle it is in, lets go of the bus and answers with a <b>bus grant</b> (BG, also called HLDA, hold acknowledge).</li>
+  <li>The DMA controller is now the <b>bus master</b>. It puts the address on the address bus and signals the device (DACK), the device puts its word on the data bus, and memory stores it. The address goes up by one word and the count goes down by one.</li>
+  <li>Steps 2 to 5 repeat, or the controller simply keeps the bus, until the count reaches zero.</li>
+  <li>The controller hands the bus back and sends the CPU one interrupt: the block is done.</li>
+ </ol>
+ <figure>
+  <div id="fig-dma"></div>
+  <figcaption>DMA. The device asks the DMA controller (DREQ), the controller asks the CPU for the bus (BR), and the CPU grants it (BG). The data then goes straight from the device to memory. One interrupt at the end tells the CPU that the block is done.</figcaption>
+ </figure>
+ <div class="box key"><b>One bus master at a time</b><p>While the DMA controller holds the bus, the CPU cannot use it. GATE 2020 said that during DMA the CPU and the DMA controller can both be bus masters at the same time, and that is false. The CPU does not always have to stop, though: it can keep working with its registers and its cache, as long as it needs nothing from memory.</p></div>
+ <h3>When does the CPU let go?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Request</th><th>When the CPU responds</th></tr></thead>
+  <tbody>
+   <tr><td>Interrupt</td><td>At the end of the current <b>instruction</b></td></tr>
+   <tr><td>DMA bus request</td><td>At the end of the current <b>bus cycle</b> (machine cycle), even in the middle of an instruction</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The difference makes sense. An interrupt runs a program, the ISR, so the CPU must first reach a clean point between two instructions. DMA only borrows the bus for a moment and never touches the CPU's registers, so it can step in between two bus cycles of the same instruction.</p></div>
+ <h3>The count register limits one transfer</h3>
+ <div class="text"><p>If the word count register has n bits, one setup of the controller can move at most 2<sup>n</sup> words. A bigger transfer is split into parts, and the controller is set up, and gets the bus, once for each part.</p></div>
+ <div class="text"><p>For example, a 16-bit count register that counts 4-byte words can move 2<sup>16</sup> × 4 bytes = 256 KB per setup. A 1 MB file needs 4 setups, and a 600 KB file needs ⌈600 ÷ 256⌉ = 3.</p></div>
+ <div class="text"><p>GATE 2016 had a 16-bit count register and a byte-addressable memory, so the count counted bytes, and asked how many times the DMA controller must get the bus to move a 29,154 KB file:</p></div>
+ <pre class="calc">Per setup: 2<sup>16</sup> bytes = 64 KB
+29,154 ÷ 64 = 455.53…
+Round up: 456</pre>
+ <div class="box trap"><b>Trap</b><p>Round up: the last part is shorter, but it still needs its own setup. And check what the count counts: bytes for a byte-wide transfer, words for a word-wide one.</p></div>
+ <h3>Several bus masters</h3>
+ <div class="text"><p>When a system has several DMA controllers, they compete with each other and with the CPU for the bus, and a <b>bus arbiter</b> decides who gets it. A common way is again a daisy chain: the bus grant passes from one controller to the next, and the first one that asked keeps it. Another is to give each controller its own request and grant lines into a central arbiter that picks by priority.</p></div>
+ <div class="box key"><b>DMA and the cache</b><p>When DMA writes into memory, any copy of those words in the cache becomes stale. The operating system, or the hardware by watching the bus (snooping), must throw such copies away, or the CPU will go on reading the old data.</p></div>
+</div></section>
+
+<!-- ============ 12 DMA MODES ============ -->
+<section id="modes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>DMA modes and how much time they take from the CPU</h2>
+ <div class="text"><p>How long should the DMA controller keep the bus each time it gets it? Three answers give three modes:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Mode</th><th>How it uses the bus</th><th>The transfer</th><th>The CPU</th></tr></thead>
+  <tbody>
+   <tr><td>Burst (block) mode</td><td>Keeps the bus until the whole block is moved</td><td>Fastest</td><td>Cannot use the bus for the whole block</td></tr>
+   <tr><td>Cycle stealing</td><td>Takes the bus for one word, gives it back, and asks again for the next word</td><td>Spread out</td><td>Loses one bus cycle now and then</td></tr>
+   <tr><td>Transparent (hidden) mode</td><td>Uses the bus only in cycles when the CPU does not need it</td><td>Slowest</td><td>Never slowed down</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-modes"></div>
+  <figcaption>Who uses the bus in each cycle. Burst mode takes a long run of cycles at once. Cycle stealing takes one cycle at a time. Transparent mode uses only the cycles the CPU leaves free, so the CPU never waits for the bus.</figcaption>
+ </figure>
+ <div class="text"><p>GATE 2024 checked two of these facts: in cycle stealing, one word moves in each stolen cycle, and for bulk data, burst mode has a higher throughput than cycle stealing. Both are true.</p></div>
+ <h3>Cycle stealing in numbers</h3>
+ <p class="eq">share of CPU cycles stolen = words per second × cycles per word ÷ clock rate</p>
+ <div class="text"><p>GATE 2021: a 2 MHz processor, a DMA controller that moves one 8-bit character in each stolen cycle, and 0.5% of the cycles used for DMA. What is the device's data rate?</p></div>
+ <pre class="calc">0.5% of 2 × 10<sup>6</sup> = 10,000 cycles/s
+10,000 × 8 bits = 80,000 bits/s</pre>
+ <div class="text"><p>GATE 2024 asked the same with a 4 MHz processor, 1% of the cycles and 8 bytes per cycle: 40,000 cycles × 64 bits = 2,560,000 bits per second.</p></div>
+ <div class="text"><p>A disk example: a disk at 6000 rpm has 1000 sectors of 512 bytes on each track. Its DMA controller steals one 20 ns memory cycle for each 4-byte word. What share of the time is the CPU kept off the bus?</p></div>
+ <pre class="calc">Rate: 1000 × 512 × 100 per s
+    = 51,200,000 bytes/s
+Words: 51,200,000 ÷ 4
+     = 12,800,000 per second
+Stolen: 12,800,000 × 20 ns
+      = 0.256 s per second
+      = 25.6%</pre>
+ <h3>Burst mode in numbers</h3>
+ <div class="text">
+  <p>In burst mode, the device first fills its buffer with a block, which takes some time X. Then the DMA controller moves the whole block in one burst, which takes Y, and the CPU is kept off the bus meanwhile. If the device cannot refill its buffer during the burst, this pattern repeats every X + Y:</p>
+ </div>
+ <p class="eq">burst mode: CPU blocked for Y ÷ (X + Y) of the time</p>
+ <div class="text"><p>With cycle stealing, each word is moved as soon as it is ready, while the device prepares the next one. If one word takes x to prepare and y to move, the CPU loses y out of every x:</p></div>
+ <p class="eq">cycle stealing: CPU blocked for y ÷ x of the time</p>
+ <div class="text"><p>For example, a device prepares 1 KB in 2 ms, and the bus moves one byte in 50 ns:</p></div>
+ <pre class="calc">Burst: Y = 1024 × 50 ns = 51.2 µs
+  51.2 ÷ (2000 + 51.2) = 2.50%
+Stealing: x = 2000 ÷ 1024
+            = 1.953 µs per byte
+  0.05 ÷ 1.953 = 2.56%</pre>
+ <div class="box trap"><b>Trap</b><p>Read what the question calls preparation and transfer, and whether they can overlap. Both formulas come straight from the timing, so if a question describes it differently, draw the timeline and count.</p></div>
+</div></section>
+
+<!-- ============ 13 COMPARING ============ -->
+<section id="compare" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Polling, interrupts or DMA?</h2>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>CPU time used</th><th>Best for</th></tr></thead>
+  <tbody>
+   <tr><td>Programmed I/O (polling)</td><td>All of it while waiting, plus each word it moves</td><td>Devices that are almost always ready, or simple systems with nothing else to do</td></tr>
+   <tr><td>Interrupt-driven I/O</td><td>One interrupt, and an ISR, per word or per event</td><td>Slow devices and occasional events: keyboard, mouse, timer, serial line</td></tr>
+   <tr><td>DMA</td><td>A setup and one interrupt per block, plus the bus cycles it takes</td><td>Fast bulk transfers: disk, network, sound, video</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>GATE 2022 asked which method moves bulk data from a disk to memory with the highest throughput: DMA. GATE 2024 asked which statement is false, and the false one was that programmed I/O uses the CPU better than interrupt-driven I/O. It is the other way round, because polling wastes the CPU's time.</p></div>
+ <h3>Interrupts against busy waiting</h3>
+ <div class="text"><p>A device delivers 12,500 bytes a second, so one byte every 1 ÷ 12,500 s = 80 µs. With busy waiting, the CPU spends the whole 80 µs of each byte in the polling loop. With interrupts, it spends only the interrupt overhead, say 5 µs per byte.</p></div>
+ <pre class="calc">Gain = 80 µs ÷ 5 µs = 16</pre>
+ <div class="text"><p>The CPU gets 16 times more done, as long as the device is slow. For a device that delivers a byte every microsecond, the interrupts would cost more than the transfer itself, and DMA is the answer.</p></div>
+ <h3>DMA against an interrupt-driven loop: GATE 2011</h3>
+ <div class="text"><p>GATE 2011 moved 500 bytes from a device to memory with a program loop inside an ISR. Each byte needed a load from the device (2 cycles), a store to memory (2), raising the address (1), lowering the count (1) and a branch (1): 7 cycles per byte, plus 2 cycles to set up. The other choice was a DMA controller that needs 20 cycles to set up and 2 cycles per byte.</p></div>
+ <pre class="calc">Program: 2 + 500 × 7 = 3502 cycles
+DMA:    20 + 500 × 2 = 1020 cycles
+Speedup: 3502 ÷ 1020 ≈ 3.4</pre>
+ <h3>One 4 KB transfer, two ways</h3>
+ <div class="text"><p>Move 4 KB as 1024 words of 4 bytes. An interrupt per word costs 2 µs. DMA needs 10 µs to set up, one 2 µs interrupt at the end, and steals a 50 ns bus cycle for each word.</p></div>
+ <pre class="calc">Interrupts: 1024 × 2 µs = 2048 µs
+DMA: 10 + 2 + 1024 × 0.05
+   = 63.2 µs
+DMA uses about 32 times less</pre>
+ <div class="text"><p>Programmed I/O would keep the CPU busy for the whole time the device needs to produce the 4 KB.</p></div>
+ <h3>Beyond DMA</h3>
+ <div class="text"><p>Large computers go one step further with <b>I/O channels</b> or <b>I/O processors</b>: small processors that run their own lists of I/O commands, look after many devices, and interrupt the CPU only when a whole job is done.</p></div>
+ <div class="box trick"><b>Trick</b><p>Fast and bulky: DMA. Slow and now and then: interrupts. Always ready, or nothing else to do: polling.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Sizes and times</td><td>Sizes in powers of two (1 KB = 1024 bytes); times and rates in powers of ten (1 ms = 10<sup>−3</sup> s, 1 MHz = 10<sup>6</sup> per second). Bits per second = 8 × bytes per second.</td></tr>
+   <tr><td>Surfaces and heads</td><td>Each platter has two surfaces; one head per surface; all heads move together.</td></tr>
+   <tr><td>Cylinders</td><td>Number of cylinders = tracks on one surface. A cylinder = one track on every surface.</td></tr>
+   <tr><td>Capacity</td><td>surfaces × tracks per surface × sectors per track × bytes per sector. Use powers of two and add exponents.</td></tr>
+   <tr><td>Bits for a sector address</td><td>log<sub>2</sub>(surfaces × tracks × sectors per track). Separate fields can need a bit or two more when counts are not powers of two.</td></tr>
+   <tr><td>Cylinders from capacity</td><td>Capacity ÷ (surfaces × sectors per track × bytes per sector).</td></tr>
+   <tr><td>Same sectors on every track (CAV)</td><td>Every track holds what the innermost one holds; the inner bits are packed tightest.</td></tr>
+   <tr><td>Same bit density everywhere</td><td>A track holds data in proportion to its radius.</td></tr>
+   <tr><td>One rotation</td><td>60,000 ÷ rpm ms. 6000 rpm = 10 ms, 7200 rpm = 8.33 ms, 15,000 rpm = 4 ms.</td></tr>
+   <tr><td>Average rotational latency</td><td>Half a rotation.</td></tr>
+   <tr><td>Transfer time of one sector</td><td>One rotation ÷ sectors per track.</td></tr>
+   <tr><td>Data transfer rate</td><td>Bytes per track × rotations per second.</td></tr>
+   <tr><td>Access time</td><td>Seek + ½ rotation + transfer (+ controller overhead + queuing, if given).</td></tr>
+   <tr><td>Seek time and distance</td><td>Not proportional: starting and stopping the arm cost the same for every seek. Use the average or the per-track time the question gives.</td></tr>
+   <tr><td>Random sectors</td><td>Every sector pays seek + ½ rotation + transfer.</td></tr>
+   <tr><td>Contiguous file</td><td>First track: seek + ½ rotation + one rotation. Each next track: ½ rotation + one rotation.</td></tr>
+   <tr><td>A block of k sectors</td><td>One seek, one wait, then k sector transfers.</td></tr>
+   <tr><td>&lt;c, h, s&gt; to a sector number</td><td>(c × H + h) × S + s, with H surfaces and S sectors per track.</td></tr>
+   <tr><td>A sector number to &lt;c, h, s&gt;</td><td>Divide by H × S for c; divide the rest by S for h; the remainder is s.</td></tr>
+   <tr><td>Last sector of a contiguous file</td><td>Start + length − 1, then convert.</td></tr>
+   <tr><td>FCFS</td><td>Arrival order. Simple, fair, lots of movement.</td></tr>
+   <tr><td>SSTF</td><td>Nearest request next. Little movement, but can starve far requests.</td></tr>
+   <tr><td>SCAN and LOOK totals</td><td>(turning point − head) + (turning point − farthest request on the other side). SCAN turns at the disk's end, LOOK at the last request.</td></tr>
+   <tr><td>C-SCAN and C-LOOK</td><td>One direction only, then a jump back. Count the jump only if the question says so.</td></tr>
+   <tr><td>Head reversals</td><td>Write up or down after each move and count the changes.</td></tr>
+   <tr><td>I/O module registers</td><td>Data (the word), status (ready, busy, error), control (commands).</td></tr>
+   <tr><td>Memory-mapped I/O</td><td>Device registers in the memory address space; ordinary load and store; those addresses are lost to memory.</td></tr>
+   <tr><td>Isolated I/O</td><td>A separate I/O space; only IN and OUT; a control line tells the spaces apart.</td></tr>
+   <tr><td>Polling cost</td><td>Polls per second × time per poll. Count every poll, including the empty ones.</td></tr>
+   <tr><td>Polling a fast device</td><td>Polls per second ≥ data rate ÷ bytes per poll; often more than the CPU has.</td></tr>
+   <tr><td>When an interrupt is taken</td><td>After the current instruction finishes.</td></tr>
+   <tr><td>Order of steps</td><td>Finish the instruction, save PC and PSW, load PC with the ISR's address, run the ISR, restore, return.</td></tr>
+   <tr><td>Saved PC</td><td>The next instruction for a device interrupt; the same instruction for a page fault, which restarts it.</td></tr>
+   <tr><td>Kinds of interrupts</td><td>External: asynchronous (devices, timer). Exceptions: synchronous (divide by zero, page fault). Traps: on purpose (system calls). NMI cannot be masked.</td></tr>
+   <tr><td>Interrupt cost</td><td>Interrupts per second × time per interrupt.</td></tr>
+   <tr><td>Vectored interrupts</td><td>The device supplies a vector; the ISR address is at table start + vector × entry size. Faster than non-vectored.</td></tr>
+   <tr><td>Daisy chain</td><td>INTA passes down the chain; the nearest device that asked wins. Hardware priority, no polling.</td></tr>
+   <tr><td>Highest priority</td><td>The most urgent event: power failure, overheating, hardware faults.</td></tr>
+   <tr><td>DMA steps</td><td>CPU sets address, count, direction; DREQ; BR (HOLD); BG (HLDA); words move; count reaches 0; one interrupt.</td></tr>
+   <tr><td>When the bus is granted</td><td>DMA: at the end of a bus cycle. Interrupt: at the end of an instruction.</td></tr>
+   <tr><td>Count register of n bits</td><td>At most 2<sup>n</sup> words per setup; setups = ⌈size ÷ 2<sup>n</sup> words⌉.</td></tr>
+   <tr><td>DMA modes</td><td>Burst: whole block, fastest. Cycle stealing: one word at a time. Transparent: only free cycles, CPU never slowed.</td></tr>
+   <tr><td>Cycle stealing share</td><td>Words per second × cycles per word ÷ clock rate.</td></tr>
+   <tr><td>CPU blocked</td><td>Burst: Y ÷ (X + Y). Cycle stealing: y ÷ x (time to move a word ÷ time to prepare it).</td></tr>
+   <tr><td>Choosing</td><td>Fast and bulky: DMA. Slow and occasional: interrupts. Always ready: polling.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Capacity of a disk <span class="meta">NAT · 1 mark</span></h3>
+  <p>A disk has 6 platters, each with two recording surfaces. Each surface has 4096 tracks, each track has 512 sectors, and each sector holds 4096 bytes. The capacity of the disk, in GB (1 GB = 2<sup>30</sup> bytes), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 96</p>
+  <pre class="calc">Surfaces: 6 × 2 = 12
+12 × 2<sup>12</sup> × 2<sup>9</sup> × 2<sup>12</sup>
+  = 12 × 2<sup>33</sup> bytes
+= 12 × 8 GB = 96 GB</pre></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Capacity and address bits <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A disk has 8 surfaces, 2048 tracks per surface, 512 sectors per track and 1024 bytes per sector. The capacity of the disk and the number of bits needed to name one sector are:</p>
+  <ol class="op"><li>(A) 8 GB and 23 bits</li><li>(B) 8 GB and 33 bits</li><li>(C) 4 GB and 23 bits</li><li>(D) 16 GB and 24 bits</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Capacity: 2<sup>3</sup> × 2<sup>11</sup> × 2<sup>9</sup> × 2<sup>10</sup> = 2<sup>33</sup> bytes = 8 GB. Sectors: 2<sup>3 + 11 + 9</sup> = 2<sup>23</sup>, so 23 bits. (B) gives the bits needed to name a single byte, not a sector.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Cylinders from the capacity <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 1 TB disk (1 TB = 2<sup>40</sup> bytes) has 8 platters, each with two recording surfaces. Each track has 1024 sectors of 4 KB. The number of cylinders is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16384</p>
+  <pre class="calc">Surfaces: 8 × 2 = 16 = 2<sup>4</sup>
+Cylinder: 2<sup>4</sup> × 2<sup>10</sup> × 2<sup>12</sup>
+        = 2<sup>26</sup> bytes
+Cylinders: 2<sup>40</sup> ÷ 2<sup>26</sup> = 2<sup>14</sup>
+         = 16,384</pre>
+  <p>Using 8 surfaces instead of 16 gives 32,768, twice too many.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · More data on longer tracks <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk surface has 10 tracks, with radii 3, 4, 5, …, 12 cm. At the highest bit density the disk allows, the innermost track holds 3 MB. If every track holds as much as the innermost one, the surface holds C1 MB. If every track is packed at the highest density, it holds C2 MB. C2 − C1 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 45</p>
+  <p>C1 = 10 × 3 = 30 MB. At the same density, a track holds data in proportion to its length, and so to its radius: radius r holds 3 × r ÷ 3 = r MB.</p>
+  <pre class="calc">C2 = 3 + 4 + … + 12 = 75 MB
+C2 − C1 = 75 − 30 = 45</pre></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Average rotational latency <span class="meta">NAT · 1 mark</span></h3>
+  <p>A disk spins at 7500 rpm. Its average rotational latency, in ms, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>One rotation takes 60,000 ÷ 7500 = 8 ms, and the average wait is half of that: 4 ms.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Reading one sector <span class="meta">NAT · 1 mark</span></h3>
+  <p>A disk spins at 12,000 rpm and has 250 sectors per track. Its average seek time is 4 ms. The average time to read one sector from a random place, in ms, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6.52</p>
+  <pre class="calc">Rotation: 60,000 ÷ 12,000 = 5 ms
+Latency: 2.5 ms
+Transfer: 5 ÷ 250 = 0.02 ms
+4 + 2.5 + 0.02 = 6.52 ms</pre></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Data transfer rate <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 6000 rpm and has 800 sectors of 512 bytes on each track. Its data transfer rate, in KB per second (1 KB = 1024 bytes), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 40000</p>
+  <pre class="calc">Track: 800 × 512 = 409,600 bytes
+     = 400 KB
+6000 rpm = 100 rotations/s
+Rate: 400 × 100 = 40,000 KB/s</pre></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Adding every delay <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 10,000 rpm and transfers data at 40 × 10<sup>6</sup> bytes per second. Its average seek time is twice its average rotational latency, and its controller adds 0.2 ms to every request. The average time to read one 4096-byte sector, in ms (rounded to two decimal places), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9.30</p>
+  <pre class="calc">Rotation 6 ms, latency 3 ms
+Seek: 2 × 3 = 6 ms
+Transfer: 4096 ÷ (40 × 10<sup>6</sup>) s
+        = 0.1024 ms
+6 + 3 + 0.1024 + 0.2 = 9.3024</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · From an address to a sector number <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A disk has 12 surfaces and 50 sectors per track. Sectors are numbered from 0, cylinder by cylinder: every sector of a track, then the next surface, then the next cylinder. The sector number of the address &lt;30, 7, 21&gt; (cylinder, surface, sector) is:</p>
+  <ol class="op"><li>(A) 18,071</li><li>(B) 18,371</li><li>(C) 18,421</li><li>(D) 18,370</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <pre class="calc">(30 × 12 + 7) × 50 + 21
+= 367 × 50 + 21
+= 18,350 + 21 = 18,371</pre></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · From a sector number to an address <span class="meta">MCQ · 2 marks</span></h3>
+  <p>On the disk of Q9, sector number 9999 has the address:</p>
+  <ol class="op"><li>(A) &lt;16, 8, 49&gt;</li><li>(B) &lt;15, 7, 49&gt;</li><li>(C) &lt;16, 7, 49&gt;</li><li>(D) &lt;16, 7, 48&gt;</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <pre class="calc">Cylinder: 12 × 50 = 600 sectors
+9999 ÷ 600 = 16, remainder 399
+399 ÷ 50 = 7, remainder 49</pre>
+  <p>Check: (16 × 12 + 7) × 50 + 49 = 199 × 50 + 49 = 9999.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · A file in random places <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 5000 rpm, has 600 sectors per track and an average seek time of 6 ms. A file of 1000 sectors is scattered at random over the disk. The time to read the whole file, in seconds, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12.02</p>
+  <pre class="calc">Rotation: 60,000 ÷ 5000 = 12 ms
+Each: 6 + 6 + 12 ÷ 600
+    = 12.02 ms
+1000 × 12.02 = 12,020 ms
+= 12.02 s</pre></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · A file in one piece <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 6000 rpm and has an average seek time of 5 ms. A file fills 4 whole tracks that are next to each other. Reading starts with a seek. Moving to each next track needs no seek, but the head waits half a rotation on average before it can start reading that track. The time to read the file, in ms, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65</p>
+  <pre class="calc">Rotation 10 ms, latency 5 ms
+First: 5 + 5 + 10 = 20 ms
+Next 3: 3 × (5 + 10) = 45 ms
+Total: 65 ms</pre></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Tracks in a given order <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 6000 rpm and has 500 sectors per track. Moving the head by one track takes 0.5 ms. The head is at track 20, and 4 sectors in random places must be read on each of tracks 50, 30 and 80, in that order. The total time, in ms, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 110.24</p>
+  <pre class="calc">Seek: 30 + 20 + 50 = 100 tracks
+    = 50 ms
+Each sector: 5 + 10 ÷ 500
+           = 5.02 ms
+12 × 5.02 = 60.24 ms
+Total: 110.24 ms</pre></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The last cylinder of a file <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk has 8 surfaces and 128 sectors of 512 bytes per track, and data is stored cylinder by cylinder. A 10,000 KB file is stored contiguously, starting at &lt;500, 3, 100&gt;. The cylinder number of its last sector is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 520</p>
+  <pre class="calc">Cylinder: 8 × 128 = 1024 sectors
+File: 10,000 × 2 = 20,000 sectors
+Start: 500 × 1024 + 3 × 128
+       + 100 = 512,484
+Last: 512,484 + 20,000 − 1
+    = 532,483
+532,483 ÷ 1024 = 520, rem. 3</pre></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · FCFS <span class="meta">NAT · 1 mark</span></h3>
+  <p>A disk has cylinders 0 to 199, and the head is at cylinder 100. Requests arrive for cylinders 45, 160, 30, 190, 120 and 60, in that order. With FCFS scheduling, the total head movement, in cylinders, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 590</p>
+  <pre class="calc">55 + 115 + 130 + 160 + 70 + 60
+= 590</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · SSTF <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the requests of Q15, with the head at cylinder 100, SSTF scheduling gives a total head movement of ____ cylinders.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 250</p>
+  <pre class="calc">100 → 120   20
+120 → 160   40
+160 → 190   30
+190 → 60   130
+60 → 45     15
+45 → 30     15
+Total      250</pre>
+  <p>At 120, cylinder 160 (40 away) is nearer than 60 (60 away), so the head keeps going up.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · SCAN and LOOK <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For the requests of Q15, the head is at cylinder 100 and moving towards cylinder 0. The total head movements with SCAN and with LOOK are:</p>
+  <ol class="op"><li>(A) 290 and 230</li><li>(B) 290 and 250</li><li>(C) 268 and 230</li><li>(D) 230 and 290</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <pre class="calc">SCAN: (100 − 0) + (190 − 0)
+    = 290
+LOOK: (100 − 30) + (190 − 30)
+    = 230</pre>
+  <p>268 is SCAN moving the wrong way first: (199 − 100) + (199 − 30).</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · C-SCAN <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the requests of Q15, the head is at cylinder 100, moving towards higher cylinders, and C-SCAN is used. After cylinder 199 the head returns to cylinder 0 without serving requests, and this return counts as head movement. The total head movement is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 358</p>
+  <pre class="calc">Up: 199 − 100 = 99
+Return: 199 → 0 = 199
+Up again: 0 → 60 = 60
+Total: 358</pre>
+  <p>After the return the head serves 30, 45 and 60 on its way up.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Starvation <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which disk scheduling algorithm can make a request wait for ever, while new requests keep arriving near the head?</p>
+  <ol class="op"><li>(A) FCFS</li><li>(B) SSTF</li><li>(C) SCAN</li><li>(D) C-LOOK</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>SSTF always picks the nearest request, so a stream of nearby requests can keep a far one waiting. FCFS serves in arrival order, and SCAN and C-LOOK sweep past every cylinder, so they never starve a request.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Time with reversals <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk head is at cylinder 50, moving towards higher cylinders. Requests wait for cylinders 57, 41, 75, 30 and 95, and SSTF is used. Moving the head costs 0.1 ms per cylinder, and each reversal of direction costs an extra 2 ms. The total time spent moving the head, in ms, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13.9</p>
+  <pre class="calc">50 → 57:   7 up
+57 → 41:  16 down  reversal
+41 → 30:  11 down
+30 → 75:  45 up    reversal
+75 → 95:  20 up
+99 × 0.1 + 2 × 2 = 13.9 ms</pre></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Memory-mapped I/O <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement about memory-mapped I/O is true?</p>
+  <ol class="op"><li>(A) The CPU needs special IN and OUT instructions to reach the devices.</li><li>(B) Device registers have addresses in the memory address space, so ordinary load and store instructions reach them.</li><li>(C) The devices get an address space of their own, separate from memory.</li><li>(D) All of the address space stays available for memory.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>(A) and (C) describe isolated I/O. (D) is false because the addresses given to the devices cannot be used for memory.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Memory left over <span class="meta">NAT · 1 mark</span></h3>
+  <p>A processor has a 20-bit address bus and byte-addressable memory. Its devices are memory-mapped at the addresses F8000H to FFFFFH. The largest amount of memory that can be installed, in KB, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 992</p>
+  <pre class="calc">All: 2<sup>20</sup> bytes = 1024 KB
+Devices: FFFFF − F8000 + 1
+       = 8000H = 32 KB
+Memory: 1024 − 32 = 992 KB</pre></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · What polling costs <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 2 GHz CPU polls a device 4000 times a second, and each poll takes 500 clock cycles. The percentage of CPU time spent polling is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.1</p>
+  <pre class="calc">4000 × 500 = 2 × 10<sup>6</sup> cycles/s
+2 × 10<sup>6</sup> ÷ (2 × 10<sup>9</sup>) = 0.001
+= 0.1%</pre></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Polling fast enough <span class="meta">NAT · 2 marks</span></h3>
+  <p>A device delivers 2 × 10<sup>6</sup> bytes per second and holds only 4 bytes in its buffer, so it must be polled at least once for every 4 bytes, or data is lost. Each poll costs 100 cycles on a 1 GHz CPU. The smallest possible percentage of CPU time spent polling is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <pre class="calc">Polls: 2 × 10<sup>6</sup> ÷ 4 = 500,000/s
+Cycles: 500,000 × 100 = 5 × 10<sup>7</sup>
+5 × 10<sup>7</sup> ÷ 10<sup>9</sup> = 0.05 = 5%</pre></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · The order of events <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An interrupt arrives while a program is running. Put these steps in order: (i) save PC and PSW; (ii) finish the current instruction; (iii) run the ISR; (iv) restore PC and PSW; (v) load PC with the ISR's address.</p>
+  <ol class="op"><li>(A) (i), (ii), (v), (iii), (iv)</li><li>(B) (ii), (v), (i), (iii), (iv)</li><li>(C) (ii), (i), (v), (iii), (iv)</li><li>(D) (v), (ii), (i), (iii), (iv)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The CPU first finishes the instruction, then saves PC before overwriting it with the ISR's address. (B) loads the new PC first, which would lose the return address.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Which address is saved? <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A 4-byte instruction at address 2000 is running. In case 1, its operand is on a page that is not in memory, so it causes a page fault. In case 2, a keyboard interrupt arrives while it runs, and it completes normally. The PC values saved in the two cases are:</p>
+  <ol class="op"><li>(A) 2000 and 2004</li><li>(B) 2004 and 2004</li><li>(C) 2000 and 2000</li><li>(D) 2004 and 2000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The faulting instruction must run again once its page is in memory, so 2000 is saved. The keyboard interrupt waits until the instruction completes, so the next instruction, 2004, is saved.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · What interrupts cost <span class="meta">NAT · 2 marks</span></h3>
+  <p>A network card receives 12 × 10<sup>6</sup> bytes per second in packets of 1500 bytes and raises one interrupt per packet. Each interrupt costs 25 µs of CPU time. The percentage of CPU time spent on these interrupts is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+  <pre class="calc">12 × 10<sup>6</sup> ÷ 1500 = 8000 per s
+8000 × 25 µs = 0.2 s per second
+= 20%</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A synchronous interrupt <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these causes a synchronous interrupt, one that comes from the instruction being executed?</p>
+  <ol class="op"><li>(A) A key is pressed</li><li>(B) A disk transfer finishes</li><li>(C) The timer ticks</li><li>(D) A division by zero</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A division by zero happens at the same instruction every time the program runs with the same data. The other three come from outside the program, at moments that have nothing to do with the instruction running.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Polling against interrupts <span class="meta">NAT · 2 marks</span></h3>
+  <p>A sensor produces 5 events a second. With polling, it is checked every 20 ms at a cost of 40 µs per check, and handling an event costs another 100 µs. With interrupts, each event costs 300 µs in all. If T1 and T2 are the CPU times used per second with polling and with interrupts, T1 ÷ T2, rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.67</p>
+  <pre class="calc">Checks: 1000 ÷ 20 = 50 per s
+T1 = 50 × 40 + 5 × 100
+   = 2500 µs
+T2 = 5 × 300 = 1500 µs
+T1 ÷ T2 = 1.666… ≈ 1.67</pre></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · A daisy chain <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Devices D1, D2, D3 and D4 are daisy-chained in that order, with D1 nearest the CPU. D2 and D4 request an interrupt at the same moment. Which statement is true?</p>
+  <ol class="op"><li>(A) D4 is served first, because it is at the end of the chain.</li><li>(B) D2 is served first, and the acknowledge does not reach D3 or D4.</li><li>(C) The CPU polls all four devices to find out who asked.</li><li>(D) Both are served at the same time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>INTA passes through D1, which did not ask, and stops at D2, which puts its vector on the bus. D4 is served later, once D2's ISR has finished.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Statements about interrupts <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) In a vectored interrupt, the device supplies information that leads the CPU straight to its ISR.</li><li>(B) Daisy chaining gives every device the same priority.</li><li>(C) A non-maskable interrupt cannot be switched off by the program.</li><li>(D) With non-vectored interrupts, the routine at the fixed address must find the source, for example by polling.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) is false: in a daisy chain the priority falls with the distance from the CPU.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · The vector table <span class="meta">NAT · 1 mark</span></h3>
+  <p>The interrupt vector table starts at address 0, and each entry is a 4-byte ISR address. A device supplies the vector 2CH. The CPU reads the ISR's address from memory address ____ (in decimal).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 176</p>
+  <p>2CH = 2 × 16 + 12 = 44, and 44 × 4 = 176.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · When the bus changes hands <span class="meta">MCQ · 1 mark</span></h3>
+  <p>When can the CPU hand the system bus over to a DMA controller that asks for it?</p>
+  <ol class="op"><li>(A) Only at the end of an instruction</li><li>(B) At the end of a bus cycle, even in the middle of an instruction</li><li>(C) Only after an interrupt service routine has finished</li><li>(D) Only while interrupts are disabled</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>DMA only borrows the bus and never touches the CPU's registers, so it can step in between two bus cycles. (A) is the rule for interrupts.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Setups of a DMA controller <span class="meta">NAT · 2 marks</span></h3>
+  <p>A DMA controller has a 12-bit word count register and moves 4-byte words. To move a 600 KB file, the smallest number of times it must be set up is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 38</p>
+  <pre class="calc">Per setup: 2<sup>12</sup> words × 4 bytes
+         = 16 KB
+600 ÷ 16 = 37.5, round up: 38</pre></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · The rate from stolen cycles <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 500 MHz processor gives 2% of its cycles to a DMA controller in cycle-stealing mode, which moves 4 bytes in each stolen cycle. The data rate of the device, in megabits per second (1 megabit = 10<sup>6</sup> bits), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 320</p>
+  <pre class="calc">2% of 500 × 10<sup>6</sup> = 10<sup>7</sup> cycles/s
+10<sup>7</sup> × 32 bits = 3.2 × 10<sup>8</sup> bits/s
+= 320 megabits per second</pre></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Which DMA mode? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In which DMA mode is the CPU never slowed down, because the DMA controller uses only bus cycles that the CPU does not need?</p>
+  <ol class="op"><li>(A) Burst mode</li><li>(B) Cycle stealing</li><li>(C) Transparent mode</li><li>(D) Block mode</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Burst (block) mode keeps the CPU off the bus for a whole block, and cycle stealing takes cycles the CPU may want. Transparent mode waits for free cycles, so its transfers are the slowest.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A disk with cycle stealing <span class="meta">NAT · 2 marks</span></h3>
+  <p>A disk spins at 3000 rpm and has 512 sectors of 1 KB on each track. Its DMA controller works in cycle-stealing mode and moves one 8-byte word per stolen memory cycle of 50 ns. The percentage of time the CPU is kept off the memory bus, rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16.38</p>
+  <pre class="calc">Track: 512 KB = 524,288 bytes
+× 50 rotations/s
+= 26,214,400 bytes/s
+Words: ÷ 8 = 3,276,800 per s
+× 50 ns = 0.16384 = 16.38%</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Burst mode <span class="meta">NAT · 2 marks</span></h3>
+  <p>A device takes 2 ms to fill its 4 KB buffer. A DMA controller in burst mode then moves the buffer to memory 4 bytes at a time, taking 40 ns for every 4 bytes, and the device cannot refill the buffer until the burst ends. The percentage of time the CPU is blocked, rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.01</p>
+  <pre class="calc">Y = 1024 × 40 ns = 40.96 µs
+X = 2000 µs
+Y ÷ (X + Y) = 40.96 ÷ 2040.96
+            = 0.02007 = 2.01%</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · DMA against a program loop <span class="meta">NAT · 2 marks</span></h3>
+  <p>An ISR moves 1000 bytes with a loop: load from the device (3 cycles), store to memory (3), increment the address (1), decrement the count (1) and branch (2), after 4 cycles of setup. A DMA controller would need 50 cycles to set up and 3 cycles per byte. The speedup from using DMA, rounded to two decimal places, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.28</p>
+  <pre class="calc">Loop: 3 + 3 + 1 + 1 + 2 = 10
+Program: 4 + 1000 × 10 = 10,004
+DMA: 50 + 1000 × 3 = 3050
+10,004 ÷ 3050 = 3.28</pre></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Interrupts against busy waiting <span class="meta">NAT · 1 mark</span></h3>
+  <p>A device delivers 20,000 bytes per second. With busy waiting, the CPU is tied up for the whole time between bytes; with interrupts, it spends 2.5 µs per byte. Busy waiting uses ____ times as much CPU time as interrupts.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+  <p>One byte arrives every 1 ÷ 20,000 s = 50 µs, so the ratio is 50 ÷ 2.5 = 20.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (capacities and address widths, rotation, access and transfer times, transfer rates, sector numbers and addresses, file read times, the head movements and reversals of every scheduling algorithm, polling and interrupt costs, vector addresses, DMA setups, stolen cycles, blocked times and speedups) was checked by computer, by direct calculation or by running the scheduling algorithms in a small simulator. The same checks reproduced the official answers to the numerical past GATE questions mentioned in the text.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,head,blk}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const strong='opacity:1;font-weight:600';
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+/* one cell of a table drawn in SVG, with an optional fill and text */
+const cell=(x,y,wd,h,t,f,st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${h}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1'+st));
+/* an arrow with a head at both ends */
+const dbl=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1);return `<line x1="${r1(x1+Math.cos(a)*6)}" y1="${r1(y1+Math.sin(a)*6)}" x2="${r1(x2-Math.cos(a)*6)}" y2="${r1(y2-Math.sin(a)*6)}" class="w"/>`+head(x2,y2,a)+head(x1,y1,a+Math.PI);};
+/* a point on a circle; angles in degrees, counted anticlockwise from the right as in maths */
+const P=(cx,cy,r,a)=>[r1(cx+r*Math.cos(a*Math.PI/180)),r1(cy-r*Math.sin(a*Math.PI/180))];
+/* a piece of a ring between radii r1 and r2, from angle a1 to a2 */
+const wedge=(cx,cy,ra,rb,a1,a2,st)=>{const [x1,y1]=P(cx,cy,rb,a1),[x2,y2]=P(cx,cy,rb,a2),[x3,y3]=P(cx,cy,ra,a2),[x4,y4]=P(cx,cy,ra,a1),L=a2-a1>180?1:0;
+ return `<path d="M${x1} ${y1}A${rb} ${rb} 0 ${L} 0 ${x2} ${y2}L${x3} ${y3}A${ra} ${ra} 0 ${L} 1 ${x4} ${y4}Z" style="${st}"/>`;};
+const ring=(cx,cy,ra,rb,st)=>`<path d="M${cx-rb} ${cy}a${rb} ${rb} 0 1 0 ${2*rb} 0a${rb} ${rb} 0 1 0 ${-2*rb} 0ZM${cx-ra} ${cy}a${ra} ${ra} 0 1 1 ${2*ra} 0a${ra} ${ra} 0 1 1 ${-2*ra} 0Z" style="fill-rule:evenodd;${st}"/>`;
+const circ=(cx,cy,r,st)=>`<circle cx="${cx}" cy="${cy}" r="${r}" style="${st}"/>`;
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+/* a platter seen from above: track boundaries at radii rs, n sectors (or a function of the track) */
+const platter=(cx,cy,R,rs,secs,o={})=>{
+ let s=circ(cx,cy,R,`fill:var(--bg);stroke:currentColor;stroke-width:1.8`);
+ if(o.under)s+=o.under;
+ rs.forEach(r=>{s+=circ(cx,cy,r,'fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1');});
+ const edges=[...rs,R];
+ for(let t=0;t<edges.length-1;t++){const n=typeof secs==='function'?secs(t):secs;
+  for(let k=0;k<n;k++){const a=k*360/n,[x1,y1]=P(cx,cy,edges[t],a),[x2,y2]=P(cx,cy,edges[t+1],a);s+=line(x1,y1,x2,y2,'stroke:currentColor;stroke-opacity:.45;stroke-width:1');}}
+ if(o.over)s+=o.over;
+ return s+circ(cx,cy,rs[0]-12,'fill:var(--tb);stroke:currentColor;stroke-width:1.6');};
+/* a small figure with a caption under it, for a row of figures */
+const sub=(s,cap)=>`<div>${s}<p class="cap">${cap}</p></div>`;
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+
+/* hero: the three parts of one access */
+{const gold='#ffd166',cx=124,cy=124,R=108,Pq=(r,a)=>P(cx,cy,r,a);
+ let b=circ(cx,cy,R,'fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.75);stroke-width:1.6');
+ b+=ring(cx,cy,74,90,'fill:rgba(255,209,102,.16)');
+ [42,58,74,90].forEach(r=>{b+=circ(cx,cy,r,'fill:none;stroke:rgba(255,255,255,.35);stroke-width:1');});
+ for(let a=0;a<360;a+=30){const [x1,y1]=Pq(42,a),[x2,y2]=Pq(R,a);b+=line(x1,y1,x2,y2,'stroke:rgba(255,255,255,.3);stroke-width:1');}
+ b+=circ(cx,cy,22,'fill:rgba(255,255,255,.22);stroke:rgba(255,255,255,.75);stroke-width:1.4');
+ b+=wedge(cx,cy,74,90,165,195,`fill:${gold}`);
+ b+=line(300,226,213,128,'stroke:rgba(255,255,255,.55);stroke-width:7;stroke-linecap:round');
+ b+=circ(300,226,11,'fill:rgba(255,255,255,.25);stroke:rgba(255,255,255,.8);stroke-width:1.6');
+ b+=`<rect x="199" y="118" width="14" height="12" rx="2" style="fill:#fff"/>`;
+ {const [x1,y1]=Pq(116,205),[x2,y2]=Pq(116,322),t=322*Math.PI/180;
+  /* the disk turns anticlockwise, so the arc runs the same way and the head points along it */
+  b+=`<path d="M${x1} ${y1}A116 116 0 0 0 ${x2} ${y2}" style="fill:none;stroke:${gold};stroke-width:2"/>`+head(x2,y2,Math.atan2(-Math.cos(t),-Math.sin(t)),gold);}
+ const mk=(x,y,n)=>circ(x,y,11,`fill:${gold}`)+tx(x,y+5,n,'middle','lab','fill:#10131a');
+ b+=mk(270,166,'1')+mk(124,253,'2')+mk(206,100,'3');
+ [['1','seek','4 ms'],['2','wait','3 ms'],['3','read','0.01 ms']].forEach(([n,t,v],i)=>{const y=46+i*64;b+=mk(334,y,n)+tx(352,y+6,t,'start','lab')+tx(352,y+28,v,'start','lab',`fill:${gold}`);});
+ put('hero',svg('0 0 412 266','A disk platter seen from above, with tracks drawn as rings and sectors as wedges. Step 1, the seek: the arm has moved the head onto the right track, 4 ms. Step 2, the wait: the wanted sector, in gold, is half a turn away and must spin round to the head, 3 ms. Step 3, the read: the sector passes under the head, 0.01 ms.',b,412));
+ centre('hero');}
+
+/* chapter 2: a disk from the side and from above */
+{let a='';const ys=[58,118,178];
+ a+=`<rect x="95" y="24" width="10" height="182" rx="3" class="bl"/>`;
+ ys.forEach(y=>{a+=`<rect x="14" y="${y-5}" width="172" height="10" rx="5" style="fill:var(--be);stroke:currentColor;stroke-width:1.4"/>`;
+  [[y-10,y-13],[y+10,y+7]].forEach(([ya,yh])=>{a+=line(162,ya,262,ya,'stroke:currentColor;stroke-width:1.8')+`<rect x="146" y="${yh}" width="16" height="6" rx="1.5" style="fill:currentColor"/>`;});});
+ a+=`<rect x="262" y="38" width="14" height="160" rx="3" class="bl"/>`;
+ a+=`<rect x="140" y="36" width="28" height="164" rx="4" style="fill:none;stroke:var(--blue);stroke-width:1.8;stroke-dasharray:5 4"/>`;
+ a+=tx(154,28,'cylinder','middle','sm','opacity:1;font-weight:600;fill:var(--blue)');
+ a+=tx(14,40,'platter','start','sm',strong)+tx(100,222,'spindle','middle','sm',strong)+tx(269,216,'arm with 6 heads','middle','sm',strong);
+ const side=svg('0 0 330 230','A hard disk from the side. Three platters sit on one spindle. Each platter has a head just above and just below it, six heads in all, and all six are fixed to one arm. A dashed box around the heads marks a cylinder: the tracks under all six heads at one arm position.',a,330);
+ let t='';const cx=115,cy=115,R=100,rs=[30,47,64,81];
+ const top=platter(cx,cy,R,rs,16,{under:ring(cx,cy,64,81,'fill:var(--tb)'),over:wedge(cx,cy,64,81,22.5,45,'fill:var(--bm);stroke:currentColor;stroke-width:1.6')});
+ t+=top;
+ {const [sx,sy]=P(cx,cy,72,34);t+=line(sx,sy,220,26,'stroke:currentColor;stroke-width:1')+tx(223,22,'sector','start','sm',strong);}
+ {const [tx1,ty1]=P(cx,cy,72,-60);t+=line(tx1,ty1,214,196,'stroke:currentColor;stroke-width:1')+tx(216,206,'track','start','sm',strong);}
+ const above=svg('0 0 270 230','One surface from above. Four rings are the tracks, and lines from the centre cut each track into 16 sectors. One whole track is shaded, and one sector of it is shaded more strongly.',t,270);
+ put('fig-disk',sub(side,'From the side')+sub(above,'One surface from above'));
+ centre('fig-disk');}
+
+/* chapter 2: same sectors on every track, or more on the outer tracks */
+{const cx=105,cy=105,R=96,rs=[30,46,62,78];
+ const hl=(a1,a2,ra,rb)=>wedge(cx,cy,ra,rb,a1,a2,'fill:var(--bm);stroke:currentColor;stroke-width:1.4');
+ const s1=svg('0 0 210 210','A surface with four tracks, each cut into the same 8 sectors. A sector on the innermost track and one on the outermost track are shaded: they cover the same angle, so the outer one is much longer.',platter(cx,cy,R,rs,8,{over:hl(45,90,30,46)+hl(45,90,78,96)}),210);
+ const s2=svg('0 0 210 210','A surface with four tracks. The two inner tracks have 8 sectors and the two outer tracks have 16, so the shaded outer sector is about as long as the shaded inner one.',platter(cx,cy,R,rs,t=>t<2?8:16,{over:hl(45,90,30,46)+hl(45,67.5,78,96)}),210);
+ put('fig-cav',sub(s1,'Same 8 sectors on every track')+sub(s2,'More sectors on the outer tracks'));
+ centre('fig-cav');}
+
+/* chapter 3: one access on a time line */
+{const x0=20,k=50,y=34,h=38;let b='';
+ b+=`<rect x="${x0}" y="${y}" width="${6*k}" height="${h}" style="fill:var(--be);stroke:currentColor;stroke-width:1.2"/>`+tx(x0+3*k,y+h/2+5,'seek 6 ms','middle','lab');
+ b+=`<rect x="${x0+6*k}" y="${y}" width="${2.5*k}" height="${h}" style="fill:var(--bm);stroke:currentColor;stroke-width:1.2"/>`+tx(x0+7.25*k,y+h/2+5,'wait 2.5 ms','middle','lab');
+ b+=`<rect x="${x0+8.5*k}" y="${y}" width="3" height="${h}" style="fill:var(--green)"/>`;
+ b+=line(x0+8.5*k+1.5,y-2,x0+8.5*k+1.5,18,'stroke:currentColor;stroke-width:1')+tx(x0+8.5*k-2,14,'read 0.01 ms','end','sm',strong);
+ b+=line(x0,92,x0+9*k,92,'stroke:currentColor;stroke-width:1.2');
+ [0,2,4,6,8].forEach(t=>{b+=line(x0+t*k,92,x0+t*k,97,'stroke:currentColor;stroke-width:1.2')+tx(x0+t*k,112,t+(t===8?' ms':''),'middle','sm');});
+ put('fig-access',svg('0 0 500 120','A time line of one access, from 0 to 9 ms. The seek takes the first 6 ms, the rotational wait the next 2.5 ms, and the read of the sector a sliver of 0.01 ms at the end, 8.51 ms in all.',b,500));}
+
+/* chapter 3: seek time against distance */
+{let b='';const ox=50,oy=182,W=360,H=150;
+ b+=arrow(ox,oy,ox+W+20,oy)+arrow(ox,oy,ox,oy-H-14);
+ b+=tx(ox+W+20,oy+20,'tracks crossed','end','sm',strong)+tx(ox+6,oy-H-12,'seek time','start','sm',strong);
+ const f=u=>34+106*(0.6*Math.sqrt(u)+0.4*u),pts=[];
+ for(let i=0;i<=48;i++){const u=i/48;pts.push([ox+u*W,oy-f(u)]);}
+ b+=`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;stroke:var(--blue);stroke-width:2.4"/>`;
+ b+=line(ox,oy,ox+W,oy-140,'stroke:currentColor;stroke-width:1.4;stroke-dasharray:6 5;stroke-opacity:.7');
+ b+=tx(290,54,'real seek time','end','sm','opacity:1;font-weight:600;fill:var(--blue)');
+ b+=tx(232,130,'if it grew in proportion','start','sm');
+ b+=`<path d="M${ox+5} ${oy}V${oy-34}" style="fill:none;stroke:var(--gold);stroke-width:3"/>`;
+ b+=line(ox+8,oy-17,118,oy-12,'stroke:currentColor;stroke-width:1')+tx(122,oy-8,'fixed cost to start and stop','start','sm',strong);
+ put('fig-seek',svg('0 0 440 206','A sketch of seek time against the number of tracks crossed. The real seek time, in blue, starts well above zero, because every seek pays a fixed cost to start and stop the arm, then rises steeply and later more slowly. A dashed straight line from the origin shows what seek time would be if it grew in proportion to the distance.',b,440));}
+
+/* chapter 4: sector numbers on a tiny disk */
+{let b='';const cw=44,rh=30,y0=50,X=[70,290];
+ X.forEach((x0,c)=>{b+=tx(x0+2*cw,18,'cylinder '+c,'middle','lab');
+  for(let s=0;s<4;s++)b+=tx(x0+s*cw+cw/2,42,'s = '+s,'middle','sm');
+  for(let h=0;h<3;h++)for(let s=0;s<4;s++){const n=(c*3+h)*4+s;b+=cell(x0+s*cw,y0+h*rh,cw,rh,n,n===21?'var(--bm)':(h%2?'var(--tb)':''),n===21?';font-weight:700':'');}});
+ for(let h=0;h<3;h++)b+=tx(62,y0+h*rh+rh/2+5,'h = '+h,'end','sm',strong);
+ b+=tx(268,164,'number = (c × 3 + h) × 4 + s','middle','lab');
+ b+=tx(268,184,'s changes fastest, then h, then c','middle','sm');
+ put('fig-chs',svg('0 0 480 192','Sector numbers on a tiny disk with 3 surfaces, h = 0 to 2, and 4 sectors per track, s = 0 to 3. Cylinder 0 holds sectors 0 to 11: the track on surface 0 holds 0 to 3, surface 1 holds 4 to 7, surface 2 holds 8 to 11. Cylinder 1 holds 12 to 23 in the same way. Sector 21, at cylinder 1, surface 2, sector 1, is highlighted. The rule is number = (c × 3 + h) × 4 + s: s changes fastest, then h, then c.',b,480));}
+
+/* chapter 5: scattered sectors against sectors in one piece */
+{let b='';const x0=112,h=30,SEEK=46,WAIT=34,RD=10;
+ const seg=(x,wd,y,f,t)=>`<rect x="${x}" y="${y}" width="${wd}" height="${h}" style="fill:${f};stroke:currentColor;stroke-width:1"/>`+(t?tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1'):'');
+ b+=tx(8,34+h/2+5,'scattered','start','lab')+tx(8,90+h/2+5,'in one piece','start','lab');
+ let x=x0;for(let i=0;i<4;i++){b+=seg(x,SEEK,34,'var(--be)','seek')+seg(x+SEEK,WAIT,34,'var(--bm)','wait')+seg(x+SEEK+WAIT,RD,34,'var(--green)','');x+=SEEK+WAIT+RD;}
+ b+=seg(x0,SEEK,90,'var(--be)','seek')+seg(x0+SEEK,WAIT,90,'var(--bm)','wait');
+ for(let i=0;i<4;i++)b+=seg(x0+SEEK+WAIT+i*RD,RD,90,'var(--green)','');
+ b+=tx(x0+SEEK+WAIT+4*RD+10,90+h/2+5,'done','start','sm',strong);
+ b+=`<rect x="${x0}" y="140" width="12" height="12" style="fill:var(--green)"/>`+tx(x0+18,151,'reading one sector','start','sm');
+ put('fig-file',svg('0 0 480 160','Two time lines for reading four sectors, not to scale. Scattered: seek, wait, read, four times over. In one piece: one seek and one wait, then four reads back to back, finishing much sooner.',b,480));}
+
+/* chapter 6: head movement under each algorithm */
+{const runs=[
+  ['FCFS: 642 cylinders',[50,82,170,43,140,24,16,190],[]],
+  ['SSTF: 208',[50,43,24,16,82,140,170,190],[]],
+  ['SCAN: 332',[50,82,140,170,190,199,43,24,16],[]],
+  ['LOOK: 314',[50,82,140,170,190,43,24,16],[]],
+  ['C-SCAN: 192, plus 199 for the jump',[50,82,140,170,190,199,0,16,24,43],[5]],
+  ['C-LOOK: 167, plus 174 for the jump',[50,82,140,170,190,16,24,43],[4]]];
+ const W=270,X=c=>14+c*222/199,req=[82,170,43,140,24,16,190];
+ /* a box [left, top, right, bottom] is free if it stays inside the panel and touches no line and no box already used */
+ const free=([l,t,r,bt],segs,boxes)=>l>=0&&r<=W&&!boxes.some(([a,b,c,d])=>a<r&&c>l&&b<bt&&d>t)&&!segs.some(([x1,y1,x2,y2])=>{const n=Math.ceil(Math.hypot(x2-x1,y2-y1));for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,y=y1+(y2-y1)*i/n;if(x>l&&x<r&&y>t&&y<bt)return true;}return false;});
+ let html='';
+ runs.forEach(([cap,p,jumps])=>{const Y=k=>40+k*17,H=Y(p.length-1)+14;let b='';const segs=[[X(0),24,X(199),24]],boxes=[];
+  b+=line(X(0),24,X(199),24,'stroke:currentColor;stroke-width:1.2');
+  [0,50,100,150,199].forEach(c=>{b+=line(X(c),24,X(c),29,'stroke:currentColor;stroke-width:1.2')+tx(X(c),16,c,'middle','sm');segs.push([X(c),24,X(c),29]);boxes.push([X(c)-12,5,X(c)+12,19]);});
+  req.forEach(c=>{b+=`<circle cx="${r1(X(c))}" cy="24" r="3" style="fill:var(--blue)"/>`;});
+  for(let k=1;k<p.length;k++){const j=jumps.includes(k-1);segs.push([X(p[k-1]),Y(k-1),X(p[k]),Y(k)]);
+   b+=line(X(p[k-1]),Y(k-1),X(p[k]),Y(k),j?'stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 4;stroke-opacity:.6':'stroke:var(--blue);stroke-width:2');}
+  p.forEach((c,k)=>boxes.push([X(c)-4,Y(k)-4,X(c)+4,Y(k)+4]));
+  p.forEach((c,k)=>{const end=c===0||c===199,x=X(c),y=Y(k);
+   b+=`<circle cx="${r1(x)}" cy="${y}" r="${end?2.5:3.5}" style="fill:${end?'var(--bg)':'currentColor'};stroke:currentColor;stroke-width:1.2"/>`;
+   /* try beside the dot first (the side away from the next move), then just below it, then just above it */
+   const nx=k<p.length-1?p[k+1]:null,pv=k?p[k-1]:null,side=nx!=null?(nx<c?1:-1):(pv<c?1:-1),tw=String(c).length*7;
+   const tries=[[side,4],[-side,4],[side,10],[-side,10],[side,-2],[-side,-2]].map(([sd,d])=>({sd,d,box:[sd>0?x+5:x-8-tw,y+d-10,sd>0?x+8+tw:x-5,y+d+1]}));
+   const pick=tries.find(o=>free(o.box,segs,boxes))||tries[0];
+   boxes.push(pick.box);
+   b+=tx(x+pick.sd*7,y+pick.d,c,pick.sd>0?'start':'end','sm','opacity:1;font-size:12px');});
+  const label='Head path for '+cap+'. The head visits cylinders '+p.join(', ')+(jumps.length?'; the dashed line is the jump back that serves no request.':'.');
+  html+=sub(svg(`0 0 ${W} ${H}`,label,b,W),cap);});
+ put('fig-sched',html);
+ centre('fig-sched');}
+
+/* chapter 7: the I/O module between the bus and the device */
+{let b='';
+ b+=blk(14,18,92,52,'CPU')+blk(126,18,100,52,'Memory');
+ b+=`<rect x="250" y="6" width="150" height="96" rx="6" class="bl"/>`+tx(325,24,'I/O module','middle','lab');
+ [['data register',32],['status register',54],['control register',76]].forEach(([t,y])=>{b+=cell(260,y,130,20,t,'var(--tb)');});
+ b+=blk(428,28,62,48,'device');
+ b+=dbl(400,52,428,52);
+ b+=`<rect x="14" y="128" width="400" height="10" rx="3" style="fill:var(--be);stroke:currentColor;stroke-width:1.2"/>`;
+ b+=tx(214,160,'system bus: address, data and control lines','middle','sm',strong);
+ b+=dbl(60,70,60,128)+dbl(176,70,176,128)+dbl(325,102,325,128);
+ put('fig-iface',svg('0 0 500 168','The CPU and the memory sit on the system bus. So does an I/O module, which holds a data register, a status register and a control register, and which is wired to the device on its other side.',b,500));}
+
+/* chapter 7: memory-mapped and isolated I/O */
+{let b='';const top=34,bot=214;
+ const bar=(x,wd,parts,title)=>{let s=tx(x+wd/2,16,title,'middle','lab'),y=top;
+  parts.forEach(([h,t,f,lo,hi])=>{s+=`<rect x="${x}" y="${y}" width="${wd}" height="${h}" style="fill:${f};stroke:currentColor;stroke-width:1.2"/>`+tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1;font-weight:600');
+   if(hi)s+=tx(x-6,y+11,hi,'end','sm',`${mono};font-size:11px`);if(lo)s+=tx(x-6,y+h-2,lo,'end','sm',`${mono};font-size:11px`);y+=h;});return s;};
+ b+=bar(64,110,[[36,'devices','var(--bm)','F000','FFFF'],[144,'memory','var(--tb)','0000','EFFF']],'Memory-mapped');
+ b+=tx(119,bot+20,'LOAD and STORE reach both','middle','sm');
+ b+=bar(258,90,[[180,'memory','var(--tb)','0000','FFFF']],'Isolated');
+ b+=`<rect x="378" y="${top}" width="66" height="60" style="fill:var(--bm);stroke:currentColor;stroke-width:1.2"/>`+tx(411,top+35,'ports','middle','sm','opacity:1;font-weight:600')+tx(411,top-8,'I/O space','middle','sm',strong)+tx(411,top+78,'00–FF','middle','sm',`${mono};font-size:11px`);
+ b+=tx(303,bot+20,'LOAD, STORE','middle','sm')+tx(411,top+100,'IN, OUT','middle','sm');
+ put('fig-map',svg('0 0 460 242','Two address maps, not to scale. Memory-mapped I/O: one address space from 0000 to FFFF, where F000 to FFFF belong to device registers and 0000 to EFFF to memory; LOAD and STORE reach both. Isolated I/O: memory has all of 0000 to FFFF and is reached with LOAD and STORE, while a separate I/O space of ports 00 to FF is reached only with IN and OUT.',b,460));}
+
+/* chapter 8: the polling loop */
+{let b='';
+ b+=blk(20,34,120,44,'read STATUS');
+ b+=`<path class="bl" d="M165 56L215 26L265 56L215 86Z"/>`+tx(215,61,'ready?','middle','sm',strong);
+ b+=blk(300,34,130,44,'read DATA')+blk(300,120,130,44,'store in memory');
+ b+=`<path class="bl" d="M160 142L215 112L270 142L215 172Z"/>`+tx(215,147,'more?','middle','sm',strong);
+ b+=blk(165,194,100,30,'done');
+ b+=arrow(140,56,165,56);
+ b+=w([215,26],[215,12],[80,12])+arrow(80,12,80,34)+tx(222,22,'no','start','sm',strong);
+ b+=arrow(265,56,300,56)+tx(282,48,'yes','middle','sm',strong);
+ b+=arrow(365,78,365,120)+arrow(300,142,270,142);
+ b+=w([160,142],[80,142])+arrow(80,142,80,78)+tx(140,134,'yes','middle','sm',strong);
+ b+=arrow(215,172,215,194)+tx(222,186,'no','start','sm',strong);
+ put('fig-poll',svg('0 0 450 230','A flowchart of programmed I/O. Read the status register. If the device is not ready, go back and read it again. If it is ready, read the data register and store the word in memory. If more data is wanted, go back to reading the status register; otherwise stop.',b,450));}
+
+/* chapter 9: one interrupt on a time line */
+{let b='';const yP=40,yI=100,h=28;
+ const seg=(x,wd,y,t,f='')=>`<rect x="${x}" y="${y}" width="${wd}" height="${h}" class="cl"${f?` style="fill:${f}"`:''}/>`+tx(x+wd/2,y+h/2+5,t,'middle','sm','opacity:1;font-weight:600');
+ b+=tx(8,yP+h/2+5,'program','start','lab')+tx(8,yI+h/2+5,'interrupt','start','lab');
+ b+=seg(84,46,yP,'i − 1')+seg(130,62,yP,'i','var(--tb)')+seg(372,58,yP,'i + 1')+seg(430,58,yP,'i + 2');
+ b+=seg(196,48,yI,'save','var(--bm)')+seg(244,76,yI,'ISR','var(--be)')+seg(320,50,yI,'restore','var(--bm)');
+ b+=arrow(192,yP+h,200,yI)+arrow(368,yI,374,yP+h);
+ b+=arrow(161,8,161,yP)+tx(167,18,'request','start','sm',strong);
+ b+=tx(220,yP+h/2+5,'paused','start','sm');
+ b+=arrow(84,146,490,146)+tx(490,140,'time','end','sm');
+ put('fig-int',svg('0 0 500 156','A time line with two rows. The program runs instructions i − 1 and i. A request arrives in the middle of instruction i, but i runs to the end. Then the CPU saves PC and the PSW, runs the interrupt service routine and restores them, while the program is paused. The program then continues with instructions i + 1 and i + 2.',b,500));}
+
+/* chapter 10: a vectored interrupt */
+{let b='';const xa=286,ca=40,cw=110,rh=26,y0=40;
+ b+=blk(10,92,72,44,'disk')+blk(128,92,72,44,'CPU');
+ b+=arrow(82,114,128,114)+tx(105,106,'9','middle','lab','fill:var(--blue)');
+ b+=tx(105,156,'vector 9 on','middle','sm')+tx(105,172,'the data bus','middle','sm');
+ b+=tx(xa+(ca+cw)/2,18,'vector table','middle','lab');
+ const rows=[['0','ISR address 0'],['4','ISR address 1'],['8','ISR address 2'],['…','…'],['36','7A00'],['…','…']];
+ rows.forEach(([a,t],i)=>{const y=y0+i*rh,on=a==='36';b+=cell(xa,y,ca,rh,a,on?'var(--bm)':'',on?';font-weight:700':'')+cell(xa+ca,y,cw,rh,t,on?'var(--bm)':'',on?`;font-weight:700;${mono}`:'');});
+ const yr=y0+4*rh+rh/2,xe=xa+ca+cw;
+ b+=w([200,114],[236,114],[236,yr])+arrow(236,yr,xa,yr)+tx(260,yr-8,'9 × 4','middle','sm',strong);
+ b+=arrow(xe,yr,xe+30,yr)+tx(xe+35,yr+5,'PC','start','lab');
+ put('fig-vector',svg('0 0 500 206','A vectored interrupt. The disk sends vector 9 to the CPU on the data bus. The vector table starts at address 0 with 4-byte entries holding ISR addresses; the CPU reads entry 9 at address 9 × 4 = 36, which holds 7A00, and loads it into PC.',b,500));}
+
+/* chapter 10: a daisy chain */
+{let b='';const yD=96,hD=44,D=[[150,'D1','did not ask',''],[270,'D2','asked','fill:var(--bm)'],[390,'D3','asked too','fill:var(--tb)']];
+ b+=blk(14,36,72,104,'CPU');
+ b+=line(86,52,470,52,'stroke:currentColor;stroke-width:1.6')+head(86,52,Math.PI)+tx(96,44,'INTR (shared by all)','start','sm',strong);
+ D.forEach(([x,t,s,f])=>{b+=line(x+40,yD,x+40,52,'stroke:currentColor;stroke-width:1.2')+`<circle cx="${x+40}" cy="52" r="3" style="fill:currentColor"/>`+blk(x,yD,80,hD,t,s,f);});
+ b+=arrow(86,126,150,126,'var(--blue)')+arrow(230,126,270,126,'var(--blue)');
+ b+=line(350,126,390,126,'stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 4;stroke-opacity:.5');
+ b+=tx(118,118,'INTA','middle','sm','opacity:1;font-weight:600;fill:var(--blue)');
+ b+=line(14,186,486,186,'stroke:currentColor;stroke-width:1.6')+tx(486,180,'data bus','end','sm');
+ b+=arrow(310,140,310,186,'var(--blue)')+tx(318,168,'vector of D2','start','sm','opacity:1;font-weight:600;fill:var(--blue)');
+ put('fig-daisy',svg('0 0 500 196','A daisy chain. The CPU and three devices, D1, D2 and D3, share one interrupt request line, INTR. The acknowledge signal INTA goes from the CPU to D1, which did not ask and passes it on to D2. D2 asked, so it keeps INTA and puts its vector on the data bus. The link from D2 to D3 stays unused, so D3, which also asked, waits.',b,500));}
+
+/* chapter 10: nested interrupts */
+{let b='';const L=[['program',24],['printer ISR',72],['disk ISR',120]],h=26;
+ const seg=(x1,x2,y,f)=>`<rect x="${x1}" y="${y}" width="${x2-x1}" height="${h}" class="cl" style="fill:${f}"/>`;
+ L.forEach(([t,y])=>{b+=tx(8,y+h/2+5,t,'start','lab');});
+ b+=seg(104,154,24,'var(--tn)')+seg(154,224,72,'var(--tb)')+seg(224,314,120,'var(--be)')+seg(314,384,72,'var(--tb)')+seg(384,490,24,'var(--tn)');
+ b+=line(154,50,154,72,'stroke:currentColor;stroke-width:1.2')+line(224,98,224,120,'stroke:currentColor;stroke-width:1.2');
+ b+=line(314,120,314,98,'stroke:currentColor;stroke-width:1.2')+line(384,72,384,50,'stroke:currentColor;stroke-width:1.2');
+ b+=tx(160,64,'printer asks','start','sm',strong)+tx(230,112,'disk asks','start','sm',strong);
+ b+=tx(320,112,'disk done','start','sm')+tx(390,64,'printer done','start','sm');
+ put('fig-nest',svg('0 0 500 154','Nested interrupts on three rows: program, printer ISR and disk ISR. The program runs until the printer asks; the printer ISR then runs until the disk, with higher priority, asks; the disk ISR runs to the end; the printer ISR then finishes; and the program carries on.',b,500));}
+
+/* chapter 11: DMA */
+{let b='';
+ b+=blk(14,24,90,76,'Memory')+blk(134,24,100,76,'CPU');
+ b+=`<rect x="276" y="12" width="104" height="114" rx="6" class="bl"/>`+tx(328,30,'DMA controller','middle','sm',strong);
+ [['address',40],['count',66],['control',92]].forEach(([t,y])=>{b+=cell(284,y,88,22,t,'var(--tb)');});
+ b+=blk(432,24,58,76,'device');
+ b+=arrow(276,42,234,42)+tx(255,36,'BR','middle','sm',strong);
+ b+=arrow(234,64,276,64)+tx(255,58,'BG','middle','sm',strong);
+ b+=arrow(276,88,234,88)+tx(255,82,'INT','middle','sm',strong);
+ b+=arrow(432,46,380,46)+tx(406,40,'DREQ','middle','sm',strong);
+ b+=arrow(380,72,432,72)+tx(406,66,'DACK','middle','sm',strong);
+ b+=`<rect x="14" y="150" width="476" height="10" rx="3" style="fill:var(--be);stroke:currentColor;stroke-width:1.2"/>`+tx(121,144,'system bus','middle','sm',strong);
+ b+=dbl(59,100,59,150)+dbl(184,100,184,150)+dbl(328,126,328,150)+dbl(461,100,461,150);
+ b+=`<polyline points="461,166 461,186 59,186" style="fill:none;stroke:var(--blue);stroke-width:2"/>`+arrow(59,186,59,166,'var(--blue)');
+ b+=tx(260,206,'the data goes straight from the device to memory','middle','sm','opacity:1;font-weight:600;fill:var(--blue)');
+ put('fig-dma',svg('0 0 500 214','DMA. Memory, the CPU, the DMA controller and the device all sit on the system bus. The DMA controller holds an address register, a count register and a control register. The device sends DREQ to the controller and receives DACK. The controller sends BR, a bus request, to the CPU, which answers with BG, a bus grant; at the end the controller sends the CPU an interrupt. A blue path shows the data going from the device to memory over the bus.',b,500));}
+
+/* chapter 12: who uses the bus, cycle by cycle */
+{let b='';const n=20,cw=23.6,x0=12,h=24;
+ const rows=[['Burst mode','CCCCDDDDDDDDCCCCCCCC'],['Cycle stealing','CCDCCCDCCCDCCCDCCCDC'],['Transparent mode','CCDCCCDCDCCCDCCDCCDC']];
+ rows.forEach(([t,pat],r)=>{const y=26+r*48;b+=tx(x0,y-7,t,'start','sm',strong);
+  [...pat].forEach((ch,i)=>{b+=cell(x0+i*cw,y,cw,h,ch==='D'?'D':'C',ch==='D'?'var(--bm)':'',ch==='D'?';font-weight:700':';opacity:.55');});});
+ b+=`<rect x="${x0}" y="164" width="12" height="12" style="fill:var(--bm);stroke:currentColor;stroke-width:1"/>`+tx(x0+18,175,'D: the DMA controller uses the bus','start','sm');
+ b+=tx(x0+260,175,'C: the CPU uses it','start','sm');
+ put('fig-modes',svg('0 0 500 184','Three rows of 20 bus cycles each. Burst mode: the CPU uses 4 cycles, then DMA takes 8 cycles in a row, then the CPU continues. Cycle stealing: DMA takes one cycle in every four. Transparent mode: DMA takes only cycles the CPU leaves free, scattered through the row.',b,500));}
+}
+</script>
+</body>
+</html>
