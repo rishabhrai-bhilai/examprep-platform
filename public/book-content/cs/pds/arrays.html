@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Arrays for GATE</title>
+<meta name="description" content="A study book on arrays for GATE CS, in plain language: how C lays an array out in memory and finds any element, array names and pointer arithmetic, strings, row-major and column-major order, 2D and 3D arrays in C, arrays of pointers, triangular, tridiagonal and sparse matrices, searching, subarray sums, rotating and sorting in place, sorted matrices and Young tableaux, and what each operation costs. With pictures, tricks, traps, a revision sheet and 40 solved exam-style questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Arrays, made simple</h1>
+   <p class="lead">How C lays an array out in memory, how pointers walk through it, and the array algorithms GATE keeps coming back to, explained in plain words. Each idea comes with a picture, a shortcut and the trap examiners like to set.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">Arrays turn up in GATE CS almost every year: the past questions in this book come from 11 of the 15 years from 2011 to 2025. Most are short C programs: work out an address, follow a pointer, or trace a loop over an array. This book works through each kind step by step, along with the ideas behind them.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">a[3] lives at 1000 + 3 × 4 = 1012</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#basics">Basics</a><a href="#pointers">Pointers</a><a href="#strings">Strings</a><a href="#twod">Row &amp; column major</a><a href="#c2d">2D arrays in C</a><a href="#multi">3D &amp; beyond</a><a href="#ptrarrays">Pointer arrays</a><a href="#special">Special matrices</a><a href="#search">Searching</a><a href="#subarray">Subarrays</a><a href="#rearrange">Rearranging</a><a href="#tableau">Sorted matrices</a><a href="#costs">Costs</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 BASICS ============ -->
+<section id="basics" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>An array is a row of equal boxes</h2>
+ <div class="text">
+  <p>An array holds a fixed number of values of one type, side by side in memory, with no gaps. Every element takes the same number of bytes, so the computer can find any element with one multiplication and one addition, without looking at the others. That one fact explains most of this book.</p>
+ </div>
+
+ <h3>The address formula</h3>
+ <div class="text">
+  <p>Say an array starts at address <i>base</i> (the address of its first element), each element takes <i>w</i> bytes, and the first index is <i>L</i>. Element A[i] has i − L elements in front of it, so it starts i − L elements after the base:</p>
+ </div>
+ <p class="eq">address of A[i] = base + (i − L) × w</p>
+ <div class="text">
+  <p>In C the first index is always 0, so the formula is just base + i × w. An <code>int</code> array (4 bytes per element) that starts at 1000 has a[0] at 1000, a[1] at 1004 and a[3] at 1012. Other languages, and many GATE questions, let the index start somewhere else, which is where the − L matters.</p>
+ </div>
+ <figure>
+  <div id="fig-lower"></div>
+  <figcaption>The array A[1 … 100] of 2-byte elements starts at 1000. A[50] has 49 elements in front of it, so it starts 49 × 2 = 98 bytes after the base, at 1098.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Two more facts come from the same picture:</p>
+  <ul>
+   <li>The array A[L … U] has U − L + 1 elements and takes (U − L + 1) × w bytes. A[−5 … 20] has 26 elements, not 25.</li>
+   <li>Two known addresses give the element size. If A[7] is at 1228 and A[12] at 1248, then 5 elements take 20 bytes, so w = 4. From there, every other address follows.</li>
+  </ul>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Count the elements in front. A[i] has i − L elements before it, so its address is base + (i − L) × w. With L = 1, A[50] has 49 elements before it, not 50. With L = −5, A[0] has 5.</p></div>
+
+ <h3>Why reading a[i] takes the same time for every i</h3>
+ <div class="text">
+  <p>The formula costs the same for a[0] and for a[999999]: one multiplication and one addition. This is called <b>random access</b>, and it takes O(1) time. A linked list has no such formula: to reach its 1000th node, you must walk past the first 999. Chapter 13 compares the two in full.</p>
+ </div>
+
+ <h3>Declaring and starting an array in C</h3>
+<pre class="calc">int a[5];             // 5 ints
+int b[5] = {7, 8};    // 7 8 0 0 0
+int c[] = {1, 2, 3};  // size 3
+int d[5] = {0};       // all 0</pre>
+ <div class="text">
+  <ul>
+   <li>The size is a constant written in the program. (C99 also allows a size computed at run time, but GATE questions don't use it.)</li>
+   <li>If the list in braces is shorter than the array, <b>the remaining elements become 0</b>. So <code>int b[5] = {7, 8}</code> holds 7, 8, 0, 0, 0, and <code>{0}</code> is the usual way to clear a whole array.</li>
+   <li>With empty brackets, the compiler counts the values in the list: <code>c</code> has 3 elements.</li>
+   <li>An array with no list at all starts as all zeros if it is global or <code>static</code>, but holds garbage (whatever was in that memory before) if it is a local variable.</li>
+   <li>A list longer than the array is not allowed; the compiler reports it.</li>
+  </ul>
+ </div>
+
+ <h3>sizeof and the number of elements</h3>
+ <div class="text">
+  <p><code>sizeof a</code> is the size of the whole array in bytes: 20 for <code>int a[5]</code>. So <code>sizeof a / sizeof a[0]</code> is the number of elements, 5. This works only where <code>a</code> is the array itself. Inside a function that received the array as a parameter, <code>a</code> is only a pointer, and <code>sizeof a</code> gives the size of a pointer (Chapter 2).</p>
+ </div>
+
+ <h3>C does not check the index</h3>
+ <div class="text">
+  <p>Nothing stops a program from using a[5] or a[−1] when the array is <code>int a[5]</code>. C does no bounds checking: it applies the address formula anyway, and reads or writes whatever lies at that address. The result is <b>undefined behaviour</b>: the program may print garbage, change some other variable, or crash. When a GATE question reads past the end of a one-dimensional array, look for an option such as "garbage value" or "undefined". Rows of a 2D array are different, because the next row follows directly (Chapter 5).</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>An array name cannot be assigned to. With <code>int a[5], b[5];</code> both <code>a = b;</code> and <code>a++;</code> fail to compile, even though <code>a</code> acts like a pointer inside expressions. To copy an array, copy it element by element (or with <code>memcpy</code>).</p></div>
+ <div class="box key"><b>Past GATE questions</b><p>GATE 2025 started with <code>int arr[5] = {30, 50, 10};</code> and the answer depended on knowing that arr[3] and arr[4] are 0. GATE 2015 used <code>char s1[7] = "1234";</code> where the three unused places hold the character '\0'.</p></div>
+</div></section>
+
+<!-- ============ 2 POINTERS ============ -->
+<section id="pointers" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Array names and pointers</h2>
+ <div class="text">
+  <p>Most GATE array questions are really pointer questions. The rules are few, and once they are clear, expressions like <code>*(p + 2)</code>, <code>2[p]</code> and <code>q − p</code> become plain arithmetic.</p>
+ </div>
+
+ <h3>The name of an array is the address of its first element</h3>
+ <div class="text">
+  <p>In almost every expression, the name <code>a</code> of an array turns into a pointer to its first element, that is, into <code>&amp;a[0]</code>. This is called <b>decay</b>. There are two exceptions that GATE asks about: <code>sizeof a</code> (the whole array's size) and <code>&amp;a</code> (the address of the whole array, see below).</p>
+ </div>
+
+ <h3>Pointer arithmetic counts elements, not bytes</h3>
+ <div class="text">
+  <p>If <code>p</code> points to an element of some type, <code>p + 1</code> points to the next element of that type, however many bytes away it is. An <code>int</code> pointer at 1000 moves to 1004, a <code>double</code> pointer to 1008, a <code>char</code> pointer to 1001.</p>
+ </div>
+ <p class="eq">p + k is k × sizeof(*p) bytes past p</p>
+
+ <h3>a[i] is just *(a + i)</h3>
+ <div class="text">
+  <p>C defines the subscript <code>a[i]</code> to mean <code>*(a + i)</code>: go i elements past <code>a</code> and read what is there. Three useful facts follow from that one definition:</p>
+  <ul>
+   <li><code>&amp;a[i]</code> is the same as <code>a + i</code>.</li>
+   <li>Because a + i = i + a, the odd-looking <code>i[a]</code> means the same as <code>a[i]</code>. GATE 2017 wrote <code>2[p]</code> for <code>p[2]</code>.</li>
+   <li>Any pointer can be subscripted, not only an array name. If <code>p = a + 4</code>, then <code>p[1]</code> is a[5] and <code>p[−1]</code> is a[3]. GATE 2019 asked for <code>ip[1]</code> with <code>ip = arr + 4</code>: the answer was arr[5].</li>
+  </ul>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Rewrite every subscript as *(… + …) and every *(… + …) as a subscript, whichever reads more easily. <code>*(p + 3)</code> is p[3]; <code>p[−2]</code> is *(p − 2); <code>3[p]</code> is p[3].</p></div>
+
+ <h3>Subtracting two pointers</h3>
+ <div class="text">
+  <p>If <code>p</code> and <code>q</code> point into the same array, <code>q − p</code> is the number of elements from p to q, not the number of bytes. The machine subtracts the addresses and divides by the element size. In GATE 2024, with <code>double a[2]</code>, <code>p = a</code> and <code>q = p + 1</code>, <code>q − p</code> was 1 even though the two addresses are 8 bytes apart.</p>
+  <p>Comparisons such as <code>p &lt; q</code> also work within one array. Adding two pointers is not allowed: the sum of two addresses means nothing.</p>
+ </div>
+
+ <h3>*p++ and its cousins</h3>
+ <div class="text">
+  <p>The ++ after a name binds more tightly than the *, so <code>*p++</code> means <code>*(p++)</code>: it reads the element and then moves the pointer. To change the element instead, put brackets around <code>*p</code>.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Expression</th><th>Gives</th><th>Then</th></tr></thead>
+  <tbody>
+   <tr><td><code>*p++</code></td><td>the element p points to</td><td>p moves to the next element</td></tr>
+   <tr><td><code>*++p</code></td><td>the next element</td><td>p has already moved to it</td></tr>
+   <tr><td><code>(*p)++</code></td><td>the element's old value</td><td>the element goes up by 1</td></tr>
+   <tr><td><code>++*p</code></td><td>the element's new value</td><td>the element goes up by 1</td></tr>
+  </tbody>
+ </table></div>
+<pre class="calc">int a[] = {1, 4, 9};
+int *p = a;
+x = *p++;   // x = 1, p at a[1]
+y = *++p;   // y = 9, p at a[2]
+z = --*p;   // z = 8, a[2] is 8</pre>
+
+ <h3>a and &amp;a: the same address, different steps</h3>
+ <figure>
+  <div id="fig-ptr"></div>
+  <figcaption>For <code>int a[5]</code> at 1000, both <code>a</code> and <code>&amp;a</code> hold 1000. But <code>a</code> points to one int, so a + 1 is 1004, while <code>&amp;a</code> points to the whole array of 20 bytes, so &amp;a + 1 is 1020, just past the end.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The size of the step is the size of the thing pointed to. A common exam line uses this: <code>(int *)(&amp;a + 1) − 1</code> points to the last element, a[4], whatever the length of the array. The pointer just past the end of an array may be computed and compared, but not read.</p>
+ </div>
+
+ <h3>Passing an array to a function</h3>
+ <div class="text">
+  <p>An array is never copied into a function. Writing <code>void f(int a[])</code> or <code>void f(int a[10])</code> means exactly <code>void f(int *a)</code>: the function receives the address of the first element. Two things follow:</p>
+  <ul>
+   <li>Changes to a[i] inside the function change the caller's array.</li>
+   <li>Inside the function, <code>sizeof a</code> is the size of a pointer (8 bytes on a 64-bit machine), not of the array, so the length has to be passed as a separate parameter.</li>
+  </ul>
+ </div>
+ <div class="box trap"><b>Trap</b><p>The 10 in <code>void f(int a[10])</code> is ignored. The function accepts an array of any length, and <code>sizeof a</code> inside it is still the size of a pointer.</p></div>
+ <div class="box key"><b>Past GATE questions</b><p>GATE 2022: <code>*(&amp;z[0] + 1) += 3;</code> adds 3 to z[1], because <code>&amp;z[0] + 1</code> is <code>&amp;z[1]</code>. GATE 2025: after <code>ptr = &amp;arr[0] + 1;</code> the line <code>(*ptr)++;</code> raised arr[1] from 50 to 51, so a later read of arr[1] gave 51. GATE 2019: with <code>b = a + 4</code> on {2, 4, 6, 8, 10}, the loop added (*b − i) − *(b − i), mixing "the value minus i" with "the element i places back", for a total of 10.</p></div>
+</div></section>
+
+<!-- ============ 3 STRINGS ============ -->
+<section id="strings" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Strings: char arrays with an end mark</h2>
+ <div class="text">
+  <p>C has no separate string type. A string is an array of <code>char</code> that ends with the <b>null character</b> '\0', the byte with value 0. The string "GATE" takes 5 bytes: G, A, T, E and '\0'. Every string function walks along the array until it meets the '\0'. That mark is the only way it knows where the string ends.</p>
+ </div>
+ <figure>
+  <div id="fig-str"></div>
+  <figcaption><code>char c[] = "GATE2011"</code> takes 9 bytes. With <code>p = c</code>, p[3] − p[1] is 'E' − 'A' = 4, so <code>p + p[3] − p[1]</code> points at the '2', and printing from there up to the '\0' gives 2011 (GATE 2011).</figcaption>
+ </figure>
+
+ <h3>strlen counts, sizeof measures</h3>
+ <div class="text">
+  <p><code>strlen(s)</code> counts the characters before the first '\0'. <code>sizeof s</code> is the size of the array in bytes, which includes the '\0' and any unused places. For a pointer, <code>sizeof</code> gives the size of the pointer itself (8 bytes here).</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Declaration</th><th>sizeof s</th><th>strlen(s)</th></tr></thead>
+  <tbody>
+   <tr><td><code>char s[] = "GATE";</code></td><td>5</td><td>4</td></tr>
+   <tr><td><code>char s[10] = "GATE";</code></td><td>10</td><td>4</td></tr>
+   <tr><td><code>char s[] = "GA\0TE";</code></td><td>6</td><td>2</td></tr>
+   <tr><td><code>char *s = "GATE";</code></td><td>8 (a pointer)</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>A '\0' in the middle ends the string early. <code>"GA\0TE"</code> still stores all six bytes (G, A, '\0', T, E and the final '\0'), but strlen and printf stop at the first '\0', so its length is 2 and it prints as GA.</p></div>
+
+ <h3>char s[] or char *s?</h3>
+<pre class="calc">char s[] = "GATE";  // own copy
+char *t = "GATE";   // points to a
+                    // fixed literal
+s[0] = 'K';  // fine: now "KATE"
+t[0] = 'K';  // undefined</pre>
+ <div class="text">
+  <p>The first line makes an array of 5 chars and copies the letters into it. The program owns that array and may change it. The second line makes only a pointer, aimed at a <b>string literal</b> that the compiler may keep in read-only memory: changing it is undefined behaviour and often crashes. Both can be read in the same way and passed to any function that takes a <code>char *</code>. In GATE 2024, a length function returned 4 whether it was called with the literal "abcd", with <code>char c[] = "abcd"</code> or with <code>char *c = "abcd"</code>.</p>
+ </div>
+
+ <h3>Characters are small numbers</h3>
+ <div class="text">
+  <p>A <code>char</code> holds a small integer: the code of its character. In ASCII, '0' to '9' are 48 to 57, 'A' to 'Z' are 65 to 90 and 'a' to 'z' are 97 to 122. Arithmetic on characters is arithmetic on these codes:</p>
+  <ul>
+   <li><code>c − '0'</code> turns a digit character into its value: '7' − '0' = 7.</li>
+   <li><code>c − 'A'</code> gives a capital letter's place in the alphabet, counting from 0: 'E' − 'A' = 4.</li>
+   <li><code>c + 32</code> turns a capital letter into a small one, because 'a' − 'A' = 32.</li>
+  </ul>
+  <p>Questions almost always need only a difference, and letters and digits each come in order, so the actual codes rarely matter. GATE 2011 needed 'E' − 'A' = 4, and GATE 2017 needed 'T' − 'I' = 11.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For the difference of two letters, count along the alphabet. 'T' − 'I': from I, the letters J K L M N O P Q R S T are 11 steps, so the difference is 11. No ASCII table needed.</p></div>
+
+ <h3>Starting from the middle of a string</h3>
+ <div class="text">
+  <p><code>printf("%s", p)</code> prints from address p up to the next '\0', so <code>printf("%s", s + 3)</code> skips the first 3 characters. The same holds for every string function. In GATE 2017, <code>c + 2[p] − 6[p] − 1</code> on "GATECSIT2017" was c + 84 − 73 − 1 = c + 10, the string "17", so strlen gave 2.</p>
+ </div>
+
+ <h3>Walking a string with a pointer</h3>
+<pre class="calc">int len(char *a) {
+    char *b = a;
+    while (*b) b++;
+    return b - a;
+}</pre>
+ <div class="text">
+  <p>The loop stops at the '\0', whose value 0 counts as false. Then <code>b − a</code> is the number of characters skipped, which is the length. Copying works the same way:</p>
+ </div>
+<pre class="calc">void copy(char *s, char *t) {
+    while ((*s++ = *t++))
+        ;
+}</pre>
+ <div class="text">
+  <p>Each turn copies one character and moves both pointers. The value of the assignment is the character just copied, so the loop stops right after it copies the '\0'. The library functions to know are <code>strlen(s)</code>, <code>strcpy(d, s)</code> (copy s into d, '\0' included), <code>strcat(d, s)</code> (add s to the end of d) and <code>strcmp(a, b)</code> (negative, zero or positive, as a comes before, equals or comes after b in dictionary order).</p>
+ </div>
+
+ <h3>Copying inside one array</h3>
+ <div class="text">
+  <p>When the source and the destination overlap, the direction matters. Copying to the left (the destination starts before the source) is safe from left to right, because every character is read before anything writes over it. GATE 2025 copied "@#Hello World!" two places to the left, with a loop that stops before copying the '\0':</p>
+ </div>
+<pre class="calc">place:  0         1
+        012345678901234
+before: @#Hello World!\0
+after:  Hello World!d!\0</pre>
+ <div class="text">
+  <p>The 12 characters "Hello World!" moved to places 0 to 11. Places 12 and 13 were never written, so they still hold the old "d!", and the '\0' at place 14 is still the end. The output was Hello World!d!.</p>
+  <p>Copying to the right with the same loop goes wrong. Each character is written over before it is read, so the first characters repeat, and the '\0' is written over before the loop reaches it, so the loop runs off the end of the array. The library function <code>memmove</code> handles overlap in both directions; <code>strcpy</code> and <code>memcpy</code> must not be used on overlapping memory.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p><code>==</code> compares addresses, not text. With <code>char a[] = "GATE", b[] = "GATE";</code> the test <code>a == b</code> is false, because a and b are two different arrays. To compare the contents, use <code>strcmp(a, b) == 0</code>.</p></div>
+ <div class="box key"><b>Past GATE questions</b><p>2011: <code>p + p[3] − p[1]</code> on "GATE2011" printed 2011. 2015: <code>*(s1 + 2) = '0'</code> turned "1234" into 1204 (the character '0', not the end mark '\0'). 2017: strlen of "17" gave 2. 2024: the length function above. 2025: the overlapping copy above.</p></div>
+</div></section>
+
+<!-- ============ 4 ROW AND COLUMN MAJOR ============ -->
+<section id="twod" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Row-major and column-major order</h2>
+ <div class="text">
+  <p>Memory is one long line of bytes, but a matrix has rows and columns. To store a 2D array, the language lays it out one line at a time, and there are two ways to do it:</p>
+  <ul>
+   <li><b>Row-major order</b>: all of row 0, then all of row 1, and so on. C, C++ and Pascal use it.</li>
+   <li><b>Column-major order</b>: all of column 0, then all of column 1, and so on. Fortran, MATLAB and R use it.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-order"></div>
+  <figcaption>A 3 × 4 matrix, with the place where each element is stored. A[1][2] (gold) is element 1 × 4 + 2 = 6 in row-major order, but element 2 × 3 + 1 = 7 in column-major order (counting from 0).</figcaption>
+ </figure>
+
+ <h3>The formulas, with indices from 0</h3>
+ <div class="text">
+  <p>Take A[m][n], with m rows, n columns and w bytes per element.</p>
+ </div>
+ <p class="eq">row-major: base + (i × n + j) × w</p>
+ <p class="eq">column-major: base + (j × m + i) × w</p>
+ <div class="text">
+  <p>Read the row-major formula as: skip i whole rows of n elements each, then go j elements along row i. Column-major is the same with the roles swapped: skip j whole columns of m elements each, then go i elements down column j.</p>
+ </div>
+
+ <h3>With other lower bounds</h3>
+ <div class="text">
+  <p>Many GATE questions number rows and columns from 1, or even from a negative number. For A[L<sub>1</sub> … U<sub>1</sub>][L<sub>2</sub> … U<sub>2</sub>], there are R = U<sub>1</sub> − L<sub>1</sub> + 1 rows and C = U<sub>2</sub> − L<sub>2</sub> + 1 columns, and:</p>
+ </div>
+ <p class="eq">row-major: base + ((i − L<sub>1</sub>) × C + (j − L<sub>2</sub>)) × w</p>
+ <p class="eq">column-major: base + ((j − L<sub>2</sub>) × R + (i − L<sub>1</sub>)) × w</p>
+ <div class="text"><p>For A[1 … 10][1 … 15] with 4-byte elements at base 100, the element A[5][8] is at:</p></div>
+<pre class="calc">R = 10 rows, C = 15 columns
+row-major:
+  (5−1) × 15 + (8−1) = 67 elements
+  100 + 67 × 4 = 368
+column-major:
+  (8−1) × 10 + (5−1) = 74 elements
+  100 + 74 × 4 = 396</pre>
+ <div class="box trick"><b>Trick</b><p>Row-major: (rows above me) × (row length) + (how far along my row). For column-major, swap the words row and column. The length you multiply by is always the length of the line you skip, and a row is C elements long, one per column.</p></div>
+ <div class="box trap"><b>Trap</b><p>Multiplying by the wrong length is the classic slip. Check the formula on the last element: in a 10 × 15 array, A[10][15] must come out as element 149, one less than 150. Row-major gives 9 × 15 + 14 = 149. Multiplying by 10 by mistake would give 9 × 10 + 14 = 104.</p></div>
+
+ <h3>Working backwards from two addresses</h3>
+ <div class="text">
+  <p>Some questions give two addresses and ask for the row length or the base. Subtract the addresses and divide by w: that is how many elements apart the two are. Say a row-major array of 4-byte ints, indexed from 0, has A[1][2] at 2040 and A[3][1] at 2092:</p>
+ </div>
+<pre class="calc">places: n + 2 and 3n + 1
+(2092 − 2040) / 4 = 13 elements
+(3n + 1) − (n + 2) = 2n − 1 = 13
+so n = 7 columns
+base = 2040 − (7 + 2) × 4 = 2004</pre>
+
+ <h3>Which index changes fastest</h3>
+ <div class="text">
+  <p>Walk through memory in order and watch the indices. In row-major order the last index changes fastest: A[0][0], A[0][1], A[0][2], … In column-major order the first index changes fastest: A[0][0], A[1][0], A[2][0], … This rule works for any number of dimensions (Chapter 6).</p>
+  <p>It also decides speed. Reading a row-major matrix row by row touches memory in order, so each cache block brought in is fully used. Reading it column by column jumps a whole row at every step, and for a large matrix it may miss the cache at every step.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Two loops added X[0][i] and X[i][0] into Y[i], where X[i][j] = i + j. Both give Y[i] = i, so the results are the same. In C's row-major order X[0][0], X[0][1], … are next to each other in memory, but X[0][0], X[1][0], … are a whole row apart. So only the first loop reads contiguous memory, and the answer was (C): S1 and S2 are correct.</p></div>
+</div></section>
+
+<!-- ============ 5 2D ARRAYS IN C ============ -->
+<section id="c2d" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>2D arrays in C: arrays of rows</h2>
+ <div class="text">
+  <p>C has no true 2D arrays. <code>int x[4][3]</code> is an array of 4 elements, and each element is itself an array of 3 ints: a row. Put that view together with the decay rule of Chapter 2 and every 2D pointer expression GATE has asked becomes simple.</p>
+ </div>
+
+ <h3>What each expression means</h3>
+ <div class="text"><p>Take <code>int x[4][3]</code> at address 2000, with 4-byte ints. A row is 3 × 4 = 12 bytes.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Expression</th><th>What it is</th><th>Address</th></tr></thead>
+  <tbody>
+   <tr><td><code>x</code></td><td>a pointer to row 0; it steps a whole row (12 bytes) at a time</td><td>2000</td></tr>
+   <tr><td><code>x + 1</code></td><td>a pointer to row 1</td><td>2012</td></tr>
+   <tr><td><code>*x</code> or <code>x[0]</code></td><td>row 0, which decays to a pointer to x[0][0]; it steps one int (4 bytes) at a time</td><td>2000</td></tr>
+   <tr><td><code>*x + 1</code></td><td>a pointer to x[0][1]</td><td>2004</td></tr>
+   <tr><td><code>*(x + i) + j</code></td><td>a pointer to x[i][j]</td><td>2000 + 12i + 4j</td></tr>
+   <tr><td><code>*(*(x + i) + j)</code></td><td>the element x[i][j] itself</td><td>(a value)</td></tr>
+   <tr><td><code>&amp;x + 1</code></td><td>just past the whole array; it steps 48 bytes</td><td>2048</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Count the stars and brackets. Each <code>*</code> or <code>[ ]</code> peels off one dimension. With none, <code>x</code> steps by rows. With one (<code>*x</code>, <code>x[i]</code>), it steps by ints. With two (<code>**x</code>, <code>x[i][j]</code>), you have an int value.</p></div>
+ <figure>
+  <div id="fig-rows"></div>
+  <figcaption>The 12 ints of <code>x[4][3]</code> lie in one line from 2000, row after row. x + 3 skips three rows of 12 bytes. *(x + 2) is row 2 at 2024, and + 3 then moves three ints. Both land on x[3][0] at 2036.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>With <code>unsigned int x[4][3]</code> at 2000, the program printed <code>x + 3</code>, <code>*(x + 3)</code> and <code>*(x + 2) + 3</code>. All three are 2036: the first two are row 3 (once as a row pointer, once as a pointer to its first int), and the third is three ints past the start of row 2.</p></div>
+
+ <h3>Reading past the end of a row</h3>
+ <div class="text">
+  <p>The rows sit back to back with no gaps, so a pointer that runs off the end of one row lands at the start of the next. GATE 2021 filled <code>int arr[4][5]</code> with arr[i][j] = 10i + j and printed <code>*(arr[1] + 9)</code>:</p>
+ </div>
+<pre class="calc">arr[1] is element 1 × 5 = 5
+arr[1] + 9 is element 5 + 9 = 14
+14 = 2 × 5 + 4, so arr[2][4]
+value: 10 × 2 + 4 = 24</pre>
+ <div class="text">
+  <p>Strictly, the C standard does not promise that indexing past the end of a row is allowed, but compilers lay rows out this way and GATE expects this reading. To turn a flat element number back into indices, divide by the row length: the quotient is the row and the remainder is the column.</p>
+ </div>
+
+ <h3>Starting a 2D array</h3>
+<pre class="calc">int a[2][3] = {1, 2, 3, 4, 5, 6};
+// rows: 1 2 3 | 4 5 6
+int b[2][3] = {{1}, {4, 5}};
+// rows: 1 0 0 | 4 5 0
+int c[][3] = {1, 2, 3, 4};
+// 2 rows: 1 2 3 | 4 0 0</pre>
+ <div class="text">
+  <p>A flat list fills the array in memory order, row by row. Inner braces start a new row, and whatever a row's braces leave out becomes 0. Only the first size may be left out: the compiler works out the number of rows from the list, so <code>c</code> gets 2 rows.</p>
+ </div>
+
+ <h3>sizeof on a 2D array</h3>
+ <div class="text">
+  <p>For <code>int x[4][3]</code>: <code>sizeof x</code> is 48, <code>sizeof x[0]</code> (one row) is 12 and <code>sizeof x[0][0]</code> is 4. So <code>sizeof x / sizeof x[0]</code> gives the 4 rows, and <code>sizeof x[0] / sizeof x[0][0]</code> gives the 3 columns.</p>
+ </div>
+
+ <h3>Passing a 2D array to a function</h3>
+<pre class="calc">void f(int a[][3], int rows);
+void f(int (*a)[3], int rows);</pre>
+ <div class="text">
+  <p>These two lines mean the same thing: <code>a</code> is a pointer to rows of 3 ints. Every size except the first must be written, because the function needs the row length to find a[i][j] at base + (i × 3 + j) × 4. The number of rows is not needed for that, so it is passed separately (or not at all).</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p><code>int x[4][3]</code> does not turn into an <code>int **</code>. It turns into <code>int (*)[3]</code>, a pointer to a row of 3 ints. Passing x to a function that expects <code>int **</code> is a type error, and forcing it with a cast makes the function read the ints as if they were pointers (Chapter 7).</p></div>
+ <div class="box key"><b>GATE 2020</b><p>For <code>int a[4][5]</code> holding 1 to 20, the program printed <code>*(*(a + **a + 2) + 3)</code>. <code>**a</code> is a[0][0] = 1, so the row pointer is a + 1 + 2 = a + 3, and the value is a[3][3] = 19.</p></div>
+</div></section>
+
+<!-- ============ 6 3D AND BEYOND ============ -->
+<section id="multi" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Three dimensions and more</h2>
+ <div class="text">
+  <p><code>int A[p][q][r]</code> is an array of p blocks, and each block is a q × r 2D array. In row-major order the last index changes fastest, so the formula simply nests once more:</p>
+ </div>
+ <p class="eq">A[i][j][k] is at base + ((i × q + j) × r + k) × w</p>
+ <div class="text">
+  <p>Multiply it out and each index gets a <b>stride</b>: the number of bytes the address jumps when that index goes up by 1.</p>
+  <ul>
+   <li>k moves one element: stride w.</li>
+   <li>j moves one row of r elements: stride r × w.</li>
+   <li>i moves one block of q rows: stride q × r × w.</li>
+  </ul>
+  <p>The first size, p, appears nowhere. As with 2D arrays, it only says how many blocks there are.</p>
+ </div>
+ <figure>
+  <div id="fig-3d"></div>
+  <figcaption><code>int A[2][3][4]</code> as two blocks of 3 × 4, with the place of each element in memory. Moving k goes one cell right (4 bytes), j one row down (16 bytes) and i one block on (48 bytes). A[1][1][2] (gold) is place 1 × 12 + 1 × 4 + 2 = 18.</figcaption>
+ </figure>
+ <div class="text"><p>So if A starts at 1000, A[1][1][2] is at 1000 + 18 × 4 = 1072.</p></div>
+
+ <h3>From strides back to the declaration</h3>
+ <div class="text">
+  <p>GATE 2014 gave the code a compiler made for <code>X[i][j][k]</code> and asked which declaration fits:</p>
+ </div>
+<pre class="calc">t0 = i * 1024   // i stride 1024
+t1 = j * 32     // j stride 32
+t2 = k * 4      // k stride 4 = w
+r = 32 / 4 = 8
+q = 1024 / 32 = 32
+so: int X[?][32][8]</pre>
+ <div class="text"><p>A 4-byte element is an int, and the answer was <code>int X[32][32][8]</code>. The first size could have been anything.</p></div>
+ <div class="box trick"><b>Trick</b><p>The last stride is the element size. Each other size is the ratio of two neighbouring strides: strides 1024, 32, 4 give sizes [?][1024 / 32][32 / 4] = [?][32][8].</p></div>
+
+ <h3>A flat list fills memory in order</h3>
+ <div class="text">
+  <p>GATE 2022 started <code>int a[3][3][3]</code> with three lists of nine numbers: 1 to 9, 10 to 18 and 19 to 27. Each list fills one block, row by row, so a[i][j][k] = 9i + 3j + k + 1. The loops printed a[i][0][k] for i, k = 0 to 2, with j left at 0: the first row of each block.</p>
+ </div>
+<pre class="calc">a[0][0][k]: 1 2 3
+a[1][0][k]: 10 11 12
+a[2][0][k]: 19 20 21</pre>
+
+ <h3>Any number of dimensions</h3>
+ <div class="text">
+  <p>For A[n<sub>1</sub>][n<sub>2</sub>]…[n<sub>d</sub>] in row-major order, the place of A[i<sub>1</sub>][i<sub>2</sub>]…[i<sub>d</sub>] is built up one index at a time: start with i<sub>1</sub>, then repeatedly multiply by the next size and add the next index. With lower bounds other than 0, subtract each lower bound from its index first.</p>
+  <p>In column-major order the first index changes fastest, so the roles reverse. For A[p][q][r], the place of A[i][j][k] is i + p × (j + q × k): i has stride w, j has stride p × w and k has stride p × q × w.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>A row-major place is a number written in a mixed base. For A[2][3][4], the digits i, j, k are worth 12, 4 and 1 (each worth the product of the sizes to its right), so A[1][1][2] is 12 + 4 + 2 = 18. It works exactly like reading 112 in base 10 as 100 + 10 + 2.</p></div>
+</div></section>
+
+<!-- ============ 7 POINTER ARRAYS ============ -->
+<section id="ptrarrays" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Arrays of pointers and pointers to arrays</h2>
+
+ <h3>Reading a declaration</h3>
+ <div class="text">
+  <p>Start at the name and read outwards: first whatever is on its right (<code>[ ]</code> or <code>( )</code>), then whatever is on its left (<code>*</code>). Brackets <code>[ ]</code> bind more tightly than <code>*</code>, and round brackets change the order.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Declaration</th><th>Read it as</th><th>sizeof</th></tr></thead>
+  <tbody>
+   <tr><td><code>int *p[5];</code></td><td>p is an array of 5 pointers to int</td><td>40</td></tr>
+   <tr><td><code>int (*q)[5];</code></td><td>q is a pointer to an array of 5 ints</td><td>8</td></tr>
+   <tr><td><code>int **r;</code></td><td>r is a pointer to a pointer to int</td><td>8</td></tr>
+   <tr><td><code>char *s[3];</code></td><td>s is an array of 3 pointers to char</td><td>24</td></tr>
+   <tr><td><code>int *(*t)[5];</code></td><td>t is a pointer to an array of 5 pointers to int</td><td>8</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The sizes assume 8-byte pointers and 4-byte ints, as on a 64-bit machine.</p></div>
+ <figure>
+  <div id="fig-ptrarr"></div>
+  <figcaption>Left: <code>int *p[3]</code> is three pointers, and each may point anywhere. Right: <code>int (*q)[3]</code> is one pointer, to a whole row of three ints; q + 1 would point to the next row.</figcaption>
+ </figure>
+
+ <h3>Lists of strings</h3>
+<pre class="calc">char *w[] = {"cat", "lion", "ox"};
+char m[3][5] = {"cat", "lion", "ox"};</pre>
+ <div class="text">
+  <p><code>w</code> holds three pointers (24 bytes), each aimed at a string literal of its own length. <code>m</code> holds 3 rows of 5 chars (15 bytes), and the shorter words are padded with '\0'. Both <code>w[1][2]</code> and <code>m[1][2]</code> are 'o', but for different reasons: w[1] is a pointer stored in memory, while m[1] is a row that decays to a pointer. An array of pointers is also how C passes the words of a command line: <code>char *argv[]</code>.</p>
+ </div>
+
+ <h3>Pointers to pointers</h3>
+ <div class="text"><p>GATE 2015 built an array of pointers into another array and walked it with an <code>int **</code> (both arrays were <code>static</code> in the original):</p></div>
+<pre class="calc">int a[] = {10, 20, 30, 40, 50};
+int *p[] = {a, a+3, a+4, a+1, a+2};
+int **ptr = p;
+ptr++;      // ptr now at p[1]</pre>
+ <div class="text">
+  <ul>
+   <li><code>ptr − p</code> is 1: both point into the array p, one pointer apart.</li>
+   <li><code>*ptr</code> is p[1], which is a + 3.</li>
+   <li><code>**ptr</code> follows that pointer once more: a[3] = 40.</li>
+  </ul>
+  <p><code>printf("%d%d", ptr − p, **ptr)</code> printed 1 and 40 with nothing between them: 140. In general, <code>ptr[i][j]</code> means <code>*(*(ptr + i) + j)</code>: fetch the pointer ptr[i], then go j ints on from wherever it points.</p>
+ </div>
+ <figure>
+  <div id="fig-pp"></div>
+  <figcaption>GATE 2015: the array of pointers p, and ptr after <code>ptr++</code>. *ptr is p[1], which points to a[3], so **ptr is 40.</figcaption>
+ </figure>
+
+ <h3>A 2D array is not an int **</h3>
+ <div class="text">
+  <p>An <code>int **</code> points to a pointer. In <code>int x[4][3]</code> no pointers are stored anywhere, just 12 ints. So x[i][j] is found by arithmetic alone, at base + (3i + j) × 4, while pp[i][j] with <code>int **pp</code> takes two memory reads: first the pointer pp[i], then the int it points to. The two look the same on the page, which is why mixing them up is a favourite trap.</p>
+ </div>
+
+ <h3>Building a 2D array at run time</h3>
+<pre class="calc">int **m = malloc(R * sizeof(int *));
+for (i = 0; i &lt; R; i++)
+    m[i] = malloc(C * sizeof(int));</pre>
+ <div class="text">
+  <p>Now <code>m[i][j]</code> works like a 2D array, but each row is a separate block that need not sit next to the others, and rows may even have different lengths (a <b>jagged array</b>). The cost is R extra pointers and the two-step lookup.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p><code>int *p[5]</code> is five pointers; <code>int (*p)[5]</code> is one pointer. The round brackets change everything. A quick test: with 8-byte pointers, sizeof p is 40 for the first and 8 for the second.</p></div>
+</div></section>
+
+<!-- ============ 8 SPECIAL MATRICES ============ -->
+<section id="special" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Saving space: triangular, banded and sparse matrices</h2>
+ <div class="text">
+  <p>Many matrices are mostly zeros, in a known pattern. Storing those zeros wastes space, so we store only the elements that can be non-zero, one after another in a 1D array, and use a formula to find A[i][j] inside it. Questions ask for that formula, or for one element's address. In this chapter indices start at 1, as in most such questions, and places in the 1D array are counted from 0.</p>
+ </div>
+ <figure>
+  <div id="fig-tri"></div>
+  <figcaption>Left: a 4 × 4 lower triangular matrix stored row by row; each cell shows its place in the 1D array, and the greyed cells (all 0) are not stored. Right: a 5 × 5 tridiagonal matrix stored row by row. The gold cells are A[4][2], at place 4 × 3 / 2 + 1 = 7, and T[4][3], at place 2 × 4 + 3 − 3 = 8.</figcaption>
+ </figure>
+
+ <h3>Lower triangular matrices</h3>
+ <div class="text">
+  <p>An n × n matrix is <b>lower triangular</b> if everything above the main diagonal is 0: A[i][j] = 0 whenever i &lt; j. Row i holds i elements that may be non-zero, so the matrix needs 1 + 2 + … + n = n(n + 1)/2 places. For n = 100 that is 5050 instead of 10,000.</p>
+  <p>Stored row by row, rows 1 to i − 1 come first, with 1 + 2 + … + (i − 1) = i(i − 1)/2 elements, and then j − 1 elements of row i come before A[i][j]:</p>
+ </div>
+ <p class="eq">place of A[i][j] = i(i − 1)/2 + (j − 1)</p>
+ <div class="text"><p>For a 50 × 50 lower triangular matrix of 2-byte elements stored row by row from 500, the element A[20][15] is at:</p></div>
+<pre class="calc">rows 1 to 19: 19 × 20 / 2 = 190
+row 20, before column 15: 14
+place 190 + 14 = 204
+address 500 + 204 × 2 = 908</pre>
+ <div class="text">
+  <p>Stored column by column, the columns shrink instead: column c holds rows c to n, that is n − c + 1 elements. Columns 1 to j − 1 hold n + (n − 1) + … + (n − j + 2) elements, and then i − j elements of column j come before A[i][j]:</p>
+ </div>
+ <p class="eq">place = (j − 1)n − (j − 1)(j − 2)/2 + (i − j)</p>
+
+ <h3>Upper triangular matrices</h3>
+ <div class="text">
+  <p>An <b>upper triangular</b> matrix has zeros below the diagonal: A[i][j] = 0 whenever i &gt; j. Its transpose is lower triangular, and storing a matrix row by row is the same as storing its transpose column by column. So there is nothing new to learn: swap i and j and use the other formula.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Matrix, stored</th><th>Place of A[i][j] (from 0)</th></tr></thead>
+  <tbody>
+   <tr><td>Lower, row by row</td><td>i(i − 1)/2 + (j − 1)</td></tr>
+   <tr><td>Lower, column by column</td><td>(j − 1)n − (j − 1)(j − 2)/2 + (i − j)</td></tr>
+   <tr><td>Upper, row by row</td><td>(i − 1)n − (i − 1)(i − 2)/2 + (j − i)</td></tr>
+   <tr><td>Upper, column by column</td><td>j(j − 1)/2 + (i − 1)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Look at the lengths of the lines being skipped. If they grow (1, 2, 3, …), the count before line k is the short k(k − 1)/2. If they shrink (n, n − 1, …), it is the long one. Then add how far along its own line the element is. Test any formula on A[1][1], which must be place 0, and on the last element, which must be place n(n + 1)/2 − 1.</p></div>
+ <div class="box trap"><b>Trap</b><p>The diagonal belongs to the triangle. A lower triangular matrix stores n(n + 1)/2 elements, not n(n − 1)/2. Only a <i>strictly</i> lower triangular matrix (zeros on the diagonal as well) has n(n − 1)/2.</p></div>
+
+ <h3>Symmetric matrices</h3>
+ <div class="text">
+  <p>A symmetric matrix has A[i][j] = A[j][i], so its lower triangle, diagonal included, holds everything. Store it as a lower triangular matrix of n(n + 1)/2 elements, and to read A[i][j] with i &lt; j, read A[j][i] instead.</p>
+ </div>
+
+ <h3>Tridiagonal matrices</h3>
+ <div class="text">
+  <p>A <b>tridiagonal</b> matrix may be non-zero only on the main diagonal and on the diagonals just above and below it: A[i][j] = 0 whenever i and j differ by more than 1. The first and last rows have 2 such elements and every other row has 3, so it needs 2 + 3(n − 2) + 2 = <b>3n − 2</b> places.</p>
+  <p>Stored row by row, the rows before row i hold 3(i − 1) − 1 elements (every row has 3 except row 1, which has 2). Row i starts at column i − 1, so A[i][j] has j − (i − 1) elements before it in its row. Adding up:</p>
+ </div>
+ <p class="eq">place of A[i][j] = 2i + j − 3</p>
+ <div class="text"><p>For row 1 the same formula gives j − 1, which is still right. With indices from 0, as in C, it becomes 2i + j. A <b>band matrix</b> with k diagonals on each side of the main one works the same way, with at most 2k + 1 elements per row.</p></div>
+
+ <h3>Sparse matrices</h3>
+ <div class="text">
+  <p>A <b>sparse</b> matrix has only a few non-zero elements, with no pattern. The usual way to store it is a list of <b>triplets</b> (row, column, value), one per non-zero element, sorted by row and then by column. A first triplet often records the number of rows, columns and non-zeros. This 4 × 5 matrix has 4 non-zero elements (indices from 0):</p>
+ </div>
+<pre class="calc">0 0 3 0 0      (4, 5, 4)  header
+0 0 0 0 0      (0, 2, 3)
+7 0 0 0 9      (2, 0, 7)
+0 2 0 0 0      (2, 4, 9)
+               (3, 1, 2)</pre>
+ <div class="text">
+  <p>With t non-zero elements the triplets take 3t numbers, plus 3 for the header, against m × n for the full matrix. So triplets save space only when fewer than about a third of the elements are non-zero. To transpose a matrix stored this way, swap the row and column of every triplet and sort them again.</p>
+ </div>
+</div></section>
+
+<!-- ============ 9 SEARCHING ============ -->
+<section id="search" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Searching, and finding the largest and smallest</h2>
+
+ <h3>Linear search</h3>
+ <div class="text">
+  <p>Check the elements one by one. A search that fails makes n comparisons. A search that succeeds makes between 1 and n, and (n + 1)/2 on average if the key is equally likely to be at any place. Linear search works on any array, sorted or not, and takes O(n) time.</p>
+  <p>A small speed-up is the <b>sentinel</b>: put the key itself in one extra place at the end, so the loop needs no "have I reached the end?" test. It always stops, and stopping at the extra place means the key was not in the array.</p>
+ </div>
+<pre class="calc">a[n] = key;            // sentinel
+i = 0;
+while (a[i] != key) i++;
+return i &lt; n ? i : -1;</pre>
+
+ <h3>Binary search</h3>
+ <div class="text">
+  <p>On a <b>sorted</b> array, compare the key with the middle element. If they differ, the key can only be in one half, so throw the other half away. Each comparison halves what is left, so the search takes O(log n) time.</p>
+ </div>
+<pre class="calc">int lo = 0, hi = n - 1;
+while (lo &lt;= hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (a[mid] == key) return mid;
+    if (a[mid] &lt; key) lo = mid + 1;
+    else hi = mid - 1;
+}
+return -1;</pre>
+ <figure>
+  <div id="fig-bs"></div>
+  <figcaption>Binary search for 38 in 11 sorted numbers. Each row shows the part still in play, with the middle element in gold. Four elements are looked at: 27, 45, 31 and 38.</figcaption>
+ </figure>
+ <div class="text">
+  <p>In the worst case, binary search looks at <b>⌊log₂ n⌋ + 1</b> elements, whether it succeeds or fails. For n = 11 that is 3 + 1 = 4, as in the picture; for n = 1000 it is 9 + 1 = 10; for n = 1024 it is 10 + 1 = 11.</p>
+  <p>If the array holds repeated values, binary search can find the <i>first</i> copy of the key: on a match, note the place and carry on searching the left half (hi = mid − 1). One search for the first copy and one for the last give the number of copies in O(log n) time.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Binary search needs a sorted array <i>and</i> random access. On an unsorted array it gives wrong answers, and on a linked list even finding the middle costs O(n). Also prefer <code>lo + (hi − lo) / 2</code> to <code>(lo + hi) / 2</code>: for a huge array, lo + hi can overflow an int.</p></div>
+
+ <h3>The largest, the smallest, and both</h3>
+ <div class="text">
+  <ul>
+   <li><b>The largest</b> of n elements takes n − 1 comparisons, and no method can do with fewer: every element except the winner has to lose at least once.</li>
+   <li><b>The largest and the smallest together</b> take only ⌈3n/2⌉ − 2 comparisons, not 2(n − 1). Take the elements in pairs and compare the two in each pair. The winners of the pairs compete for the maximum and the losers for the minimum.</li>
+   <li><b>The second largest</b> takes n + ⌈log₂ n⌉ − 2 comparisons with a knock-out tournament: n − 1 comparisons find the winner, and the second largest must be one of the ⌈log₂ n⌉ elements that lost directly to the winner.</li>
+  </ul>
+ </div>
+<pre class="calc">n = 50: 25 pairs, 25 comparisons
+max of the 25 winners: 24
+min of the 25 losers:  24
+total 25 + 24 + 24 = 73
+      = 3 × 50 / 2 − 2</pre>
+ <div class="text"><p>For odd n, set the first element aside as both the current minimum and maximum, and pair up the rest: each pair costs 3 comparisons (one inside the pair, one against the maximum, one against the minimum). For n = 51 that is 25 × 3 = 75 = ⌈153/2⌉ − 2.</p></div>
+
+ <h3>Two pointers</h3>
+ <div class="text"><p>Two indices that move towards each other solve many array problems in one pass. GATE 2016 found the maximum this way and asked for the missing loop condition:</p></div>
+<pre class="calc">int a = 0, b = n - 1;
+while (a != b) {
+    if (p[a] &lt;= p[b]) a = a + 1;
+    else b = b - 1;
+}
+return p[a];</pre>
+ <div class="text">
+  <p>Each step throws away one element that cannot be the only largest: the smaller of p[a] and p[b]. When a single element is left, a = b, and it is the maximum. So the condition is <code>b != a</code>. The same idea finds two elements with a given sum k in a sorted array: start at both ends; if a[i] + a[j] is too small, move i right, and if it is too large, move j left. That is O(n) instead of trying all O(n²) pairs.</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 SUBARRAYS ============ -->
+<section id="subarray" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Subarrays: sums, windows and runs</h2>
+ <div class="text">
+  <p>A <b>subarray</b> is a block of consecutive elements, a[i], a[i + 1], …, a[j]. An array of n elements has n(n + 1)/2 non-empty subarrays: n of length 1, n − 1 of length 2, and so on, down to 1 of length n. Don't mix it up with a <b>subsequence</b>, which keeps the order but may skip elements: an array has 2<sup>n</sup> subsequences, counting the empty one.</p>
+ </div>
+
+ <h3>The largest subarray sum</h3>
+ <div class="text">
+  <p>Which block of consecutive elements has the largest sum? If every element is positive the answer is the whole array, so the question matters only when there are negative numbers. There are three ways to answer it:</p>
+  <ul>
+   <li><b>O(n³):</b> for every pair (i, j), add up a[i] to a[j] from scratch. GATE 2014's function MyX did exactly this.</li>
+   <li><b>O(n²):</b> for every i, extend j one step at a time and keep a running sum, so each new block costs one addition.</li>
+   <li><b>O(n), Kadane's algorithm:</b> one pass, below.</li>
+  </ul>
+ </div>
+<pre class="calc">int best = a[0], cur = a[0];
+for (i = 1; i &lt; n; i++) {
+    cur = max(a[i], cur + a[i]);
+    best = max(best, cur);
+}</pre>
+ <div class="text">
+  <p>Here <code>cur</code> is the best sum of a block that ends exactly at a[i]. Such a block is either a[i] alone, or a[i] added to the best block ending at a[i − 1], whichever is larger. The answer is the largest <code>cur</code> seen anywhere.</p>
+ </div>
+ <figure>
+  <div id="fig-kad"></div>
+  <figcaption>Kadane's algorithm on the array of GATE 2019. The running sum restarts at 6, because the sum before it is negative. It peaks at 29 for a[2 … 11] (gold), and the answer is 29.</figcaption>
+ </figure>
+ <div class="box trick"><b>Trick</b><p>If the running sum becomes negative, drop it and start again from the next element: a negative start can only make whatever follows it smaller. With all elements negative, the answer is the largest single element (the empty block is not allowed unless the question says so).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>MyX first set Y to the sum of the whole array, then tried every block a[i … j] and kept the largest sum. The whole array is itself one of the blocks, so starting there changes nothing: MyX returns the maximum possible sum of any subarray.</p></div>
+
+ <h3>Prefix sums</h3>
+ <div class="text">
+  <p>Work out P[0] = 0 and P[i + 1] = P[i] + a[i] once, so that P[i] is the sum of the first i elements. Then the sum of any block takes one subtraction:</p>
+ </div>
+ <p class="eq">a[i] + … + a[j] = P[j + 1] − P[i]</p>
+ <div class="text">
+  <p>For a = {3, −1, 4, 1, 5}, P = {0, 3, 2, 6, 7, 12}, and a[1] + a[2] + a[3] = P[4] − P[1] = 7 − 3 = 4. After O(n) set-up, each such question costs O(1). The same works in 2D: store the sum of every rectangle that starts at the top-left corner, and the sum of any rectangle takes four look-ups.</p>
+ </div>
+
+ <h3>Sliding windows</h3>
+ <div class="text">
+  <p>For questions of the form "the longest block such that …", keep a window from i to j. Move j right to take in a new element, and move i right while the window breaks the rule. Each element enters the window once and leaves once, so the whole scan is O(n).</p>
+  <p>GATE 2024 found the longest block with at most two distinct values in a single pass, keeping two lengths for the block ending at the current element: <code>len1</code>, the length of its run of equal values, and <code>len2</code>, the longest block with at most two distinct values.</p>
+  <ul>
+   <li>Same value as the element before: both lengths grow by 1.</li>
+   <li>The other value already in the window: len2 grows by 1, but a new run starts, so len1 = 1. That was blank (P).</li>
+   <li>A third value: the window keeps only the last run and the new element, so len2 = len1 + 1, then len1 = 1. That was blank (Q).</li>
+  </ul>
+ </div>
+
+ <h3>Runs</h3>
+ <div class="text">
+  <p>A <b>run</b> is a block of equal neighbours. The number of runs is 1 plus the number of places where a[i] ≠ a[i − 1]. GATE 2025's recursive function counted exactly this: {0, 1, 2, 2, 2, 0, 0, 1, 1} splits as 0 | 1 | 2 2 2 | 0 0 | 1 1, with 4 changes and 5 runs, and it printed 5. The longest increasing run works the same way: a count grows while a[i] &gt; a[i − 1] and falls back to 1 otherwise, and the answer is the largest count.</p>
+ </div>
+
+ <h3>A subsequence question in disguise</h3>
+ <div class="text">
+  <p>GATE 2024 defined the <i>distance</i> of an array as the fewest elements that must be replaced to make it sorted (non-decreasing). The elements you keep must already be in order, so keep a longest non-decreasing subsequence and replace the rest:</p>
+ </div>
+ <p class="eq">distance = n − (longest non-decreasing subsequence)</p>
+ <div class="text"><p>For [2, 5, 3, 1, 4, 2, 6], one longest such subsequence is 2, 3, 4, 6, of length 4, so the distance is 7 − 4 = 3.</p></div>
+</div></section>
+
+<!-- ============ 11 REARRANGING ============ -->
+<section id="rearrange" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Rearranging in place</h2>
+
+ <h3>Reversing</h3>
+<pre class="calc">void reverse(int a[], int i, int j) {
+    while (i &lt; j) {
+        int t = a[i];
+        a[i++] = a[j];
+        a[j--] = t;
+    }
+}</pre>
+ <div class="text"><p>Reversing n elements takes ⌊n/2⌋ swaps; the middle element of an odd-length array stays where it is.</p></div>
+
+ <h3>Rotating with three reversals</h3>
+ <div class="text">
+  <p>To rotate an array left by k places (the first k elements move to the end), reverse the first k elements, reverse the rest, then reverse the whole array. It takes O(n) time and no second array. Rotating right by k is the same as rotating left by n − k.</p>
+ </div>
+ <figure>
+  <div id="fig-rot"></div>
+  <figcaption>Rotating 1 to 8 left by 3. Reversing the first three and then the last five puts each part backwards; reversing everything then puts both parts the right way round, with their order swapped.</figcaption>
+ </figure>
+
+ <h3>Transposing in place</h3>
+<pre class="calc">for (i = 0; i &lt; n; i++)
+    for (j = i + 1; j &lt; n; j++)
+        swap(&amp;A[i][j], &amp;A[j][i]);</pre>
+ <div class="text"><p>To transpose a square matrix in place, swap A[i][j] with A[j][i] only for the pairs above the diagonal, j &gt; i. Each pair must be swapped exactly once.</p></div>
+ <div class="box trap"><b>Trap</b><p>If both loops run over every i and j, each pair is swapped twice, once as (i, j) and once as (j, i), and the matrix ends up unchanged. GATE 2014 hid such a swap behind a + C and a − C that cancel each other; the answer was "the matrix A itself".</p></div>
+
+ <h3>Bubble sort and its two-way cousin</h3>
+ <div class="text">
+  <p>One pass of bubble sort compares neighbours from left to right and swaps any pair that is out of order, which carries the largest element to the end. An <b>inversion</b> is a pair of places i &lt; j with a[i] &gt; a[j]. Each swap of neighbours removes exactly one inversion, so <b>the number of swaps equals the number of inversions</b>, however the passes are arranged. {3, 1, 2} has 2 inversions, (3, 1) and (3, 2), and bubble sort makes exactly 2 swaps.</p>
+  <p>GATE 2017 alternated a pass left to right with a pass right to left (cocktail shaker sort), swapping so that larger numbers move left, and printed array[3] at the end. The loop runs until a full round makes no swap, so the array ends up sorted in descending order, 6 5 4 3 2 1, and array[3] = 3.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When a question's loop is a complete sort, don't trace it. Check that it runs until nothing changes, find the order (ascending or descending), and read the answer off the sorted array.</p></div>
+
+ <h3>Horner's rule</h3>
+<pre class="calc">int total = Y[0];
+for (i = 1; i &lt; n; i++)
+    total = x * total + Y[i];</pre>
+ <div class="text">
+  <p>This evaluates the polynomial Y[0]·x<sup>n−1</sup> + Y[1]·x<sup>n−2</sup> + … + Y[n − 1] with only n − 1 multiplications, treating Y[0] as the coefficient of the highest power. GATE 2021 ran it on ten 1s with x = 2: 2<sup>9</sup> + 2<sup>8</sup> + … + 1 = 2<sup>10</sup> − 1 = 1023. The same loop turns digits into a number: with x = 10 and the digits 4, 7, 2, the total goes 4, 47, 472.</p>
+ </div>
+
+ <h3>Removing repeats from a sorted array</h3>
+<pre class="calc">int k = 1;
+for (i = 1; i &lt; n; i++)
+    if (a[i] != a[k - 1])
+        a[k++] = a[i];
+// a[0..k-1] holds each value once</pre>
+ <div class="text"><p>One pass, O(n) time, no second array: k marks the end of the part already cleaned, and a new value is copied there only if it differs from the last value kept.</p></div>
+</div></section>
+
+<!-- ============ 12 SORTED MATRICES ============ -->
+<section id="tableau" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Sorted matrices and Young tableaux</h2>
+
+ <h3>Searching a matrix sorted both ways</h3>
+ <div class="text">
+  <p>Say every row is sorted from left to right and every column from top to bottom. Start at the <b>top-right</b> corner and compare it with the key:</p>
+  <ul>
+   <li>Equal: found.</li>
+   <li>The key is smaller: everything below in this column is even bigger, so the whole column is out. Move left.</li>
+   <li>The key is bigger: everything to the left in this row is even smaller, so the whole row is out. Move down.</li>
+  </ul>
+  <p>Each comparison removes a row or a column, so an m × n matrix needs at most m + n − 1 comparisons: O(m + n). Starting at the bottom-left corner works too, with the moves mirrored. Starting at the top-left does not, because both moves from there lead to bigger numbers.</p>
+ </div>
+ <figure>
+  <div id="fig-srch"></div>
+  <figcaption>Searching for 14 from the top-right corner. 15 is too big, so move left; 11 and 12 are too small, so move down; 16 is too big, so left; 9 is too small, so down: found after six comparisons.</figcaption>
+ </figure>
+
+ <h3>Young tableaux</h3>
+ <div class="text">
+  <p>A <b>Young tableau</b> is a matrix sorted both ways in which the empty places hold ∞. The ∞s gather at the bottom right, and the smallest element is always at the top left. It behaves like a heap laid out in a grid:</p>
+  <ul>
+   <li><b>Removing the smallest:</b> take out the top-left element, leaving a hole. Move the smaller of the hole's right and lower neighbours into it, and carry on from the place that neighbour left. Stop when both neighbours are ∞ or missing, and put ∞ in the hole. At most m + n − 2 elements move.</li>
+   <li><b>Inserting:</b> put the new element in the bottom-right ∞ place, then swap it with the larger of its upper and left neighbours while it is smaller than that neighbour.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-young"></div>
+  <figcaption>GATE 2015: removing 1. The hole moves right, down, right, down, right, and the five numbers 2, 4, 6, 18 and 25 each move one place into it. The table on the right is again a Young tableau.</figcaption>
+ </figure>
+<pre class="calc">(1,1): right 2,  down 3:  move 2
+(1,2): right 5,  down 4:  move 4
+(2,2): right 6,  down 12: move 6
+(2,3): right 23, down 18: move 18
+(3,3): right 25, down ∞:  move 25
+(3,4): no right, down ∞:  stop</pre>
+ <div class="box key"><b>GATE 2015</b><p>The question asked for the smallest number of entries, other than 1, that must move when 1 is removed. Following the smaller neighbour each time moves 5 entries, the answer.</p></div>
+</div></section>
+
+<!-- ============ 13 COSTS ============ -->
+<section id="costs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>What each operation costs</h2>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operation on n elements</th><th>Time</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>Read or write a[i]</td><td>O(1)</td><td>the address formula</td></tr>
+   <tr><td>Search, unsorted</td><td>O(n)</td><td>linear search</td></tr>
+   <tr><td>Search, sorted</td><td>O(log n)</td><td>binary search</td></tr>
+   <tr><td>Insert at place k</td><td>O(n)</td><td>n − k elements shift right</td></tr>
+   <tr><td>Delete at place k</td><td>O(n)</td><td>n − k − 1 elements shift left</td></tr>
+   <tr><td>Insert or delete at the end</td><td>O(1)</td><td>nothing shifts (if there is room)</td></tr>
+   <tr><td>Smallest or largest, unsorted</td><td>O(n)</td><td>n − 1 comparisons</td></tr>
+   <tr><td>Smallest or largest, sorted</td><td>O(1)</td><td>the first or last element</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Places are counted from 0 here. Inserting at the front shifts all n elements and inserting at the end shifts none, so inserting at a random place shifts n/2 on average.</p></div>
+
+ <h3>Arrays that grow</h3>
+ <div class="text">
+  <p>A plain array has a fixed size. A <b>dynamic array</b> (C++'s vector, Java's ArrayList, Python's list) keeps some spare room, and when it is full it allocates a bigger block and copies every element across. How much bigger matters:</p>
+  <ul>
+   <li><b>Doubling</b> the capacity: starting from 1, the copies made before the array holds n elements add up to 1 + 2 + 4 + … , which is less than 2n. So an insertion costs O(1) on average (<b>amortised</b>), even though a single insertion that triggers a copy costs O(n).</li>
+   <li><b>Adding a fixed amount</b> c each time: the copies add up to c + 2c + 3c + … , about n²/(2c), so an insertion costs O(n) on average.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-grow"></div>
+  <figcaption>A dynamic array that doubles, shown right after each move to a bigger block. Copied elements are blue and the element being inserted is gold. Reaching 9 elements has cost 1 + 2 + 4 + 8 = 15 copies, less than 2 × 9.</figcaption>
+ </figure>
+
+ <h3>Merging two sorted arrays</h3>
+ <div class="text">
+  <p>Merging sorted arrays of m and n elements takes at most m + n − 1 comparisons: each comparison sends one element to the output, and the last element needs none. It takes at least min(m, n), when the whole shorter array comes before everything in the longer one.</p>
+ </div>
+
+ <h3>Arrays or linked lists?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Need</th><th>Array</th><th>Linked list</th></tr></thead>
+  <tbody>
+   <tr><td>Reach the k-th element</td><td>O(1)</td><td>O(k): walk from the head</td></tr>
+   <tr><td>Insert or delete at a place you already hold</td><td>O(n): shift the rest</td><td>O(1): change two links</td></tr>
+   <tr><td>Extra memory</td><td>none</td><td>a pointer (or two) per element</td></tr>
+   <tr><td>Size</td><td>fixed, or regrow by copying</td><td>grows one node at a time</td></tr>
+   <tr><td>Cache behaviour</td><td>neighbours in memory: fast</td><td>nodes scattered: slower</td></tr>
+   <tr><td>Binary search</td><td>yes</td><td>no: no random access</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Arrays win when you read by position or need binary search. Linked lists win when you insert and delete in the middle of a long list, at a place you already have a pointer to. The next book, on stacks, queues and linked lists, picks up from here.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Address in one dimension</td><td>base + (i − L) × w. Count the elements in front of A[i]: with L = 1, A[50] has 49.</td></tr>
+   <tr><td>Number of elements</td><td>A[L … U] has U − L + 1 elements: A[−5 … 20] has 26.</td></tr>
+   <tr><td>Two known addresses</td><td>Their difference ÷ w is how many elements apart they are. That gives w, a row length or the base.</td></tr>
+   <tr><td>Short initialiser</td><td>Missing elements become 0: <code>int a[5] = {7, 8}</code> is 7 8 0 0 0. No initialiser: zeros if global or static, garbage if local.</td></tr>
+   <tr><td>Bounds</td><td>C never checks an index. Reading past the end of a 1D array is undefined behaviour.</td></tr>
+   <tr><td>The array name</td><td>Turns into &amp;a[0], except in <code>sizeof a</code> and <code>&amp;a</code>. It cannot be assigned to or incremented.</td></tr>
+   <tr><td>Counting elements</td><td><code>sizeof a / sizeof a[0]</code>, but only where a is the array itself, never a parameter.</td></tr>
+   <tr><td>Subscripts</td><td>a[i] = *(a + i) = i[a], and &amp;a[i] = a + i. Any pointer can be subscripted: p[−1] is *(p − 1).</td></tr>
+   <tr><td>Pointer + k</td><td>Moves k elements, which is k × sizeof(*p) bytes.</td></tr>
+   <tr><td>q − p</td><td>The number of elements between them, not bytes. Both must point into the same array.</td></tr>
+   <tr><td>*p++ and friends</td><td>*p++ reads, then moves p. *++p moves, then reads. (*p)++ raises the element and gives the old value; ++*p raises it and gives the new value.</td></tr>
+   <tr><td>a and &amp;a</td><td>The same address, but a + 1 steps one element and &amp;a + 1 steps the whole array.</td></tr>
+   <tr><td>Array parameters</td><td><code>int a[]</code>, <code>int a[10]</code> and <code>int *a</code> are the same. Inside, sizeof a is a pointer's size, and changes reach the caller.</td></tr>
+   <tr><td>Strings</td><td>A char array that ends with '\0': "GATE" needs 5 bytes.</td></tr>
+   <tr><td>sizeof and strlen</td><td>sizeof counts the array's bytes, '\0' and unused places included. strlen counts the characters before the first '\0'.</td></tr>
+   <tr><td>char s[] and char *s</td><td>The array is your own copy and may change. The pointer aims at a literal that must not be changed.</td></tr>
+   <tr><td>Character arithmetic</td><td>Only differences matter: 'E' − 'A' = 4, '7' − '0' = 7, 'a' − 'A' = 32. Count along the alphabet.</td></tr>
+   <tr><td>printf("%s", p + k)</td><td>Prints from the k-th character up to the '\0'.</td></tr>
+   <tr><td>Overlapping copies</td><td>Copying left, from left to right, is safe. Copying right overwrites characters before reading them. memmove handles both.</td></tr>
+   <tr><td>Comparing strings</td><td>== compares addresses; strcmp compares the text.</td></tr>
+   <tr><td>Row-major</td><td>base + (i × n + j) × w: skip i rows of n, then j along the row. C uses it.</td></tr>
+   <tr><td>Column-major</td><td>base + (j × m + i) × w: skip j columns of m, then i down. Fortran uses it.</td></tr>
+   <tr><td>Other lower bounds</td><td>Subtract each lower bound from its index first, and multiply by the length of the line you skip.</td></tr>
+   <tr><td>Fastest index</td><td>Row-major: the last index. Column-major: the first. Reading in that order uses the cache well.</td></tr>
+   <tr><td>2D arrays in C</td><td>x + 1 steps a row; x[i] = *(x + i) is a row that steps by ints; *(*(x + i) + j) = x[i][j].</td></tr>
+   <tr><td>Stars and brackets</td><td>Each * or [ ] peels off one dimension: x steps rows, *x steps ints, **x is a value.</td></tr>
+   <tr><td>Running off a row</td><td>Lands on the next row. Flat place = i × n + j; divide by n to get the row and column back.</td></tr>
+   <tr><td>2D initialisers</td><td>A flat list fills row by row; inner braces start a new row and pad it with zeros. Only the first size can be left out.</td></tr>
+   <tr><td>2D parameters</td><td><code>int a[][C]</code> or <code>int (*a)[C]</code>: every size but the first is needed. A 2D array is not an <code>int **</code>.</td></tr>
+   <tr><td>3D address</td><td>base + ((i × q + j) × r + k) × w. Strides q·r·w, r·w and w. The first size never appears.</td></tr>
+   <tr><td>Strides to sizes</td><td>The last stride is w; every other size is the ratio of two neighbouring strides.</td></tr>
+   <tr><td>Mixed base</td><td>A row-major place is a number whose digits i, j, k are worth q·r, r and 1.</td></tr>
+   <tr><td>int *p[5] and int (*p)[5]</td><td>Five pointers (40 bytes) against one pointer to a row of five ints (8 bytes).</td></tr>
+   <tr><td>Pointers to pointers</td><td>*pp is a pointer and **pp a value; pp − p counts pointers. pp[i][j] takes two memory reads.</td></tr>
+   <tr><td>Lower triangular</td><td>n(n + 1)/2 elements. Row by row, A[i][j] is at i(i − 1)/2 + (j − 1), indices from 1.</td></tr>
+   <tr><td>Upper triangular</td><td>Swap i and j and use the lower triangular formula for the other order.</td></tr>
+   <tr><td>Tridiagonal</td><td>3n − 2 elements. Row by row, A[i][j] is at 2i + j − 3 (from 1) or 2i + j (from 0).</td></tr>
+   <tr><td>Sparse triplets</td><td>3t numbers, plus a header. Worth it when fewer than about a third of the elements are non-zero.</td></tr>
+   <tr><td>Linear search</td><td>n comparisons to fail; (n + 1)/2 on average to succeed.</td></tr>
+   <tr><td>Binary search</td><td>Needs sorted data and random access. At most ⌊log₂ n⌋ + 1 elements looked at.</td></tr>
+   <tr><td>Largest and smallest</td><td>Largest: n − 1. Both: ⌈3n/2⌉ − 2, by pairing. Second largest: n + ⌈log₂ n⌉ − 2.</td></tr>
+   <tr><td>Two pointers</td><td>Move the end that cannot be the answer. One pass, O(n).</td></tr>
+   <tr><td>Subarrays and subsequences</td><td>n(n + 1)/2 non-empty subarrays (consecutive); 2<sup>n</sup> subsequences (in order, may skip).</td></tr>
+   <tr><td>Kadane</td><td>cur = max(a[i], cur + a[i]); best = max(best, cur). Drop a negative running sum.</td></tr>
+   <tr><td>Prefix sums</td><td>a[i] + … + a[j] = P[j + 1] − P[i], with P[0] = 0.</td></tr>
+   <tr><td>Runs</td><td>1 + the number of places where a[i] ≠ a[i − 1].</td></tr>
+   <tr><td>Distance to sorted</td><td>n − the longest non-decreasing subsequence.</td></tr>
+   <tr><td>Rotate left by k</td><td>Reverse the first k, reverse the rest, reverse everything.</td></tr>
+   <tr><td>Transpose in place</td><td>Swap only for j &gt; i. Swapping every pair gives back the same matrix.</td></tr>
+   <tr><td>Bubble sort swaps</td><td>Equal the number of inversions. A complete sort needs no tracing: read the sorted array.</td></tr>
+   <tr><td>Horner's rule</td><td>total = x × total + Y[i]: n − 1 multiplications. n ones at x = 2 give 2<sup>n</sup> − 1.</td></tr>
+   <tr><td>Sorted matrix search</td><td>Start top-right: key smaller, go left; key bigger, go down. At most m + n − 1 comparisons.</td></tr>
+   <tr><td>Young tableau</td><td>Removing the smallest: move the smaller of the right and lower neighbours into the hole. At most m + n − 2 moves.</td></tr>
+   <tr><td>Insert or delete</td><td>O(n) because of shifting, except at the end, which is O(1).</td></tr>
+   <tr><td>Growing by doubling</td><td>Fewer than 2n copies in all: O(1) amortised per insertion. Growing by a fixed amount: O(n).</td></tr>
+   <tr><td>Merging</td><td>At most m + n − 1 comparisons, at least min(m, n).</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 exam-style questions, solved step by step</h2>
+ <div class="text"><p>These follow the patterns that repeat in GATE: MCQ (one correct option), MSQ (one or more correct) and NAT (type the number). Every question here is original, and every answer has been checked by computer: each C fragment was compiled and run. Unless a question says otherwise, an int takes 4 bytes, a pointer 8 bytes, and the code is inside <code>main</code> with the usual headers included. Fold a solution away to try a question yourself first.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · A negative lower bound <span class="meta">NAT · 1 mark</span></h3>
+  <p>An array A[−20 … 30] of 8-byte elements starts at address 4000, the address of A[−20]. The address of A[5] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4200</p>
+  <p>A[5] has 5 − (−20) = 25 elements in front of it, so it starts 25 × 8 = 200 bytes after the base: 4000 + 200 = 4200.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · A short initialiser <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">int a[6] = {4, 7};
+int n = sizeof a / sizeof a[0];
+printf("%d %d", a[1] + a[4], n);</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) 7 6</li><li>(B) 7 2</li><li>(C) 11 6</li><li>(D) a garbage value, then 6</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The missing elements become 0, so a holds 4, 7, 0, 0, 0, 0. a[1] + a[4] = 7 + 0 = 7, and the array has 6 elements (24 bytes ÷ 4). (B) counts only the listed values, and (D) forgets that missing elements are 0.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Finding the start <span class="meta">NAT · 2 marks</span></h3>
+  <p>An array A[1 … 50] has A[7] at address 1228 and A[12] at address 1248. The address of A[1] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1204</p>
+<pre class="calc">w = (1248 − 1228) / (12 − 7) = 4
+A[1] = 1228 − (7 − 1) × 4 = 1204</pre>
+  <p>Five elements take 20 bytes, so each takes 4. A[1] is six elements before A[7].</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Moving the pointer, changing the value <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">int a[] = {5, 10, 15};
+int *p = a;
+int x = *p++;
+int y = (*p)++;
+int z = ++*p;
+printf("%d %d %d %d", x, y, z, a[1]);</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) 5 10 12 12</li><li>(B) 5 10 11 11</li><li>(C) 5 11 12 12</li><li>(D) 6 10 12 12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">*p++:   x = 5, p moves to a[1]
+(*p)++: y = 10, a[1] becomes 11
+++*p:   a[1] becomes 12, z = 12</pre>
+  <p>Only the first line moves p; the other two change a[1], which ends at 12.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Elements or bytes? <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">double d[10];
+double *p = &amp;d[2], *q = &amp;d[9];
+printf("%d %d", (int)(q - p),
+       (int)((char *)q - (char *)p));</pre>
+  <p>A double takes 8 bytes. The output is:</p>
+  <ol class="op"><li>(A) 7 56</li><li>(B) 56 7</li><li>(C) 7 7</li><li>(D) 56 56</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><code>q − p</code> counts doubles: 9 − 2 = 7. After the casts both are char pointers, and a char is 1 byte, so the difference counts bytes: 7 × 8 = 56.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · One past the whole array <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">int a[5] = {1, 2, 3, 4, 5};
+int *p = (int *)(&amp;a + 1);
+printf("%d %d", *(a + 1), *(p - 1));</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) 2 5</li><li>(B) 2 1</li><li>(C) 1 5</li><li>(D) 2, then a garbage value</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><code>&amp;a</code> points to the whole array of 20 bytes, so <code>&amp;a + 1</code> is just past a[4]. As an int pointer, p − 1 is a[4] = 5. <code>*(a + 1)</code> is a[1] = 2. Nothing is read outside the array.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · The same as a[3] <span class="meta">MSQ · 1 mark</span></h3>
+  <p>With <code>int a[10]; int *p = a;</code> which of the following always have the same value as a[3]?</p>
+  <ol class="op"><li>(A) <code>*(a + 3)</code></li><li>(B) <code>3[a]</code></li><li>(C) <code>*(p + 3)</code></li><li>(D) <code>*a + 3</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>a[3] means *(a + 3), which is also *(3 + a), written 3[a]. p holds the same address as a, so *(p + 3) is a[3] too. In (D) the * applies first: it is a[0] + 3.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · What does not compile <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Given <code>int a[5], b[5], *p;</code> which of these statements fail to compile?</p>
+  <ol class="op"><li>(A) <code>p = a;</code></li><li>(B) <code>a = b;</code></li><li>(C) <code>a++;</code></li><li>(D) <code>p++;</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>An array name stands for a fixed block of memory, so it cannot be assigned to or incremented. p is an ordinary pointer variable, so <code>p = a</code> and <code>p++</code> are fine.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · An end mark in the middle <span class="meta">NAT · 1 mark</span></h3>
+<pre class="calc">char s[] = "EXAM\0PREP";
+int a = sizeof s, b = strlen(s);
+printf("%d", a + b);</pre>
+  <p>The value printed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>The array holds the 9 characters written (E, X, A, M, '\0', P, R, E, P) plus the final '\0': sizeof s = 10. strlen stops at the first '\0': 4. The sum is 14.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Starting partway <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">char s[] = "ALGORITHM";
+printf("%s", s + s[1] - s[0] - 6);</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) ITHM</li><li>(B) RITHM</li><li>(C) THM</li><li>(D) GORITHM</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>s[1] − s[0] = 'L' − 'A' = 11 (count from A to L), so the pointer is s + 11 − 6 = s + 5. s[5] is 'I' (A L G O R I …), so printing starts there: ITHM.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Copying within one array <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">void copy(char *s, char *t) {
+    while (*t) *s++ = *t++;
+}
+int main(void) {
+    char a[10] = "PROGRAM";
+    copy(a, a + 3);
+    printf("%s", a);
+}</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) GRAM</li><li>(B) GRAMRAM</li><li>(C) PROGRAM</li><li>(D) GRAMGRAM</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">place:  01234567
+before: PROGRAM\0
+after:  GRAMRAM\0</pre>
+  <p>The loop copies G, R, A, M to places 0 to 3 and stops at the '\0' without copying it. Places 4 to 6 still hold R, A, M, and the old '\0' at place 7 still ends the string. (A) would need the '\0' to be copied too.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Digits out of a string <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int f(char *s) {
+    int n = 0;
+    for (; *s; s++)
+        if (*s &gt;= '0' &amp;&amp; *s &lt;= '9')
+            n = n * 10 + (*s - '0');
+    return n;
+}</pre>
+  <p>The value of <code>f("G4T3E2")</code> is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 432</p>
+  <p>Letters are skipped. Each digit is turned into its value by subtracting '0' and appended with n = 10n + digit (Horner's rule): n goes 4, 43, 432.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Row-major, from 1 <span class="meta">NAT · 1 mark</span></h3>
+  <p>A[1 … 20][1 … 30] is stored in row-major order from address 500, with 4 bytes per element. The address of A[8][12] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1384</p>
+<pre class="calc">(8 − 1) × 30 + (12 − 1) = 221
+500 + 221 × 4 = 1384</pre>
+  <p>Seven whole rows of 30 come before row 8, then 11 elements of row 8.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Column-major, negative bound <span class="meta">NAT · 2 marks</span></h3>
+  <p>B[−4 … 5][3 … 12] is stored in column-major order from address 1000, with 2 bytes per element. The address of B[0][7] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1088</p>
+<pre class="calc">R = 5 − (−4) + 1 = 10 rows
+(7 − 3) × 10 + (0 − (−4)) = 44
+1000 + 44 × 2 = 1088</pre>
+  <p>In column-major order you skip whole columns, each R = 10 elements long, then go down the column.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Finding the row length <span class="meta">NAT · 2 marks</span></h3>
+  <p>An int array A[m][n], indexed from 0, is stored in row-major order. A[2][3] is at address 1124 and A[4][7] at 1204. The number of columns n is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">places: 2n + 3 and 4n + 7
+(1204 − 1124) / 4 = 20 elements
+(4n + 7) − (2n + 3) = 2n + 4 = 20
+n = 8</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · The same place in both orders <span class="meta">MSQ · 2 marks</span></h3>
+  <p>An m × n matrix, with m ≥ 2 and n ≥ 2 and indices from 0, can be stored in row-major or in column-major order from the same base address. Which elements are always at the same address in both?</p>
+  <ol class="op"><li>(A) A[0][0]</li><li>(B) A[m − 1][n − 1]</li><li>(C) A[0][n − 1]</li><li>(D) A[m − 1][0]</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>The places are i·n + j (row-major) and j·m + i (column-major). (A): 0 and 0. (B): (m − 1)n + n − 1 and (n − 1)m + m − 1 are both mn − 1. (C): n − 1 against (n − 1)m, equal only if m = 1. (D): (m − 1)n against m − 1, equal only if n = 1. Other elements can match in particular shapes (in a 3 × 5 matrix, A[1][2] is place 7 both ways), but not always.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Four addresses <span class="meta">MCQ · 2 marks</span></h3>
+  <p><code>int x[3][4]</code> starts at address 3000. Printed as addresses, <code>x + 2</code>, <code>*x + 2</code>, <code>&amp;x + 1</code> and <code>x[1] + 3</code> are:</p>
+  <ol class="op"><li>(A) 3032, 3008, 3048, 3028</li><li>(B) 3008, 3008, 3004, 3028</li><li>(C) 3032, 3032, 3048, 3028</li><li>(D) 3032, 3008, 3004, 3016</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A row is 16 bytes and the whole array 48. x + 2 skips two rows: 3032. *x is row 0 as an int pointer, so *x + 2 skips two ints: 3008. &amp;x + 1 skips the whole array: 3048. x[1] is row 1 at 3016, and + 3 skips three ints: 3028.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Two stars <span class="meta">NAT · 1 mark</span></h3>
+<pre class="calc">int a[3][4] = {1, 2, 3, 4, 5, 6,
+               7, 8, 9, 10, 11, 12};
+printf("%d", *(*(a + 1) + 2) + **a);</pre>
+  <p>The value printed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p><code>*(*(a + 1) + 2)</code> is a[1][2] = 7, the third number of the second row. <code>**a</code> is a[0][0] = 1. The sum is 8.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Braces and zeros <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int a[3][4] = {{1, 2}, {3},
+               {4, 5, 6}};
+int s = a[1][1] + a[2][2];
+printf("%d", s + *(a[0] + 4));</pre>
+  <p>The value printed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">row 0: 1 2 0 0
+row 1: 3 0 0 0
+row 2: 4 5 6 0</pre>
+  <p>Each pair of inner braces fills one row and pads it with zeros. a[1][1] = 0 and a[2][2] = 6. a[0] + 4 runs off the end of row 0 to place 4, which is a[1][0] = 3. The total is 0 + 6 + 3 = 9.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · sizeof inside a function <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">void f(int a[5][7]) {
+    printf("%d", (int)sizeof a);
+}</pre>
+  <p>With 4-byte ints and 8-byte pointers, a call to f prints:</p>
+  <ol class="op"><li>(A) 140</li><li>(B) 28</li><li>(C) 8</li><li>(D) 4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>As a parameter, <code>int a[5][7]</code> means <code>int (*a)[7]</code>, a pointer to rows of 7 ints. sizeof gives the pointer's size, 8. The 140 of (A) would be right only for the array itself, outside the function.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · A 3D address <span class="meta">NAT · 2 marks</span></h3>
+  <p><code>int A[4][5][6]</code> is stored in row-major order from address 10000. The address of A[2][3][4] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10328</p>
+<pre class="calc">(2 × 5 + 3) × 6 + 4 = 82 elements
+10000 + 82 × 4 = 10328</pre>
+  <p>Two whole blocks of 5 × 6 and three rows of 6 come first, then 4 elements of the row. The first size, 4, plays no part.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · From strides to the declaration <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A compiler turns <code>X[i][j][k]</code> into the byte offset <code>i*240 + j*24 + k*8</code>. Which declaration fits?</p>
+  <ol class="op"><li>(A) <code>double X[8][10][3]</code></li><li>(B) <code>int X[8][10][6]</code></li><li>(C) <code>double X[8][3][10]</code></li><li>(D) <code>char X[8][30][8]</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The last stride is the element size, 8 bytes: a double. Then r = 24 / 8 = 3 and q = 240 / 24 = 10, so <code>double X[?][10][3]</code>. (B) gives int elements, with a k stride of 4; (C) gives a j stride of 80; (D) gives a k stride of 1.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Pointers into a 3D array <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int a[2][3][4], *f = &amp;a[0][0][0];
+for (int t = 0; t &lt; 24; t++)
+    f[t] = t + 1;
+int x = *(**(a + 1) + 7);
+int y = *(*(a[0] + 2) + 1);
+printf("%d", x + y);</pre>
+  <p>The value printed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 30</p>
+  <p>The loop stores 1 to 24 in memory order, so the element at place t holds t + 1. A block has 12 elements and a row 4. <code>**(a + 1)</code> is an int pointer to the start of block 1; <code>*(a[0] + 2)</code> is an int pointer to the start of row 2 in block 0.</p>
+<pre class="calc">**(a + 1) is place 12
++ 7 is place 19: x = 20
+*(a[0] + 2) is place 8
++ 1 is place 9: y = 10
+x + y = 30</pre></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Four pointers or one <span class="meta">MCQ · 1 mark</span></h3>
+  <p>For <code>int *p[4];</code> and <code>int (*q)[4];</code>, the values of sizeof p and sizeof q are:</p>
+  <ol class="op"><li>(A) 32 and 8</li><li>(B) 8 and 32</li><li>(C) 16 and 8</li><li>(D) 32 and 16</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>p is an array of four pointers: 4 × 8 = 32 bytes. q is one pointer, to an array of four ints: 8 bytes. (D) confuses q with the array it points to, which takes 16 bytes.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Walking an array of pointers <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int a[] = {3, 6, 9, 12, 15};
+int *p[] = {a + 4, a + 1, a + 3,
+            a, a + 2};
+int **q = p + 2;
+q++;
+printf("%d", **q + *(*(q - 1) - 2)
+             + (int)(q - p));</pre>
+  <p>The value printed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">q = p + 3, so *q = p[3] = a
+**q = a[0] = 3
+*(q − 1) = p[2] = a + 3
+*(a + 3 − 2) = a[1] = 6
+q − p = 3
+3 + 6 + 3 = 12</pre></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A list of words <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">char *w[] = {"heap", "trie",
+             "stack", "graph"};
+printf("%s %c %c", *(w + 2) + 2,
+       **(w + 1), *(w[3] + 1));</pre>
+  <p>The output is:</p>
+  <ol class="op"><li>(A) ack t r</li><li>(B) ack h r</li><li>(C) stack t g</li><li>(D) ck t r</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><code>*(w + 2)</code> is w[2], a pointer to "stack", and + 2 skips "st": ack. <code>**(w + 1)</code> is the first letter of "trie": t. <code>*(w[3] + 1)</code> is the second letter of "graph": r.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A lower triangular address <span class="meta">NAT · 2 marks</span></h3>
+  <p>A lower triangular matrix L[1 … 100][1 … 100] stores only its elements with i ≥ j, row by row, from address 1000, with 4 bytes per element. The address of L[30][20] is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2816</p>
+<pre class="calc">rows 1 to 29: 29 × 30 / 2 = 435
+row 30, before column 20: 19
+place 435 + 19 = 454
+1000 + 454 × 4 = 2816</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Upper triangular, by columns <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An n × n upper triangular matrix U (U[i][j] = 0 for i &gt; j, indices from 1) stores only its elements with i ≤ j, column by column, in places numbered from 1. The element U[i][j], with i ≤ j, is at place:</p>
+  <ol class="op"><li>(A) j(j − 1)/2 + i</li><li>(B) i(i − 1)/2 + j</li><li>(C) (j − 1)n + i</li><li>(D) j(j + 1)/2 + i</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Column c holds rows 1 to c, so c elements. Columns 1 to j − 1 hold 1 + 2 + … + (j − 1) = j(j − 1)/2 elements, and U[i][j] is the i-th element of column j. Check: U[1][1] gives place 1 and U[n][n] gives n(n + 1)/2, the last place. (B) is the lower triangular formula by rows, and (C) stores the zeros too.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A tridiagonal place <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 100 × 100 tridiagonal matrix T (indices from 1) stores only its elements with |i − j| ≤ 1, row by row, in places numbered from 1. T[40][41] is at place ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 119</p>
+  <p>Row 1 holds 2 elements and rows 2 to 39 hold 3 each: 2 + 38 × 3 = 116. Row 40 holds T[40][39], T[40][40] and T[40][41], at places 117, 118 and 119. The formula 2i + j − 3 = 118 gives the same element counting from 0.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · The worst case of binary search <span class="meta">NAT · 1 mark</span></h3>
+  <p>Binary search on a sorted array of 2000 elements looks at no more than ____ elements.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>⌊log₂ 2000⌋ + 1 = 10 + 1 = 11, because 2<sup>10</sup> = 1024 ≤ 2000 &lt; 2048 = 2<sup>11</sup>.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Tracing binary search <span class="meta">NAT · 2 marks</span></h3>
+  <p>The binary search of Chapter 9 looks for 40 in {3, 8, 15, 21, 27, 34, 40, 52, 66, 71}. The number of elements it compares with 40 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">lo hi mid a[mid]
+0  9  4   27    go right
+5  9  7   52    go left
+5  6  5   34    go right
+6  6  6   40    found</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Largest and smallest together <span class="meta">NAT · 1 mark</span></h3>
+  <p>The smallest number of comparisons that is always enough to find both the largest and the smallest of 100 numbers is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 148</p>
+  <p>Compare the numbers in 50 pairs, then find the largest of the 50 winners (49 comparisons) and the smallest of the 50 losers (49): 50 + 49 + 49 = 148 = 3 × 100 / 2 − 2. Two separate scans would take 99 + 98 = 197.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · A pair with a given sum <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">int i = 0, j = n - 1;
+while (i &lt; j) {
+    int s = a[i] + a[j];
+    if (s == k) return 1;
+    else if (s &lt; k) ____;
+    else ____;
+}
+return 0;</pre>
+  <p>a[0 … n − 1] is sorted in increasing order, and the code should return 1 if two of its elements add up to k. The blanks, in order, are:</p>
+  <ol class="op"><li>(A) <code>i++</code> and <code>j--</code></li><li>(B) <code>j--</code> and <code>i++</code></li><li>(C) <code>i++</code> and <code>i++</code></li><li>(D) <code>j--</code> and <code>j--</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>If the sum is too small, a[i] is too small even with the largest partner left, so it can be dropped: i++. If the sum is too big, a[j] is too big even with the smallest partner left: j--.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Kadane by hand <span class="meta">NAT · 2 marks</span></h3>
+  <p>The largest sum of a non-empty subarray of {4, −7, 5, −2, 6, −9, 3, 8, −1} is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+<pre class="calc">a:    4 −7  5 −2  6 −9  3  8 −1
+cur:  4 −3  5  3  9  0  3 11 10
+best: 4  4  5  5  9  9  9 11 11</pre>
+  <p>The running sum restarts at 5 because −3 is negative. The best is 11, reached by 5 − 2 + 6 − 9 + 3 + 8 and also by 3 + 8 alone.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Prefix sums <span class="meta">MSQ · 2 marks</span></h3>
+  <p>P[0] = 0 and P[i + 1] = P[i] + a[i]. Which of the following equal a[3] + a[4] + a[5]?</p>
+  <ol class="op"><li>(A) P[6] − P[3]</li><li>(B) P[5] − P[2]</li><li>(C) P[6] − P[2] − a[2]</li><li>(D) P[5] − P[3] + a[5]</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>P[j + 1] − P[i] is a[i] + … + a[j]. (A) is a[3 … 5]. (B) is a[2 … 4]. (C) is a[2 … 5] minus a[2], which is a[3 … 5]. (D) is a[3 … 4] plus a[5], again a[3 … 5].</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · The longest climb <span class="meta">NAT · 2 marks</span></h3>
+<pre class="calc">int best = 1, cur = 1;
+for (i = 1; i &lt; n; i++) {
+    if (a[i] &gt; a[i - 1]) cur++;
+    else cur = 1;
+    if (cur &gt; best) best = cur;
+}</pre>
+  <p>For a = {2, 5, 7, 3, 4, 6, 8, 9, 1, 2} and n = 10, the final value of best is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The code measures the longest run of strictly increasing neighbours. The runs are 2 5 7 (3), then 3 4 6 8 9 (5), then 1 2 (2). The longest has 5 elements.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Three reversals <span class="meta">MCQ · 1 mark</span></h3>
+  <p><code>reverse(a, i, j)</code> reverses a[i … j]. Starting from a = {1, 2, 3, 4, 5, 6, 7}, the calls <code>reverse(a, 0, 2)</code>, <code>reverse(a, 3, 6)</code> and <code>reverse(a, 0, 6)</code> leave a as:</p>
+  <ol class="op"><li>(A) 4 5 6 7 1 2 3</li><li>(B) 5 6 7 1 2 3 4</li><li>(C) 3 2 1 7 6 5 4</li><li>(D) 7 6 5 4 3 2 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">reverse(0, 2): 3 2 1 4 5 6 7
+reverse(3, 6): 3 2 1 7 6 5 4
+reverse(0, 6): 4 5 6 7 1 2 3</pre>
+  <p>This is a left rotation by 3. (C) is the array before the last call.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Counting swaps <span class="meta">NAT · 2 marks</span></h3>
+  <p>Bubble sort, sorting into increasing order by swapping neighbours, is run on {5, 1, 4, 2, 8, 3}. The total number of swaps it makes is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The number of swaps equals the number of inversions. Count, for each element, the smaller ones to its right:</p>
+<pre class="calc">5: 1 4 2 3  → 4
+1: none     → 0
+4: 2 3      → 2
+2: none     → 0
+8: 3        → 1
+total 4 + 2 + 1 = 7</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Removing the smallest <span class="meta">NAT · 2 marks</span></h3>
+  <p>The smallest entry, 2, is removed from this Young tableau, and the table is repaired so that it is a Young tableau again, moving as few entries as possible. The number of entries, other than 2, that move is ____.</p>
+<pre class="calc"> 2  4  9 15
+ 3  7 11 18
+ 6 10 14  ∞
+12  ∞  ∞  ∞</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">(1,1): right 4,  down 3:  move 3
+(2,1): right 7,  down 6:  move 6
+(3,1): right 10, down 12: move 10
+(3,2): right 14, down ∞:  move 14
+(3,3): right ∞,  down ∞:  stop</pre>
+  <p>The entries 3, 6, 10 and 14 move. The result has rows 3 4 9 15, 6 7 11 18, 10 14 ∞ ∞ and 12 ∞ ∞ ∞, which is again sorted both ways.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · The cost of doubling <span class="meta">NAT · 2 marks</span></h3>
+  <p>A dynamic array starts with capacity 1. When an insertion finds it full, it allocates a new array of twice the capacity, copies every element across, and then inserts. After 100 insertions into the empty array, the total number of elements copied is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 127</p>
+  <p>The array is full, and so copies, when the 2nd, 3rd, 5th, 9th, 17th, 33rd and 65th elements arrive. It copies 1 + 2 + 4 + 8 + 16 + 32 + 64 = 127 elements, and its capacity ends at 128. The total stays below 2 × 100, as the doubling rule promises.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (addresses in one, two and three dimensions, pointer, string and sizeof results, triangular and tridiagonal places, search and comparison counts, subarray sums, rotations, sorts and tableau moves) was checked by computer: each C fragment was compiled with GCC and run, and each formula was compared with a direct count. The past GATE questions quoted in the chapters agree with their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,w,arrow,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const goldst='opacity:1;font-weight:700;fill:var(--gold)';
+/* a cell with optional fill and centred text; cls 'lab' for values, 'sm' for small labels */
+const box=(x,y,wd,h,t,f,cls='lab',st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle',cls,st));
+const rect=(x,y,wd,h,st)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="${st}"/>`;
+const path=(d,st)=>`<path d="${d}" style="fill:none;${st}"/>`;
+/* a quadratic arc from (x1,y) to (x2,y), rising h above the line (or dipping, if h < 0), with an arrow head at the end */
+const arc=(x1,x2,y,h,c='currentColor')=>{const cx=(x1+x2)/2,cy=y-2*h,a=Math.atan2(y-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y-Math.sin(a)*6;
+ return `<path d="M${r1(x1)} ${r1(y)}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}"/>`+head(x2,y,a,c);};
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const neg=v=>String(v).replace('-','−');
+
+/* hero: int a[5] at 1000, with a + 3 */
+{const gold='#ffd166';
+ let b=tx(220,24,'int a[5] = {10, 20, 30, 40, 50};','middle','lab',`${mono};font-size:15px`);
+ const x0=20,cw=80,y0=88,h=44;
+ [10,20,30,40,50].forEach((v,i)=>{const x=x0+i*cw,hot=i===3;
+  b+=rect(x,y0,cw,h,`fill:${hot?'rgba(255,209,102,.28)':'rgba(255,255,255,.1)'};stroke:rgba(255,255,255,.6);stroke-width:1.4`);
+  b+=tx(x+cw/2,y0+30,String(v),'middle','lab',`${mono};font-size:19px${hot?`;fill:${gold}`:''}`);
+  b+=tx(x+cw/2,y0+h+20,`a[${i}]`,'middle','sm',hot?`opacity:1;font-weight:700;fill:${gold}`:'opacity:.85');
+  b+=tx(x+cw/2,y0+h+42,String(1000+4*i),'middle','lab',`${mono}${hot?`;fill:${gold}`:''}`);});
+ b+=arc(60,300,y0-4,22,gold);
+ b+=tx(180,50,'a + 3: skip 3 × 4 = 12 bytes','middle','sm','opacity:.95');
+ put('hero',svg('0 0 440 186','An int array a holding 10, 20, 30, 40 and 50 at addresses 1000, 1004, 1008, 1012 and 1016. An arrow from a[0] to a[3] shows that a + 3 skips 3 elements of 4 bytes each, 12 bytes, so a[3] is at 1012.',b,440));
+ centre('hero');}
+
+/* chapter 1: A[1..100] of 2-byte elements from 1000 */
+{const labs=['A[1]','A[2]','A[3]','…','A[49]','A[50]','…','A[100]'],adr=['1000','1002','1004','','1096','1098','','1198'];
+ const x0=12,cw=57,y0=50,h=36;
+ let b='';
+ labs.forEach((t,i)=>{const x=x0+i*cw,hot=i===5;
+  if(t==='…'){b+=tx(x+cw/2,y0+h/2+5,'…','middle','lab');return;}
+  b+=box(x,y0,cw,h,t,hot?'var(--tg)':'','sm',hot?goldst:'opacity:1');
+  b+=tx(x+cw/2,y0+h+18,adr[i],'middle','sm',`${mono}${hot?';'+goldst:''}`);});
+ const xe=x0+5*cw;
+ b+=path(`M${x0+1} ${y0-4}V${y0-12}H${xe-1}V${y0-4}`,'stroke:currentColor;stroke-width:1.4');
+ b+=tx((x0+xe)/2,y0-20,'49 elements before A[50]: 49 × 2 = 98 bytes','middle','sm','opacity:1');
+ b+=tx(240,136,'address of A[50] = 1000 + (50 − 1) × 2 = 1098','middle','lab');
+ put('fig-lower',svg('0 0 480 146','The array A[1] to A[100] of 2-byte elements from address 1000: A[1] at 1000, A[2] at 1002, A[3] at 1004, then A[49] at 1096, A[50] at 1098 and A[100] at 1198. A bracket over the 49 elements in front of A[50] reads 49 × 2 = 98 bytes, so A[50] is at 1000 + (50 − 1) × 2 = 1098.',b,480));}
+
+/* chapter 2: a + 1 and &a + 1 */
+{const x0=20,cw=80,y0=64,h=40;
+ let b='';
+ [10,20,30,40,50].forEach((v,i)=>{const x=x0+i*cw;
+  b+=box(x,y0,cw,h,String(v),'','lab',mono);
+  b+=tx(x+cw/2,y0+h+18,String(1000+4*i),'middle','sm',mono+';opacity:1');});
+ b+=rect(420,y0,70,h,'fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1.2;stroke-dasharray:5 4');
+ b+=tx(455,y0+17,'past','middle','sm')+tx(455,y0+32,'the end','middle','sm');
+ b+=tx(455,y0+h+18,'1020','middle','sm',mono+';'+goldst);
+ b+=arc(60,140,y0-4,14,'var(--blue)');
+ b+=tx(20,30,'a + 1 = 1004: one int (4 bytes) on','start','sm','opacity:1');
+ b+=arc(60,455,y0+h+28,-22,'var(--gold)');
+ b+=tx(250,184,'&amp;a + 1 = 1020: the whole array (20 bytes) on','middle','sm','opacity:1');
+ put('fig-ptr',svg('0 0 500 194','The int array a of five elements at 1000 to 1016, followed by a dashed place just past the end at 1020. A short arrow shows a + 1 at 1004, one int further. A long arrow underneath shows &a + 1 at 1020, a whole array of 20 bytes further.',b,500));}
+
+/* chapter 3: "GATE2011" in memory */
+{const s=['G','A','T','E','2','0','1','1','\\0'],x0=20,cw=44,y0=38,h=40;
+ let b='';
+ s.forEach((c,i)=>{const x=x0+i*cw,pr=i>=4&&i<=7,code=i===1||i===3;
+  b+=tx(x+cw/2,y0-8,String(i),'middle','sm');
+  b+=box(x,y0,cw,h,c,pr?'var(--tg)':code?'var(--tb)':'',c==='\\0'?'sm':'lab',c==='\\0'?'opacity:1':`${mono};font-size:18px${pr?';fill:var(--gold)':''}`);
+  if(code)b+=tx(x+cw/2,y0+h+18,i===1?'65':'69','middle','sm','opacity:1');});
+ const cx=i=>x0+i*cw+cw/2;
+ b+=arrow(cx(0),128,cx(0),y0+h+4)+tx(cx(0),144,'p','middle','lab',mono);
+ b+=arrow(cx(4),128,cx(4),y0+h+4,'var(--gold)')+tx(cx(4),144,'p + 4','middle','lab',`${mono};fill:var(--gold)`);
+ b+=tx(220,170,'p + p[3] − p[1] = p + 69 − 65 = p + 4: prints 2011','middle','sm','opacity:1');
+ put('fig-str',svg('0 0 440 180','The char array c holding G, A, T, E, 2, 0, 1, 1 and the end mark at places 0 to 8. The codes of A (65) and E (69) are marked. p points at place 0 and p + 4 at place 4, so printing from p + 4 up to the end mark gives 2011.',b,440));}
+
+/* chapter 4: row-major and column-major places of a 3 x 4 matrix */
+{const cw=40,h=32;
+ const grid=(x0,y0,title,place,note)=>{let b=tx(x0+2*cw,y0-30,title,'middle','lab');
+  for(let j=0;j<4;j++)b+=tx(x0+j*cw+cw/2,y0-8,String(j),'middle','sm');
+  for(let i=0;i<3;i++){b+=tx(x0-10,y0+i*h+h/2+5,String(i),'end','sm');
+   for(let j=0;j<4;j++){const hot=i===1&&j===2;
+    b+=box(x0+j*cw,y0+i*h,cw,h,String(place(i,j)),hot?'var(--tg)':'','lab',`${mono}${hot?';fill:var(--gold)':''}`);}}
+  return b+tx(x0+2*cw,y0+3*h+24,note,'middle','sm');};
+ let b=grid(40,52,'row-major (C)',(i,j)=>i*4+j,'places run along each row');
+ b+=grid(270,52,'column-major (Fortran)',(i,j)=>j*3+i,'places run down each column');
+ put('fig-order',svg('0 0 460 180','Two copies of a 3 by 4 matrix. In the row-major copy the places are 0 1 2 3 along row 0, 4 to 7 along row 1 and 8 to 11 along row 2. In the column-major copy they are 0 1 2 down column 0, 3 4 5 down column 1, and so on. The element in row 1, column 2 is place 6 in row-major order and place 7 in column-major order.',b,460));}
+
+/* chapter 5: x[4][3] in memory, with x + 3 and *(x + 2) + 3 */
+{const x0=10,cw=39,h=32;
+ const cx=k=>x0+k*cw+cw/2;
+ const strip=(y,from,ht,label)=>{let b='';
+  for(let k=0;k<12;k++){const hot=k===9;b+=box(x0+k*cw,y+48,cw,h,String(k+1),hot?'var(--tg)':'','lab',`${mono}${hot?';fill:var(--gold)':''}`);}
+  for(let r=0;r<4;r++){const xa=x0+3*r*cw;b+=path(`M${xa+3} ${y+86}H${xa+3*cw-3}`,'stroke:currentColor;stroke-opacity:.5;stroke-width:1.4');
+   b+=tx(xa+1.5*cw,y+102,`row ${r} · ${2000+12*r}`,'middle','sm',r===3?goldst:'');}
+  return b+arc(cx(from),cx(9),y+46,ht,'var(--gold)')+tx(cx((from+9)/2),y+16,label,'middle','sm','opacity:1');};
+ let b=strip(0,0,18,'x + 3: skip 3 rows of 12 bytes, to 2036');
+ b+=strip(118,6,12,'*(x + 2) + 3: row 2 at 2024, then 3 ints on');
+ put('fig-rows',svg('0 0 490 230','Two copies of the 12 ints of x, holding 1 to 12, in one line from 2000: row 0 at 2000, row 1 at 2012, row 2 at 2024 and row 3 at 2036. In the first copy an arrow jumps from the start to x[3][0], three rows of 12 bytes. In the second an arrow jumps from the start of row 2 three ints on, to the same place, 2036.',b,490));}
+
+/* chapter 6: int A[2][3][4] as two blocks */
+{const cw=34,h=28,y0=56,bx=[96,300];
+ let b='';
+ bx.forEach((x0,i)=>{for(let j=0;j<3;j++)for(let k=0;k<4;k++){const p=12*i+4*j+k,hot=p===18;
+   b+=box(x0+k*cw,y0+j*h,cw,h,String(p),hot?'var(--tg)':'','sm',hot?goldst:'opacity:1');}
+  b+=tx(x0+2*cw,y0+3*h+22,`A[${i}]: places ${12*i}–${12*i+11}`,'middle','sm','opacity:1');});
+ b+=arrow(100,42,228,42,'var(--blue)')+tx(164,32,'k: 4 bytes per step','middle','sm','opacity:1');
+ b+=arrow(84,y0+4,84,y0+3*h-4,'var(--blue)')+tx(76,96,'j:','end','sm','opacity:1')+tx(76,112,'16 bytes','end','sm','opacity:1');
+ b+=arrow(238,98,294,98,'var(--blue)')+tx(266,88,'i:','middle','sm','opacity:1')+tx(266,118,'48 bytes','middle','sm','opacity:1');
+ put('fig-3d',svg('0 0 450 170','The 24 elements of int A[2][3][4] drawn as two blocks of 3 rows by 4, numbered 0 to 11 and 12 to 23 in memory order. Arrows show the strides: k moves one cell right, 4 bytes; j moves one row down, 16 bytes; i moves to the next block, 48 bytes. Place 18, which is A[1][1][2], is marked.',b,450));}
+
+/* chapter 7: int *p[3] and int (*q)[3] */
+{let b='';
+ b+=tx(115,20,'int *p[3]: three pointers','middle','lab',mono+';font-size:14px');
+ [7,3,9].forEach((v,i)=>{const y=40+44*i;
+  b+=box(24,y,60,30,`p[${i}]`,'var(--tb)','sm','opacity:1');
+  b+=arrow(86,y+15,148,y+15,'var(--blue)');
+  b+=box(150,y,50,30,String(v),'','lab',mono);});
+ b+=tx(115,190,'sizeof p = 24','middle','sm','opacity:1');
+ b+=tx(360,20,'int (*q)[3]: one pointer','middle','lab',mono+';font-size:14px');
+ b+=box(250,40,60,30,'q','var(--tb)','sm','opacity:1');
+ b+=w([280,72],[280,116])+arrow(280,116,326,116,'var(--blue)');
+ b+=tx(396,90,'a whole row: 12 bytes','middle','sm','opacity:1');
+ [4,8,6].forEach((v,i)=>{b+=box(330+44*i,100,44,32,String(v),'var(--tg)','lab',mono);});
+ b+=tx(396,154,'q + 1 is the next row','middle','sm','opacity:1');
+ b+=tx(360,190,'sizeof q = 8','middle','sm','opacity:1');
+ put('fig-ptrarr',svg('0 0 480 200','Left: int *p[3], three pointer cells p[0], p[1] and p[2], each with its own arrow to a separate int (7, 3 and 9); sizeof p is 24. Right: int (*q)[3], a single pointer q with one arrow to a whole row of three ints (4, 8 and 6), 12 bytes; q + 1 would be the next row, and sizeof q is 8.',b,480));}
+
+/* chapter 7: GATE 2015, ptr into an array of pointers */
+{const tgt=[0,3,4,1,2],txt=['a','a + 3','a + 4','a + 1','a + 2'],yc=i=>30+34*i+15;
+ let b='';
+ tgt.forEach((t,i)=>{const y=30+34*i,hot=i===1;
+  b+=tx(144,y+20,`p[${i}]`,'end','sm','opacity:1');
+  b+=box(150,y,72,30,txt[i],hot?'var(--tg)':'','sm',hot?goldst:`opacity:1;${mono}`);
+  const ar=arrow(224,yc(i),378,yc(t),hot?'var(--gold)':'currentColor');b+=hot?ar:`<g opacity=".4">${ar}</g>`;});
+ [10,20,30,40,50].forEach((v,i)=>{const y=30+34*i,hot=i===3;
+  b+=box(380,y,60,30,String(v),hot?'var(--tg)':'','lab',`${mono}${hot?';fill:var(--gold)':''}`);
+  b+=tx(446,y+20,`a[${i}]`,'start','sm','opacity:1');});
+ b+=tx(44,58,'ptr','middle','lab',mono);
+ b+=box(16,64,56,30,'','var(--tb)');
+ b+=arrow(74,yc(1),110,yc(1),'var(--gold)');
+ put('fig-pp',svg('0 0 480 206','The array of pointers p, with p[0] to p[4] holding a, a + 3, a + 4, a + 1 and a + 2, each with an arrow into the array a of 10, 20, 30, 40 and 50. ptr points at p[1]. p[1] points at a[3], which holds 40.',b,480));}
+
+/* chapter 8: lower triangular and tridiagonal storage */
+{let b='';
+ const grid=(x0,y0,n,cw,h,keep,place,hot,title,note)=>{let g=tx(x0+n*cw/2,y0-26,title,'middle','lab');
+  for(let j=1;j<=n;j++)g+=tx(x0+(j-1)*cw+cw/2,y0-8,String(j),'middle','sm');
+  for(let i=1;i<=n;i++){g+=tx(x0-8,y0+(i-1)*h+h/2+5,String(i),'end','sm');
+   for(let j=1;j<=n;j++){const x=x0+(j-1)*cw,y=y0+(i-1)*h;
+    if(keep(i,j)){const ht=hot[0]===i&&hot[1]===j;g+=box(x,y,cw,h,String(place(i,j)),ht?'var(--tg)':'var(--tb)','lab',`${mono}${ht?';fill:var(--gold)':''}`);}
+    else g+=box(x,y,cw,h,'0','','sm','opacity:.3');}}
+  return g+tx(x0+n*cw/2,y0+n*h+24,note,'middle','sm','opacity:1');};
+ b+=grid(40,52,4,40,36,(i,j)=>i>=j,(i,j)=>i*(i-1)/2+j-1,[4,2],'lower triangular','n(n + 1)/2 = 10 places');
+ b+=grid(262,52,5,36,29,(i,j)=>Math.abs(i-j)<=1,(i,j)=>2*i+j-3,[4,3],'tridiagonal','3n − 2 = 13 places');
+ put('fig-tri',svg('0 0 460 232','Left: a 4 by 4 lower triangular matrix whose stored cells are numbered row by row: 0; 1 2; 3 4 5; 6 7 8 9. The cells above the diagonal hold 0 and are not stored. A[4][2] is place 7. Right: a 5 by 5 tridiagonal matrix numbered row by row: 0 1; 2 3 4; 5 6 7; 8 9 10; 11 12, with every other cell 0. T[4][3] is place 8.',b,460));}
+
+/* chapter 9: binary search for 38 */
+{const a=[4,9,13,18,22,27,31,38,45,52,60],key=38,x0=12,cw=32,h=30;
+ let lo=0,hi=a.length-1,steps=[];
+ while(lo<=hi){const mid=lo+((hi-lo)>>1);steps.push([lo,hi,mid]);if(a[mid]===key)break;if(a[mid]<key)lo=mid+1;else hi=mid-1;}
+ let b='';
+ a.forEach((v,i)=>{b+=tx(x0+i*cw+cw/2,24,String(i),'middle','sm');});
+ steps.forEach(([l,r,m],s)=>{const y=32+44*s;
+  a.forEach((v,i)=>{const inn=i>=l&&i<=r,mid=i===m;
+   b+=box(x0+i*cw,y,cw,h,String(v),mid?'var(--tg)':inn?'var(--tb)':'','sm',mid?`${goldst};${mono}`:inn?`opacity:1;${mono}`:`opacity:.3;${mono}`);});
+  const v=a[m],msg=v===key?`${v}: found`:v<key?`${v} &lt; ${key}: go right`:`${v} &gt; ${key}: go left`;
+  b+=tx(374,y+20,msg,'start','sm','opacity:1');});
+ put('fig-bs',svg(`0 0 500 ${32+44*steps.length}`,'Binary search for 38 in 4, 9, 13, 18, 22, 27, 31, 38, 45, 52, 60. Step 1 looks at place 5, 27, which is less than 38, so it goes right. Step 2 looks at place 8, 45, more than 38, so it goes left. Step 3 looks at place 6, 31, less, so right. Step 4 looks at place 7 and finds 38.',b,500));}
+
+/* chapter 10: Kadane on the GATE 2019 array */
+{const a=[-5,-10,6,3,-1,-2,13,4,-9,-1,4,12,-3,0],x0=58,cw=31,h=30;
+ const cur=[],best=[];a.forEach((v,i)=>{cur.push(i?Math.max(v,cur[i-1]+v):v);best.push(i?Math.max(best[i-1],cur[i]):v);});
+ const top=Math.max(...best),end=cur.indexOf(top);
+ let s=end,t=0;while(s>=0){t+=a[s];if(t===top)break;s--;}
+ let b='';
+ [['a',a],['cur',cur],['best',best]].forEach(([n,row],r)=>{const y=24+36*r;
+  b+=tx(x0-8,y+20,n,'end','sm','opacity:1');
+  row.forEach((v,i)=>{const win=r===0&&i>=s&&i<=end,pk=r>0&&i===end;
+   b+=box(x0+i*cw,y,cw,h,neg(v),win?'var(--tg)':pk?'var(--tg)':'','sm',pk||win?`${goldst};${mono}`:`opacity:1;${mono}`);});});
+ a.forEach((v,i)=>{b+=tx(x0+i*cw+cw/2,16,String(i),'middle','sm');});
+ b+=tx(275,152,`a[${s} … ${end}] = `+a.slice(s,end+1).map((v,i)=>(i?(v<0?' − ':' + '):'')+(i?Math.abs(v):neg(v))).join('')+` = ${top}`,'middle','sm','opacity:1');
+ put('fig-kad',svg('0 0 500 162','Three rows over the 14 numbers −5, −10, 6, 3, −1, −2, 13, 4, −9, −1, 4, 12, −3, 0. The row cur, the best sum ending at each place, reads −5, −10, 6, 9, 8, 6, 19, 23, 14, 13, 17, 29, 26, 26. The row best reads −5, −5, 6, 9, 9, 9, 19, 23, 23, 23, 23, 29, 29, 29. The block from place 2 to place 11 is marked: it sums to 29.',b,500));}
+
+/* chapter 11: rotating 1..8 left by 3 with three reversals */
+{const n=8,k=3,x0=140,cw=40,h=32;
+ let a=[...Array(n)].map((_,i)=>i+1);
+ const rev=(i,j)=>{a=a.slice();while(i<j){[a[i],a[j]]=[a[j],a[i]];i++;j--;}};
+ const rows=[['start',a.slice(),-1,-1,'']];
+ rev(0,k-1);rows.push(['reverse first 3',a.slice(),0,k-1,'var(--tb)']);
+ rev(k,n-1);rows.push(['reverse last 5',a.slice(),k,n-1,'var(--tb)']);
+ rev(0,n-1);rows.push(['reverse all',a.slice(),0,n-1,'var(--tg)']);
+ let b='';
+ rows.forEach(([lab,v,i0,i1,f],r)=>{const y=14+44*r,last=r===rows.length-1;
+  b+=tx(x0-12,y+h/2+5,lab,'end','sm','opacity:1');
+  v.forEach((x,i)=>{const on=i>=i0&&i<=i1;b+=box(x0+i*cw,y,cw,h,String(x),on?f:'','lab',`${mono}${last?';fill:var(--gold)':''}`);});});
+ put('fig-rot',svg('0 0 470 184','Four rows of the numbers 1 to 8. Start: 1 2 3 4 5 6 7 8. After reversing the first three: 3 2 1 4 5 6 7 8. After reversing the last five: 3 2 1 8 7 6 5 4. After reversing all eight: 4 5 6 7 8 1 2 3, which is the array rotated left by 3.',b,470));}
+
+/* chapter 12: searching for 14 in a matrix sorted both ways */
+{const M=[[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24]],key=14,x0=40,y0=36,cw=48,h=36;
+ let i=0,j=4;const path=[];
+ while(i<4&&j>=0){path.push([i,j]);const v=M[i][j];if(v===key)break;if(key<v)j--;else i++;}
+ const cx=j=>x0+j*cw+cw/2,cy=i=>y0+i*h+h/2;
+ let b='';
+ M.forEach((row,r)=>row.forEach((v,c)=>{const k=path.findIndex(([a,d])=>a===r&&d===c),fnd=v===key&&k>=0;
+  b+=box(x0+c*cw,y0+r*h,cw,h,String(v),fnd?'var(--tg)':k>=0?'var(--tb)':'','lab',`${mono}${fnd?';fill:var(--gold)':''}`);}));
+ for(let k=1;k<path.length;k++){const [a1,b1]=path[k-1],[a2,b2]=path[k];
+  if(a1===a2)b+=arrow(cx(b1)-14,cy(a1)-10,cx(b2)+14,cy(a2)-10,'var(--blue)');
+  else b+=arrow(cx(b1)+15,cy(a1)+6,cx(b2)+15,cy(a2)-8,'var(--blue)');}
+ b+=tx(cx(4),y0-10,'start','middle','sm','opacity:1');
+ path.forEach(([r,c],k)=>{const v=M[r][c],msg=v===key?`${v}: found`:key<v?`${v} &gt; ${key}: left`:`${v} &lt; ${key}: down`;
+  b+=tx(300,y0+12+22*k,`${k+1}. ${msg}`,'start','sm','opacity:1');});
+ put('fig-srch',svg('0 0 440 190','A 4 by 5 matrix with rows 1 4 7 11 15; 2 5 8 12 19; 3 6 9 16 22; 10 13 14 17 24. The search for 14 starts at the top-right 15 and moves left to 11, down to 12, down to 16, left to 9 and down to 14, where it stops: six comparisons.',b,440));}
+
+/* chapter 12: GATE 2015, removing 1 from a Young tableau */
+{const I='∞',T=[[1,2,5,14],[3,4,6,23],[10,12,18,25],[31,I,I,I]],cw=44,h=34,y0=36;
+ const big=v=>v===I?1e9:v;
+ const A=T.map(r=>r.slice());let r=0,c=0;A[0][0]=I;const moves=[];
+ for(;;){const rt=c+1<4?big(A[r][c+1]):1e9,dn=r+1<4?big(A[r+1][c]):1e9;if(rt===1e9&&dn===1e9)break;
+  if(rt<dn){A[r][c]=A[r][c+1];A[r][c+1]=I;moves.push([r,c+1,r,c]);c++;}else{A[r][c]=A[r+1][c];A[r+1][c]=I;moves.push([r+1,c,r,c]);r++;}}
+ const moved=new Set(moves.map(([a,b])=>T[a][b]));
+ const grid=(x0,G,title,hl)=>{let g=tx(x0+2*cw,y0-14,title,'middle','lab');
+  G.forEach((row,i)=>row.forEach((v,j)=>{const m=hl(i,j,v);g+=box(x0+j*cw,y0+i*h,cw,h,String(v),m,'lab',`${mono}${m==='var(--tg)'?';fill:var(--gold)':''}`);}));return g;};
+ let b=grid(20,T,'before: remove 1',(i,j,v)=>i===0&&j===0?'var(--tr)':moved.has(v)?'var(--tg)':'');
+ b+=grid(254,A,'after',(i,j,v)=>moved.has(v)?'var(--tg)':'');
+ moves.forEach(([fr,fc,tr,tc])=>{const x=20+fc*cw+cw/2,y=y0+fr*h+h/2;
+  if(fr===tr)b+=arrow(x-12,y+11,x-cw+12,y+11,'var(--gold)');else b+=arrow(x+13,y-8,x+13,y-h+8,'var(--gold)');});
+ b+=tx(225,196,`${moves.length} entries move: ${moves.map(([a,b])=>T[a][b]).join(', ')}`,'middle','sm','opacity:1');
+ put('fig-young',svg('0 0 450 206','Two copies of the Young tableau with rows 1 2 5 14; 3 4 6 23; 10 12 18 25; 31 ∞ ∞ ∞. Before: 1 is removed, and arrows show 2 moving left, 4 moving up, 6 moving left, 18 moving up and 25 moving left. After: rows 2 4 5 14; 3 6 18 23; 10 12 25 ∞; 31 ∞ ∞ ∞. Five entries move.',b,450));}
+
+/* chapter 13: a doubling dynamic array */
+{const x0=130,cw=22,h=22,rows=[[1,1,'insert 1'],[2,2,'insert 2: copy 1'],[4,3,'insert 3: copy 2'],[8,5,'insert 5: copy 4'],[16,9,'insert 9: copy 8']];
+ let b='';
+ rows.forEach(([cap,fill,lab],r)=>{const y=12+36*r;
+  b+=tx(x0-10,y+h/2+5,lab,'end','sm','opacity:1');
+  for(let i=0;i<cap;i++){const f=i<fill-1?'var(--tb)':i===fill-1?'var(--tg)':'';b+=box(x0+i*cw,y,cw,h,'',f);}});
+ b+=tx(245,206,'copies so far: 1 + 2 + 4 + 8 = 15, less than 2 × 9','middle','sm','opacity:1');
+ put('fig-grow',svg('0 0 490 214','Five rows showing a dynamic array right after each move to a bigger block: capacity 1 holding 1 element; capacity 2 after copying 1 and inserting the 2nd; capacity 4 after copying 2 and inserting the 3rd; capacity 8 after copying 4 and inserting the 5th; capacity 16 after copying 8 and inserting the 9th. In all, 15 copies, less than 2 × 9.',b,490));}
+}
+</script>
+</body>
+</html>
