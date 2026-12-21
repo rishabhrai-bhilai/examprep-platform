@@ -24,6 +24,7 @@ import { branchSubjectConfig } from '../utils/branchSubjectConfig'
 import { formatAnswer, isAcceptedOption, isAnswerCorrect } from '../utils/answers'
 import useReelGestures, { isAtBottom, isAtTop } from '../hooks/useReelGestures'
 import { clickableProps } from '../utils/a11y'
+import { findBranch } from '../utils/exams'
 
 // Example subjects and topics for the practice hub cards, per branch
 const SUBJECT_EXAMPLES = {
@@ -31,7 +32,8 @@ const SUBJECT_EXAMPLES = {
   EE: ['Electrical Machines, Power Systems', 'Bode Plot, Transformers'],
   EC: ['Analog Circuits, Communications', 'Op-Amps, Modulation'],
   ME: ['Thermodynamics, Machine Design', 'Rankine Cycle, Gears'],
-  CE: ['Geotechnical, Structural Analysis', 'Consolidation, Trusses']
+  CE: ['Geotechnical, Structural Analysis', 'Consolidation, Trusses'],
+  DA: ['Machine Learning, Probability', 'SVM, Bayes Theorem']
 }
 
 export default function PYQPage() {
@@ -815,7 +817,7 @@ export default function PYQPage() {
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Official GATE Computer Science question papers with complete solutions & verified answers.
+                    Official GATE {branch === 'CS' ? 'Computer Science' : (findBranch('GATE', branch)?.name || branch)} question papers with complete solutions & verified answers.
                   </p>
                 </div>
               </div>

@@ -39,7 +39,7 @@ const BRANCH = process.env.BRANCH || 'EE'
 const GA = 'General Aptitude'
 const MATH = 'Engineering Mathematics'
 const withExtras = (subject, chapters) => chapters.map(c => ({ ...c, topics: [...c.topics, ...((EXTRA_TOPICS[subject] || {})[c.name] || [])] }))
-// CE and DA have no past papers, so their chapters carry fixed weights and an
+// CE and DA originals were planned before their past papers were added, so their chapters carry fixed weights and an
 // `important` flag (see shared/syllabusChaptersCEDA.js); every GA chapter, and
 // CE's main maths chapters, also get two topic tests there.
 const CHAPTERS = BRANCH === 'EE'
