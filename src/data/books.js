@@ -93,5 +93,15 @@ export const BOOKS = [
     chapters: { 'Computer Arithmetic': '' },
     summary: 'Signed and unsigned numbers in a register, the ALU and its N, Z, C and V flags, overflow in addition and subtraction, ripple-carry, carry look-ahead, carry-select and carry-save adders and their delays, shift-and-add and array multipliers, Booth’s algorithm and bit-pair recoding, restoring and non-restoring division, the IEEE 754 formats, converting to and from floats, float addition and multiplication, and rounding with guard, round and sticky bits, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-arrays',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Arrays, made simple',
+    file: '/book-content/cs/pds/arrays.html',
+    chapters: { 'Arrays': '' },
+    summary: 'How C stores an array and finds any element, array names and pointer arithmetic, strings and the null character, row-major and column-major order, 2D and 3D arrays in C, arrays of pointers and pointers to arrays, triangular, tridiagonal and sparse matrices, linear and binary search, the largest and smallest elements, subarray sums with Kadane’s algorithm and prefix sums, rotating, transposing and sorting in place, sorted matrices and Young tableaux, and what each operation costs, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
