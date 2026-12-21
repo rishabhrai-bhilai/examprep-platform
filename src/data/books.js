@@ -113,5 +113,15 @@ export const BOOKS = [
     chapters: { 'Stacks & Queues': '', 'Linked Lists': 'lists' },
     summary: 'Stacks and their array code, which orders a stack can print and the Catalan numbers, infix, prefix and postfix with conversion and evaluation, expression trees, bracket checking, recursion and the call stack, the next greater element, queues and circular queues, deques, priority queues and binary heaps, queues built from stacks and stacks built from queues, linked lists in C with insertion and deletion, reversing a list, finding its middle or a loop, merging sorted lists, doubly linked and circular lists, linked stacks and queues, and what each operation costs, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-trees',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Trees, search trees and heaps, made simple',
+    file: '/book-content/cs/pds/trees.html',
+    chapters: { 'Trees': '' },
+    summary: 'Tree words, binary trees and how many nodes fit in a given height, full, complete and perfect trees, preorder, inorder, postorder and level order, rebuilding a tree from two of its lists, recursive tree code in C, binary search trees with search, insertion, successor and deletion, what BST operations cost, AVL trees and their rotations, binary heaps in an array, heap insertion, deletion and building in linear time, counting tree shapes, BSTs and heaps, expression trees, and distances and the diameter, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Trees, Search Trees and Heaps for GATE</title>
+<meta name="description" content="A study book on trees for GATE CS, in plain language: tree words and heights, binary trees and how many nodes they hold, preorder, inorder, postorder and level order, rebuilding a tree from its traversals, recursive tree code in C, binary search trees with insertion, deletion and successors, what BST operations cost, AVL trees and rotations, binary heaps in arrays, heap insertion, deletion and building, counting trees and heaps, expression trees and distances in trees, with 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Trees, search trees and heaps, made simple</h1>
+   <p class="lead">A tree keeps things in a hierarchy: one root at the top, branches below it and leaves at the ends. This book covers binary trees and their counts, the four ways to walk a tree, binary search trees, AVL trees and binary heaps, the tree code GATE keeps setting in C, and what every operation costs, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">Trees are the biggest data structures topic in GATE CS: the 70 past questions on them come from every one of the 20 years from 2007 to 2026. Some ask you to count nodes or trees, some to trace a traversal, an insertion or a heap operation, and some what an operation costs. This book works through each kind step by step, along with the ideas behind them.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">The same seven keys under two rules: a search tree keeps them in order from left to right, and a heap keeps the largest on top.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#words">Tree words</a><a href="#binary">Binary trees</a><a href="#trav">Traversals</a><a href="#rebuild">Rebuilding</a><a href="#code">Tree code</a><a href="#bst">Search trees</a><a href="#delete">Delete &amp; successor</a><a href="#bstcost">BST costs</a><a href="#avl">AVL trees</a><a href="#heap">Heaps</a><a href="#heapops">Heap operations</a><a href="#count">Counting trees</a><a href="#paths">Expressions &amp; paths</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 TREE WORDS ============ -->
+<section id="words" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Tree words: root, leaves, depth and height</h2>
+ <div class="text">
+  <p>A tree stores things in a hierarchy, like a family tree or the folders on a computer. It is made of <b>nodes</b> joined by <b>edges</b>. One node, the <b>root</b>, is drawn at the top. Every other node hangs from exactly one node just above it, and there are no loops, so from the root there is exactly one way down to each node.</p>
+  <p>The words GATE uses for the parts of a tree:</p>
+  <ul>
+   <li><b>Parent and child</b>: when an edge joins u to a node v just below it, u is the parent of v and v is a child of u. The root is the only node with no parent.</li>
+   <li><b>Siblings</b>: children of the same parent.</li>
+   <li><b>Leaf</b> (also called an external node): a node with no children. Every other node is an <b>internal node</b>.</li>
+   <li><b>Ancestors</b> of v: the nodes on the way up from v to the root. <b>Descendants</b> of v: its children, their children, and so on, all the way down.</li>
+   <li><b>Subtree</b> of v: v together with all its descendants. It is a tree in its own right, with v as its root.</li>
+   <li><b>Degree</b> of a node: the number of children it has.</li>
+   <li><b>Depth</b> (or level) of v: the number of edges from the root down to v. The root has depth 0.</li>
+   <li><b>Height</b> of v: the number of edges on the longest way down from v to a leaf, so every leaf has height 0. The <b>height of the tree</b> is the height of its root, which is also the largest depth of any node.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-words"></div>
+  <figcaption>A tree with 9 nodes and 8 edges. A is the root; the 5 green nodes are leaves. F has depth 2 and height 1. The longest way down, A, B, F, I, has 3 edges, so the tree has height 3. The shaded part is the subtree of B.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Two facts follow straight from the definition, and many counting questions rest on them:</p>
+  <ul>
+   <li>A tree with n nodes has exactly <b>n − 1 edges</b>, because every node except the root has exactly one edge going up to its parent.</li>
+   <li>Between any two nodes there is <b>exactly one path</b>: go up from the first to the deepest ancestor the two have in common, then down to the second.</li>
+  </ul>
+  <p>Some books also count a node as its own ancestor and descendant. GATE 2010 did that and said so in the question; when it matters, the question will say which way it counts.</p>
+ </div>
+
+ <h3>Two ways to count height</h3>
+ <div class="text">
+  <p>This book counts height in edges, as GATE nearly always does. Some books count the nodes on the longest path instead, which gives one more. Here is what changes:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Tree</th><th>Height in edges (this book)</th><th>Height in nodes</th></tr></thead>
+  <tbody>
+   <tr><td>A single node</td><td>0</td><td>1</td></tr>
+   <tr><td>The empty tree</td><td>−1</td><td>0</td></tr>
+   <tr><td>A path of n nodes</td><td>n − 1</td><td>n</td></tr>
+   <tr><td>Most nodes a binary tree of height h can hold</td><td>2<sup>h+1</sup> − 1</td><td>2<sup>h</sup> − 1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>Before you use a height formula, check how the question counts. GATE nearly always says it in words such as “the number of edges on the longest path” or “the height of a tree with a single node is 0”. When your answer is off by exactly one from an option, the counting rule is usually the reason. GATE 2007 asked for the most nodes in a binary tree of height h, counted in edges: 2<sup>h+1</sup> − 1. The option 2<sup>h</sup> − 1 is the answer for the other way of counting.</p></div>
+
+ <h3>General trees and how to store them</h3>
+ <div class="text">
+  <p>In a <b>general tree</b> a node may have any number of children, kept in order: a first child, a second child and so on. A <b>k-ary tree</b> lets each node have at most k children; a binary tree is the case k = 2. There are two common ways to store a general tree in C:</p>
+  <ul>
+   <li><b>An array of child pointers</b> in every node. Simple, but wasteful: a k-ary tree with n nodes has nk pointers and only n − 1 of them point anywhere, since there are only n − 1 edges. The other n(k − 1) + 1 are NULL.</li>
+   <li><b>Left-most child, right sibling</b> (LCRS). Every node keeps just two pointers: one to its first child and one to its next sibling. A parent reaches its second child by going to the first child and then along the sibling pointers.</li>
+  </ul>
+ </div>
+<pre class="calc">struct tnode {
+  int key;
+  struct tnode *child;   /* first */
+  struct tnode *sibling; /* next */
+};</pre>
+ <figure>
+  <div id="fig-lcrs"></div>
+  <figcaption>The tree from the first figure, stored as left-most child, right sibling. Solid arrows go down to a node’s first child; dashed arrows go across to its next sibling. A reaches C by going to B and then along B’s sibling pointer.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Every node has just two pointers now, so any general tree can be stored as a binary tree: the child pointer plays the left child and the sibling pointer plays the right child. Functions on the general tree become functions on this binary tree. Counting the leaves, for example:</p>
+ </div>
+<pre class="calc">int leaves(struct tnode *t) {
+  if (t == NULL) return 0;
+  int v;
+  if (t->child == NULL)
+    v = 1;               /* a leaf */
+  else
+    v = leaves(t->child);
+  return v + leaves(t->sibling);
+}</pre>
+ <div class="text">
+  <p>A call on node t counts the leaves in t’s subtree and in the subtrees of all the siblings after t. Called on the root (which has no siblings), it returns the number of leaves: 5 for the tree in the figures.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>In the left-most child, right sibling form, a node is a leaf of the real tree exactly when its child pointer is NULL. Its sibling pointer says nothing about that: C has no children, but it still has a sibling, D.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>GATE gave a function like the one above, called <code>DoSomething</code>, for a tree stored as left-most child, right sibling, and asked what it returns. Each node adds 1 if it has no child, or else what its children’s list adds up to; then the siblings after it add theirs. So the call on the root adds 1 for every leaf of the tree: it returns the <b>number of leaves</b>. Options such as “the number of nodes without a right sibling” are traps that come from mixing up the two pointers.</p></div>
+</div></section>
+
+<!-- ============ 2 BINARY TREES ============ -->
+<section id="binary" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Binary trees and how many nodes they hold</h2>
+ <div class="text">
+  <p>In a <b>binary tree</b> every node has at most two children, called its <b>left child</b> and its <b>right child</b>. The side matters: a root with only a left child and a root with only a right child are two different binary trees. The empty tree, with no nodes at all, also counts as a binary tree.</p>
+  <p>Another way to say it: a binary tree is either empty, or a root with a left subtree and a right subtree, both of them binary trees. This is why tree code is so often recursive: to handle a tree, handle the root and pass each subtree to the same function.</p>
+ </div>
+
+ <h3>Kinds of binary trees</h3>
+ <div class="text">
+  <ul>
+   <li><b>Full</b> (also called strict or proper): every node has 0 or 2 children, never exactly 1.</li>
+   <li><b>Complete</b>: every level is full except perhaps the last, and the last level is filled from the left with no gaps. Heaps (Chapter 10) have this shape.</li>
+   <li><b>Perfect</b>: every level is full, so all the leaves are at the same depth.</li>
+   <li><b>Skewed</b>: every node has at most one child, so the tree is a single path. With n nodes its height is n − 1, the most possible.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-kinds"></div>
+  <figcaption>Four kinds of binary tree. The full tree has 7 nodes, and every node has 0 or 2 children; it is as tall as a full tree with 7 nodes can be. The complete tree fills its last level from the left. The perfect tree has every level full. The skewed tree is a path.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>These names are not used the same way everywhere. Many books, and GATE 2019, call a tree with every level full a “full binary tree”, which this book calls perfect. GATE 2025 and GATE 2026 used “full” for every node having 0 or 2 children. Some books even say “complete” for perfect. GATE usually defines the word in the question; read the definition rather than trusting the name.</p></div>
+
+ <h3>How many nodes fit in a given height</h3>
+ <div class="text">
+  <p>The root level has 1 node. Each node has at most 2 children, so level 1 has at most 2 nodes, level 2 at most 4, and level d at most 2<sup>d</sup>. A binary tree of height h therefore has at most</p>
+ </div>
+ <p class="eq">1 + 2 + 4 + … + 2<sup>h</sup> = 2<sup>h+1</sup> − 1 nodes</p>
+ <div class="text">
+  <p>and that many only when it is perfect. It has at least h + 1 nodes, because it needs one node on each level of its longest path; the skewed tree has exactly that many. Turn this around and you get the height of a binary tree with n nodes:</p>
+ </div>
+ <p class="eq">⌊log<sub>2</sub> n⌋ ≤ height ≤ n − 1</p>
+ <div class="text">
+  <p>The left side is the same number as ⌈log<sub>2</sub>(n + 1)⌉ − 1: the shortest tree fills each level before it starts the next one.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Height h</th><th>Fewest nodes</th><th>Most nodes</th><th>Node counts whose shortest tree has height h</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+   <tr><td>1</td><td>2</td><td>3</td><td>2 to 3</td></tr>
+   <tr><td>2</td><td>3</td><td>7</td><td>4 to 7</td></tr>
+   <tr><td>3</td><td>4</td><td>15</td><td>8 to 15</td></tr>
+   <tr><td>4</td><td>5</td><td>31</td><td>16 to 31</td></tr>
+   <tr><td>5</td><td>6</td><td>63</td><td>32 to 63</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2015 and 2017</b><p>GATE 2015 asked for the most and fewest nodes in a binary tree of height 5: 2<sup>6</sup> − 1 = 63 and 5 + 1 = 6. GATE 2017 asked for the smallest and largest height of a binary search tree with 15 nodes: 15 nodes fit in a perfect tree of height 3, and a path of 15 nodes has height 14. The keys don’t change anything; only the shape matters.</p></div>
+
+ <h3>Leaves and two-child nodes: n<sub>0</sub> = n<sub>2</sub> + 1</h3>
+ <div class="text">
+  <p>Call the number of nodes with 0, 1 and 2 children n<sub>0</sub>, n<sub>1</sub> and n<sub>2</sub>. Count the nodes, and count the edges in two ways: there are n − 1 of them, and every edge goes down from a parent, so they also number n<sub>1</sub> + 2n<sub>2</sub>.</p>
+ </div>
+<pre class="calc">nodes:    n     = n0 + n1 + n2
+edges:    n − 1 = n1 + 2·n2
+subtract:     1 = n0 − n2
+so:          n0 = n2 + 1</pre>
+ <div class="text">
+  <p>So every non-empty binary tree has exactly one more leaf than it has nodes with two children, however many one-child nodes it has. One-child nodes cancel out because each of them brings exactly one edge.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>GATE asked this twice in 2015: a binary tree with 20 leaves has 19 nodes with two children, and one with 200 leaves has 199. You don’t need to know the shape or the number of one-child nodes.</p></div>
+
+ <h3>Full binary trees: 0 or 2 children</h3>
+ <div class="text">
+  <p>In a full binary tree n<sub>1</sub> = 0, so with i internal nodes (all of them having two children) there are i + 1 leaves and</p>
+ </div>
+ <p class="eq">n = 2i + 1,   i = (n − 1) / 2,   leaves = (n + 1) / 2</p>
+ <div class="text">
+  <p>A full binary tree always has an odd number of nodes. It is tallest when every level has just one internal node, like the full tree in the figure: a spine with one leaf hanging off each step. Its height is then i = (n − 1)/2, and no full binary tree with n nodes can be taller, because a path down from the root passes only through internal nodes before its last edge.</p>
+ </div>
+ <div class="box key"><b>GATE 2025 and 2026</b><p>GATE 2025 asked how many nodes have two children in a binary tree with n nodes where every node has 0 or 2 children: (n − 1)/2. GATE 2026 asked for the largest height of such a tree with 23 nodes: it has (23 − 1)/2 = 11 internal nodes, so the height is at most 11, and the spine shape reaches it.</p></div>
+
+ <h3>Trees with up to k children</h3>
+ <div class="text">
+  <p>The same counting works for a <b>full k-ary tree</b>, where every node has 0 or k children. Each of the I internal nodes brings k edges, and every node except the root has one edge above it:</p>
+ </div>
+ <p class="eq">n = kI + 1,   L = n − I = (k − 1)·I + 1</p>
+ <div class="text">
+  <p>A k-ary tree of height h holds at most 1 + k + k<sup>2</sup> + … + k<sup>h</sup> = (k<sup>h+1</sup> − 1)/(k − 1) nodes.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>A tree where every node has n children or none has 41 leaves and 10 internal nodes. Then 41 = (n − 1)·10 + 1, so n − 1 = 4 and n = 5.</p></div>
+
+ <h3>Complete binary trees</h3>
+ <div class="text">
+  <p>A complete tree with n nodes is as short as a binary tree with n nodes can be: its height is exactly ⌊log<sub>2</sub> n⌋. It has ⌈n/2⌉ leaves and ⌊n/2⌋ internal nodes. At most one node has exactly one child, and only when n is even: the last internal node, whose only child is a left child. Chapter 10 uses these facts for heaps.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Nearly every node-counting question is solved by counting edges two ways: there are n − 1 of them, and each node with c children owns c of them. That one step gives n<sub>0</sub> = n<sub>2</sub> + 1, the full-tree formulas and the k-ary formula.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>In a binary tree, every node has an odd number of descendants, counting itself. How many nodes have exactly one child? A node with one child has 1 + (its child’s count) descendants, and 1 + odd is even. So no node can have exactly one child: the answer is 0.</p></div>
+</div></section>
+
+<!-- ============ 3 TRAVERSALS ============ -->
+<section id="trav" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Traversals: four ways to visit every node</h2>
+ <div class="text">
+  <p>To <b>traverse</b> a tree is to visit each of its nodes once, in some order. A binary tree has three standard depth-first orders. Each does the same three jobs (visit the node, traverse the left subtree, traverse the right subtree), and they differ only in when the node itself is visited:</p>
+  <ul>
+   <li><b>Preorder</b>: node, left subtree, right subtree (N L R). The node comes first.</li>
+   <li><b>Inorder</b>: left subtree, node, right subtree (L N R). The node comes in between.</li>
+   <li><b>Postorder</b>: left subtree, right subtree, node (L R N). The node comes last.</li>
+  </ul>
+  <p>The left subtree is always traversed before the right one. In C a node holds a key and two pointers, and <code>newnode</code> makes a node with no children (later chapters use it). Each order is then a three-line recursive function:</p>
+ </div>
+<pre class="calc">struct node {
+  int key;
+  struct node *left, *right;
+};
+
+struct node *newnode(int k) {
+  struct node *t = malloc(sizeof *t);
+  t->key = k;
+  t->left = t->right = NULL;
+  return t;
+}
+
+void preorder(struct node *t) {
+  if (t == NULL) return;
+  printf("%d ", t->key);
+  preorder(t->left);
+  preorder(t->right);
+}</pre>
+ <div class="text">
+  <p>Put the <code>printf</code> between the two calls and you get inorder; put it after both and you get postorder. Here are all of them on one tree:</p>
+ </div>
+ <figure>
+  <div id="fig-tour"></div>
+  <figcaption>Walk around the tree along the dashed line, starting left of the root, keeping the tree on your right. Write down each node when you pass its blue dot (left side) for preorder, its gold dot (underneath) for inorder, and its green dot (right side) for postorder.</figcaption>
+ </figure>
+<pre class="calc">preorder    A B D E G C F
+inorder     D B G E A C F
+postorder   D G E B F C A
+level order A B C D E F G</pre>
+ <div class="text">
+  <p>Check one of them by hand. Preorder starts at A, then does B’s whole subtree (B, then D, then E’s subtree E, G), then C’s subtree (C, then F, its right child): A B D E G C F. In the inorder, each node sits between the nodes of its left subtree and those of its right subtree: A is between D B G E and C F.</p>
+ </div>
+
+ <h3>Level order: a queue does it</h3>
+ <div class="text">
+  <p><b>Level order</b> (also called breadth-first order) visits the root, then every node at depth 1 from left to right, then depth 2, and so on. It needs a queue: take a node from the front, visit it, and add its children at the rear.</p>
+ </div>
+<pre class="calc">void levelorder(struct node *root) {
+  struct node *q[100];
+  int f = 0, r = 0;
+  if (root != NULL) q[r++] = root;
+  while (f &lt; r) {
+    struct node *t = q[f++];
+    printf("%d ", t->key);
+    if (t->left) q[r++] = t->left;
+    if (t->right) q[r++] = t->right;
+  }
+}</pre>
+<pre class="calc">take A    queue: B C
+take B    queue: C D E
+take C    queue: D E F
+take D    queue: E F
+take E    queue: F G
+take F    queue: G
+take G    queue: empty</pre>
+ <div class="text">
+  <p>The nodes are taken in the order A B C D E F G. Since nodes join the queue level by level, the queue at any moment holds the end of one level followed by the start of the next.</p>
+ </div>
+
+ <h3>What a traversal costs</h3>
+ <div class="text">
+  <p>Every traversal visits each node once and does a fixed amount of work there, so each takes <b>O(n)</b> time. Memory is another matter. The recursive orders keep one stack frame for each node on the current path, so they need O(h) extra space: O(log n) for a balanced tree and O(n) for a path. Level order’s queue can hold a whole level, which is about n/2 nodes in a perfect tree.</p>
+ </div>
+
+ <h3>Quick facts that answer questions</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Order</th><th>Rule</th><th>First node</th><th>Last node</th></tr></thead>
+  <tbody>
+   <tr><td>Preorder</td><td>N L R</td><td>The root</td><td>From the root, keep going right (left only when there is no right child) until you reach a leaf</td></tr>
+   <tr><td>Inorder</td><td>L N R</td><td>From the root, keep going left until there is no left child</td><td>From the root, keep going right until there is no right child</td></tr>
+   <tr><td>Postorder</td><td>L R N</td><td>From the root, keep going left (right only when there is no left child) until you reach a leaf</td><td>The root</td></tr>
+   <tr><td>Level order</td><td>Level by level, left to right</td><td>The root</td><td>The rightmost node on the deepest level</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Mirror orders: read a list backwards</h3>
+ <div class="text">
+  <p>Swap the left and right subtrees in a rule and you get its mirror order. Three of them are just the standard lists written backwards:</p>
+  <ul>
+   <li>N R L (node, right, left) is postorder backwards.</li>
+   <li>R N L (right, node, left) is inorder backwards.</li>
+   <li>R L N (right, left, node) is preorder backwards.</li>
+  </ul>
+  <p>Take N R L. Postorder lists the left subtree, then the right subtree, then the node. Backwards that is the node, then the right subtree backwards, then the left subtree backwards, and inside each subtree the same thing happens again. For the tree above, N R L gives A C F B E G D, which is D G E B F C A backwards.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>GATE defined a “New-order” traversal (root, right subtree, left subtree) and asked for it on the expression tree of the postfix expression <code>3 4 * 5 − 2 ^ 6 7 * 1 + −</code>. The postfix expression is the tree’s postorder, and New-order is postorder backwards. So just write the tokens backwards: <code>− + 1 * 7 6 ^ 2 − 5 * 4 3</code>. Chapter 13 draws this tree.</p></div>
+
+ <h3>Traversing a general tree</h3>
+ <div class="text">
+  <p>Preorder and postorder carry over to trees whose nodes have any number of children: <b>preorder</b> visits the node and then each child’s subtree in order; <b>postorder</b> visits each child’s subtree in order and then the node. Level order is unchanged. Inorder has no single natural meaning when a node has three children. The usual rule, which GATE used, is: the first child’s subtree, then the node, then the other children’s subtrees in order.</p>
+ </div>
+ <figure>
+  <div id="fig-general"></div>
+  <figcaption>The tree from GATE 2014. The numbers give the inorder (first child’s subtree, node, other children’s subtrees): S Q P T R W U V.</figcaption>
+ </figure>
+<pre class="calc">preorder    P Q S R T U W V
+inorder     S Q P T R W U V
+postorder   S Q T W U V R P</pre>
+ <div class="text">
+  <p>If you store a general tree as left-most child, right sibling (Chapter 1), its preorder is the preorder of that binary tree, and its postorder is the <b>inorder</b> of that binary tree. In the binary form, a node’s child list sits on its left and its later siblings on its right, so “children first, then the node, then the siblings” is exactly left, node, right.</p>
+ </div>
+
+ <h3>BFS and DFS on a tree</h3>
+ <div class="text">
+  <p>Graph searches started at the root walk a tree in familiar orders. <b>Breadth-first search</b> (BFS) gives level order. <b>Depth-first search</b> (DFS), taking children from left to right, gives preorder: it goes as deep as it can along the first child before it backs up.</p>
+ </div>
+ <div class="box key"><b>GATE 2021 and 2016</b><p>GATE 2021: in a complete binary tree with 7 nodes, BFS from the root first meets the root and its two children; DFS first meets the root, its left child and that child’s left child. Only the root’s right child is in the first set and not the second, so |A − B| = 1. GATE 2016: a node t is at distance 4 from the root of a binary tree; how late can it come in BFS? Levels 0 to 3 hold at most 1 + 2 + 4 + 8 = 15 nodes, and level 4 at most 16, so t is at most the 15 + 16 = 31st node.</p></div>
+ <div class="box trick"><b>Trick</b><p>To check an option fast, look at its ends: preorder starts with the root, postorder ends with it, and in a binary search tree the inorder is the keys in increasing order (Chapter 6). One look at the first or last node often rules out two options.</p></div>
+</div></section>
+
+<!-- ============ 4 REBUILDING ============ -->
+<section id="rebuild" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Getting the tree back from its traversals</h2>
+ <div class="text">
+  <p>A traversal is a list of the nodes. Can you rebuild the tree from it? One list is not enough: the preorder A B fits two different trees, one where B is A’s left child and one where it is the right child. Two lists are enough, as long as one of them is the inorder and the nodes have different labels.</p>
+ </div>
+
+ <h3>Preorder and inorder</h3>
+ <div class="text">
+  <ol>
+   <li>The first node of the preorder is the root.</li>
+   <li>Find the root in the inorder. The nodes to its left form the left subtree; the nodes to its right form the right subtree.</li>
+   <li>Right after the root, the preorder lists the left subtree’s nodes (as many as you just found), then the right subtree’s. Repeat steps 1 to 3 on each part.</li>
+  </ol>
+  <p>GATE 2007 gave the inorder d b e a f c g and the preorder a b d e c f g, and asked for the postorder:</p>
+ </div>
+<pre class="calc">pre  a b d e c f g
+in   d b e a f c g
+root a: left d b e, right f c g
+
+left:  pre b d e, in d b e
+       root b: left d, right e
+right: pre c f g, in f c g
+       root c: left f, right g</pre>
+ <figure>
+  <div id="fig-rebuild"></div>
+  <figcaption>The rebuilt tree, with each node drawn straight above its place in the inorder. Every node splits the inorder below it: a has d b e on its left and f c g on its right.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The tree is a with children b and c, where b has children d and e and c has children f and g. Its postorder is <b>d e b f g c a</b>. Draw it, then read the answer off; doing the postorder in your head from the two lists is where mistakes creep in.</p>
+ </div>
+
+ <h3>Postorder and inorder</h3>
+ <div class="text">
+  <p>It works the same way, except that the root is the <b>last</b> node of the postorder, and the postorder lists the left subtree, then the right subtree, then the root. GATE 2018 gave the postorder 8 9 6 7 4 5 2 3 1 and the inorder 8 6 9 4 7 2 5 1 3, and asked for the height:</p>
+ </div>
+<pre class="calc">post 8 9 6 7 4 5 2 3 1
+in   8 6 9 4 7 2 5 1 3
+root 1: left 8 6 9 4 7 2 5, right 3
+root 2: left 8 6 9 4 7, right 5
+root 4: left 8 6 9, right 7
+root 6: left 8, right 9</pre>
+ <div class="text">
+  <p>Each root here is the last node of its part of the postorder: 1, then 2 (the last of 8 9 6 7 4 5 2), then 4, then 6. The longest way down is 1, 2, 4, 6, 8, which has 4 edges, so the height is <b>4</b>.</p>
+ </div>
+
+ <h3>Preorder and postorder: not always enough</h3>
+ <div class="text">
+  <p>Without the inorder you can’t tell left from right when a node has only one child. The preorder A B with the postorder B A fits both A with left child B and A with right child B. Every node with one child doubles the choices, so with k such nodes there are 2<sup>k</sup> trees with the same preorder and postorder.</p>
+  <p>If every node has 0 or 2 children (a full binary tree), preorder and postorder together are enough. After the root, the next node in the preorder must be the root of the left subtree; find it in the postorder, and everything up to it there is the left subtree.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Lists you are given</th><th>Is the binary tree fixed?</th></tr></thead>
+  <tbody>
+   <tr><td>Preorder and inorder</td><td>Yes</td></tr>
+   <tr><td>Postorder and inorder</td><td>Yes</td></tr>
+   <tr><td>Level order and inorder</td><td>Yes</td></tr>
+   <tr><td>Preorder and postorder</td><td>Only if every node has 0 or 2 children</td></tr>
+   <tr><td>Any one list on its own</td><td>No (except for a binary search tree)</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>A search tree needs only one list</h3>
+ <div class="text">
+  <p>In a binary search tree (Chapter 6) the inorder is simply the keys in increasing order, so you get it for free. Any one of the preorder, postorder or level order then fixes the tree. From a preorder you don’t even need to write the inorder out: the first key is the root, the keys after it that are smaller than the root come next as one run (the left subtree), and the rest are the right subtree. The postorder is then the postorder of the left run, then that of the right run, then the root.</p>
+  <p>GATE 2020 gave the preorder 15 10 12 11 20 18 16 19 of a BST and asked for its postorder:</p>
+ </div>
+<pre class="calc">15: left 10 12 11, right 20 18 16 19
+10: left none, right 12 11
+12: left 11, right none
+20: left 18 16 19, right none
+18: left 16, right 19</pre>
+ <div class="text">
+  <p>Now write the postorder from the bottom up: the left part of 15 gives 11 12 10, the right part gives 16 19 18 20, and the root goes last: <b>11 12 10 16 19 18 20 15</b>.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For a BST preorder, split off each root’s two runs (smaller keys, then larger keys) and write root last, left run first. GATE asked for the postorder of a BST from its preorder in 2013, 2017, 2020 and 2026. Check the answer against two quick facts: it ends with the root, and it begins with the first leaf you reach by going left from the root (right only when there is no left child).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>The preorder of a BST is 50, 25, 13, 40, 30, 47, 75, 60, 70, 80, 77. Split it: 50 has left run 25 13 40 30 47 and right run 75 60 70 80 77. The postorder is 13 30 47 40 25 (the left part), then 70 60 77 80 75 (the right part), then 50. So 60 is in position <b>7</b>.</p></div>
+
+ <h3>How fast can a BST be rebuilt?</h3>
+ <div class="text">
+  <p>Splitting by scanning for the end of each run takes O(n) per level and O(n<sup>2</sup>) for a path. But there is a neat O(n) way: read the preorder once, and give each subtree the range of keys it may hold. A key outside the range belongs to some ancestor’s other side, so the call returns and lets an ancestor take it.</p>
+ </div>
+<pre class="calc">int i = 0;    /* next key to read */
+
+struct node *build(int p[], int n,
+                   int lo, int hi) {
+  if (i == n) return NULL;
+  if (p[i] &lt; lo || p[i] > hi)
+    return NULL;
+  struct node *t = newnode(p[i++]);
+  t->left = build(p, n, lo, t->key);
+  t->right = build(p, n, t->key, hi);
+  return t;
+}</pre>
+ <div class="text">
+  <p>Call it as <code>build(p, n, INT_MIN, INT_MAX)</code>. Each key is read once, and each call that returns NULL costs O(1), so the whole rebuild is <b>Θ(n)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2008 and 2024</b><p>GATE 2008: given the postorder of a BST holding the keys 1, 2, …, n, how fast can the tree be found? The inorder is 1, 2, …, n, and key k sits at place k in it, so each split costs O(1): the tree comes out in <b>Θ(n)</b> time. GATE 2024: if you only know the set of keys in a BST, which traversal can you write down? Only the inorder (the keys sorted). The root, the preorder and the postorder all depend on the order in which the keys were inserted.</p></div>
+</div></section>
+
+<!-- ============ 5 TREE CODE ============ -->
+<section id="code" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Tree code in C: one recipe for everything</h2>
+ <div class="text">
+  <p>Almost every function on a binary tree has the same shape. First say what the answer is for an empty tree. Then work out the answers for the left and right subtrees by calling the same function, and combine them with the node itself. The node structure is the one from Chapter 3:</p>
+ </div>
+<pre class="calc">struct node {
+  int key;
+  struct node *left, *right;
+};
+
+int count(struct node *t) {
+  if (t == NULL) return 0;
+  return 1 + count(t->left)
+           + count(t->right);
+}</pre>
+ <div class="text">
+  <p>Change two things, the answer for the empty tree and the way the results combine, and you get a whole family of functions. Write L and R for the answers from the two subtrees:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>The function finds</th><th>Empty tree gives</th><th>A node gives</th></tr></thead>
+  <tbody>
+   <tr><td>Number of nodes</td><td>0</td><td>1 + L + R</td></tr>
+   <tr><td>Number of leaves</td><td>0</td><td>1 if it has no children, else L + R</td></tr>
+   <tr><td>Number of internal nodes</td><td>0</td><td>0 if it has no children, else 1 + L + R</td></tr>
+   <tr><td>Nodes with exactly one child</td><td>0</td><td>L + R, plus 1 if it has exactly one child</td></tr>
+   <tr><td>Height in edges</td><td>−1</td><td>1 + max(L, R)</td></tr>
+   <tr><td>Sum of the keys</td><td>0</td><td>key + L + R</td></tr>
+   <tr><td>Largest key</td><td>−∞ (INT_MIN)</td><td>max(key, L, R)</td></tr>
+  </tbody>
+ </table></div>
+<pre class="calc">int height(struct node *t) {
+  if (t == NULL) return -1;
+  int a = height(t->left);
+  int b = height(t->right);
+  return 1 + (a > b ? a : b);
+}</pre>
+ <div class="text">
+  <p>With −1 for the empty tree, a leaf gets 1 + max(−1, −1) = 0, so the heights count edges. Return 0 for the empty tree instead and the heights count nodes.</p>
+ </div>
+ <div class="box key"><b>GATE 2007 and 2012</b><p>GATE 2007 gave a function that returns 1 for a node with no children, and otherwise the sum of its calls on the two children (and 0 for NULL): it counts the <b>leaves</b>. GATE 2012 wrote height without a NULL case at the bottom, testing for missing children instead, and left two boxes blank. When only the right child exists, the answer is B1 = <code>1 + height(n-&gt;right)</code>; when both exist, B2 = <code>1 + max(h1, h2)</code>. The “1 +” is the edge down to the child; the options without it are wrong.</p></div>
+
+ <h3>When does a print happen?</h3>
+ <div class="text">
+  <p>Where the <code>printf</code> sits decides the order of the output, just as in the traversals. A print before the recursive calls comes out in preorder; a print after both calls comes out in postorder, so the deepest nodes print first and the root prints last.</p>
+ </div>
+<pre class="calc">int foo(struct node *p) {
+  if (p == NULL) return 0;
+  int s = p->key + foo(p->left)
+                 + foo(p->right);
+  printf("%d ", s);
+  return s;
+}</pre>
+ <figure>
+  <div id="fig-foo"></div>
+  <figcaption>The tree from GATE 2023. Next to each node is what foo returns for it, the sum of the keys in its subtree; the small numbers give the order in which those sums are printed.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2023</b><p>GATE gave a function like <code>foo</code> (it returns the sum of the keys in a subtree and prints it after the two calls) with the tree in the figure. The sums are printed in postorder: 3, 8, 16 (for 5: 5 + 3 + 8), 13, 24 (for 11), 50 (for the root). The output is <b>3 8 16 13 24 50</b>. The trap options print the keys themselves, or the sums in preorder.</p></div>
+
+ <h3>One pass is enough</h3>
+ <div class="text">
+  <p>Many questions ask about every subtree, for example how many subtrees have exactly 4 nodes. Calling <code>count</code> separately at every node is slow: on a path of n nodes the calls cost n + (n − 1) + … + 1, which is Θ(n<sup>2</sup>). Instead, compute the sizes bottom-up in one postorder pass, checking each size as it is found:</p>
+ </div>
+<pre class="calc">int hits = 0;
+
+int size(struct node *t) {
+  if (t == NULL) return 0;
+  int s = 1 + size(t->left)
+            + size(t->right);
+  if (s == 4) hits++;
+  return s;
+}</pre>
+ <div class="text">
+  <p>Each call does a fixed amount of work besides its two calls, and there is one call per node and per empty subtree, so the whole thing is <b>O(n)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>The best bound on the time to count the subtrees with exactly 4 nodes in an n-node binary tree is O(n<sup>a</sup> log<sup>b</sup> n). The one-pass method gives O(n), so a = 1 and b = 0, and a + 10b = <b>1</b>. You can’t do better, because every node has to be looked at.</p></div>
+
+ <h3>Without recursion</h3>
+ <div class="text">
+  <p>Recursion keeps one stack frame per node on the current path. On a path of a million nodes that can overflow the call stack, so traversals are sometimes written with a stack of your own. Here is inorder: go left as far as you can, pushing each node; then pop one, print it, and move to its right subtree.</p>
+ </div>
+<pre class="calc">void inorder(struct node *t) {
+  struct node *st[100];
+  int top = -1;
+  while (t != NULL || top >= 0) {
+    while (t != NULL) {
+      st[++top] = t;
+      t = t->left;
+    }
+    t = st[top--];
+    printf("%d ", t->key);
+    t = t->right;
+  }
+}</pre>
+ <div class="text">
+  <p>The stack holds the nodes whose left subtree is being printed and which are still waiting for their own turn. It never holds more than h + 1 nodes.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To find what a recursive tree function returns, try it on three tiny trees: one node, a root with one child, and a root with two leaf children. Two or three such checks usually leave only one option standing.</p></div>
+</div></section>
+
+<!-- ============ 6 BINARY SEARCH TREES ============ -->
+<section id="bst" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Binary search trees: search, insert, smallest and largest</h2>
+ <div class="text">
+  <p>A <b>binary search tree</b> (BST) keeps its keys in order. At every node, all the keys in its left subtree are smaller than the node’s key, and all the keys in its right subtree are larger. Searching it works like binary search on a sorted array: each comparison sends you left or right, and the other side is never looked at.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>The rule is about whole subtrees, not just children. Take 50 with left child 30, where 30 has right child 60. Every child is on the correct side of its parent (30 &lt; 50 and 60 > 30), but 60 is in the left subtree of 50 and is larger than 50, so this is not a BST. To check a tree, check that its inorder is increasing (below), or carry the allowed range of keys down from the root.</p></div>
+
+ <h3>Searching</h3>
+ <div class="text">
+  <p>Start at the root. If the key you want is smaller than the node’s key, go left; if it is larger, go right; stop when you find it or fall off the tree.</p>
+ </div>
+<pre class="calc">struct node *search(struct node *t,
+                    int k) {
+  while (t != NULL &amp;&amp; t->key != k)
+    if (k &lt; t->key)
+      t = t->left;
+    else
+      t = t->right;
+  return t;   /* NULL: not found */
+}</pre>
+ <div class="text">
+  <p>A search compares k with one node on each level it passes through. Finding a key at depth d takes d + 1 comparisons with node keys, and a search for a missing key runs down to a node with no child on the side it needs.</p>
+ </div>
+
+ <h3>Inserting</h3>
+ <div class="text">
+  <p>Search for the new key. Where the search falls off the tree, hang a new leaf holding the key. Nothing already in the tree moves: a new key always becomes a leaf.</p>
+ </div>
+<pre class="calc">struct node *insert(struct node *t,
+                    int k) {
+  if (t == NULL) return newnode(k);
+  if (k &lt; t->key)
+    t->left = insert(t->left, k);
+  else
+    t->right = insert(t->right, k);
+  return t;
+}</pre>
+ <div class="text">
+  <p>Call it as <code>root = insert(root, k);</code>. Inserting 50, 30, 70, 20, 40, 60, 80, 35, 45, 65 in that order into an empty tree builds the tree below. Take 65: it is larger than 50 (go right), smaller than 70 (go left), larger than 60 (go right), and 60 has no right child, so 65 becomes 60’s right child.</p>
+ </div>
+ <figure>
+  <div id="fig-bst"></div>
+  <figcaption>The BST made by inserting 50, 30, 70, 20, 40, 60, 80, 35, 45, 65. The gold path is the search that put 65 in its place: 50, then 70, then 60, and then right.</figcaption>
+ </figure>
+ <div class="text">
+  <p>This tree has height 3 (for example 50, 30, 40, 35), and it is used again in Chapters 7 and 8.</p>
+  <p>Questions often ask where a key ends up. Follow each key down from the root, comparing it only with the keys already in the tree. For 71, 65, 84, 69, 67, 83 inserted in that order:</p>
+ </div>
+<pre class="calc">71              the root
+65  &lt;71         left of 71
+84  >71         right of 71
+69  &lt;71 >65     right of 65
+67  &lt;71 >65 &lt;69 left of 69
+83  >71 &lt;84     left of 84</pre>
+ <div class="box key"><b>GATE 2015 and 2025</b><p>GATE 2015 inserted exactly these keys and asked which one ends up deepest: <b>67</b>, at depth 3 (83 is only at depth 2). GATE 2025 inserted 10, −4, 15, 30, 20, 5, 60, 19 and asked for the number of edges from 19 up to the root. Its search path is 10, 15, 30, 20, 19, which has <b>4</b> edges.</p></div>
+
+ <h3>Smallest, largest and sorted order</h3>
+ <div class="text">
+  <p>The smallest key is reached by going left from the root until there is no left child; the largest by going right until there is no right child. Each takes O(h) steps.</p>
+ </div>
+<pre class="calc">struct node *min(struct node *t) {
+  while (t->left != NULL)
+    t = t->left;
+  return t;
+}</pre>
+ <div class="text">
+  <p>The most useful fact about a BST: its <b>inorder traversal lists the keys in increasing order</b>. The inorder visits the left subtree (all smaller keys), then the node, then the right subtree (all larger keys), and the same holds inside each subtree. So a list can be the inorder of a BST exactly when it is sorted. Inserting n keys into a BST and then printing its inorder sorts them; this is called tree sort.</p>
+ </div>
+ <div class="box key"><b>GATE 2015 and 2025</b><p>GATE 2015 asked which lists could be the inorder of a BST: only the ones in increasing order. 5, 8, 9, 12, 10, 15, 25 fails because 10 comes after 12. GATE 2025 asked which statements hold for every BST with n distinct keys: an inorder traversal always gives a sorted list, and the longest path from the root to another node has at most n − 1 edges. A search does not always take O(log n) time (a path takes n steps), and a BST is not a min-heap (its root need not be the smallest key).</p></div>
+
+ <h3>The shape depends on the order of insertion</h3>
+ <div class="text">
+  <p>The same keys inserted in different orders give different trees. Keys inserted in increasing order make every new key a right child of the previous one: the tree is a path of height n − 1, and searching it is as slow as searching a linked list. Inserting the middle key first, then the middles of the two halves, and so on gives a tree of the least possible height, ⌊log<sub>2</sub> n⌋.</p>
+  <p>The first key inserted is always the root, and a key’s ancestors are always keys that were inserted before it. Chapter 8 counts how many orders give the same tree.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>How long does it take to pick a key in a BST that is smaller than the largest key? <b>Θ(1)</b>: look at the root. If it has a right child, the root itself is smaller than the largest key. If not, the root is the largest key, and its left child (which exists if there are two or more keys) is smaller. No search down the tree is needed.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find where a key lands, or how deep it ends up, you don’t need to draw the whole tree. Follow just its own path: compare it with the keys inserted before it that lie on its way, in the order they were inserted.</p></div>
+</div></section>
+
+<!-- ============ 7 DELETE AND SUCCESSOR ============ -->
+<section id="delete" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Successors, predecessors and deleting a key</h2>
+ <div class="text">
+  <p>The <b>inorder successor</b> of a node is the node with the next larger key: the one that follows it in the inorder. The <b>predecessor</b> is the one with the next smaller key. Deleting a key needs them, and GATE asks about them directly.</p>
+ </div>
+
+ <h3>Finding the successor</h3>
+ <div class="text">
+  <ul>
+   <li><b>The node has a right subtree.</b> The successor is the smallest key in it: go right once, then left as far as you can.</li>
+   <li><b>It has no right subtree.</b> Go up until you arrive at a node from its left child. That node is the successor. If you reach the root without ever coming up from a left child, the node holds the largest key and has no successor.</li>
+  </ul>
+  <p>The predecessor is the mirror image: go left once and then right as far as you can, or, with no left subtree, go up until you arrive from a right child.</p>
+ </div>
+ <figure>
+  <div id="fig-succ"></div>
+  <figcaption>The tree from Chapter 6. The successor of 30 is in its right subtree: right to 40, then left to 35. 45 has no right subtree, so go up: from 45 to 40 (from the right), to 30 (from the right), to 50 (from the left, so stop). The successor of 45 is 50.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Nodes in C often have no pointer to their parent, so “go up” is done by searching from the root instead. Every time the search goes left, it passes a node larger than k; the last such node is the smallest key larger than k. This works even when k itself is not in the tree.</p>
+ </div>
+<pre class="calc">struct node *succ(struct node *t,
+                  int k) {
+  struct node *s = NULL;
+  while (t != NULL)
+    if (k &lt; t->key) {
+      s = t;      /* larger than k */
+      t = t->left;
+    } else
+      t = t->right;
+  return s;
+}</pre>
+
+ <h3>Deleting a key</h3>
+ <div class="text">
+  <p>Find the node, then deal with one of three cases:</p>
+  <ol>
+   <li><b>A leaf.</b> Remove it: its parent’s pointer becomes NULL.</li>
+   <li><b>One child.</b> The child takes the node’s place: the parent now points to it. The whole subtree below the child moves up with it and stays in order.</li>
+   <li><b>Two children.</b> Copy the key of the node’s inorder successor (the smallest key in its right subtree) into the node, then delete the successor from the right subtree. The successor has no left child (or it would not be the smallest), so deleting it is case 1 or 2.</li>
+  </ol>
+  <p>Using the inorder predecessor (the largest key in the left subtree) in case 3 works just as well. A question will say which one to use; the successor is the more common choice.</p>
+ </div>
+<pre class="calc">struct node *del(struct node *t,
+                 int k) {
+  if (t == NULL) return NULL;
+  if (k &lt; t->key)
+    t->left = del(t->left, k);
+  else if (k > t->key)
+    t->right = del(t->right, k);
+  else if (t->left == NULL
+           || t->right == NULL) {
+    struct node *c = t->left;
+    if (c == NULL) c = t->right;
+    free(t);
+    return c;       /* cases 1, 2 */
+  } else {
+    struct node *s = t->right;
+    while (s->left != NULL)
+      s = s->left;
+    t->key = s->key;  /* case 3 */
+    t->right = del(t->right, s->key);
+  }
+  return t;
+}</pre>
+ <div class="text">
+  <p>On the tree of Chapter 6, delete 30, then 60, then 20:</p>
+ </div>
+<pre class="calc">delete 30: two children. Its
+  successor 35 is copied in, and
+  the old 35 (a leaf) is removed
+delete 60: one child; 65 moves up
+delete 20: a leaf; just remove it</pre>
+ <figure>
+  <div id="fig-del"></div>
+  <figcaption>Above: the tree from Chapter 6, with the three keys to delete marked. Below: the tree after deleting 30 (35 takes its place), 60 (65 moves up) and 20 (gone). Its inorder is still sorted: 35 40 45 50 65 70 80.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>The order of deletions matters. Had 20 been deleted first, 30 would have been left with one child, and deleting it would have been case 2: 40 would move up into its place, giving a different tree. Trace the deletions one at a time, on the tree as it is at that moment.</p></div>
+
+ <h3>Where a new key lands</h3>
+ <div class="text">
+  <p>Here is a fact that solves some hard questions. Insert a new key k and let p and s be the keys just below and just above it (its predecessor and successor). Of p and s, one is an ancestor of the other, and the free place between them is unique: k becomes <b>the right child of p</b> if p has no right child, and otherwise <b>the left child of s</b>. (When k is smaller or larger than every key, only s or only p exists, and k goes to its left or right.) For example, inserting 47 into the tree of Chapter 6 makes it the right child of 45, which has no right child.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>In a BST, for every leaf L that has a successor S, a new key with Val(L) &lt; k &lt; Val(S) is inserted. Which statements hold? L is a leaf, so it has no right child, and the new key becomes L’s right child. Each new key hangs below its own leaf, so the height grows by <b>at most one</b>, and the new keys lie in different gaps between neighbouring keys, so <b>no two are equal</b>. But there may be no new keys at all (a single node is a leaf with no successor), and the number of nodes does not double: there are at most as many new keys as leaves, and a tree that is not a single node has more nodes than leaves. So (A) and (C) are true.</p></div>
+ <div class="box trick"><b>Trick</b><p>Successor, predecessor, insert and delete each walk one path down the tree, and the successor sometimes walks back up it, so each costs O(h). The next chapter turns that into concrete numbers.</p></div>
+</div></section>
+
+<!-- ============ 8 BST COSTS ============ -->
+<section id="bstcost" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>What BST work costs</h2>
+ <div class="text">
+  <p>Search, insert, delete, smallest, largest, successor: each walks one path from the root downwards (the successor sometimes back up), so each costs <b>O(h)</b>, where h is the height of the tree. So the whole question is how tall the tree is, and that depends on its shape:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Tree with n keys</th><th>Height</th><th>Search, insert, delete</th></tr></thead>
+  <tbody>
+   <tr><td>As short as possible</td><td>⌊log<sub>2</sub> n⌋</td><td>O(log n)</td></tr>
+   <tr><td>Keys inserted in random order</td><td>O(log n) on average</td><td>O(log n) on average</td></tr>
+   <tr><td>Keys inserted in sorted order (a path)</td><td>n − 1</td><td>O(n)</td></tr>
+   <tr><td>Kept balanced, such as an AVL tree (Chapter 9)</td><td>O(log n) always</td><td>O(log n) always</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>When a question says just “a binary search tree” and asks for the worst case, assume the worst shape: a path, so <b>O(n)</b>. When it says “balanced”, use O(log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2013, 2015 and 2012</b><p>GATE 2013: the tightest upper bound for inserting into a BST with n nodes is <b>O(n)</b>. GATE 2015: the worst case of both insertion and deletion in a BST is <b>Θ(n)</b>. GATE 2012: a search in a balanced BST with n·2<sup>n</sup> keys takes Θ(log(n·2<sup>n</sup>)) = Θ(n + log n) = <b>Θ(n)</b>, because log<sub>2</sub>(n·2<sup>n</sup>) = n + log<sub>2</sub> n.</p></div>
+
+ <h3>Listing the keys in a range</h3>
+ <div class="text">
+  <p>To list every key between a and b, do an inorder walk but skip any subtree that can’t hold keys in the range. The left subtree holds only keys smaller than the node’s, so it is needed only if a is smaller than the node’s key; likewise the right subtree is needed only if b is larger.</p>
+ </div>
+<pre class="calc">void report(struct node *t,
+            int a, int b) {
+  if (t == NULL) return;
+  if (a &lt; t->key)
+    report(t->left, a, b);
+  if (a &lt;= t->key &amp;&amp; t->key &lt;= b)
+    printf("%d ", t->key);
+  if (t->key &lt; b)
+    report(t->right, a, b);
+}</pre>
+ <figure>
+  <div id="fig-range"></div>
+  <figcaption>report(root, 33, 62) on the tree of Chapter 6. Green keys are printed (35 40 45 50 60, in order). Blue keys are visited but outside the range. 20 and 80, faded, are never visited: 30 &lt; 33 rules out its left subtree, and 70 > 62 rules out its right subtree.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The walk visits the k keys it prints, plus the keys on two paths: the one where the search for a stops and the one where the search for b stops. In a balanced tree those paths have O(log n) keys, so reporting takes <b>Θ(log n + k)</b>. Adding up the keys in a range is the same walk with a sum instead of a print.</p>
+ </div>
+ <div class="box key"><b>GATE 2020 and 2014</b><p>GATE 2020: reporting all k keys in [a, b] in a balanced BST takes <b>Θ(log n + k)</b> in the worst case. Θ(k log n) would be the cost of k separate searches. GATE 2014: summing the m keys between L and H takes O(n<sup>a</sup> log<sup>b</sup> n + m<sup>c</sup> log<sup>d</sup> n) with a = 0, b = 1, c = 1, d = 0, which is O(log n + m). So a + 10b + 100c + 1000d = <b>110</b>.</p></div>
+
+ <h3>Building, sorting and merging</h3>
+ <div class="text">
+  <ul>
+   <li><b>n inserts into an empty BST</b> cost O(n log n) if the tree stays short, but 0 + 1 + 2 + … + (n − 1) = Θ(n<sup>2</sup>) comparisons when the keys arrive in sorted order. Tree sort (insert, then inorder) has the same worst case.</li>
+   <li><b>From a sorted array</b> you can build the shortest possible BST in O(n): make the middle key the root, and build the two halves the same way.</li>
+   <li><b>Merging</b> two BSTs with n keys each: write out both inorders (O(n)), merge the two sorted lists (O(n)), and build a tree from the merged list (O(n)). The whole merge is <b>Θ(n)</b>.</li>
+   <li><b>BST to max-heap</b>: Θ(n). Read the BST in reverse inorder (right, node, left) and you have the keys in decreasing order, and an array in decreasing order is already a max-heap (Chapter 10).</li>
+   <li><b>Heap to BST</b>: Θ(n log n). A heap tells you almost nothing about the order of its keys, and a BST hands back its keys sorted in O(n). If a BST could be built faster than n log n, you could sort faster than any comparison sort can.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2019 and 2025</b><p>GATE 2019: “a max-heap can be built from a BST in Θ(n) time” is true; “a BST can be built from a max-heap in Θ(n) time” is false. GATE 2025 asked for the worst-case cost of merging two structures of size n each: an unsorted doubly linked list with head and tail pointers is Θ(1) (link the tail of one to the head of the other), an array min-heap is Θ(n) (put the arrays together and rebuild the heap), and a BST is Θ(n).</p></div>
+
+ <h3>A complete BST stored like a heap</h3>
+ <div class="text">
+  <p>A BST whose shape is a complete binary tree can be stored in an array like a heap: the root at index 0, and the children of index i at 2i + 1 and 2i + 2. Since it is a BST, the largest key is at the bottom of the right spine, and the next keys come in reverse inorder from there.</p>
+ </div>
+ <figure>
+  <div id="fig-cbst"></div>
+  <figcaption>Keys 1 to 12 in a complete BST, stored from index 0 (the small numbers are indexes). The largest key, 12, is at the end of the right spine, index 6. It has no left child, so the next key down, 11, is its parent at index 2. Then 10 is the largest key in index 2’s left subtree, at index 5.</figcaption>
+ </figure>
+ <div class="text">
+  <p>GATE 2022 asked where the 3rd largest of 1000 keys is stored in such a tree:</p>
+ </div>
+<pre class="calc">right spine from index 0:
+0, 2, 6, 14, 30, 62, 126, 254, 510
+510's children 1021, 1022 > 999
+
+largest   index 510 (a leaf)
+2nd       index 254 (its parent)
+3rd       index 509: the largest
+          in 254's left subtree;
+          its right child 1020 > 999</pre>
+ <div class="text">
+  <p>Index 510 has no children (its child indexes would be 1021 and 1022, past the end), so the largest key has no left subtree and the 2nd largest is its parent, 254. The 3rd largest is the largest key in 254’s left subtree: start at its left child 509 and go right; 509’s right child would be 1020, past the end. The answer is <b>509</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>The keys 1 to 15 are inserted into an empty BST in an order that makes a complete (here perfect) tree. The shape fixes where each key must go: 8 at the root, then 4 and 12, then 2, 6, 10 and 14, then the odd keys. A key can be inserted only after all its ancestors. So the 1st key is 8, the 2nd is 4 or 12, and the 3rd is the other one of 4 and 12 or a child of the 2nd key: one of 2, 6, 10, 14. Key 5 is below 8, 4 and 6, so it comes 4th at the earliest: it can <b>never be 3rd</b>.</p></div>
+ <div class="box trick"><b>Trick</b><p>In any BST, an insertion order builds a given tree exactly when every key comes after all its ancestors. Nothing else about the order matters. Chapter 12 counts such orders.</p></div>
+</div></section>
+
+<!-- ============ 9 AVL TREES ============ -->
+<section id="avl" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>AVL trees: search trees that stay short</h2>
+ <div class="text">
+  <p>A BST is fast only while it is short. An <b>AVL tree</b> (named after Adelson-Velsky and Landis) is a BST that keeps itself short. At every node, the heights of the left and right subtrees differ by at most 1. The <b>balance factor</b> of a node is</p>
+ </div>
+ <p class="eq">bf = height(left subtree) − height(right subtree),   with height(empty) = −1</p>
+ <div class="text">
+  <p>and in an AVL tree every node has bf equal to −1, 0 or +1. Insert and delete fix the tree with <b>rotations</b> whenever some balance factor becomes +2 or −2.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>The rule holds at <b>every</b> node, not just the root. A root whose two subtrees have the same height is not enough: each subtree must itself be balanced all the way down. Two long paths hanging off a root, one going left and one going right, give the root balance factor 0, yet the paths themselves are badly unbalanced: the top node of a path of k nodes has balance factor k or −k.</p></div>
+
+ <h3>How tall can an AVL tree be?</h3>
+ <div class="text">
+  <p>Let N(h) be the fewest nodes an AVL tree of height h can have. The thinnest such tree has a root, one subtree of height h − 1 and the other of height h − 2 (any shorter would break the balance rule), each as thin as possible:</p>
+ </div>
+ <p class="eq">N(h) = N(h − 1) + N(h − 2) + 1,   N(0) = 1,   N(1) = 2</p>
+ <figure>
+  <div id="fig-avlmin"></div>
+  <figcaption>The thinnest AVL trees of heights 0 to 3, with 1, 2, 4 and 7 nodes. Each is a root with the two previous ones as its subtrees. The numbers are balance factors.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Height h</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+  <tbody>
+   <tr><td>Fewest nodes N(h)</td><td>1</td><td>2</td><td>4</td><td>7</td><td>12</td><td>20</td><td>33</td><td>54</td><td>88</td></tr>
+   <tr><td>Most nodes 2<sup>h+1</sup> − 1</td><td>1</td><td>3</td><td>7</td><td>15</td><td>31</td><td>63</td><td>127</td><td>255</td><td>511</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>N(h) + 1 runs 2, 3, 5, 8, 13, 21, …: the Fibonacci numbers. So N(h) grows like 1.618<sup>h</sup>, and an AVL tree with n nodes has height less than about 1.44 log<sub>2</sub> n. That is O(log n), and it is the whole point of the AVL tree.</p>
+  <p>To find the <b>largest possible height</b> of an AVL tree with n nodes, find the largest h with N(h) ≤ n. The smallest possible height is ⌊log<sub>2</sub> n⌋, as for any binary tree.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>The largest height of an AVL tree with 7 nodes, a single node having height 0: N(3) = 7 ≤ 7 &lt; N(4) = 12, so the answer is <b>3</b>. The thinnest tree of height 3 in the figure uses exactly 7 nodes.</p></div>
+
+ <h3>Rotations</h3>
+ <div class="text">
+  <p>A rotation rearranges three nodes and their subtrees without breaking the BST order. Call the three keys a &lt; b &lt; c. Whatever their arrangement, the fix puts the middle key b on top, a on its left and c on its right, and hangs the four subtrees T1 &lt; T2 &lt; T3 &lt; T4 under them in order.</p>
+ </div>
+ <figure>
+  <div id="fig-rot"></div>
+  <figcaption>Two unbalanced shapes and their common fix. Left (LL case): c, b, a in a line going left; one right rotation at c lifts b. Right (LR case): a zig-zag, c with left child a and a’s right child b; a left rotation at a and then a right rotation at c lift b. Either way b ends on top, and T1 to T4 stay in order.</figcaption>
+ </figure>
+<pre class="calc">struct node *rotR(struct node *z) {
+  struct node *y = z->left;
+  z->left = y->right;
+  y->right = z;
+  return y;      /* the new top */
+}</pre>
+ <div class="text">
+  <p>A left rotation is the mirror image. (An AVL implementation also stores each node’s height and updates it for z and then y after a rotation.)</p>
+ </div>
+
+ <h3>Inserting</h3>
+ <div class="text"><ol>
+  <li>Insert the key as in an ordinary BST.</li>
+  <li>Walk back up towards the root, updating heights. Stop at the first node z whose balance factor has become +2 or −2.</li>
+  <li>Look at the first two steps the new key took going down from z. Left then left (LL): rotate right at z. Right then right (RR): rotate left at z. Left then right (LR): rotate left at z’s left child, then right at z. Right then left (RL): rotate right at z’s right child, then left at z.</li>
+ </ol></div>
+ <div class="text">
+  <p>After this one fix (a single or double rotation), the subtree is back to the height it had before the insertion, so no node above it needs any change. One insertion needs at most one fix.</p>
+  <p>Insert 10, 20, 30, 40, 50, 25 into an empty AVL tree:</p>
+ </div>
+<pre class="calc">10, 20   no rotation
+30       RR at 10: rotate left
+40       no rotation
+50       RR at 30: rotate left
+25       RL at 20: rotate right at
+         40, then left at 20</pre>
+ <figure>
+  <div id="fig-avl"></div>
+  <figcaption>The last step. Left: after 25 is inserted below 30, node 20 has balance factor −2, and 25 went right (to 40) and then left (to 30) from it. Right: after the RL fix, 30 is on top with 20 and 40 as its children, and every balance factor is −1, 0 or +1.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The final tree is 30 with children 20 and 40, where 20 has children 10 and 25, and 40 has a right child 50.</p>
+ </div>
+
+ <h3>Deleting, and the costs</h3>
+ <div class="text">
+  <p>Deleting works like BST deletion, followed by the same walk up. A deletion can make a subtree shorter, so a fix low down can unbalance a node higher up: one deletion may need a rotation on every level, O(log n) rotations in all. Each rotation costs O(1), so every AVL operation is still O(log n).</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operation on an AVL tree with n keys</th><th>Worst case</th></tr></thead>
+  <tbody>
+   <tr><td>Search, smallest, largest, successor</td><td>O(log n)</td></tr>
+   <tr><td>Insert (at most one single or double rotation)</td><td>O(log n)</td></tr>
+   <tr><td>Delete (up to O(log n) rotations)</td><td>O(log n)</td></tr>
+   <tr><td>n inserts into an empty tree</td><td>O(n log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2020</b><p>The worst-case time to insert n<sup>2</sup> keys into an AVL tree that already holds n keys: each insertion costs O(log(n + n<sup>2</sup>)) = O(log n), since log(n<sup>2</sup>) = 2 log n. In all that is <b>Θ(n<sup>2</sup> log n)</b>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Red-black trees are another kind of balanced BST, with height at most 2 log<sub>2</sub>(n + 1). For GATE the point is the same as for AVL trees: a balanced BST does search, insert and delete in O(log n) in the worst case, while a plain BST can take O(n).</p></div>
+</div></section>
+
+<!-- ============ 10 HEAPS ============ -->
+<section id="heap" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Binary heaps: a tree that lives in an array</h2>
+ <div class="text">
+  <p>A <b>binary heap</b> is a complete binary tree (Chapter 2) with one ordering rule. In a <b>max-heap</b>, every node’s key is at least as large as its children’s keys; in a <b>min-heap</b>, at most as large. Following the rule down from the root, the largest key of a max-heap (or the smallest of a min-heap) is always at the root.</p>
+  <p>A heap is not a search tree. The two children of a node can be in either order, and a key on the left can be larger than one on the right. The order runs only along each path from the root down: in a max-heap, every such path is in decreasing order.</p>
+ </div>
+
+ <h3>The array layout</h3>
+ <div class="text">
+  <p>Because the shape is complete, a heap needs no pointers. Write the keys level by level, left to right, into an array starting at A[1]. Then the family of index i is found by arithmetic:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Relation</th><th>Array from A[1] (GATE’s usual choice)</th><th>Array from A[0]</th></tr></thead>
+  <tbody>
+   <tr><td>Left child of i</td><td>2i</td><td>2i + 1</td></tr>
+   <tr><td>Right child of i</td><td>2i + 1</td><td>2i + 2</td></tr>
+   <tr><td>Parent of i</td><td>⌊i / 2⌋</td><td>⌊(i − 1) / 2⌋</td></tr>
+   <tr><td>Internal nodes (n keys)</td><td>1 to ⌊n / 2⌋</td><td>0 to ⌊n / 2⌋ − 1</td></tr>
+   <tr><td>Leaves</td><td>⌊n / 2⌋ + 1 to n</td><td>⌊n / 2⌋ to n − 1</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-heaparr"></div>
+  <figcaption>A max-heap with 10 keys, as a tree and as the array A[1 … 10]. The small numbers are indexes. Index 2 (key 70) has its children at indexes 4 and 5, and its parent at index 1.</figcaption>
+ </figure>
+ <div class="text">
+  <p>To check whether an array is a max-heap, compare every key from A[2] on with its parent A[⌊i/2⌋]; all of them must be no larger. Equivalently, compare each internal node A[1] … A[⌊n/2⌋] with its one or two children. Take 25, 14, 16, 13, 10, 8, 12: A[2] = 14 ≥ A[4] = 13 and A[5] = 10; A[3] = 16 ≥ A[6] = 8 and A[7] = 12; and 25 is above both. It is a max-heap.</p>
+ </div>
+ <div class="box key"><b>GATE 2009, 2011 and 2023</b><p>GATE 2009: which array is a max-heap? 25, 14, 16, 13, 10, 8, 12 (checked above). In 25, 12, 16, 13, 10, 8, 14 the key 12 at A[2] is smaller than its child 13 at A[4]. GATE 2023 offered four arrays of 10 keys; in one of them A[5] = 13 had the child A[10] = 15, so the last internal node, A[5], must be checked too. GATE 2011 drew the options as trees; one had every parent larger than its children but a gap in its second-to-last level. That is not a heap, because a heap’s shape must be complete.</p></div>
+
+ <h3>Leaves and height</h3>
+ <div class="text">
+  <p>Index i has a left child exactly when 2i ≤ n. So the internal nodes are A[1] … A[⌊n/2⌋] and the leaves are A[⌊n/2⌋ + 1] … A[n]: there are ⌈n/2⌉ leaves, about half the heap. The height is ⌊log<sub>2</sub> n⌋, since the levels 0 to h − 1 hold 2<sup>h</sup> − 1 keys and the next key starts level h.</p>
+ </div>
+ <div class="box key"><b>GATE 2025 and 2026</b><p>GATE 2025: a min-heap with 32 keys has height <b>5</b>: levels 0 to 4 hold 31 keys, and the 32nd starts level 5. GATE 2026: in a min-heap with n keys stored from P[1], where n is odd and more than 100, which indexes are not leaves? ⌊n/2⌋ = (n − 1)/2 is the last internal node, so (n − 1)/2 and (n − 3)/2 are internal nodes, while (n + 1)/2 and n are leaves.</p></div>
+
+ <h3>Where keys can be</h3>
+ <div class="text">
+  <p>All the ancestors of a key in a max-heap are larger than it. That gives most of the facts GATE asks about:</p>
+  <ul>
+   <li>The largest key is at the root.</li>
+   <li>The 2nd largest is a child of the root: its parent must be larger than it, and only the largest key is.</li>
+   <li>The k-th largest key has at most k − 1 larger keys, so it sits at depth k − 1 or less (and never deeper than the heap’s height).</li>
+   <li>The smallest key has no keys below it that are smaller, so it can’t have children: it is at a leaf. In a heap of distinct keys, it can be at any leaf.</li>
+  </ul>
+  <p>For a min-heap swap the words: the smallest is at the root, and the largest is at a leaf.</p>
+ </div>
+ <div class="box key"><b>GATE 2019, 2016 and 2024</b><p>GATE 2019: “the smallest element of a max-heap is always at a leaf” and “the second largest is always a child of the root” are both true. GATE 2016: a min-heap holds 1 to 1023, which fill depths 0 to 9. The deepest place for 9 is depth <b>8</b>: its ancestors must all be smaller, and only 1 to 8 are, so put 1, 2, …, 8 on its path. GATE 2024: in a min-heap of 105 distinct keys, the largest key can be at any leaf, A[53] to A[105]: <b>53</b> possible indexes.</p></div>
+
+ <h3>Finding the largest key of a min-heap</h3>
+ <div class="text">
+  <p>The largest key of a min-heap is one of the ⌈n/2⌉ leaves, and nothing tells you which one, so you have to look at all of them. Finding the largest of m keys takes m − 1 comparisons, so the search takes ⌈n/2⌉ − 1 comparisons: Θ(n) time.</p>
+ </div>
+ <div class="box key"><b>GATE 2020 and 2021</b><p>GATE 2020: a min-heap with 1023 keys has 512 leaves (A[512] to A[1023]), so finding its largest key takes at least <b>511</b> comparisons. GATE 2021: the best algorithm for the largest key of a min-heap takes <b>Θ(n)</b> time.</p></div>
+</div></section>
+
+<!-- ============ 11 HEAP OPERATIONS ============ -->
+<section id="heapops" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Heap operations: insert, delete and build</h2>
+ <div class="text">
+  <p>Every heap operation keeps the shape complete first, and then repairs the order by moving one key up or down a single path. This chapter uses max-heaps stored from A[1], and a small helper:</p>
+ </div>
+<pre class="calc">void swap(int *a, int *b) {
+  int t = *a; *a = *b; *b = t;
+}</pre>
+
+ <h3>Insert: add at the end, then sift up</h3>
+ <div class="text">
+  <p>Put the new key in the next free place, A[n + 1], which keeps the shape complete. Then, while it is larger than its parent, swap it with the parent. It can rise at most to the root, so an insertion makes at most ⌊log<sub>2</sub> n⌋ swaps: O(log n).</p>
+ </div>
+<pre class="calc">void insert(int A[], int *n, int x) {
+  int i = ++*n;
+  A[i] = x;
+  while (i > 1 &amp;&amp; A[i/2] &lt; A[i]) {
+    swap(&amp;A[i], &amp;A[i/2]);
+    i = i / 2;
+  }
+}</pre>
+ <div class="text">
+  <p>Insert 85 into the heap of Chapter 10:</p>
+ </div>
+<pre class="calc">put 85 at A[11]; parent A[5] = 60
+85 > 60: swap; parent A[2] = 70
+85 > 70: swap; parent A[1] = 90
+85 &lt; 90: stop
+90 85 80 40 70 75 20 10 30 50 60</pre>
+ <figure>
+  <div id="fig-hins"></div>
+  <figcaption>After inserting 85. It entered at index 11, swapped with 60 and then with 70, and stopped below 90. Only the gold path changed.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015 and 2014</b><p>GATE 2015 inserted 35 into the max-heap 40, 30, 20, 10, 15, 16, 17, 8, 4. It enters at A[10], swaps with its parent A[5] = 15 and then with A[2] = 30, and stops below 40: 40, 35, 20, 10, 30, 16, 17, 8, 4, 15. GATE 2014 inserted 1 and then 7 into the max-heap 10, 8, 5, 3, 2. 1 stays at A[6], below 5; 7 enters at A[7], swaps with its parent A[3] = 5 and stops below 10: 10, 8, 7, 3, 2, 1, 5.</p></div>
+
+ <h3>Delete the largest: move the last key up, then sift down</h3>
+ <div class="text">
+  <p>The largest key is A[1]. To remove it, move the last key A[n] into A[1] and shrink the heap by one; the shape stays complete. Then, while the moved key is smaller than one of its children, swap it with the <b>larger</b> child. It sinks at most to a leaf: O(log n), with two comparisons per level.</p>
+ </div>
+<pre class="calc">void down(int A[], int n, int i) {
+  for (;;) {
+    int m = i, l = 2*i, r = 2*i + 1;
+    if (l &lt;= n &amp;&amp; A[l] > A[m]) m = l;
+    if (r &lt;= n &amp;&amp; A[r] > A[m]) m = r;
+    if (m == i) return;
+    swap(&amp;A[i], &amp;A[m]);
+    i = m;
+  }
+}
+
+int delmax(int A[], int *n) {
+  int top = A[1];
+  A[1] = A[(*n)--];
+  down(A, *n, 1);
+  return top;
+}</pre>
+ <div class="text">
+  <p>Delete the largest key from the heap of Chapter 10 (before 85 was inserted):</p>
+ </div>
+<pre class="calc">take 90; move A[10] = 50 to A[1]
+50 70 80 40 60 75 20 10 30
+50 &lt; 80, the larger child: swap
+80 70 50 40 60 75 20 10 30
+50 &lt; 75, the larger child: swap
+80 70 75 40 60 50 20 10 30
+A[6] has no children: stop</pre>
+ <figure>
+  <div id="fig-hdel"></div>
+  <figcaption>After deleting 90. The last key, 50, was moved to the root and sank along the gold path: it swapped with 80 and then with 75, its larger child each time.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>Sift down by swapping with the <b>larger</b> child (the smaller one in a min-heap). Swapping 50 with 70 above would put 70 on top of its sibling 80, which is larger than it. Every option made by swapping with the wrong child is a broken heap.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Two deletions from the max-heap 25, 14, 16, 13, 10, 8, 12. First: 12 moves to the top and swaps with 16, giving 16, 14, 12, 13, 10, 8. Second: 8 moves to the top, swaps with 14 and then with 13, giving <b>14, 13, 12, 8, 10</b>.</p></div>
+
+ <h3>Delete or change any key</h3>
+ <div class="text">
+  <p>To delete A[i] for any i, move the last key into A[i], shrink the heap, and then sift that key up or down, whichever way it needs to go (it never needs both). Changing a key works the same way: a larger key in a max-heap sifts up, a smaller one sifts down. Each takes time proportional to the height d of the heap: O(d) = O(log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>An operator delete(i) removes the key at index i of a heap of depth d. The repair moves one key along one path, so it takes <b>O(d) but not O(1)</b>: the key may have to travel the whole height.</p></div>
+
+ <h3>Building a heap in O(n)</h3>
+ <div class="text">
+  <p>Given n keys in any order, there are two ways to make them a heap.</p>
+  <ul>
+   <li><b>Insert them one at a time</b>: up to O(log n) each, so O(n log n) in the worst case.</li>
+   <li><b>Heapify from the bottom</b>: look at the array as a complete tree. The leaves are already heaps of one key each. Call <code>down</code> on every internal node, from A[⌊n/2⌋] back to A[1]; each call finds two heaps below its node and merges them under it.</li>
+  </ul>
+ </div>
+<pre class="calc">for (int i = n / 2; i >= 1; i--)
+  down(A, n, i);</pre>
+ <div class="text">
+  <p>Bottom-up building takes only <b>O(n)</b> time. Most nodes are near the bottom and can sink only a short way: about n/4 nodes can sink 1 level, n/8 can sink 2 levels, n/16 three levels, and so on, so the swaps number at most n(1/4 + 2/8 + 3/16 + …) = n.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>The array 82, 101, 90, 11, 111, 75, 33, 131, 44, 93 is heapified into a max-heap. With n = 10, run <code>down</code> from i = 5 back to 1. The first three keys come out as <b>131, 111, 90</b>.</p></div>
+<pre class="calc">82 101 90 11 111 75 33 131 44 93
+i=5  111 > 93: stays
+i=4  11 &lt; 131: swap
+i=3  90 > 75, 33: stays
+i=2  101 &lt; 131: swap; then 101
+     > 11, 44: stays
+i=1  82 &lt; 131: swap; 82 &lt; 111:
+     swap; 82 &lt; 93: swap
+131 111 90 101 93 75 33 11 44 82</pre>
+ <div class="box key"><b>GATE 2015</b><p>The fewest interchanges that turn 89, 19, 50, 17, 12, 15, 2, 5, 7, 11, 6, 9, 100 into a max-heap: the first twelve keys already form a max-heap, and only 100 at A[13] is out of place. Sifting it up swaps it with 15, then 50, then 89: <b>3</b> interchanges. Any two interchanges leave some key below a smaller one, so 3 is the fewest.</p></div>
+
+ <h3>More heap costs GATE asks about</h3>
+ <div class="text">
+  <ul>
+   <li><b>Adding n keys to a heap of n keys</b>: put them all at the end and heapify the 2n keys: Θ(n) (GATE 2008). One at a time would be O(n log n).</li>
+   <li><b>Binary search on the path</b>: the path from a new leaf up to the root is sorted and has about log<sub>2</sub> n keys, so binary search finds the new key’s place with Θ(log log n) comparisons (GATE 2007). Moving the keys down to make room still takes up to Θ(log n) moves.</li>
+   <li><b>A root out of place over two heaps</b>: if both subtrees of the root are heaps, one call of <code>down</code> fixes the tree in O(log n), and the root key may have to sink the whole height, so Ω(log n) is the bound GATE 2015 asked for.</li>
+   <li><b>Heap sort</b>: build a max-heap (O(n)), then n − 1 times swap A[1] with the last key, shrink the heap and call <code>down</code> (O(log n) each): O(n log n) in all, in place, but not stable.</li>
+  </ul>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Priority queue kept as</th><th>Insert</th><th>Find the largest</th><th>Delete the largest</th></tr></thead>
+  <tbody>
+   <tr><td>Unsorted array</td><td>O(1)</td><td>O(n)</td><td>O(n)</td></tr>
+   <tr><td>Sorted array, largest at the end</td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+   <tr><td>Balanced BST</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td></tr>
+   <tr><td>Binary max-heap</td><td>O(log n)</td><td>O(1)</td><td>O(log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2023</b><p>A priority queue kept as a max-heap with n keys: Extract-Max and Insert both run in <b>O(log n)</b> in the worst case. Neither is O(1): extracting has to sift a key down, and inserting has to sift one up.</p></div>
+ <div class="box trick"><b>Trick</b><p>A heap is fast at its top and slow everywhere else. Finding the largest key of a max-heap is O(1), but finding the smallest (O(n), it’s among the leaves) or searching for any given key (O(n), no order to follow) is slow. If an option says a max-heap finds its smallest key or an arbitrary key in O(log n), it is wrong.</p></div>
+</div></section>
+
+<!-- ============ 12 COUNTING TREES ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Counting trees, search trees and heaps</h2>
+ <div class="text">
+  <p>GATE regularly asks “how many”: how many binary trees with n nodes, how many BSTs, how many insertion orders, how many heaps. One idea covers all of them: <b>split at the root</b>. Decide what goes into the left subtree and what into the right, count each side the same way, and multiply.</p>
+ </div>
+
+ <h3>Shapes: the Catalan numbers</h3>
+ <div class="text">
+  <p>How many binary trees have n nodes, counting shapes only (no labels)? Call the answer C<sub>n</sub>. The root takes one node; if i nodes go into the left subtree, n − 1 − i go into the right one, and the two shapes can be chosen independently. Adding up over i = 0, 1, …, n − 1, with C<sub>0</sub> = 1 for the empty tree:</p>
+ </div>
+<pre class="calc">C0 = 1
+C1 = C0·C0 = 1
+C2 = C0·C1 + C1·C0 = 2
+C3 = C0·C2 + C1·C1 + C2·C0 = 5
+C4 = 5 + 2 + 2 + 5 = 14
+C5 = 14 + 5 + 4 + 5 + 14 = 42</pre>
+ <div class="text">
+  <p>These are the <b>Catalan numbers</b>, and they have a closed form:</p>
+ </div>
+ <p class="eq">C<sub>n</sub> = (2n)! / ((n + 1)!·n!) = <sup>2n</sup>C<sub>n</sub> / (n + 1):   1, 1, 2, 5, 14, 42, 132, 429, 1430</p>
+ <figure>
+  <div id="fig-shapes"></div>
+  <figcaption>The 5 binary trees with 3 nodes. Two are made by putting both other nodes on the left (as a 2-node tree, which has 2 shapes), two by putting both on the right, and one by putting one on each side: 2 + 2 + 1 = 5.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2007</b><p>The most binary trees that can be made with three unlabelled nodes: C<sub>3</sub> = 5, the five shapes in the figure. Mirror images count separately, because left and right are different.</p></div>
+
+ <h3>What else the Catalan numbers count</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Things counted</th><th>For n = 3</th><th>Formula</th></tr></thead>
+  <tbody>
+   <tr><td>Binary tree shapes with n nodes</td><td>5</td><td>C<sub>n</sub></td></tr>
+   <tr><td>BSTs holding n given distinct keys</td><td>5</td><td>C<sub>n</sub></td></tr>
+   <tr><td>Binary trees with a given preorder (or a given postorder, or a given inorder)</td><td>5</td><td>C<sub>n</sub></td></tr>
+   <tr><td>Binary trees with n different labels</td><td>30</td><td>n!·C<sub>n</sub></td></tr>
+   <tr><td>Full binary trees with n internal nodes (n + 1 leaves)</td><td>5</td><td>C<sub>n</sub></td></tr>
+   <tr><td>General trees (children in order) with n + 1 nodes</td><td>5</td><td>C<sub>n</sub></td></tr>
+   <tr><td>Binary trees with a given preorder and inorder</td><td>1</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Why so many rows have the same answer: a given shape can be filled with n distinct keys to make a BST in <b>exactly one way</b>, since the inorder positions of the shape must get the keys in increasing order. In the same way, a shape can be labelled to match a given preorder in exactly one way: write the labels into the nodes in preorder. So counting BSTs, or trees with a given traversal, is counting shapes. A full binary tree is a shape with a leaf added at every empty place, and a general tree turns into a binary tree through the left-most child, right sibling form (Chapter 1).</p>
+ </div>
+ <div class="box key"><b>GATE 2011</b><p>Given a set of n distinct keys and an unlabelled binary tree with n nodes, in how many ways can the keys be put into the tree to make a BST? Exactly <b>1</b>: the smallest key must go to the first node in the inorder, the next to the second, and so on.</p></div>
+
+ <h3>Insertion orders that build one BST</h3>
+ <div class="text">
+  <p>Many orders of insertion build the same BST. An order builds a given tree exactly when every key comes after all its ancestors (Chapter 8). To count them, split at the root: the root comes first; then the L keys of the left subtree and the R keys of the right subtree can interleave freely, as long as each side keeps an order that builds its own subtree:</p>
+ </div>
+ <p class="eq">ways(T) = <sup>L+R</sup>C<sub>L</sub> · ways(left) · ways(right)</p>
+ <div class="text">
+  <p>Unrolled, this is n! divided by the product of the sizes of all the subtrees. For the perfect BST of 1 to 7 (root 4, then 2 and 6, then 1, 3, 5, 7): <sup>6</sup>C<sub>3</sub> · 2 · 2 = 20 · 4 = 80 of the 5040 orders build it. Each 3-node subtree has 2 orders (its root first, then its two leaves either way round). The tree of Chapter 6 is built by 10!/(10·5·3·4·2) = 3024 of the 3628800 orders of its keys.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>In how many orders can 1 to 7 be inserted into an empty BST so that the tree has height 6? Height 6 with 7 keys means a path, so every key except the last must be the smallest or the largest of the keys still to come (otherwise two keys would end up on different sides of it). That is 2 choices for each of the first 6 keys: 2<sup>6</sup> = <b>64</b>.</p></div>
+
+ <h3>Counting heaps</h3>
+ <div class="text">
+  <p>In a max-heap of n distinct keys the root is always the largest key. The shape is fixed too (complete), so the sizes L and R of the two subtrees are known. Any L of the other n − 1 keys can go into the left subtree, and each side must again be a heap:</p>
+ </div>
+ <p class="eq">H(n) = <sup>n−1</sup>C<sub>L</sub> · H(L) · H(R)</p>
+<pre class="calc">H(1) = 1        H(2) = 1
+H(3) = 2C1·H(1)·H(1) = 2
+H(4) = 3C2·H(2)·H(1) = 3
+H(5) = 4C3·H(3)·H(1) = 8
+H(6) = 5C3·H(3)·H(2) = 20
+H(7) = 6C3·H(3)·H(3) = 80</pre>
+ <div class="text">
+  <p>To find L: fill the levels above the last one, then let the last level’s keys go to the left subtree first. With 6 keys, the last level has 3 keys; the left subtree gets 2 of them, so L = 1 + 2 = 3 and R = 2. The count is the same for min-heaps (turn every key k into −k).</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>The number of min-heaps holding each of 1 to 7 once: the root must be 1; the other six keys split 3 and 3 between the subtrees in <sup>6</sup>C<sub>3</sub> = 20 ways, and each 3-key subtree has its smallest key on top and the other two either way round (2 ways). So 20 · 2 · 2 = <b>80</b>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Both 80s above are the same count in disguise. Each is n! divided by the product of the subtree sizes, because in both cases a key must come after all its ancestors: in insertion order for a BST, and in size order for a min-heap (each key larger than all its ancestors).</p></div>
+</div></section>
+
+<!-- ============ 13 EXPRESSIONS AND PATHS ============ -->
+<section id="paths" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Expression trees, distances and the longest path</h2>
+
+ <h3>Expression trees</h3>
+ <div class="text">
+  <p>An arithmetic expression is naturally a tree: each operator is an internal node whose two subtrees are its operands, and the numbers and variables are the leaves. The three traversals then give the three ways of writing it: preorder gives <b>prefix</b> (Polish) notation, postorder gives <b>postfix</b> (reverse Polish) notation, and inorder gives the usual <b>infix</b> form once brackets are added.</p>
+  <p>To build the tree from a postfix expression, read it from left to right with a stack of trees. An operand becomes a one-node tree and is pushed. An operator pops two trees (the first pop is its right operand), makes them its children, and pushes the new tree. The book on stacks, queues and linked lists covers the conversions in detail.</p>
+ </div>
+ <figure>
+  <div id="fig-expr"></div>
+  <figcaption>The expression tree of the postfix expression 3 4 * 5 − 2 ^ 6 7 * 1 + −, from GATE 2016. Its infix form is ((3 * 4 − 5) ^ 2) − (6 * 7 + 1), and its value is 49 − 43 = 6.</figcaption>
+ </figure>
+<pre class="calc">prefix   − ^ − * 3 4 5 2 + * 6 7 1
+postfix  3 4 * 5 − 2 ^ 6 7 * 1 + −
+N R L    − + 1 * 7 6 ^ 2 − 5 * 4 3</pre>
+ <div class="text">
+  <p>The value comes out of a postorder walk: evaluate both subtrees, then apply the operator. Here 3 * 4 = 12, 12 − 5 = 7, 7 ^ 2 = 49, 6 * 7 + 1 = 43, and 49 − 43 = 6. The last line above is the New-order traversal of Chapter 3, which is the postfix written backwards.</p>
+ </div>
+
+ <h3>The largest value an expression tree can take</h3>
+ <div class="text">
+  <p>When the leaves can take a range of values, work out the smallest and largest value of every subtree, from the leaves up. For a + node, the largest is largest + largest. For a − node, it is the largest of the left minus the smallest of the right, and the smallest is the smallest of the left minus the largest of the right. For a × node, try all four products of the ends, because a negative times a negative is positive.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>An expression tree has + at the root, whose children are a − node and a + node; their children, from left to right, are +, −, − and +, each over two leaves that are 0 or 1. It computes ((a + b) − (c − d)) + ((e − f) + (g + h)). Its largest value is <b>6</b>, as the table below shows: make a + b, e − f and g + h as large as possible and c − d as small as possible.</p></div>
+<pre class="calc">subtree        least  most
+a + b            0     2
+c − d           −1     1
+(a+b) − (c−d)   −1     3
+e − f           −1     1
+g + h            0     2
+(e−f) + (g+h)   −1     3
+whole tree      −2     6</pre>
+
+ <h3>The distance between two nodes</h3>
+ <div class="text">
+  <p>The path between nodes a and b goes up from a to their <b>lowest common ancestor</b> (the deepest node that has both of them in its subtree), and then down to b. So</p>
+ </div>
+ <p class="eq">dist(a, b) = depth(a) + depth(b) − 2 · depth(lowest common ancestor)</p>
+ <div class="text">
+  <p>In a BST the lowest common ancestor of two keys x &lt; y is easy to find: it is the first node on the search path whose key lies between x and y (inclusive). Until then, both keys go the same way at every node.</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p>In a perfect binary tree with 8 leaves, two leaves a and b are chosen independently and at random (they may be the same leaf). What is the expected distance between them? Fix a, and see where b can be: the same leaf (distance 0), its sibling (2), the other two leaves in the same half (4), or the four leaves in the other half (6). The expected distance is <b>4.25</b>.</p></div>
+<pre class="calc">where b is          chance  dist
+the same leaf as a   1/8     0
+a's sibling          1/8     2
+same half, not those 2/8     4
+the other half       4/8     6
+expected (0 + 2 + 8 + 24)/8 = 4.25</pre>
+
+ <h3>The diameter: the longest path in a tree</h3>
+ <div class="text">
+  <p>The <b>diameter</b> of a tree is the number of edges on its longest path. There are two ways to find it, both O(n).</p>
+  <ul>
+   <li><b>Two breadth-first searches</b>, for any tree. Run BFS from any node v, and let u be a node farthest from v. Run BFS again from u, and let z be a node farthest from u. Then the distance from u to z is the diameter. It works because a node farthest from any starting point is always one end of some longest path.</li>
+   <li><b>One recursive pass</b>, for a binary tree. A path whose highest node is t goes down into t’s two subtrees, and the longest such path has height(left) + height(right) + 2 edges (with height −1 for an empty subtree). The diameter is the largest value of this over all nodes, and it can be computed alongside the heights.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-diam"></div>
+  <figcaption>Two BFS runs. From v, the farthest node is u, 4 edges away. From u, the farthest node is z, 7 edges away. The gold path from u to z, 7 edges, is the longest path in the tree.</figcaption>
+ </figure>
+<pre class="calc">int best = 0;
+
+int h(struct node *t) {
+  if (t == NULL) return -1;
+  int a = h(t->left);
+  int b = h(t->right);
+  if (a + b + 2 > best)
+    best = a + b + 2;
+  return 1 + (a > b ? a : b);
+}</pre>
+ <div class="text">
+  <p>After <code>h(root)</code> returns, <code>best</code> holds the diameter. In the figure, the path through v joins a subtree of height 2 and one of height 3: 2 + 3 + 2 = 7.</p>
+ </div>
+ <div class="box key"><b>GATE 2025</b><p>GATE gave an algorithm that runs BFS from any vertex v, takes a vertex u at the largest distance, runs BFS again from u, and outputs the largest distance found. On a tree, that output is the diameter; for the 14-vertex tree in the question it was <b>6</b>. Count the edges on the longest path rather than the nodes.</p></div>
+ <div class="box trick"><b>Trick</b><p>The diameter of a tree need not pass through the root. In a tree where the root has one long arm and one short arm, the longest path may sit entirely inside the long arm, bending at some node lower down. That is why the recursive method takes the best over all nodes, not just the root.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Tree</td><td>n nodes, n − 1 edges, exactly one path between any two nodes.</td></tr>
+   <tr><td>Depth and height</td><td>Depth: edges from the root down to the node (root 0). Height: edges on the longest way down to a leaf (leaf 0). Tree height = largest depth.</td></tr>
+   <tr><td>Two ways to count height</td><td>In edges: one node 0, empty tree −1. In nodes: one more. Check the question’s wording.</td></tr>
+   <tr><td>Left-most child, right sibling</td><td>Two pointers per node: first child and next sibling. A node is a leaf exactly when its child pointer is NULL.</td></tr>
+   <tr><td>Kinds of binary tree</td><td>Full: 0 or 2 children. Complete: levels full, the last filled from the left. Perfect: all levels full. Skewed: a path. Names vary; read the definition.</td></tr>
+   <tr><td>Nodes in height h</td><td>At most 2<sup>h+1</sup> − 1, at least h + 1. Level d holds at most 2<sup>d</sup>.</td></tr>
+   <tr><td>Height of n nodes</td><td>From ⌊log<sub>2</sub> n⌋ to n − 1.</td></tr>
+   <tr><td>n<sub>0</sub> = n<sub>2</sub> + 1</td><td>Leaves = two-child nodes + 1, whatever the number of one-child nodes. 20 leaves give 19.</td></tr>
+   <tr><td>Full binary tree</td><td>n = 2i + 1 (odd); leaves (n + 1)/2; internal (n − 1)/2; height at most (n − 1)/2.</td></tr>
+   <tr><td>Full k-ary tree</td><td>n = kI + 1 and L = (k − 1)I + 1. L = 41 and I = 10 give k = 5.</td></tr>
+   <tr><td>Complete tree of n nodes</td><td>Height ⌊log<sub>2</sub> n⌋; ⌈n/2⌉ leaves; a node with one child only when n is even.</td></tr>
+   <tr><td>Counting nodes</td><td>Count the edges two ways: n − 1, and the sum of the numbers of children.</td></tr>
+   <tr><td>Pre, in, post</td><td>N L R, L N R, L R N. The left subtree always comes before the right.</td></tr>
+   <tr><td>Walk around the tree</td><td>List a node when you pass its left side (pre), its underside (in) or its right side (post).</td></tr>
+   <tr><td>Level order</td><td>A queue: take the front, visit it, add its children at the rear. Same as BFS from the root.</td></tr>
+   <tr><td>DFS from the root</td><td>Gives the preorder (children taken left to right).</td></tr>
+   <tr><td>First and last</td><td>Preorder starts with the root and postorder ends with it; inorder runs from the leftmost node to the rightmost.</td></tr>
+   <tr><td>Mirror orders</td><td>N R L = postorder backwards; R N L = inorder backwards; R L N = preorder backwards.</td></tr>
+   <tr><td>Inorder of a general tree</td><td>First child’s subtree, then the node, then the other children’s subtrees.</td></tr>
+   <tr><td>General tree as LCRS</td><td>Its preorder = preorder of the binary form; its postorder = inorder of the binary form.</td></tr>
+   <tr><td>Traversal costs</td><td>O(n) time. Recursion uses O(h) stack; level order’s queue holds up to a whole level.</td></tr>
+   <tr><td>Which lists fix a tree</td><td>Pre + in, post + in, level + in: yes. Pre + post: only if every node has 0 or 2 children (else 2<sup>k</sup> trees for k one-child nodes).</td></tr>
+   <tr><td>Rebuilding from pre + in</td><td>First of pre is the root; split the inorder at it; the left part’s size says where the right part starts in pre. Post + in: the root is last.</td></tr>
+   <tr><td>BST from its preorder</td><td>Root, then the run of smaller keys (left), then the larger keys (right). Postorder = left part, right part, root.</td></tr>
+   <tr><td>BST rebuild cost</td><td>One pass with key ranges: Θ(n).</td></tr>
+   <tr><td>Recursive recipe</td><td>An answer for the empty tree, then combine the two subtree answers with the node.</td></tr>
+   <tr><td>Leaves, internal nodes, height</td><td>Leaves: 1 at a childless node, else L + R. Internal: 0 at a leaf, else 1 + L + R. Height: −1 at NULL, 1 + max(L, R).</td></tr>
+   <tr><td>Where the print is</td><td>Before the recursive calls: preorder output. After both: postorder output.</td></tr>
+   <tr><td>Something for every subtree</td><td>One bottom-up pass: O(n). A separate count at every node: Θ(n²) on a path.</td></tr>
+   <tr><td>BST rule</td><td>Every key in the left subtree is smaller, every key in the right subtree larger: whole subtrees, not just children.</td></tr>
+   <tr><td>BST inorder</td><td>Always sorted. A list is a BST inorder exactly when it is increasing.</td></tr>
+   <tr><td>BST search and insert</td><td>Smaller: go left; larger: go right. A new key always becomes a leaf.</td></tr>
+   <tr><td>Smallest and largest</td><td>Keep going left; keep going right.</td></tr>
+   <tr><td>Insertion order</td><td>The first key is the root; every key comes after its ancestors. Sorted input gives a path.</td></tr>
+   <tr><td>A key below the largest</td><td>Θ(1): the root if it has a right child, else the root’s left child.</td></tr>
+   <tr><td>Successor</td><td>Right subtree: right once, then left all the way. No right subtree: go up until you come up from a left child.</td></tr>
+   <tr><td>Predecessor</td><td>Left once, then right all the way. No left subtree: go up until you come up from a right child.</td></tr>
+   <tr><td>Delete from a BST</td><td>Leaf: remove it. One child: the child moves up. Two children: copy in the successor (or predecessor), then delete that.</td></tr>
+   <tr><td>Where a new key lands</td><td>Right child of its predecessor if that place is free, else left child of its successor. Next to a leaf L: L’s right child.</td></tr>
+   <tr><td>BST costs</td><td>Everything O(h): O(log n) when balanced, O(n) in the worst case (a path).</td></tr>
+   <tr><td>Range queries</td><td>Report k keys in [a, b] of a balanced BST: Θ(log n + k). Sum m keys in a range: O(log n + m).</td></tr>
+   <tr><td>Balanced BST of n·2<sup>n</sup> keys</td><td>Search Θ(n): log<sub>2</sub>(n·2<sup>n</sup>) = n + log<sub>2</sub> n.</td></tr>
+   <tr><td>Building and merging BSTs</td><td>n inserts: O(n log n) if balanced, Θ(n²) worst. Sorted array to BST: O(n). Merge two BSTs: Θ(n).</td></tr>
+   <tr><td>BST and heap</td><td>BST to max-heap: Θ(n) (reverse inorder is already a heap). Heap to BST: Θ(n log n) (it would sort).</td></tr>
+   <tr><td>Complete BST in an array</td><td>Largest at the end of the right spine; then its parent; then the largest key in that parent’s left subtree.</td></tr>
+   <tr><td>AVL rule</td><td>At every node, the heights of the two subtrees differ by at most 1 (balance factor −1, 0 or +1).</td></tr>
+   <tr><td>Fewest AVL nodes</td><td>N(h) = N(h − 1) + N(h − 2) + 1: 1, 2, 4, 7, 12, 20, 33, 54, 88.</td></tr>
+   <tr><td>Tallest AVL tree of n nodes</td><td>The largest h with N(h) ≤ n: 7 nodes give 3, 12 give 4, 20 give 5.</td></tr>
+   <tr><td>Rotations</td><td>LL: right at z. RR: left at z. LR: left at the child, then right at z. RL: right at the child, then left at z. The middle key ends on top.</td></tr>
+   <tr><td>AVL costs</td><td>Insert: at most one fix (single or double rotation). Delete: up to O(log n) rotations. Every operation O(log n).</td></tr>
+   <tr><td>Heap</td><td>A complete tree; in a max-heap each parent ≥ its children. Not a BST: siblings in any order.</td></tr>
+   <tr><td>Heap array</td><td>From A[1]: children 2i and 2i + 1, parent ⌊i/2⌋. From A[0]: 2i + 1 and 2i + 2, parent ⌊(i − 1)/2⌋.</td></tr>
+   <tr><td>Heap leaves and height</td><td>Leaves are A[⌊n/2⌋ + 1 … n], ⌈n/2⌉ of them. Height ⌊log<sub>2</sub> n⌋.</td></tr>
+   <tr><td>Where keys sit in a max-heap</td><td>Largest at the root; 2nd largest a child of the root; k-th largest at depth ≤ k − 1; smallest at a leaf.</td></tr>
+   <tr><td>Largest key of a min-heap</td><td>At a leaf, any leaf: ⌈n/2⌉ places, ⌈n/2⌉ − 1 comparisons, Θ(n).</td></tr>
+   <tr><td>Heap insert</td><td>Put the key at A[n + 1], swap it up while it is larger than its parent: O(log n).</td></tr>
+   <tr><td>Heap delete-max</td><td>Move A[n] to A[1], swap it down with the larger child: O(log n).</td></tr>
+   <tr><td>Delete or change A[i]</td><td>Replace it, then sift up or down: O(height).</td></tr>
+   <tr><td>Build a heap</td><td>Sift down from A[⌊n/2⌋] back to A[1]: O(n). n inserts instead: O(n log n).</td></tr>
+   <tr><td>Heap costs</td><td>Find max O(1); insert and extract O(log n); find min or search O(n); add n keys to n keys Θ(n); merge two array heaps Θ(n).</td></tr>
+   <tr><td>Binary search up the heap path</td><td>Θ(log log n) comparisons, but still Θ(log n) moves.</td></tr>
+   <tr><td>Catalan numbers</td><td>C(n) = (2n)! / ((n + 1)!·n!): 1, 1, 2, 5, 14, 42, 132, 429. Shapes, BSTs on n keys, trees with a given traversal.</td></tr>
+   <tr><td>Labelled binary trees</td><td>n!·C(n): 30 for n = 3.</td></tr>
+   <tr><td>Insertion orders</td><td>For one given BST: n! / (product of all subtree sizes). For any path (height n − 1): 2<sup>n−1</sup> orders.</td></tr>
+   <tr><td>Number of heaps</td><td>H(n) = C(n − 1, L)·H(L)·H(R): 1, 1, 2, 3, 8, 20, 80 for n = 1 to 7.</td></tr>
+   <tr><td>Expression trees</td><td>Pre = prefix, in = infix, post = postfix. Largest value: track the least and most of every subtree.</td></tr>
+   <tr><td>Distance in a tree</td><td>depth(a) + depth(b) − 2·depth(lowest common ancestor).</td></tr>
+   <tr><td>Diameter</td><td>BFS from any node to a farthest u, BFS from u to a farthest z: dist(u, z). Or the best height(left) + height(right) + 2 over all nodes.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. Heights count edges unless a question says otherwise.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Heights both ways <span class="meta">NAT · 1 mark</span></h3>
+  <p>A binary tree has 9 nodes. Let H be the largest height it can have and h the smallest, both counted in edges. The value of H − h is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The tallest tree with 9 nodes is a path, so H = 8. The shortest fills each level before starting the next: levels 0 to 2 hold 1 + 2 + 4 = 7 nodes, so the 8th and 9th start level 3, and h = ⌊log<sub>2</sub> 9⌋ = 3. H − h = 5.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Counting by kinds of node <span class="meta">NAT · 1 mark</span></h3>
+  <p>A binary tree has 10 leaves and 14 nodes with exactly one child. The total number of nodes in the tree is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 33</p>
+  <p>The number of two-child nodes is n<sub>2</sub> = n<sub>0</sub> − 1 = 9. So n = n<sub>0</sub> + n<sub>1</sub> + n<sub>2</sub> = 10 + 14 + 9 = 33. Check with edges: 33 − 1 = 32 = 14 + 2 · 9.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Three children or none <span class="meta">NAT · 1 mark</span></h3>
+  <p>Every node of a tree has either 3 children or none. The tree has 25 leaves. The number of nodes in the tree is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 37</p>
+  <p>With k = 3, L = (k − 1)I + 1 gives 25 = 2I + 1, so there are I = 12 internal nodes and 12 + 25 = 37 nodes in all. Check with edges: 37 − 1 = 36 = 3 · 12.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Which words fit <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A binary tree has root 1; 1 has children 2 and 3; 2 has children 4 and 5; 3 has only a left child, 6. Which of these statements are true?</p>
+  <ol class="op"><li>(A) It is a complete binary tree</li><li>(B) Every node has 0 or 2 children</li><li>(C) Its height is 2</li><li>(D) It has 3 leaves</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>Levels 0 and 1 are full, and the last level holds 4, 5 and 6 from the left with no gap, so the tree is complete. Node 3 has exactly one child, so (B) is false. The longest path, such as 1, 2, 4, has 2 edges. The leaves are 4, 5 and 6, and n<sub>0</sub> = n<sub>2</sub> + 1 checks out: 3 leaves and 2 two-child nodes (1 and 2).</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Postorder of a tree <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a binary tree, P is the root with left child Q and right child R. Q has only a right child, S. R has left child T and right child U, and T has only a left child, V. The postorder traversal of the tree is:</p>
+  <ol class="op"><li>(A) S Q T V U R P</li><li>(B) S Q V T U R P</li><li>(C) Q S V T U R P</li><li>(D) S Q V U T R P</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Postorder finishes each subtree before its root. Q’s subtree gives S Q (S is a right child, but it still comes before Q). R’s subtree gives T’s subtree (V T), then U, then R. P comes last: S Q V T U R P. (C) puts Q before its child, and (A) puts T before its child V.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · How full does the queue get? <span class="meta">NAT · 1 mark</span></h3>
+  <p>A level-order traversal uses a queue: it takes the node at the front, prints it, and adds its left and then its right child at the rear. It runs on a perfect binary tree with 15 nodes. The largest number of nodes in the queue just after some node’s children have been added is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>When the k-th node is taken, the nodes added so far are the root and the children of the first k nodes, 1 + 2k in all, and k of them have been taken out. So the queue holds k + 1 nodes. This grows while the nodes taken have children, up to k = 7 (the internal nodes), when the queue holds 8: the whole bottom level. After that nothing is added.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Node, right, left <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The keys 15, 8, 20, 3, 11, 25 are inserted in that order into an empty BST. A traversal visits the node, then its right subtree, then its left subtree. It prints:</p>
+  <ol class="op"><li>(A) 25 20 15 11 8 3</li><li>(B) 15 8 3 11 20 25</li><li>(C) 3 11 8 25 20 15</li><li>(D) 15 20 25 8 11 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The tree is 15 with children 8 and 20; 8 has children 3 and 11; 20 has a right child 25. Node, right, left from 15: 15, then 20’s subtree (20, 25), then 8’s subtree (8, 11, 3). It is the postorder (C) written backwards. (A) is right, node, left (the keys in decreasing order), and (B) is the preorder.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · From preorder and inorder <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A binary tree has preorder A B D G E C F H and inorder D G B E A C H F. Its postorder is:</p>
+  <ol class="op"><li>(A) D G E B H F C A</li><li>(B) G D E B F H C A</li><li>(C) G D E B H F C A</li><li>(D) G D B E H F C A</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">root A: in D G B E | C H F
+left: pre B D G E, root B
+  in D G | E: left D G, right E
+  pre D G: root D, in D G,
+  so G is D's right child
+right: pre C F H, root C
+  in C | H F: right part H F
+  pre F H: root F, in H F,
+  so H is F's left child</pre>
+  <p>Postorder: G D (D’s subtree), E, B, then H F C, then A: G D E B H F C A. (A) puts D before G, but G is below D, and in a postorder a node always comes after everything below it.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Height from two lists <span class="meta">NAT · 2 marks</span></h3>
+  <p>A binary tree has postorder 4 2 6 7 5 3 1 and inorder 2 4 1 6 5 7 3. Its height (in edges) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">root 1: in 2 4 | 6 5 7 3
+left:  post 4 2, root 2
+       in 2 4: 4 on its right
+right: post 6 7 5 3, root 3
+       in 6 5 7 | none
+       post 6 7 5, root 5
+       in 6 | 7: children 6, 7</pre>
+  <p>Node 3 has only a left child, 5, whose children are 6 and 7. The longest path is 1, 3, 5, 6 (or 7): 3 edges.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Preorder and postorder only <span class="meta">MCQ · 1 mark</span></h3>
+  <p>How many binary trees have preorder A B C and postorder C B A?</p>
+  <ol class="op"><li>(A) 1</li><li>(B) 2</li><li>(C) 4</li><li>(D) 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A is the root (first in preorder, last in postorder). If B and C were both children of A, B would come before C in both lists; instead C comes before B in the postorder, so C is below B. Then A has the single child B, and B has the single child C. Each of the two can be a left or a right child: 2 · 2 = 4 trees, and all four have these two traversals.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · BST preorder to postorder <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The preorder of a BST is 40 25 10 30 28 60 50 70 65. Its postorder is:</p>
+  <ol class="op"><li>(A) 10 30 28 25 50 70 65 60 40</li><li>(B) 10 28 30 25 50 65 70 60 40</li><li>(C) 10 28 30 25 65 70 50 60 40</li><li>(D) 28 10 30 25 50 65 70 60 40</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">40: left 25 10 30 28,
+    right 60 50 70 65
+25: left 10, right 30 28
+30: left 28
+60: left 50, right 70 65
+70: left 65</pre>
+  <p>The postorder is the left part (10 28 30 25), the right part (50 65 70 60), then 40. (A) puts 30 before its child 28.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Where 40 lands <span class="meta">NAT · 1 mark</span></h3>
+  <p>The preorder of a BST is 30 20 10 25 22 40 35 50 45. The position of 40 in its postorder, counting from 1, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>30 has left run 20 10 25 22 and right run 40 35 50 45. The left part’s postorder has 4 keys: 10 22 25 20. In the right part, 40 has left child 35 and right subtree 50 45, where 45 is 50’s left child, so its postorder is 35 45 50 40. The full postorder is 10 22 25 20 35 45 50 40 30, with 40 in position 8.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · What does f count? <span class="meta">MCQ · 1 mark</span></h3>
+<pre class="calc">int f(struct node *t) {
+  if (t == NULL) return 0;
+  if (t->left == NULL
+      &amp;&amp; t->right == NULL)
+    return 0;
+  return 1 + f(t->left)
+           + f(t->right);
+}</pre>
+  <p>When called with the root of a binary tree, f returns:</p>
+  <ol class="op"><li>(A) the number of internal nodes</li><li>(B) the number of nodes</li><li>(C) the number of leaves</li><li>(D) the height of the tree</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A leaf gives 0, and every other node adds 1 to what its subtrees give. So each internal node is counted once and no leaf is counted. Check on a root with two leaf children: f = 1 + 0 + 0 = 1, and that tree has one internal node. On a root with one leaf child, f = 1 too, which rules out the height counted in nodes.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · What does g print? <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">int g(struct node *t) {
+  if (t == NULL) return 0;
+  int a = g(t->left);
+  int b = g(t->right);
+  int m = a > b ? a : b;
+  printf("%d ", m);
+  return m + 1;
+}</pre>
+  <p>The tree: root 1 with children 2 and 3; 2 has children 4 and 5; 5 has a left child 7; 3 has a right child 6. The call g(root) prints:</p>
+  <ol class="op"><li>(A) 1 1 2 3 1 2 4</li><li>(B) 3 2 0 1 0 1 0</li><li>(C) 0 0 0 1 1 2 3</li><li>(D) 0 0 1 2 0 1 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>g returns a node’s height counted in nodes, so m, the larger of its children’s results, is the node’s height counted in edges. The print comes after both calls, so the heights come out in postorder: nodes 4, 7, 5, 2, 6, 3, 1, with heights 0, 0, 1, 2, 0, 1, 3. (A) prints what g returns instead of m.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Counting at every node <span class="meta">MCQ · 2 marks</span></h3>
+  <p>To find how many nodes of an n-node binary tree have exactly 4 nodes in their subtree, a program calls a node-counting function separately on every node; each call visits the whole subtree it is given. The worst-case running time is:</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n<sup>2</sup>)</li><li>(D) Θ(n<sup>3</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The call on a node costs the size of its subtree. On a path of n nodes the sizes are n, n − 1, …, 1, which add up to n(n + 1)/2 = Θ(n<sup>2</sup>). A perfect tree would cost only Θ(n log n), but the worst case is the path. A single bottom-up pass (Chapter 5) does the job in Θ(n).</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · The deepest key <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The keys 45, 30, 62, 25, 38, 55, 70, 33, 36 are inserted in that order into an empty BST. Which key ends up deepest?</p>
+  <ol class="op"><li>(A) 33</li><li>(B) 36</li><li>(C) 38</li><li>(D) 70</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">45                   the root
+30  &lt;45              left of 45
+62  >45              right of 45
+25  &lt;45 &lt;30          left of 30
+38  &lt;45 >30          right of 30
+55  >45 &lt;62          left of 62
+70  >45 >62          right of 62
+33  &lt;45 >30 &lt;38      left of 38
+36  &lt;45 >30 &lt;38 >33  right of 33</pre>
+  <p>36 is at depth 4; every other key is at depth 3 or less. Q17 to Q21 use this tree.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · A search that fails <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the BST of Q16, a search for the missing key 35 compares 35 with the key of each node it visits. The number of nodes it visits is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>35 &lt; 45: left to 30. 35 > 30: right to 38. 35 &lt; 38: left to 33. 35 > 33: right to 36. 35 &lt; 36: left, but 36 has no left child, so the search stops. It visited 45, 30, 38, 33 and 36: 5 nodes.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Possible search paths <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A BST holds the key 60. Which of these could be the sequence of keys met while searching for 60?</p>
+  <ol class="op"><li>(A) 10, 75, 64, 43, 60</li><li>(B) 90, 12, 68, 34, 62, 45, 60</li><li>(C) 9, 85, 47, 68, 43, 57, 60</li><li>(D) 79, 14, 72, 56, 16, 53, 60</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>Keep track of the range of keys the search can still meet. Each key met must lie inside it, and then it narrows it (60 goes right of a smaller key and left of a larger one). For (A):</p>
+<pre class="calc">key  60 goes  range after
+10   right    10 to ∞
+75   left     10 to 75
+64   left     10 to 64
+43   right    43 to 64
+60   found, inside the range</pre>
+  <p>(B) also stays inside at every step, ending in the range 45 to 62. In (C), after 47 and 68 the range is 47 to 68, and 43 is outside it. In (D), after 72 and 56 the range is 56 to 72, and 16 is outside it.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · A successor <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the BST of Q16, the inorder successor of 38 is:</p>
+  <ol class="op"><li>(A) 45</li><li>(B) 36</li><li>(C) 33</li><li>(D) 55</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>38 has no right child, so go up. 38 is the right child of 30, so keep going; 30 is the left child of 45, so stop: the successor is 45. Check with the keys in order, 25 30 33 36 38 45 55 62 70: 45 follows 38. (B), 36, is the predecessor.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Deleting a node with two children <span class="meta">MCQ · 2 marks</span></h3>
+  <p>From the BST of Q16, 30 is deleted and replaced by its inorder successor. The preorder of the new tree is:</p>
+  <ol class="op"><li>(A) 45 36 25 38 33 62 55 70</li><li>(B) 45 25 38 33 36 62 55 70</li><li>(C) 45 38 25 33 36 62 55 70</li><li>(D) 45 33 25 38 36 62 55 70</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>30 has two children. Its successor is the smallest key in its right subtree: right to 38, then left to 33, which has no left child. Copy 33 into 30’s node, then delete the old 33: it has one child, 36, which moves up to be 38’s left child. The tree is 45 with children 33 and 62; 33 has children 25 and 38; 38 has a left child 36. (B) is what you get by using the predecessor, 25, instead.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Where a new key lands <span class="meta">NAT · 1 mark</span></h3>
+  <p>The key 41 is inserted into the BST of Q16. The key stored in its parent is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 38</p>
+  <p>41 &lt; 45: left. 41 > 30: right. 41 > 38: right, and 38 has no right child, so 41 becomes the right child of 38. This fits the rule of Chapter 7: the keys next to 41 in sorted order are 38 and 45, and the free place is to the right of 38.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · The longest search, two shapes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Let W be the largest number of nodes a successful search can visit in the tallest possible BST with 40 keys, and w the same for the shortest possible BST with 40 keys. Then (W, w) is:</p>
+  <ol class="op"><li>(A) (39, 5)</li><li>(B) (40, 6)</li><li>(C) (40, 5)</li><li>(D) (39, 6)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A search for the deepest key visits one node on each level: height + 1 nodes. The tallest tree is a path of height 39, so W = 40. The shortest has height ⌊log<sub>2</sub> 40⌋ = 5 (levels 0 to 4 hold only 31 keys), so w = 6. (A) gives the heights, counting edges instead of nodes.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Tree sort’s worst case <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Tree sort inserts n keys into an empty BST (with no balancing) and then prints its inorder. Its worst-case running time, and an input that causes it, are:</p>
+  <ol class="op"><li>(A) Θ(n log n), keys in random order</li><li>(B) Θ(n log n), keys already sorted</li><li>(C) Θ(n<sup>2</sup>), keys already sorted</li><li>(D) Θ(n<sup>2</sup>), keys in random order</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Sorted keys make each new key the right child of the one before it: the tree is a path, and the i-th insertion makes i − 1 comparisons. They add up to n(n − 1)/2 = Θ(n<sup>2</sup>). A random order gives a tree of height O(log n) on average, so Θ(n log n) time on average, but that is not the worst case.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A complete BST in an array <span class="meta">NAT · 2 marks</span></h3>
+  <p>The keys 1 to 20 are stored in a BST whose shape is a complete binary tree. It is kept in an array like a heap, from index 1 (the children of index i are at 2i and 2i + 1). The index at which the key 18 is stored is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">right spine: 1, 3, 7, 15
+15's children 30, 31 > 20
+20 at index 15 (a leaf)
+19 at index 7 (15's parent)
+18: largest key in 7's left
+    subtree: index 14, since
+    its right child 29 > 20</pre>
+  <p>Index 15 has no left child, so the key just below 20 is its parent’s, at index 7 (15 is 7’s right child). The key below 19 is the largest in 7’s left subtree: start at its left child, 14, and go right; 14’s right child would be 29, past the end.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · The tallest AVL tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>The largest possible height of an AVL tree with 30 nodes (a single node has height 0) is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The fewest nodes for each height are N(h) = 1, 2, 4, 7, 12, 20, 33, … Since N(5) = 20 ≤ 30, height 5 is possible (add the other 10 nodes without breaking the balance). Since N(6) = 33 > 30, height 6 is not.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · An AVL insertion <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The keys 50, 40, 30, 45, 47 are inserted in that order into an empty AVL tree. The preorder of the result is:</p>
+  <ol class="op"><li>(A) 47 40 30 45 50</li><li>(B) 40 30 47 45 50</li><li>(C) 40 30 45 47 50</li><li>(D) 45 40 30 50 47</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">50, 40   no rotation
+30       LL at 50: rotate
+         right; 40 on top
+45       no rotation
+47       LR at 50: left at 45,
+         then right at 50</pre>
+  <p>After 30 the tree is 40 with children 30 and 50. 45 goes left of 50, and 47 right of 45. Now 50 has a left subtree of height 1 and no right subtree: balance factor 2. From 50 the new key went left (to 45), then right (to 47): the LR case, which puts the middle key, 47, on top of 45 and 50. The tree is 40 with children 30 and 47, and 47 has children 45 and 50.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Rotations for sorted keys <span class="meta">NAT · 2 marks</span></h3>
+  <p>The keys 1, 2, 3, 4, 5, 6, 7 are inserted in that order into an empty AVL tree. Counting a double rotation as two, the number of rotations performed is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">3   RR at 1: rotate left
+5   RR at 3: rotate left
+6   RR at 2: rotate left
+7   RR at 5: rotate left</pre>
+  <p>Keys 1, 2 and 4 need no rotation. With 6, the first unbalanced node is the root, 2 (its right subtree has height 2, its left height 0), so the root changes to 4. All four fixes are single rotations, and the final tree is the perfect tree with 4 at the root.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Which array is a max-heap? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these arrays, stored from A[1], is a max-heap?</p>
+  <ol class="op"><li>(A) 50, 40, 45, 30, 42, 44, 20, 25, 35</li><li>(B) 50, 45, 40, 30, 42, 35, 20, 25, 33</li><li>(C) 50, 45, 40, 30, 42, 35, 20, 25, 28</li><li>(D) 50, 30, 45, 25, 28, 40, 47, 20, 22</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Check each internal node, A[1] to A[4], against its children. In (A), A[2] = 40 has the child A[5] = 42. In (B), A[4] = 30 has the child A[9] = 33. In (D), A[3] = 45 has the child A[7] = 47. In (C) every parent is larger: 50 > 45, 40; 45 > 30, 42; 40 > 35, 20; 30 > 25, 28.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Which indexes are leaves? <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A min-heap holds 50 keys in A[1 … 50]. Which of these indexes hold leaves?</p>
+  <ol class="op"><li>(A) 13</li><li>(B) 25</li><li>(C) 26</li><li>(D) 50</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C) and (D)</p>
+  <p>Index i has a child when 2i ≤ 50, that is, when i ≤ 25. So A[1] to A[25] are internal nodes (A[25] has one child, A[50]), and A[26] to A[50] are leaves.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · How deep can 5 be? <span class="meta">NAT · 1 mark</span></h3>
+  <p>A min-heap holds each of the keys 1 to 255 once. The largest depth (the root has depth 0) at which the key 5 can be is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Every ancestor of 5 must be smaller than 5, and only 1, 2, 3 and 4 are, so 5 has at most 4 ancestors: depth at most 4. Depth 4 can happen: put 1, 2, 3, 4 down one path and 5 below them. The heap has depths 0 to 7, so its height is not what limits 5 here.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · The largest key of a min-heap <span class="meta">NAT · 1 mark</span></h3>
+  <p>A min-heap holds 200 distinct keys in an array. The fewest comparisons that always find its largest key is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 99</p>
+  <p>The largest key is at a leaf, and it can be at any of the leaves A[101] to A[200], 100 of them. Finding the largest of 100 keys needs 99 comparisons.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Two insertions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>55 and then 70 are inserted into the max-heap 60, 50, 40, 30, 20, 10. The array becomes:</p>
+  <ol class="op"><li>(A) 70, 60, 55, 30, 20, 10, 40, 50</li><li>(B) 70, 55, 60, 50, 20, 10, 40, 30</li><li>(C) 70, 60, 40, 50, 20, 10, 55, 30</li><li>(D) 70, 60, 55, 50, 20, 10, 40, 30</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+<pre class="calc">55 at A[7]; parent A[3] = 40
+55 > 40: swap
+60 50 55 30 20 10 40
+70 at A[8]; parent A[4] = 30
+swap; then 70 > 50: swap;
+then 70 > 60: swap
+70 60 55 50 20 10 40 30</pre>
+  <p>Each new key goes to the next free place and rises while it is larger than its parent. 70 rises all the way to the root, and the keys on its path (30, 50, 60) each move down one level.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Two deletions <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Two delete-max operations are done on the max-heap 90, 80, 70, 50, 60, 65, 20, 30, 40. The array becomes:</p>
+  <ol class="op"><li>(A) 70, 60, 65, 50, 40, 30, 20</li><li>(B) 70, 65, 60, 50, 40, 30, 20</li><li>(C) 70, 60, 30, 50, 40, 65, 20</li><li>(D) 70, 50, 65, 30, 60, 40, 20</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">take 90; 40 to the top
+40 &lt; 80: swap with 80
+40 &lt; 60 (larger of 50, 60)
+80 60 70 50 40 65 20 30
+take 80; 30 to the top
+30 &lt; 70: swap with 70
+30 &lt; 65 (larger of 65, 20)
+70 60 65 50 40 30 20</pre>
+  <p>Each time the last key moves to the top and sinks, swapping with the larger child, until no child is larger. (C) stops the second sift one level too early: 30 would be left above 65.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Swaps while building <span class="meta">NAT · 2 marks</span></h3>
+  <p>A max-heap is built bottom-up, sifting down from A[⌊n/2⌋] back to A[1], from the array 5, 9, 2, 7, 11, 4, 8, 1. The number of swaps made is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">i=4  7 > 1: stays
+i=3  2 &lt; 8: swap
+i=2  9 &lt; 11: swap
+i=1  5 &lt; 11: swap; 5 &lt; 9: swap
+11 9 8 7 5 4 2 1</pre>
+  <p>With n = 8, the internal nodes are A[1] to A[4]. At i = 2, 9 swaps with 11 and lands on A[5], a leaf. At i = 1, 5 swaps with 11 and then with 9. That is 1 + 1 + 2 = 4 swaps.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Heap facts <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true for a binary max-heap of n distinct keys stored in an array?</p>
+  <ol class="op"><li>(A) Its smallest key can be found in O(1) time</li><li>(B) It can be built from an unsorted array in O(n) time</li><li>(C) The key at a given index can be deleted in O(log n) time</li><li>(D) Any given key can be searched for in O(log n) time</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>(B) is bottom-up building. (C) moves the last key into the hole and sifts it up or down one path. (A) is false: the smallest key can be at any of the ⌈n/2⌉ leaves, so finding it takes Θ(n). (D) is false: a heap gives no order to follow when searching, so a search can take Θ(n).</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Search trees on four keys <span class="meta">NAT · 1 mark</span></h3>
+  <p>The number of different BSTs that hold the keys 1, 2, 3, 4 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>Each shape holds the keys as a BST in exactly one way, so count shapes: C<sub>4</sub> = 14. Or count by the root: with root 1 or 4, the other three keys are all on one side (5 trees each); with root 2 or 3, one side has 1 key and the other 2 keys (1 · 2 = 2 trees each). 5 + 2 + 2 + 5 = 14.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Orders that give height 2 <span class="meta">NAT · 2 marks</span></h3>
+  <p>The number of orders in which 1, 2, 3, 4, 5 can be inserted into an empty BST so that the tree has height 2 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 40</p>
+  <p>With height 2, each subtree of the root has height at most 1, so it holds at most 3 keys, and a 3-key subtree must be its middle key with two children. Roots 1 and 5 would leave 4 keys on one side, so the root is 2, 3 or 4, inserted first.</p>
+<pre class="calc">root 3: sides {1,2} and {4,5}
+  any order of the 4 keys: 24
+root 2: sides {1} and {3,4,5}
+  4 before 3 and 5: 2 orders,
+  1 placed among them: 4 ways
+  2 · 4 = 8
+root 4: the mirror image: 8
+total 24 + 8 + 8 = 40</pre>
+  <p>With root 3, any order of the other four keys works, because a 2-key subtree always has height 1.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Heaps on six keys <span class="meta">NAT · 2 marks</span></h3>
+  <p>The number of different max-heaps that hold each of the keys 1 to 6 once is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+  <p>6 must be at the root. A heap of 6 keys has 3 keys in the left subtree (A[2], A[4], A[5]) and 2 in the right (A[3], A[6]). Choose the left keys in <sup>5</sup>C<sub>3</sub> = 10 ways. The 3-key subtree is a heap in 2 ways (its largest on top), and the 2-key subtree in 1 way. 10 · 2 · 1 = 20.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · The largest value of an expression <span class="meta">NAT · 2 marks</span></h3>
+  <p>An expression tree has − at the root. Its left child is a × node, whose children are a − node over leaves a and b, and a + node over leaves c and d. Its right child is a − node over leaves e and f. Every leaf is 0 or 1. The largest value the tree can take is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">subtree       least  most
+a − b          −1     1
+c + d           0     2
+(a−b)×(c+d)    −2     2
+e − f          −1     1
+root           −3     3</pre>
+  <p>For the × node, try the products of the ends: −1·0, −1·2, 1·0 and 1·2, so it runs from −2 to 2. The root’s largest value is the most of its left side minus the least of its right side: 2 − (−1) = 3, with a = 1, b = 0, c = d = 1, e = 0 and f = 1.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · The longest path <span class="meta">NAT · 2 marks</span></h3>
+  <p>A binary tree: root 1 has children 2 and 3; 2 has children 4 and 5; 4 has a left child 6, and 6 has a left child 7; 5 has a right child 8; 3 has a right child 9. BFS is run from node 1 to find a farthest node u, and then from u to find a farthest node z. The distance from u to z, in edges, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>The two BFS runs find the diameter. From 1, the farthest node is 7, at depth 4, so u = 7. From 7, the path to 9 is 7, 6, 4, 2, 1, 3, 9 (6 edges), while the path to 8, 7, 6, 4, 2, 5, 8, has only 5. Check with heights: through 1, height(2) + height(3) + 2 = 3 + 1 + 2 = 6; through 2, height(4) + height(5) + 2 = 2 + 1 + 2 = 5.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (traversals, rebuilt trees, BST insertions and deletions, successors, range walks, AVL rotations, heap arrays, node and tree counts, expression values and distances) was worked out a second time by a program, and every piece of C code was compiled and run. The past GATE questions mentioned in the chapters were checked against their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,arrow,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const one='opacity:1';
+const goldst='opacity:1;font-weight:700;fill:var(--gold)';
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const path=(d,st)=>`<path d="${d}" style="fill:none;${st}"/>`;
+const box=(x,y,wd,h,t,f,cls='lab',st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,t,'middle',cls,st));
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+/* a small numbered badge */
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+/* a quadratic curve from (x1,y1) to (x2,y2) through (cx,cy), with an arrow head */
+const curve=(x1,y1,cx,cy,x2,y2,c='currentColor',st='')=>{const a=Math.atan2(y2-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y2-Math.sin(a)*6;
+ return `<path d="M${r1(x1)} ${r1(y1)}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}${st?';'+st:''}"/>`+head(x2,y2,a,c);};
+/* a tree node: f fill, c ring colour, r radius, st text style, fade */
+const tnode=(x,y,t,o={})=>`<g${o.fade?' style="opacity:.35"':''}><circle cx="${r1(x)}" cy="${r1(y)}" r="${o.r||17}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(x,y+(o.dy??5),t,'middle','lab',o.st||''))+'</g>';
+const tedge=(x1,y1,x2,y2,r=17,st='')=>{const a=Math.atan2(y2-y1,x2-x1);return line(x1+Math.cos(a)*r,y1+Math.sin(a)*r,x2-Math.cos(a)*r,y2-Math.sin(a)*r,`stroke:currentColor;stroke-width:1.6${st?';'+st:''}`);};
+/* 'A(B(D,E),C(-,F))' becomes {k, kids}; '-' is an empty child */
+const parse=s=>{let i=0;const nd=()=>{let k='';while(i<s.length&&!'(),'.includes(s[i]))k+=s[i++];k=k.trim();const kids=[];
+ if(s[i]==='('){i++;for(;;){kids.push(nd());const c=s[i++];if(c!==',')break;}}
+ return k==='-'?null:{k,kids};};return nd();};
+/* a binary tree laid out by inorder rank (x) and depth (y); a lone child in the list is a left child */
+const layBin=(t,x0,dx,y0,dy)=>{let r=0;const all=[];const go=(n,d,side)=>{if(!n)return;go(n.kids[0],d+1,'L');n.x=x0+dx*r++;n.y=y0+dy*d;n.d=d;n.side=side;all.push(n);go(n.kids[1],d+1,'R');};go(t,0,'');return all;};
+/* a general tree: leaves side by side, each parent centred over its children */
+const layGen=(t,x0,dx,y0,dy)=>{let r=0;const all=[];const go=(n,d)=>{n.y=y0+dy*d;n.d=d;const k=n.kids.filter(Boolean);if(!k.length)n.x=x0+dx*r++;else{k.forEach(c=>go(c,d+1));n.x=(k[0].x+k.at(-1).x)/2;}all.push(n);};go(t,0);return all;};
+/* a heap: index i (from 1) at depth floor(log2 i), spread evenly over the width W */
+const layHeap=(keys,x0,W,y0,dy)=>{const a=keys.map((k,j)=>{const i=j+1,d=Math.floor(Math.log2(i)),p=i-2**d;return {k:String(k),i,d,side:i===1?'':i%2?'R':'L',x:x0+W*(p+.5)/2**d,y:y0+dy*d};});
+ a.forEach((n,j)=>{n.kids=[a[2*j+1]||null,a[2*j+2]||null];});return a;};
+/* edges, then nodes; nf(node) gives node options, ef(parent, child) an extra edge style */
+const draw=(t,all,R=17,nf=()=>({}),ef=()=>'')=>{let s='';const go=n=>{for(const c of n.kids)if(c){s+=tedge(n.x,n.y,c.x,c.y,R,ef(n,c));go(c);}};go(t);
+ for(const n of all)s+=tnode(n.x,n.y,n.k,{r:R,...nf(n)});return s;};
+const at=(all,k)=>all.find(n=>n.k===String(k));
+const bow=(a,b,k,c,st='',R=19)=>{const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),cx=(a.x+b.x)/2-dy/L*k,cy=(a.y+b.y)/2+dx/L*k;
+ const u=(p,q)=>{const l=Math.hypot(q[0]-p.x,q[1]-p.y);return [p.x+(q[0]-p.x)/l*(R+3),p.y+(q[1]-p.y)/l*(R+3)];};const s0=u(a,[cx,cy]),e0=u(b,[cx,cy]);return curve(s0[0],s0[1],cx,cy,e0[0],e0[1],c,st);};
+const GOLDEDGE='stroke:var(--gold);stroke-width:3';
+const hot={f:'var(--tg)',c:'var(--gold)',st:goldst};
+
+/* hero: the keys 1 to 7 as a search tree and as a max-heap, on the blue band */
+{const g='#ffd166',ring='stroke:rgba(255,255,255,.75);stroke-width:1.6',fill='fill:rgba(255,255,255,.1)';
+ const nd=(x,y,v,h)=>`<circle cx="${x}" cy="${y}" r="18" style="${fill};${h?`stroke:${g};stroke-width:2.6`:ring}"/>`+tx(x,y+6,v,'middle','lab',`${mono};font-size:17px${h?`;fill:${g}`:''}`);
+ const ed=(x1,y1,x2,y2,h)=>tedge(x1,y1,x2,y2,18,h?`stroke:${g};stroke-width:3`:'stroke:rgba(255,255,255,.7)');
+ const tree=(cx,keys,hotK,hotE)=>{const P=[[cx,52],[cx-52,112],[cx+52,112],[cx-78,172],[cx-26,172],[cx+26,172],[cx+78,172]];let s='';
+  [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]].forEach(([u,v])=>{s+=ed(P[u][0],P[u][1],P[v][0],P[v][1],hotE.includes(v));});
+  keys.forEach((k,i)=>{s+=nd(P[i][0],P[i][1],String(k),hotK.includes(i));});return s;};
+ let b=tree(112,[4,2,6,1,3,5,7],[0,2,5],[2,5])+tree(338,[7,5,6,1,4,2,3],[0],[]);
+ b+=tx(112,20,'search tree','middle','sm','opacity:.95;fill:#fff')+tx(338,20,'max-heap','middle','sm','opacity:.95;fill:#fff');
+ b+=tx(112,214,'find 5: 4, then 6, then 5','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ b+=tx(338,214,'the largest is on top','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ b+=tx(112,234,'smaller left, larger right','middle','sm','opacity:.85;fill:#fff')+tx(338,234,'each parent beats its children','middle','sm','opacity:.85;fill:#fff');
+ put('hero',svg('0 0 450 244','The keys 1 to 7 arranged two ways. Left, a binary search tree with 4 at the root, 2 and 6 below it, and 1, 3, 5, 7 as leaves; the search for 5 goes 4, then 6, then 5. Right, a max-heap with 7 at the root, 5 and 6 below it, and 1, 4, 2, 3 as leaves; the largest key is on top.',b,450));
+ centre('hero');}
+
+/* chapter 1: tree words */
+{const t=parse('A(B(E,F(I)),C,D(G,H))'),all=layGen(t,150,70,40,70);let b='';
+ b+=`<rect x="124" y="84" width="124" height="194" rx="22" style="fill:var(--tb);stroke:var(--blue);stroke-width:1.4;stroke-dasharray:6 4"/>`;
+ b+=tx(128,294,'subtree of B','start','sm',`opacity:1;fill:var(--blue);font-weight:700`);
+ const leaf=n=>!n.kids.some(Boolean);
+ b+=draw(t,all,17,n=>leaf(n)?{f:'var(--tn)',c:'var(--green)'}:n.k==='A'?{c:'var(--gold)',sw:2.6}:{});
+ b+=tx(312,45,'root','start','sm',`opacity:1;fill:var(--gold);font-weight:700`);
+ for(let d=0;d<4;d++)b+=tx(14,40+70*d+5,`depth ${d}`,'start','sm',one);
+ b+=tx(450,252,'leaves are green','end','sm',`opacity:1;fill:var(--green);font-weight:700`);
+ put('fig-words',svg('0 0 460 304','A tree with 9 nodes. A is the root at depth 0. Its children B, C and D are at depth 1. B has children E and F, and D has children G and H, at depth 2. F has one child, I, at depth 3. The leaves E, I, C, G and H are green. A dashed box marks the subtree of B: B, E, F and I.',b,460));
+ centre('fig-words');}
+
+/* chapter 1: the same tree as left-most child, right sibling */
+{const t=parse('A(B(E,F(I)),C,D(G,H))'),all=layGen(t,150,70,40,70);let b='';
+ const P=k=>at(all,k),R=17;
+ const down=(u,v)=>{const a=P(u),c=P(v),ang=Math.atan2(c.y-a.y,c.x-a.x);return arrow(a.x+Math.cos(ang)*R,a.y+Math.sin(ang)*R,c.x-Math.cos(ang)*(R+1),c.y-Math.sin(ang)*(R+1),'currentColor');};
+ const across=(u,v)=>{const a=P(u),c=P(v);return line(a.x+R,a.y,c.x-R-8,c.y,'stroke:var(--blue);stroke-width:1.7;stroke-dasharray:5 4')+head(c.x-R-1,c.y,0,'var(--blue)');};
+ [['A','B'],['B','E'],['F','I'],['D','G']].forEach(([u,v])=>{b+=down(u,v);});
+ [['B','C'],['C','D'],['E','F'],['G','H']].forEach(([u,v])=>{b+=across(u,v);});
+ for(const n of all)b+=tnode(n.x,n.y,n.k,{});
+ b+=line(300,252,330,252,'stroke:currentColor;stroke-width:1.7')+head(336,252,0)+tx(344,257,'first child','start','sm',one);
+ b+=line(300,278,330,278,'stroke:var(--blue);stroke-width:1.7;stroke-dasharray:5 4')+head(336,278,0,'var(--blue)')+tx(344,283,'next sibling','start','sm',one);
+ put('fig-lcrs',svg('0 0 460 292','The tree stored as left-most child, right sibling. Solid arrows: A to its first child B, B to E, F to I and D to G. Dashed arrows go across to the next sibling: B to C, C to D, E to F and G to H.',b,460));
+ centre('fig-lcrs');}
+
+/* chapter 2: four kinds of binary tree */
+{let b='';const R=11;
+ const kind=(spec,cx,y0,lab,sub)=>{const t=parse(spec),all=layBin(t,0,26,y0,34);
+  const xs=all.map(n=>n.x),mid=(Math.min(...xs)+Math.max(...xs))/2;all.forEach(n=>{n.x+=cx-mid;});
+  all.forEach(n=>{n.k='';});let s=draw(t,all,R,()=>({sw:1.6}));s+=tx(cx,y0+3*34+34,lab,'middle','lab','font-size:14px')+tx(cx,y0+3*34+52,sub,'middle','sm',one);return s;};
+ b+=kind('o(o,o(o,o(o,o)))',125,22,'full','0 or 2 children');
+ b+=kind('o(o(o,o),o(o))',355,22,'complete','last level filled from the left');
+ b+=kind('o(o(o,o),o(o,o))',125,212,'perfect','every level full');
+ b+=kind('o(o(o(o)))',355,212,'skewed','a single path');
+ put('fig-kinds',svg('0 0 480 384','Four binary trees. Full: three nodes going down to the right, each with a leaf as its left child, and a last leaf on the right: 7 nodes in all, height 3. Complete: a root, two children, the left child with two children and the right child with one left child. Perfect: 7 nodes, all three levels full. Skewed: four nodes in a single path going down to the left.',b,480));
+ centre('fig-kinds');}
+
+/* chapter 3: walking around the tree */
+{const t=parse('A(B(D,E(G)),C(-,F))'),all=layBin(t,60,56,40,70),R=17,o=R+8;let pts=[];
+ const tour=n=>{if(!n)return;pts.push([n.x-o,n.y]);tour(n.kids[0]);pts.push([n.x,n.y+o]);tour(n.kids[1]);pts.push([n.x+o,n.y]);};tour(t);
+ /* a smooth closed curve through the tour points (Catmull-Rom turned into cubic Beziers) */
+ const P=[...pts];let d=`M${r1(P[0][0])} ${r1(P[0][1])}`;
+ for(let i=0;i<P.length;i++){const p0=P[(i-1+P.length)%P.length],p1=P[i],p2=P[(i+1)%P.length],p3=P[(i+2)%P.length];
+  d+=`C${r1(p1[0]+(p2[0]-p0[0])/6)} ${r1(p1[1]+(p2[1]-p0[1])/6)} ${r1(p2[0]-(p3[0]-p1[0])/6)} ${r1(p2[1]-(p3[1]-p1[1])/6)} ${r1(p2[0])} ${r1(p2[1])}`;}
+ let b=path(d,'stroke:currentColor;stroke-width:1.3;opacity:.45;stroke-dasharray:5 4');
+ b+=draw(t,all,R);
+ for(const n of all){b+=`<circle cx="${r1(n.x-o)}" cy="${r1(n.y)}" r="4.5" style="fill:var(--blue)"/>`+`<circle cx="${r1(n.x)}" cy="${r1(n.y+o)}" r="4.5" style="fill:var(--gold)"/>`+`<circle cx="${r1(n.x+o)}" cy="${r1(n.y)}" r="4.5" style="fill:var(--green)"/>`;}
+ b+=arrow(232,22,262,30,'currentColor');b+=tx(226,20,'start','end','sm',one);
+ const leg=(x,c,s)=>`<circle cx="${x}" cy="302" r="5" style="fill:${c}"/>`+tx(x+10,307,s,'start','sm',one);
+ b+=leg(70,'var(--blue)','preorder')+leg(190,'var(--gold)','inorder')+leg(300,'var(--green)','postorder');
+ put('fig-tour',svg('0 0 460 316','The tree A with children B and C; B has children D and E; E has a left child G; C has a right child F. A dashed line walks around the whole tree. Each node has a blue dot on its left side, a gold dot underneath and a green dot on its right side. Listing nodes at blue dots gives the preorder, at gold dots the inorder, and at green dots the postorder.',b,460));
+ centre('fig-tour');}
+
+/* chapter 3: inorder of a general tree (GATE 2014) */
+{const t=parse('P(Q(S),R(T,U(W),V))'),all=layGen(t,70,90,40,64);let b=draw(t,all);
+ 'SQPTRWUV'.split('').forEach((k,i)=>{const n=at(all,k);b+=badge(n.x+20,n.y-16,i+1,'var(--gold)');});
+ put('fig-general',svg('0 0 420 262','A general tree. P has children Q and R. Q has one child, S. R has three children T, U and V, and U has one child, W. Gold numbers give the inorder: S 1, Q 2, P 3, T 4, R 5, W 6, U 7, V 8.',b,420));
+ centre('fig-general');}
+
+/* chapter 4: the rebuilt tree over its inorder */
+{const t=parse('a(b(d,e),c(f,g))'),all=layBin(t,60,60,40,62);let b='';
+ const side=n=>'dbe'.includes(n.k)?'var(--tb)':'fcg'.includes(n.k)?'var(--tn)':'var(--tg)';
+ for(const n of all)b+=line(n.x,n.y+17,n.x,206,'stroke:currentColor;stroke-width:1.1;opacity:.35;stroke-dasharray:3 4');
+ b+=draw(t,all,17,n=>n.k==='a'?hot:{});
+ for(const n of all)b+=box(n.x-24,208,48,32,n.k,side(n),'lab',n.k==='a'?goldst:'');
+ b+=tx(120,262,'left subtree','middle','sm',one)+tx(360,262,'right subtree','middle','sm',one)+tx(240,262,'root','middle','sm',`opacity:1;fill:var(--gold);font-weight:700`);
+ put('fig-rebuild',svg('0 0 480 272','The tree a with children b and c; b has children d and e; c has children f and g. Each node is drawn straight above its letter in the inorder row d b e a f c g. The root a splits the row: d b e on the left are its left subtree, f c g on the right its right subtree.',b,480));
+ centre('fig-rebuild');}
+
+/* chapter 5: subtree sums printed by foo (GATE 2023) */
+{const t=parse('10(5(3,8),11(-,13))'),all=layBin(t,60,70,40,70);let b=draw(t,all,19);
+ const sum=n=>n?(+n.k)+sum(n.kids[0])+sum(n.kids[1]):0;
+ const order=['3','8','5','13','11','10'];
+ for(const n of all){b+=tx(n.x,n.y+40,'='+sum(n),'middle','sm',goldst);b+=badge(n.x+22,n.y-17,order.indexOf(n.k)+1);}
+ b+=tx(20,244,'gold: the sum foo returns','start','sm',`opacity:1;fill:var(--gold);font-weight:700`)+tx(460,244,'blue: order of printing','end','sm',`opacity:1;fill:var(--blue);font-weight:700`);
+ put('fig-foo',svg('0 0 480 254','The tree 10 with children 5 and 11; 5 has children 3 and 8; 11 has a right child 13. Under each node is the sum of its subtree: 3, 8, 16 for 5, 13, 24 for 11 and 50 for 10. Blue numbers give the printing order: 3 first, then 8, then 5, then 13, then 11, and 10 last.',b,480));
+ centre('fig-foo');}
+
+/* the BST of chapter 6, used by several figures */
+const BST='50(30(20,40(35,45)),70(60(-,65),80))';
+const bstLay=(y0=36,dy=64)=>{const t=parse(BST);return {t,all:layBin(t,32,46,y0,dy)};};
+
+/* chapter 6: inserting 65 */
+{const {t,all}=bstLay();const path65=['50','70','60'];
+ let b=draw(t,all,19,n=>n.k==='65'?hot:path65.includes(n.k)?{c:'var(--gold)',sw:2.6}:{},(p,c)=>path65.includes(p.k)&&(path65.includes(c.k)||c.k==='65')?GOLDEDGE:'');
+ b+=tx(340,62,'65 > 50','start','sm',goldst)+tx(346,122,'65 &lt; 70','end','sm',goldst)+tx(336,194,'65 > 60','start','sm',goldst);
+ put('fig-bst',svg('0 0 480 258','A binary search tree. 50 is the root, with children 30 and 70. 30 has children 20 and 40, and 40 has children 35 and 45. 70 has children 60 and 80, and 60 has a right child 65. The path 50, 70, 60, 65 is gold: 65 is larger than 50, smaller than 70 and larger than 60, so it became 60\'s right child.',b,480));
+ centre('fig-bst');}
+
+/* chapter 7: two successors */
+{const {t,all}=bstLay();const P=k=>at(all,k);
+ let b=draw(t,all,19,n=>n.k==='35'?hot:n.k==='50'?{f:'var(--tb)',c:'var(--blue)',sw:2.6}:n.k==='30'||n.k==='45'?{sw:2.6}:{});
+ const g='var(--gold)',bl='var(--blue)';
+ b+=bow(P(30),P(40),34,g)+bow(P(40),P(35),30,g);
+ b+=bow(P(45),P(40),30,bl,'stroke-dasharray:5 4')+bow(P(40),P(30),34,bl,'stroke-dasharray:5 4')+bow(P(30),P(50),-40,bl,'stroke-dasharray:5 4');
+ b+=tx(20,258,'succ(30) = 35: right, then left','start','sm',goldst);
+ b+=tx(20,278,'succ(45) = 50: up until you arrive from a left child','start','sm',`opacity:1;font-weight:700;fill:var(--blue)`);
+ put('fig-succ',svg('0 0 480 286','The tree of Chapter 6 with two successor paths. Gold arrows: from 30 right to 40, then left to 35; the successor of 30 is 35. Blue dashed arrows: from 45 up to 40, up to 30, and up to 50, arriving at 50 from its left child; the successor of 45 is 50.',b,480));
+ centre('fig-succ');}
+
+/* chapter 7: deleting 30, 60 and 20 */
+{const top=bstLay(30,56);let b=tx(8,16,'before','start','sm',`opacity:1;font-weight:700`);
+ b+=draw(top.t,top.all,19,n=>['30','60','20'].includes(n.k)?{f:'var(--tr)',c:'var(--red)',sw:2.4}:{});
+ [['30',1],['60',2],['20',3]].forEach(([k,i])=>{const n=at(top.all,k);b+=badge(n.x-22,n.y-17,i,'var(--red)');});
+ const t2=parse('50(35(-,40(-,45)),70(65,80))'),a2=layBin(t2,60,60,262,50);
+ b+=tx(8,240,'after deleting 30, 60, 20','start','sm',`opacity:1;font-weight:700`);
+ b+=draw(t2,a2,19,n=>n.k==='35'||n.k==='65'?hot:{});
+ put('fig-del',svg('0 0 480 440','Above, the tree of Chapter 6, with 30, 60 and 20 marked in red and numbered 1, 2 and 3 in the order they are deleted. Below, the result: 50 with children 35 and 70; 35 has a right child 40, which has a right child 45; 70 has children 65 and 80. 35 and 65, the keys that moved, are gold.',b,480));
+ centre('fig-del');}
+
+/* chapter 8: report(root, 33, 62) */
+{const {t,all}=bstLay();const printed=['35','40','45','50','60'],seen=['30','70','65'];
+ let b=draw(t,all,19,n=>printed.includes(n.k)?{f:'var(--tn)',c:'var(--green)',sw:2.4}:seen.includes(n.k)?{f:'var(--tb)',c:'var(--blue)'}:{fade:true},(p,c)=>c.k==='20'||c.k==='80'?'opacity:.3;stroke-dasharray:4 4':'');
+ b+=tx(20,274,'range 33 to 62','start','sm',`opacity:1;font-weight:700`);
+ b+=tx(180,274,'printed','start','sm',`opacity:1;font-weight:700;fill:var(--green)`)+tx(250,274,'visited','start','sm',`opacity:1;font-weight:700;fill:var(--blue)`)+tx(316,274,'never visited','start','sm','opacity:.6');
+ put('fig-range',svg('0 0 480 284','The tree of Chapter 6 during report(root, 33, 62). Green, printed: 35, 40, 45, 50 and 60. Blue, visited but outside the range: 30, 70 and 65. Faded, never visited: 20 and 80.',b,480));
+ centre('fig-range');}
+
+/* chapter 8: a complete BST in an array from index 0 */
+{const n=12,keys=[],r={v:1};const go=i=>{if(i>=n)return;go(2*i+1);keys[i]=r.v++;go(2*i+2);};go(0);
+ const a=layHeap(keys,10,460,36,58);a.forEach(x=>{x.i-=1;});
+ const top3={6:'1st',2:'2nd',5:'3rd'};
+ let b=draw(a[0],a,17,x=>x.i in top3?hot:{});
+ for(const x of a){b+=tx(x.x,x.y+31,String(x.i),'middle','ix',one);if(x.i in top3)b+=x.side==='L'?tx(x.x-22,x.y-14,top3[x.i],'end','sm',goldst):tx(x.x+22,x.y-14,top3[x.i],'start','sm',goldst);}
+ put('fig-cbst',svg('0 0 480 252','A complete binary search tree holding 1 to 12, with array indexes from 0. Index 0 holds 8; indexes 1 and 2 hold 4 and 11; indexes 3 to 6 hold 2, 6, 10 and 12; indexes 7 to 11 hold 1, 3, 5, 7 and 9. The largest key 12 is at index 6, the second largest 11 at index 2, and the third largest 10 at index 5.',b,480));
+ centre('fig-cbst');}
+
+/* chapter 9: the thinnest AVL trees */
+{let b='';const T=['o','o(o)','o(o(o),o)','o(o(o(o),o),o(o))'],cx=[30,100,205,365],lab=['h = 0','h = 1','h = 2','h = 3'],cnt=[1,2,4,7];
+ const ht=n=>n?1+Math.max(ht(n.kids[0]),ht(n.kids[1])):-1;
+ T.forEach((s,j)=>{const t=parse(s),all=layBin(t,0,24,30,42);const xs=all.map(n=>n.x),mid=(Math.min(...xs)+Math.max(...xs))/2;all.forEach(n=>{n.x+=cx[j]-mid;n.k=String(ht(n.kids[0])-ht(n.kids[1]));});
+  b+=draw(t,all,12,()=>({sw:1.6,st:'font-size:13px'}));b+=tx(cx[j],196,lab[j],'middle','lab','font-size:14px')+tx(cx[j],214,`${cnt[j]} node${cnt[j]>1?'s':''}`,'middle','sm',one);});
+ put('fig-avlmin',svg('0 0 460 224','The thinnest AVL trees. Height 0: one node. Height 1: a root with a left child, 2 nodes. Height 2: a root whose left subtree is the height-1 tree and whose right subtree is a single node, 4 nodes. Height 3: a root with the height-2 tree on the left and the height-1 tree on the right, 7 nodes. Every internal node has balance factor 1 and every leaf 0.',b,460));
+ centre('fig-avlmin');}
+
+/* chapter 9: rotations */
+{let b='';const R=16;
+ const tri=(x,y,l)=>`<path d="M${x} ${y}L${x-15} ${y+30}H${x+15}Z" style="fill:var(--tb);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2"/>`+tx(x,y+25,l,'middle','ix','opacity:.9;font-weight:700');
+ const nd=(x,y,k,h)=>tnode(x,y,k,{r:R,...(h?hot:{})});
+ const ed=(x1,y1,x2,y2)=>tedge(x1,y1,x2,y2,R);
+ const hang=(x1,y1,x2,y2)=>line(x1+(x2-x1)*R/Math.hypot(x2-x1,y2-y1),y1+(y2-y1)*R/Math.hypot(x2-x1,y2-y1),x2,y2,'stroke:currentColor;stroke-width:1.4');
+ /* LL: c, b, a going left */
+ b+=ed(150,40,110,88)+ed(110,88,70,136)+hang(70,136,50,166)+hang(70,136,90,166)+hang(110,88,130,118)+hang(150,40,170,70);
+ b+=tri(50,166,'T1')+tri(90,166,'T2')+tri(130,118,'T3')+tri(170,70,'T4')+nd(150,40,'c')+nd(110,88,'b',1)+nd(70,136,'a');
+ b+=tx(110,222,'LL: right rotation at c','middle','sm',one);
+ /* LR: c, a, b zig-zag */
+ b+=ed(400,40,340,88)+ed(340,88,380,136)+hang(340,88,320,118)+hang(380,136,360,166)+hang(380,136,400,166)+hang(400,40,420,70);
+ b+=tri(320,118,'T1')+tri(360,166,'T2')+tri(400,166,'T3')+tri(420,70,'T4')+nd(400,40,'c')+nd(340,88,'a')+nd(380,136,'b',1);
+ b+=tx(370,222,'LR: left at a, then right at c','middle','sm',one);
+ /* after */
+ b+=ed(240,268,190,312)+ed(240,268,290,312)+hang(190,312,172,342)+hang(190,312,208,342)+hang(290,312,272,342)+hang(290,312,308,342);
+ b+=tri(172,342,'T1')+tri(208,342,'T2')+tri(272,342,'T3')+tri(308,342,'T4')+nd(240,268,'b',1)+nd(190,312,'a')+nd(290,312,'c');
+ b+=curve(110,232,130,262,196,266,'var(--gold)')+curve(370,232,350,262,284,266,'var(--gold)');
+ b+=tx(240,392,'after either fix: b on top','middle','sm',goldst);
+ put('fig-rot',svg('0 0 480 400','Rotations with keys a, b, c and subtrees T1 to T4 in order. Left: the LL case, c with left child b with left child a; a right rotation at c fixes it. Right: the LR case, c with left child a whose right child is b; a left rotation at a then a right rotation at c fixes it. Bottom: the result of either fix, b on top with a on its left over T1 and T2 and c on its right over T3 and T4.',b,480));
+ centre('fig-rot');}
+
+/* chapter 9: the RL fix after inserting 25 */
+{let b='';const ht=n=>n?1+Math.max(ht(n.kids[0]),ht(n.kids[1])):-1;
+ const one_=(spec,x0,bad)=>{const t=parse(spec),all=layBin(t,x0,36,40,56);let s=draw(t,all,16,n=>n.k===bad?{f:'var(--tr)',c:'var(--red)',sw:2.4}:{});
+  for(const n of all){const f=ht(n.kids[0])-ht(n.kids[1]),L=n.side==='L';s+=tx(n.x+(L?-18:18),n.y-14,(f>0?'+':f<0?'−':'')+Math.abs(f),L?'end':'start','sm',Math.abs(f)>1?'opacity:1;fill:var(--red);font-weight:700':'opacity:.8');}return s;};
+ b+=one_('20(10,40(30(25),50))',30,'20')+one_('30(20(10,25),40(-,50))',272,'');
+ b+=curve(232,90,248,70,268,82,'var(--gold)')+tx(250,60,'RL fix','middle','sm',goldst);
+ put('fig-avl',svg('0 0 480 234','Left: 20 at the root with children 10 and 40; 40 has children 30 and 50; 30 has a left child 25. Balance factors: 20 is minus 2, shown in red; 40 is plus 1; 30 is plus 1; the leaves are 0. Right, after the RL fix: 30 at the root with children 20 and 40; 20 has children 10 and 25; 40 has a right child 50. Balance factors: 40 is minus 1, all others 0.',b,480));
+ centre('fig-avl');}
+
+/* heaps: a max-heap drawn with its indexes */
+const heapFig=(keys,o={})=>{const a=layHeap(keys,o.x0??10,o.W??460,o.y0??34,o.dy??60);
+ let s=draw(a[0],a,17,x=>(o.nf?o.nf(x):{}),(p,c)=>o.path&&o.path.includes(p.i)&&o.path.includes(c.i)?GOLDEDGE:'');
+ for(const x of a)s+=tx(x.x,x.y+31,String(x.i),'middle','ix',one);return {s,a};};
+
+/* chapter 10: the heap and its array */
+{const keys=[90,70,80,40,60,75,20,10,30,50];
+ const {s,a}=heapFig(keys,{nf:x=>x.i===2?hot:x.i===4||x.i===5?{f:'var(--tb)',c:'var(--blue)'}:x.i===1?{f:'var(--tn)',c:'var(--green)'}:{}});
+ let b=s;const cx=i=>40+(i-1)*40+20;
+ keys.forEach((k,j)=>{const i=j+1;b+=box(40+j*40,256,40,32,String(k),i===2?'var(--tg)':i===4||i===5?'var(--tb)':i===1?'var(--tn)':'','lab',`${mono};font-size:14px`+(i===2?';'+goldst:''));b+=tx(cx(i),304,String(i),'middle','ix',one);});
+ b+=curve(cx(2),309,(cx(2)+cx(4))/2,338,cx(4),311,'var(--blue)')+curve(cx(2),309,(cx(2)+cx(5))/2,356,cx(5),311,'var(--blue)')+curve(cx(2),309,(cx(2)+cx(1))/2,330,cx(1),311,'var(--green)');
+ b+=tx(cx(4)+30,346,'2i and 2i + 1','start','sm',`opacity:1;fill:var(--blue);font-weight:700`)+tx(cx(1)-12,346,'⌊i/2⌋','end','sm',`opacity:1;fill:var(--green);font-weight:700`);
+ put('fig-heaparr',svg('0 0 480 366','A max-heap of 10 keys as a tree and as the array 90 70 80 40 60 75 20 10 30 50, indexes 1 to 10. Index 2, key 70, is gold. Its children at indexes 4 and 5, keys 40 and 60, are blue, and its parent at index 1, key 90, is green. Arrows under the array go from index 2 to indexes 4 and 5, marked 2i and 2i plus 1, and to index 1, marked floor of i over 2.',b,480));
+ centre('fig-heaparr');}
+
+/* chapter 11: after inserting 85 */
+{const {s}=heapFig([90,85,80,40,70,75,20,10,30,50,60],{path:[1,2,5,11],nf:x=>x.i===2?hot:x.i===5||x.i===11?{f:'var(--tb)',c:'var(--blue)'}:{}});
+ let b=s+tx(470,240,'85 entered at index 11','end','sm',goldst);
+ put('fig-hins',svg('0 0 480 250','The max-heap after inserting 85: 90 at the root; 85 and 80 below it; then 40, 70, 75, 20; then 10, 30, 50, 60. The gold path runs from the root through index 2 (85) and index 5 (70) to index 11 (60). 85 is gold; 70 and 60, the keys it pushed down, are blue.',b,480));
+ centre('fig-hins');}
+
+/* chapter 11: after deleting 90 */
+{const {s}=heapFig([80,70,75,40,60,50,20,10,30],{path:[1,3,6],nf:x=>x.i===6?hot:x.i===1||x.i===3?{f:'var(--tb)',c:'var(--blue)'}:{}});
+ let b=s+tx(470,240,'50 sank from the root','end','sm',goldst);
+ put('fig-hdel',svg('0 0 480 250','The max-heap after deleting 90: 80 at the root; 70 and 75 below it; then 40, 60, 50, 20; then 10 and 30. The gold path runs from the root through index 3 (75) to index 6 (50). 50 is gold; 80 and 75, the keys that moved up, are blue.',b,480));
+ centre('fig-hdel');}
+
+/* chapter 12: the five shapes with 3 nodes */
+{let b='';const S=['o(o(o))','o(o(-,o))','o(o,o)','o(-,o(o))','o(-,o(-,o))'],cx=[48,144,240,336,432];
+ S.forEach((s,j)=>{const t=parse(s),all=layBin(t,0,26,26,40);const xs=all.map(n=>n.x),mid=(Math.min(...xs)+Math.max(...xs))/2;all.forEach(n=>{n.x+=cx[j]-mid;n.k='';});
+  b+=draw(t,all,11,()=>({sw:1.6}));});
+ const brace=(x1,x2,t)=>path(`M${x1} 118v6H${x2}v-6`,'stroke:currentColor;stroke-width:1.2;opacity:.6')+tx((x1+x2)/2,144,t,'middle','sm',one);
+ b+=brace(20,172,'both on the left: 2')+brace(212,268,'one each side: 1')+brace(308,460,'both on the right: 2');
+ put('fig-shapes',svg('0 0 480 152','The five binary trees with 3 nodes: a root with a left child that has a left child; a root with a left child that has a right child; a root with two children; a root with a right child that has a left child; a root with a right child that has a right child.',b,480));
+ centre('fig-shapes');}
+
+/* chapter 13: the expression tree of 3 4 * 5 − 2 ^ 6 7 * 1 + − */
+{const t=parse('−(^(−(*(3,4),5),2),+(*(6,7),1))'),all=layBin(t,30,35,30,52);
+ const val=n=>{if(!n.kids.length)return +n.k;const a=val(n.kids[0]),c=val(n.kids[1]);return {'+':a+c,'−':a-c,'*':a*c,'^':a**c}[n.k];};
+ let b=draw(t,all,15,n=>n.kids.length?(n.k==='*'?{f:'var(--tb)',dy:11,st:'font-size:20px'}:{f:'var(--tb)'}):{st:mono});
+ for(const n of all)if(n.kids.length)b+=tx(n.x,n.y+36,'='+val(n),'middle','sm',goldst);
+ put('fig-expr',svg('0 0 480 262','An expression tree. The root is minus. Its left child is the power operator, whose children are a minus node (over a times node with 3 and 4, and the number 5) and the number 2. Its right child is a plus node, over a times node with 6 and 7, and the number 1. Gold values: 3 times 4 is 12, minus 5 is 7, to the power 2 is 49, 6 times 7 is 42, plus 1 is 43, and the root gives 6.',b,480));
+ centre('fig-expr');}
+
+/* chapter 13: the diameter by two breadth-first searches */
+{const t=parse('v(a(c(z)),b(d,e(f(u))))'),all=layGen(t,90,120,32,56);
+ const gold=['z','c','a','v','b','e','f','u'];
+ let b=draw(t,all,17,n=>n.k==='u'||n.k==='z'?hot:n.k==='v'?{f:'var(--tb)',c:'var(--blue)',sw:2.4}:{},(p,c)=>gold.includes(p.k)&&gold.includes(c.k)?GOLDEDGE:'');
+ const P=k=>at(all,k);
+ b+=tx(P('v').x+24,P('v').y+5,'start anywhere','start','sm',`opacity:1;fill:var(--blue);font-weight:700`);
+ b+=tx(P('u').x-24,P('u').y+5,'u: farthest from v (4)','end','sm',goldst);
+ b+=tx(P('z').x+24,P('z').y+5,'z: farthest from u (7)','start','sm',goldst);
+ put('fig-diam',svg('0 0 480 282','A tree: v has children a and b; a has child c, which has child z; b has children d and e; e has child f, which has child u. BFS from v finds u, 4 edges away. BFS from u finds z, 7 edges away. The path z, c, a, v, b, e, f, u is gold: 7 edges, the longest path in the tree.',b,480));
+ centre('fig-diam');}
+}
+</script>
+</body>
+</html>
