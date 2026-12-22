@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Hashing for GATE</title>
+<meta name="description" content="A study book on hashing for GATE CS, in plain language: hash tables and why collisions happen, hash functions (division, multiplication, strings), the load factor and the chance of a collision, separate chaining, open addressing with linear probing, quadratic probing and double hashing, which insertion orders give a table, how many probes a search takes, deletion and rehashing, universal and perfect hashing, and when not to use a hash table, with diagrams, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Hashing, made simple</h1>
+   <p class="lead">A hash table finds a key in one step, on average, by working out where the key should live instead of searching for it. This book shows how keys are turned into slot numbers, what happens when two keys want the same slot, and how fast insertion, search and deletion really are, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 14 past questions on this chapter, from 10 of the 20 years between 2007 and 2026, and three more in the databases part of the paper touch hashing. Most of them ask you to insert keys by hand and read off the table, count chains or probes, work out the chance of a collision, or pick the better hash function. This book works through each of them step by step.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Five keys go into seven slots by k mod 7, and three of them, 15, 22 and 29, belong in slot 1. Chaining keeps all three in a list at slot 1. Linear probing moves 22 on to slot 2 and 29 on to slot 4, the first free slots after slot 1.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">The idea</a><a href="#func">Hash functions</a><a href="#load">Load factor</a><a href="#chain">Chaining</a><a href="#open">Open addressing</a><a href="#linear">Linear probing</a><a href="#order">Insertion orders</a><a href="#quad">Quadratic probing</a><a href="#double">Double hashing</a><a href="#probes">Counting probes</a><a href="#grow">Rehashing</a><a href="#univ">Universal hashing</a><a href="#when">When to hash</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IDEA ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>The idea: work out where a key lives</h2>
+ <div class="text">
+  <p>Many programs keep a collection of keys and ask the same question again and again: is this key there? A compiler looks up every name in its symbol table, a website looks up user names, a spell checker looks up words. The jobs are always the same three: <b>insert</b> a key, <b>search</b> for a key, <b>delete</b> a key. A structure that does these three jobs is called a <b>dictionary</b>.</p>
+  <p>The earlier books gave some ways to build one. An unsorted array inserts in Θ(1) but searches in Θ(n). A sorted array searches in Θ(log n) by binary search, but inserting or deleting shifts up to n elements. A balanced search tree (an AVL tree) does all three in Θ(log n). Hashing does all three in <b>Θ(1) time on average</b>.</p>
+  <p><b>Start with direct addressing.</b> If the keys are small whole numbers, say roll numbers from 0 to 999, keep an array <code>T</code> of 1000 entries and store key k in <code>T[k]</code>. Every job is one array access. The catch is space: the array needs one entry for every <i>possible</i> key, used or not. For ten-digit phone numbers that is 10<sup>10</sup> entries, even if only a hundred numbers are ever stored.</p>
+  <p><b>Hashing</b> keeps the speed and drops the waste. Use a table of only <b>m</b> slots, about as many as the keys you expect, and a <b>hash function</b> h that turns any key into a slot number from 0 to m − 1. Key k is stored in slot h(k), called its <b>home slot</b>. To search for k, work out h(k) and look there.</p>
+  <p>For example, with m = 10 slots and h(k) = k mod 10, key 42 goes to slot 2, key 37 to slot 7 and key 2025 to slot 5. The table holds 10 entries, however large the keys are.</p>
+ </div>
+ <figure>
+  <div id="fig-idea"></div>
+  <figcaption>The keys that could ever turn up (left) are far more than the slots (right). The hash function k mod 10 sends each stored key to a slot. Keys 42 and 52 both want slot 2: a collision.</figcaption>
+ </figure>
+ <div class="text">
+  <p>There is a price. Many keys share each slot number: 2, 12, 42, 52 and every other key ending in 2 all have h(k) = 2. When two stored keys have the same home slot, that is a <b>collision</b>. Collisions cannot be avoided, because there are far more possible keys than slots (the pigeonhole principle). So a hash table needs two things:</p>
+  <ol>
+   <li>a hash function that spreads the keys evenly over the slots, so that collisions are rare (Chapter 2), and</li>
+   <li>a plan for the collisions that still happen. There are two plans. <b>Chaining</b> keeps a list of keys in every slot (Chapter 4). <b>Open addressing</b> puts the key into some other free slot of the table (Chapters 5 to 9).</li>
+  </ol>
+  <p>The words GATE uses:</p>
+  <ul>
+   <li><b>Hash table</b>: the array of m slots. A slot is also called a <b>bucket</b>.</li>
+   <li><b>Hash function</b> h: turns a key into a slot number from 0 to m − 1. h(k) is the <b>hash value</b> or <b>home slot</b> of k.</li>
+   <li><b>Collision</b>: two different keys with the same hash value.</li>
+   <li><b>Load factor</b> α = n/m, for n keys in m slots: how full the table is (Chapter 3).</li>
+   <li><b>Probe</b>: one look at one slot. Open addressing counts its cost in probes.</li>
+  </ul>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Structure</th><th>Search</th><th>Insert</th><th>Delete</th></tr></thead>
+  <tbody>
+   <tr><td>Unsorted array</td><td>Θ(n)</td><td>Θ(1) at the end</td><td>Θ(n) to find it</td></tr>
+   <tr><td>Sorted array</td><td>Θ(log n)</td><td>Θ(n): shift to make room</td><td>Θ(n): shift to close the gap</td></tr>
+   <tr><td>Balanced BST (AVL)</td><td>Θ(log n)</td><td>Θ(log n)</td><td>Θ(log n)</td></tr>
+   <tr><td>Direct addressing</td><td>Θ(1)</td><td>Θ(1)</td><td>Θ(1), but space for every possible key</td></tr>
+   <tr><td>Hash table</td><td>Θ(1) on average, Θ(n) worst case</td><td>Θ(1) on average</td><td>Θ(1) on average</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>Θ(1) for hashing is an <i>average</i>, and it assumes the hash function spreads the keys evenly. In the worst case all n keys have the same home slot, and a search must look through all of them: Θ(n). When a question asks for the worst case of a hash table, the answer is Θ(n), which is worse than a balanced BST’s Θ(log n).</p></div>
+ <div class="box trick"><b>Trick</b><p>Read “hashing” as “compute where it goes, then look there”. Every hashing question has two parts: which slot the hash function gives, and what the collision plan does when that slot is taken. Settle the first part for every key before you start the second.</p></div>
+</div></section>
+
+<!-- ============ 2 HASH FUNCTIONS ============ -->
+<section id="func" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Hash functions: turning a key into a slot</h2>
+ <div class="text">
+  <p>A hash function decides where every key lives, so a good one matters more than anything else in a hash table. A good hash function:</p>
+  <ul>
+   <li>always gives the same slot for the same key (otherwise a key could never be found again);</li>
+   <li>is quick to compute, since it runs on every insert, search and delete;</li>
+   <li>uses all of the key, not just a part of it;</li>
+   <li>spreads the keys evenly over the m slots, even keys that look alike, such as 1000, 2000, 3000 or “data1”, “data2”.</li>
+  </ul>
+  <p><b>The division method</b> is the one GATE uses most: h(k) = k mod m, the remainder when k is divided by m. It is one division, but the choice of m decides how well it spreads:</p>
+  <ul>
+   <li>With m = 10, h(k) is just the last decimal digit of k. Every key ending in 0 goes to slot 0.</li>
+   <li>With m = 2<sup>p</sup>, h(k) is just the last p bits of k, and the other bits are ignored. With any even m, even keys never reach an odd slot.</li>
+   <li>A good choice is a <b>prime m that is not close to a power of 2</b>, such as 97 or 701.</li>
+  </ul>
+  <p>Here is why. Suppose all the keys are multiples of 4, as memory addresses often are. Then k mod 8 can only be 0 or 4, so 6 of the 8 slots are never used. With m = 7, the same keys spread over all seven slots:</p>
+ </div>
+<pre class="calc">k     4  8 12 16 20 24 28 32 36 40
+mod 8 4  0  4  0  4  0  4  0  4  0
+mod 7 4  1  5  2  6  3  0  4  1  5</pre>
+ <figure>
+  <div id="fig-spread"></div>
+  <figcaption>The ten keys 4, 8, …, 40 by k mod 8 (left) and by k mod 7 (right). With 8 slots, five keys pile up in slot 0 and five in slot 4. With 7 slots, no slot gets more than two.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The rule behind it: if every key is a multiple of d, then k mod m is always a multiple of gcd(d, m), so only <b>m / gcd(d, m)</b> slots can ever be used. For multiples of 4 that is 8/4 = 2 slots when m = 8, but 7/1 = 7 slots when m = 7. A prime m has no factor in common with d (unless d is a multiple of m), so it uses every slot.</p>
+  <p><b>The multiplication method</b> works for any m, even a power of 2. Pick a constant A between 0 and 1 (Knuth suggests A ≈ (√5 − 1)/2 ≈ 0.618), multiply, keep only the fraction after the decimal point, scale it up to the table and round down:</p>
+ </div>
+ <p class="eq">h(k) = ⌊m × (fraction part of k × A)⌋</p>
+<pre class="calc">k = 75, m = 16, A = 0.618
+k × A    = 46.35
+fraction = 0.35
+m × 0.35 = 5.6
+h(75)    = ⌊5.6⌋ = 5</pre>
+ <div class="text">
+  <p>The fraction part of k × A jumps around as k grows, and it lies between 0 and 1, so multiplying by m and rounding down gives a slot from 0 to m − 1.</p>
+  <p>A few other methods turn up in books; they are rarely asked:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>How</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>Folding</td><td>Cut the key into pieces, add the pieces, keep what fits the table</td><td>123456789 → 123 + 456 + 789 = 1368 → 368 for m = 1000</td></tr>
+   <tr><td>Mid-square</td><td>Square the key and take digits from the middle</td><td>4567<sup>2</sup> = 20857489 → middle digits 57 for m = 100</td></tr>
+   <tr><td>Digit extraction</td><td>Use only some digits of the key</td><td>The last 3 digits of a phone number: poor if those digits are not random</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p><b>Strings.</b> A string must be turned into a number first. Adding up the character codes is a bad idea: every anagram gets the same sum, so “listen”, “silent” and “enlist” always collide, and short words all crowd into the small sums. The standard way treats the characters as the digits of a number in some base b, such as 31, so that the position of each character counts:</p>
+ </div>
+ <p class="eq">h(s) = (s<sub>0</sub>·b<sup>L−1</sup> + s<sub>1</sub>·b<sup>L−2</sup> + … + s<sub>L−1</sub>) mod m</p>
+ <div class="text">
+  <p>It is computed by Horner’s rule, one character at a time, taking mod m at every step so that the number never grows too large:</p>
+ </div>
+<pre class="calc">unsigned hstr(const char *s,
+              unsigned m) {
+  unsigned h = 0;
+  for (; *s; s++)
+    h = (h * 31 + *s) % m;
+  return h;
+}</pre>
+ <div class="text">
+  <p>The C code uses the ASCII codes of the characters. To keep the numbers small, here the letters get the codes a = 1, b = 2, c = 3, with base 31 and m = 101:</p>
+ </div>
+<pre class="calc">"cab": h = 3
+       h = (3·31 + 1) mod 101 = 94
+       h = (94·31 + 2) mod 101 = 88
+"abc": h = 1
+       h = (1·31 + 2) mod 101 = 33
+       h = (33·31 + 3) mod 101 = 16</pre>
+ <div class="text">
+  <p>The two anagrams get different slots, 88 and 16, while the sum of their codes is 6 for both.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Which of i<sup>2</sup> mod 10, i<sup>3</sup> mod 10, (11 × i<sup>2</sup>) mod 10 and (12 × i) mod 10 spreads the keys i = 0 to 2020 most evenly over 10 buckets? Each one depends only on the last digit of i, and the last digits 0 to 9 come up almost equally often. So look at where the ten last digits go. i<sup>3</sup> mod 10 sends them to 0, 1, 8, 7, 4, 5, 6, 3, 2, 9: every bucket exactly once, so every bucket gets 202 or 203 keys. i<sup>2</sup> mod 10 reaches only 0, 1, 4, 5, 6 and 9, and buckets 2, 3, 7 and 8 stay empty. (11 × i<sup>2</sup>) mod 10 is the same as i<sup>2</sup> mod 10, since 11 leaves remainder 1. (12 × i) mod 10 = (2 × i) mod 10 reaches only the even buckets. Answer: i<sup>3</sup> mod 10.</p></div>
+ <div class="box trick"><b>Trick</b><p>To test a hash function on whole numbers, feed it the last digits (for mod 10) or the remainders 0 to m − 1 (for mod m) and see whether every slot comes out. (a × i + b) mod m reaches every slot exactly when a and m have no common factor: (7 × i) mod 10 does, (4 × i + 1) mod 10 does not.</p></div>
+ <div class="box trap"><b>Trap</b><p>A hash function must not depend on anything that changes, such as a random number drawn at each call or the current time. The same key has to land in the same slot on every search. (Universal hashing in Chapter 12 does choose a function at random, but only once, when the table is created.)</p></div>
+</div></section>
+
+<!-- ============ 3 LOAD FACTOR ============ -->
+<section id="load" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>The load factor and the chance of a collision</h2>
+ <div class="text">
+  <p>How full a table is decides how often keys collide. The <b>load factor</b> is the average number of keys per slot:</p>
+ </div>
+ <p class="eq">α = n / m = number of keys / number of slots</p>
+ <div class="text">
+  <p>With chaining, a slot can hold any number of keys, so α can be more than 1. With open addressing, every slot holds at most one key, so n ≤ m and α ≤ 1.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>A hash table with 25 slots stores 2000 elements. Its load factor is 2000 / 25 = <b>80</b>. Such a table must use chaining, and its chains hold 80 keys on average.</p></div>
+ <div class="text">
+  <p>To work out averages, GATE assumes <b>simple uniform hashing</b>: every key is equally likely to land in any of the m slots, whatever the other keys do. Each key is like a throw of an m-sided die. This is a model of a good hash function, not a promise; it lets you compute the following.</p>
+  <p><b>1. Keys in one slot.</b> Each key lands in a given slot with probability 1/m, so the expected number of keys in that slot is n × 1/m = <b>α</b>. This holds even if different keys use different hash functions, as long as each one is simple uniform.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p>n keys, m slots, and two simple uniform hash functions: h<sub>1</sub> for the odd keys and h<sub>2</sub> for the even keys. The expected number of keys in a slot is still <b>n/m</b>. Say there are n<sub>1</sub> odd keys and n<sub>2</sub> even keys: each of them lands in the slot with probability 1/m, so the slot expects n<sub>1</sub>/m + n<sub>2</sub>/m = n/m keys.</p></div>
+ <div class="text">
+  <p><b>2. Slots that stay empty.</b> With chaining, each key goes to its home slot whatever is already there, so the keys land independently. One key misses a given slot with probability 1 − 1/m, so after n keys</p>
+ </div>
+ <p class="eq">P(a given slot is empty) = (1 − 1/m)<sup>n</sup></p>
+ <p class="eq">P(s given slots are all empty) = ((m − s)/m)<sup>n</sup></p>
+ <div class="box key"><b>GATE 2014</b><p>A table with 100 slots uses chaining. With simple uniform hashing, what is the chance that the first 3 slots are still empty after the first 3 insertions? Each key must land in one of the other 97 slots, with probability 97/100, and the keys land independently: (97/100)<sup>3</sup> = 97 × 97 × 97 / 100<sup>3</sup> ≈ 0.913.</p></div>
+ <div class="box trap"><b>Trap</b><p>In that question the answer is not 97 × 96 × 95 / 100<sup>3</sup>. With chaining the three keys may share a slot, so each one just has to miss the first three slots: 97/100 every time. A falling product such as 97 × 96 × 95 would count keys forced into three different slots, and then the bottom would fall as well, to 100 × 99 × 98.</p></div>
+ <div class="text">
+  <p><b>3. How many slots stay empty.</b> Adding up the chance over all m slots gives the expected number of empty slots, m(1 − 1/m)<sup>n</sup>. When n = m this is close to m/e, so about 37% of the slots stay empty even when there are as many keys as slots.</p>
+ </div>
+<pre class="calc">m = 10 slots, n = 5 keys
+empty = 10 × (9/10)^5
+      = 10 × 0.59049
+      = 5.9 slots on average</pre>
+ <figure>
+  <div id="fig-load"></div>
+  <figcaption>10 keys thrown into 10 slots with simple uniform hashing: on average about 3.5 slots get no key, 3.9 get one, 1.9 get two and 0.6 get three. Even with α = 1, collisions are normal.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>4. The chance of no collision at all.</b> The first key can go anywhere, the second must miss the first (m − 1 free choices), the third must miss both, and so on:</p>
+ </div>
+ <p class="eq">P(no collision among n keys) = (m/m) × ((m − 1)/m) × … × ((m − n + 1)/m)</p>
+ <div class="text">
+  <p>This falls much faster than you would guess. With m = 365 slots (the days of the year), 23 keys already collide with probability more than 1/2: this is the <b>birthday paradox</b> (23 people, a shared birthday). With m = 10 slots, 5 keys are enough: the chance of no collision is 10 × 9 × 8 × 7 × 6 / 10<sup>5</sup> = 0.3024.</p>
+  <p><b>5. How many pairs collide.</b> Each of the C(n, 2) pairs of keys collides with probability 1/m, so the expected number of colliding pairs is <b>C(n, 2) / m</b>. For n = 10 keys in m = 20 slots: 45 / 20 = 2.25 pairs.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Under simple uniform hashing, every “expected number” is a sum of probabilities. Expected keys in a slot: n × 1/m. Expected empty slots: m × (1 − 1/m)<sup>n</sup>. Expected colliding pairs: C(n, 2) × 1/m. Write the probability for one key, one slot or one pair, then multiply by how many there are.</p></div>
+</div></section>
+
+<!-- ============ 4 CHAINING ============ -->
+<section id="chain" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Separate chaining: a list in every slot</h2>
+ <div class="text">
+  <p>Chaining is the simplest plan for collisions. Every slot holds a pointer to a linked list (a <b>chain</b>) of all the keys whose home slot it is, or NULL when there are none. To insert k, put it at the front of the list in slot h(k). To search for k, walk that one list. To delete k, unlink it from that list.</p>
+ </div>
+<pre class="calc">#define M 9
+struct node {
+  int key;
+  struct node *next;
+};
+struct node *T[M];
+
+int h(int k) { return k % M; }
+
+void insert(int k) {
+  struct node *p;
+  p = malloc(sizeof *p);
+  p->key = k;
+  p->next = T[h(k)];
+  T[h(k)] = p;
+}
+
+struct node *search(int k) {
+  struct node *p = T[h(k)];
+  while (p &amp;&amp; p->key != k)
+    p = p->next;
+  return p;   /* NULL if absent */
+}
+
+void del(int k) {
+  struct node *p = T[h(k)];
+  struct node *prev = NULL;
+  while (p &amp;&amp; p->key != k) {
+    prev = p;
+    p = p->next;
+  }
+  if (!p) return;  /* absent */
+  if (prev) prev->next = p->next;
+  else T[h(k)] = p->next;
+  free(p);
+}</pre>
+ <div class="text">
+  <p>Because <code>insert</code> puts each new key at the front, every chain lists its keys newest first. A key is never moved once it is in its chain, and a chain can grow as long as needed, so a chained table can hold more keys than it has slots.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>A table with 9 slots uses h(k) = k mod 9 and chaining. The keys 5, 28, 19, 15, 20, 33, 12, 17, 10 are inserted. What are the longest, the shortest and the average chain length? Work out every hash value first, then count per slot (below). Slot 1 gets three keys, slot 6 two, slots 2, 3, 5 and 8 one each, and slots 0, 4 and 7 none. Longest 3, shortest 0, average 9/9 = 1.</p></div>
+<pre class="calc">k     5 28 19 15 20 33 12 17 10
+k%9   5  1  1  6  2  6  3  8  1</pre>
+ <figure>
+  <div id="fig-chain"></div>
+  <figcaption>The table of GATE 2014 after all nine insertions, each chain newest first. Slot 1 holds 10, 19 and 28; slot 6 holds 33 and 15. Three slots are empty although there are as many keys as slots.</figcaption>
+ </figure>
+ <div class="text">
+  <p>GATE 2026 asked the same question with 26 in place of 20. Now 26 mod 9 = 8, so 26 joins 17 in slot 8 and slot 2 stays empty, but the longest chain is still the one in slot 1: length 3.</p>
+  <p><b>What chaining costs.</b> Computing h(k) and reaching the slot is Θ(1). After that, the cost is the number of keys compared in the chain:</p>
+  <ul>
+   <li><b>Insert</b> at the front: Θ(1). (If the table must refuse duplicates, insert has to search first.)</li>
+   <li><b>Unsuccessful search</b>: the whole chain of slot h(k) is walked. Under simple uniform hashing that chain holds α keys on average, so the cost is <b>Θ(1 + α)</b>.</li>
+   <li><b>Successful search</b>: a search for a key walks past the keys that were inserted after it into the same slot. For the i-th key inserted there are n − i later keys, and each one landed in this slot with probability 1/m. Averaged over all n keys this gives 1 + (n − 1)/(2m) comparisons, which is 1 + α/2 − α/(2n): again <b>Θ(1 + α)</b>.</li>
+   <li><b>Delete</b>: a search, then Θ(1) to unlink the node.</li>
+  </ul>
+  <p>If m is kept proportional to n, α stays a constant and every job takes Θ(1) on average. The <b>worst case</b> is when all n keys share one slot: a single chain of n keys, and a search takes Θ(n).</p>
+  <p>For one given table you can count the cost exactly. A successful search for a key makes as many comparisons as its place in its chain. An unsuccessful search walks the whole chain of its home slot; with every home slot equally likely, that averages to n/m comparisons. In the GATE 2014 table:</p>
+ </div>
+<pre class="calc">successful search, comparisons:
+10:1  19:2  28:3     (slot 1)
+33:1  15:2           (slot 6)
+20:1  12:1  5:1  17:1
+total 13, average 13/9 ≈ 1.44
+unsuccessful: (0+3+1+1+0+1+2+0+1)/9
+            = 9/9 = 1 comparison</pre>
+ <div class="text">
+  <p>The formula 1 + (n − 1)/(2m) gives the same 1 + 8/18 ≈ 1.44 here.</p>
+  <p>Two changes are sometimes made to the chains. Keeping each chain sorted lets an unsuccessful search stop as soon as it passes the place where k would be, but insertion then has to search too. Storing each chain as a balanced search tree cuts the worst case from Θ(n) to Θ(log n).</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The average chain length is always n/m, whatever the hash function does: it is just α. Only the longest and shortest chains need the actual hash values. In a max/min/average question, the average decides between options at once.</p></div>
+ <div class="box trap"><b>Trap</b><p>Counting “comparisons” and counting “probes” differ by one. A chained search first looks at the slot (one step), then compares keys. Read whether a question counts the slot visit or only the key comparisons; this book counts key comparisons for chaining.</p></div>
+</div></section>
+
+<!-- ============ 5 OPEN ADDRESSING ============ -->
+<section id="open" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Open addressing: every key inside the table</h2>
+ <div class="text">
+  <p>Open addressing (also called <b>closed hashing</b>) uses no lists at all. Every slot holds at most one key. When the home slot of a key is taken, the key tries other slots in a fixed order until it finds a free one. The order of slots tried for key k is its <b>probe sequence</b>:</p>
+ </div>
+ <p class="eq">h(k, 0), h(k, 1), h(k, 2), …, h(k, m − 1)</p>
+ <div class="text">
+  <p>h(k, 0) is the home slot. A good probe sequence visits every one of the m slots once, so an insertion fails only when the table is full. Since every key takes a whole slot, n ≤ m and α ≤ 1.</p>
+  <p>Insertion follows the probe sequence until it meets a free slot. A search follows the same sequence until it finds the key, or until it meets an empty slot: if k were in the table, its insertion would have stopped at that empty slot or earlier. Here <code>probe(k, i)</code> stands for h(k, i), whichever rule is used:</p>
+ </div>
+<pre class="calc">#define EMPTY   -1
+#define DELETED -2
+int T[M];   /* all EMPTY at first */
+
+int insert(int k) {
+  for (int i = 0; i &lt; M; i++) {
+    int j = probe(k, i);
+    if (T[j] == EMPTY ||
+        T[j] == DELETED) {
+      T[j] = k;
+      return j;
+    }
+  }
+  return -1;   /* table full */
+}
+
+int search(int k) {
+  for (int i = 0; i &lt; M; i++) {
+    int j = probe(k, i);
+    if (T[j] == EMPTY) return -1;
+    if (T[j] == k) return j;
+  }
+  return -1;
+}
+
+void del(int k) {
+  int j = search(k);
+  if (j &gt;= 0) T[j] = DELETED;
+}</pre>
+ <div class="text">
+  <p><b>Why deletion needs a marker.</b> Take h(k) = k mod 10 and insert 12, 22 and 32: they land in slots 2, 3 and 4, since 22 and 32 find slot 2 taken and move on. Now delete 22. If slot 3 is simply emptied, a search for 32 looks at slot 2 (12), then slot 3, finds it empty, and stops with “not found”, although 32 is sitting in slot 4. So a deleted slot is marked <b>DELETED</b> (a “tombstone”) instead. A search treats a DELETED slot as full and keeps going; an insertion treats it as free and may reuse it.</p>
+ </div>
+ <figure>
+  <div id="fig-tomb"></div>
+  <figcaption>Keys 12, 22 and 32 all have home slot 2. Top: 22 is deleted by emptying slot 3, and a search for 32 stops at the hole. Bottom: slot 3 is marked D instead, so the search passes it and finds 32 in slot 4.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Tombstones have a cost: they still lengthen every search that passes them, so a table with many deletions gets slower even when it holds few keys. Such a table is rebuilt from time to time (Chapter 11). When many deletions are expected, chaining is often the better plan.</p>
+  <p>Open addressing comes in three standard kinds, which differ only in the probe rule h(k, i). Each is a chapter of its own:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>Probe i goes to</th><th>Different probe sequences</th></tr></thead>
+  <tbody>
+   <tr><td>Linear probing (Chapter 6)</td><td>(h′(k) + i) mod m</td><td>m, one for each home slot</td></tr>
+   <tr><td>Quadratic probing (Chapter 8)</td><td>(h′(k) + c<sub>1</sub>·i + c<sub>2</sub>·i<sup>2</sup>) mod m</td><td>m, one for each home slot</td></tr>
+   <tr><td>Double hashing (Chapter 9)</td><td>(h<sub>1</sub>(k) + i·h<sub>2</sub>(k)) mod m</td><td>About m<sup>2</sup>, one for each pair (start, step)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>A search stops at an EMPTY slot but never at a DELETED one, while an insertion stops at either. Mixing these up is the usual mistake in deletion questions. (The <code>insert</code> above also assumes k is not already in the table; real code searches first.)</p></div>
+ <div class="box trick"><b>Trick</b><p>“Closed hashing” and “open addressing” are the same thing: keys stay inside the table. “Open hashing” is chaining: keys go out into lists. The names look backwards; remember that the <i>address</i> is open (a key may end up anywhere), while the <i>table</i> is closed.</p></div>
+</div></section>
+
+<!-- ============ 6 LINEAR PROBING ============ -->
+<section id="linear" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Linear probing: try the next slot</h2>
+ <div class="text">
+  <p>Linear probing is the simplest probe rule: if the home slot is taken, try the next slot, then the one after it, and so on. After slot m − 1 it wraps around to slot 0.</p>
+ </div>
+ <p class="eq">h(k, i) = (h′(k) + i) mod m,  i = 0, 1, 2, …</p>
+ <div class="text">
+  <p>Here h′ is the ordinary hash function, such as k mod m. In words: a key goes into the <b>first free slot at or after its home slot</b>, going round the end of the table if needed. Write the table as a row and move right.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>The keys 12, 18, 13, 2, 3, 23, 5 and 15 are inserted into an empty table of 10 slots with h(k) = k mod 10 and linear probing. Which table results? Insert them one at a time, in the given order (below). Each key that finds its home taken walks right to the first free slot. The final table has slots 0 and 1 empty, then 12, 13, 2, 3, 23, 5, 18, 15 in slots 2 to 9. The option that keeps several keys in one slot is chaining, not open addressing, and the options with fewer keys have lost some.</p></div>
+<pre class="calc">key home probes     slot
+12   2   2           2
+18   8   8           8
+13   3   3           3
+ 2   2   2 3 4       4
+ 3   3   3 4 5       5
+23   3   3 4 5 6     6
+ 5   5   5 6 7       7
+15   5   5 6 7 8 9   9</pre>
+ <figure>
+  <div id="fig-linear"></div>
+  <figcaption>The table of GATE 2009. The arrow under each key runs from its home slot to the slot it got. 15 has home slot 5 but finds 5, 6, 7 and 8 taken, so it ends in slot 9 after 5 probes.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The number of probes a key needed is the distance from its home slot to its slot, plus one: (slot − home) mod m + 1. The same count is what a later successful search for that key costs, since the search walks the same path.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>A table of 7 slots uses h(x) = (3x + 4) mod 7 and linear probing (“closed hashing”); insert 1, 3, 8, 10. Hash values: h(1) = 7 mod 7 = 0, h(3) = 13 mod 7 = 6, h(8) = 28 mod 7 = 0, h(10) = 34 mod 7 = 6. So 1 goes to slot 0 and 3 to slot 6. 8 finds slot 0 taken and goes to slot 1. 10 finds slot 6 taken, wraps round to 0 and 1, both taken, and lands in slot 2. The table reads 1, 8, 10, −, −, −, 3.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A table P[0..10] uses h(x) = (x + 7) mod 11 and linear probing; insert 1, 13, 22, 15, 11, 24. Which of the slots 0, 10, 2 and 1 are still empty? The keys go to 8, 9, 7 and 0 (h(15) = 22 mod 11 = 0). 11 has home 7 and finds 7, 8 and 9 taken: slot 10. 24 has home 9 and finds 9, 10 and 0 taken: slot 1. Taken: 0, 1, 7, 8, 9, 10. Of the four, only slot 2 is empty.</p></div>
+ <div class="text">
+  <p><b>Primary clustering.</b> Linear probing has one big weakness. Full slots next to each other form a block, called a <b>cluster</b> (or run). A new key whose home slot is anywhere inside a cluster walks to its end and makes it one longer. So the empty slot just after a cluster of L full slots is filled next with probability (L + 1)/m: the key lands there if its home is that slot or any slot of the cluster. Long clusters grow faster than short ones, and clusters that touch merge into one. Searches have to walk through them, so linear probing slows down sharply as the table fills.</p>
+ </div>
+ <figure>
+  <div id="fig-cluster"></div>
+  <figcaption>A table of 10 slots with a cluster of 1 (slot 1) and a cluster of 4 (slots 3 to 6). Under each empty slot: the chance that it gets the next key. Slot 7, after the long cluster, takes it with probability 5/10; slot 2, after the short one, with 2/10; each other empty slot with only 1/10.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Linear probing also has real strengths: it is simple, its probes go to neighbouring slots (which is fast on real memory), and when the table is kept well below full (α up to about 0.7) it works well. It has only m different probe sequences, one for each home slot.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For a linear-probing trace, first write the home slot of every key in a row. Then fill the table left to right in insertion order: each key takes the first free slot at or after its home, wrapping round the end. A key’s probe count is (slot − home) mod m + 1.</p></div>
+ <div class="box trap"><b>Trap</b><p>Wrap-around is where most mistakes happen. In a table of 7 slots, a key whose home is slot 6 tries 6, then 0, 1, 2 and so on, never a slot 7. In GATE 2007 that is how 10 ends up at the front of the table.</p></div>
+</div></section>
+
+<!-- ============ 7 INSERTION ORDERS ============ -->
+<section id="order" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Reading a linear-probing table backwards</h2>
+ <div class="text">
+  <p>A favourite GATE question runs the other way: given the final table, which insertion orders could have produced it, and how many are there? One rule settles it.</p>
+  <p><b>The rule.</b> Look at a key that is not in its home slot. When it was inserted, every slot from its home up to just before its own slot was already full; otherwise it would have stopped earlier. So every key now sitting in those slots was inserted <b>before</b> it. A key that sits in its home slot needs nothing before it.</p>
+  <p>The rule is also enough: an insertion order produces the table exactly when it obeys all of these “must come before” conditions. (Inserting the keys in such an order, each key finds the slots between its home and its own slot full, and its own slot still free, because only that key ever ends up there.)</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>A table of 10 slots with h(k) = k mod 10 and linear probing ends up holding 42, 23, 34, 52, 46, 33 in slots 2 to 7. Which insertion order is possible? 52 (home 2) sits in slot 5, so 42, 23 and 34 came before it. 33 (home 3) sits in slot 7, so 23, 34, 52 and 46 came before it. The others are at home. Now test the options: 46, 42, 34, 52, 23, 33 puts 52 before 23 (52 would take slot 3); 34, 42, 23, 52, 33, 46 puts 33 before 46 (33 would take slot 6); 42, 46, 33, 23, 34, 52 puts 33 before 23 (33 would take slot 3). Only <b>46, 34, 42, 23, 52, 33</b> obeys every condition.</p></div>
+<pre class="calc">key home slot  must come after
+42   2    2    -
+23   3    3    -
+34   4    4    -
+52   2    5    42 23 34
+46   6    6    -
+33   3    7    23 34 52 46</pre>
+ <figure>
+  <div id="fig-order"></div>
+  <figcaption>The table of GATE 2010. 52 had to walk from slot 2 to slot 5, and 33 from slot 3 to slot 7. Each key they walked past was inserted before them (arrows). 42, 23, 34 and 46 sit in their home slots.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2010</b><p>The linked question: how many insertion orders give this table? 33 must come after 23, 34, 52 and 46, and 52 after 42, so 33 comes after all five others: it is last. Among the first five, 52 comes after 42, 23 and 34, which can be in any order: 3! = 6 ways to order those four keys. 46 has no condition, so it can go into any of the 5 places among them. 6 × 5 = <b>30</b> orders. (A program that tries all 6! = 720 orders finds the same 30.)</p></div>
+ <div class="text">
+  <p>That way of counting works in general. Start with the keys that are tied together by conditions and count their orders; then put in each free key, one at a time. When j keys are already in a row, there are j + 1 gaps to drop the next free key into, so each free key multiplies the count by j + 1.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To pick the right order from four options, find the key that sits farthest from its home slot. Every key between its home and its slot must come before it, and that single check usually rules out two or three options. Then simulate the one or two options left.</p></div>
+ <div class="box trap"><b>Trap</b><p>With wrap-around, “between its home and its slot” goes round the end. In a table of 10 slots, a key with home 8 that sits in slot 1 walked past slots 8, 9 and 0, so the keys in those three slots came first.</p></div>
+</div></section>
+
+<!-- ============ 8 QUADRATIC PROBING ============ -->
+<section id="quad" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Quadratic probing: jumps that grow</h2>
+ <div class="text">
+  <p>Quadratic probing breaks up the clusters of linear probing by jumping farther each time:</p>
+ </div>
+ <p class="eq">h(k, i) = (h′(k) + c<sub>1</sub>·i + c<sub>2</sub>·i<sup>2</sup>) mod m</p>
+ <div class="text">
+  <p>The most common form, and the one to assume unless a question says otherwise, has c<sub>1</sub> = 0 and c<sub>2</sub> = 1: probe i goes to (h′(k) + i<sup>2</sup>) mod m. The key tries its home slot, then home + 1, home + 4, home + 9, home + 16, and so on, always mod m.</p>
+  <p>Here are the same five keys inserted both ways into a table of 11 slots with h′(k) = k mod 11. Four of them have home slot 2:</p>
+ </div>
+<pre class="calc">key home linear      quadratic
+24   2   2           2
+35   2   2 3         2 3
+46   2   2 3 4       2 3 6
+14   3   3 4 5       3 4
+57   2   2 3 4 5 6   2 3 6 0
+probes   14          12</pre>
+ <div class="text">
+  <p>With linear probing the keys pile up into one cluster, slots 2 to 6, and 14, whose home is 3, gets caught in it. With quadratic probing, 46 jumps from 3 to 6, so 14 finds slot 4 free on its second probe, and 57 jumps from 6 to 2 + 9 = 11, which is slot 0.</p>
+ </div>
+ <figure>
+  <div id="fig-quad"></div>
+  <figcaption>The five keys by linear probing (top) and by quadratic probing (bottom), with the probes of 57 drawn as arrows. Linear: one step at a time through the cluster 2 to 6. Quadratic: jumps of 1, 3 and 5 slots (to home + 1, + 4, + 9), wrapping round to slot 0.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Secondary clustering.</b> Quadratic probing still has a milder problem. Every key with the same home slot follows exactly the same sequence: 24, 35, 46 and 57 all go 2, 3, 6, 0, … So the j-th key with a given home needs j probes, just as in one chain. This is called secondary clustering. Keys with different homes no longer get in each other’s way as much.</p>
+  <p><b>The catch: some slots are never tried.</b> The values i<sup>2</sup> mod m can repeat long before all m slots are reached. With m = 8 they are 0, 1, 4, 1, 0, 1, 4, 1, … so a key only ever tries its home, home + 1 and home + 4. An insertion can fail while five slots are still empty.</p>
+  <p>With a <b>prime</b> m, the first (m + 1)/2 probes, for i = 0, 1, …, (m − 1)/2, all go to different slots. So if the table is <b>less than half full</b>, quadratic probing always finds a free slot.</p>
+  <p>The reason: suppose two of those probes, i and j with 0 ≤ i &lt; j ≤ (m − 1)/2, hit the same slot. Then i<sup>2</sup> and j<sup>2</sup> leave the same remainder, so m divides j<sup>2</sup> − i<sup>2</sup> = (j − i)(j + i). A prime that divides a product divides one of its factors, but j − i and j + i both lie between 1 and m − 1, so neither is a multiple of m. That is impossible.</p>
+ </div>
+<pre class="calc">m = 11
+i         0 1 2 3 4 5 6 7 8 9 10
+i² mod 11 0 1 4 9 5 3 3 5 9 4 1</pre>
+ <div class="text">
+  <p>The first six values, for i = 0 to 5, are all different; after that they come back in reverse order. So on 11 slots a key can reach only 6 of them, which is (11 + 1)/2.</p>
+  <p>When m is a power of 2, a variant works better: jump by the triangular numbers i(i + 1)/2, that is 0, 1, 3, 6, 10, 15, … With m = 8 these give 0, 1, 3, 6, 2, 7, 5, 4: every slot exactly once.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For (h′(k) + i<sup>2</sup>) mod m, the probes move by 1, 3, 5, 7, … slots: each jump is 2 more than the last. That is quicker to apply than squaring. And to find which slots a key can ever reach, list i<sup>2</sup> mod m until the values start repeating.</p></div>
+ <div class="box trap"><b>Trap</b><p>Quadratic probing with a table that is not prime, or more than half full, may fail to insert even though empty slots exist. Do not assume “the table has room” means “the insertion succeeds”. Linear probing and double hashing with a good step never have this problem.</p></div>
+</div></section>
+
+<!-- ============ 9 DOUBLE HASHING ============ -->
+<section id="double" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Double hashing: a second function sets the step</h2>
+ <div class="text">
+  <p>Double hashing uses two hash functions. The first, h<sub>1</sub>, gives the home slot as usual. The second, h<sub>2</sub>, gives the <b>step</b>: how many slots to jump after each collision.</p>
+ </div>
+ <p class="eq">h(k, i) = (h<sub>1</sub>(k) + i · h<sub>2</sub>(k)) mod m</p>
+ <div class="text">
+  <p>Two keys with the same home slot usually get different steps, so they go different ways after their first collision. That removes both primary and secondary clustering in practice, and double hashing behaves almost like the ideal of every key having its own random probe order.</p>
+  <p>Probe i can be computed straight from the formula; there is no need to walk through probes 0 to i − 1.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>Double hashing with h<sub>1</sub>(k) = k mod 23, h<sub>2</sub>(k) = 1 + (k mod 19) and a table of 23 slots. Which address does probe 1 give for k = 90 (probes are counted from 0)? h<sub>1</sub>(90) = 21 and h<sub>2</sub>(90) = 1 + 14 = 15, so probe 1 is (21 + 15) mod 23 = 36 mod 23 = <b>13</b>.</p></div>
+<pre class="calc">k = 90, m = 23
+h1 = 90 mod 23 = 21
+h2 = 1 + (90 mod 19) = 1 + 14 = 15
+probe 0: 21
+probe 1: (21 + 15) mod 23 = 13</pre>
+ <div class="box key"><b>GATE 2025</b><p>A table of 11 slots uses h<sub>1</sub>(k) = k mod 11, h<sub>2</sub>(k) = 1 + (k mod 7) and probe i at (h<sub>1</sub>(k) + i · h<sub>2</sub>(k)) mod 11. The keys 63, 50, 25, 79, 67, 24 are inserted. Where does 24 go? The first five all find their home slot free (below). 24 has home 2, taken by 79, and step 4: probe 1 is slot 6, taken by 50; probe 2 is slot 10, which is free. Key 24 is stored in slot <b>10</b>.</p></div>
+<pre class="calc">key  h1  h2  probes
+63    8   1  8
+50    6   2  6
+25    3   5  3
+79    2   3  2
+67    1   5  1
+24    2   4  2  6  10</pre>
+ <figure>
+  <div id="fig-double"></div>
+  <figcaption>The table of GATE 2025. Key 24 starts at its home slot 2 and jumps 4 slots at a time: slot 6, then slot 10. 79 has the same home slot but a step of 3, so if it ever had to move, it would go 2, 5, 8, …, a different way.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>What h<sub>2</sub> must satisfy.</b> Two rules:</p>
+  <ul>
+   <li><b>h<sub>2</sub>(k) is never 0.</b> A step of 0 tries the home slot forever. That is why the usual form is 1 + (k mod m′): the “1 +” keeps it at least 1.</li>
+   <li><b>h<sub>2</sub>(k) and m have no common factor.</b> Otherwise the probes cycle through only m / gcd(h<sub>2</sub>(k), m) slots. With m = 10, home 3 and step 4, the probes go 3, 7, 1, 5, 9, 3, … : only 5 of the 10 slots.</li>
+  </ul>
+  <p>Two standard ways to meet both rules: make m prime and let h<sub>2</sub>(k) lie between 1 and m − 1 (as in both GATE questions above, where h<sub>2</sub> stays below m), or make m a power of 2 and let h<sub>2</sub>(k) always be odd.</p>
+  <p>With m prime and h<sub>2</sub>(k) taking every value from 1 to m − 1, each pair (home, step) gives its own probe sequence: m(m − 1) sequences in all, against only m for linear and quadratic probing.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>Jump between probes</th><th>Clustering</th><th>Reaches every slot when</th></tr></thead>
+  <tbody>
+   <tr><td>Linear probing</td><td>1, always</td><td>Primary: clusters grow and merge</td><td>Always</td></tr>
+   <tr><td>Quadratic probing</td><td>1, 3, 5, 7, … (growing)</td><td>Secondary: same home, same sequence</td><td>Not always: (h′(k) + i<sup>2</sup>) mod m with m prime reaches (m + 1)/2 slots</td></tr>
+   <tr><td>Double hashing</td><td>h<sub>2</sub>(k), fixed for each key</td><td>Almost none</td><td>gcd(h<sub>2</sub>(k), m) = 1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Linear probing is double hashing with h<sub>2</sub>(k) = 1 for every key. So the formula (h<sub>1</sub> + i · h<sub>2</sub>) mod m covers both, and the number of slots a key can reach is m / gcd(step, m) in both.</p></div>
+ <div class="box trap"><b>Trap</b><p>Probe numbering starts at 0. “Probe 1” is the <i>second</i> slot tried, (h<sub>1</sub> + h<sub>2</sub>) mod m, not the home slot. GATE 2020 said so explicitly; when a question does not, check whether its first probe is called 0 or 1.</p></div>
+</div></section>
+
+<!-- ============ 10 COUNTING PROBES ============ -->
+<section id="probes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>How many probes: the average cost</h2>
+ <div class="text">
+  <p>How fast open addressing is depends almost entirely on the load factor α. To get formulas, books assume <b>uniform hashing</b>: the probe sequence of every key is equally likely to be any of the m! orders of the slots. (This is stronger than the simple uniform hashing of Chapter 3, which is only about the home slot.) Double hashing comes close to it; linear probing does not, and has its own formulas.</p>
+  <p><b>Unsuccessful search, and insertion.</b> An unsuccessful search stops at the first empty slot, and an insertion does exactly the same work. The first probe hits a full slot with probability n/m = α. If it does, the second probe goes to one of the other m − 1 slots, of which n − 1 are full, and (n − 1)/(m − 1) is less than α. So the chance of needing more than i probes is at most α<sup>i</sup>, and the expected number of probes is at most</p>
+ </div>
+ <p class="eq">1 + α + α<sup>2</sup> + α<sup>3</sup> + … = 1 / (1 − α)</p>
+ <div class="text">
+  <p>Half full: at most 2 probes. Three-quarters full: 4. Ninety per cent full: 10.</p>
+  <p><b>Successful search.</b> A search for a key repeats the probes of its insertion. The key inserted when i keys were already there cost at most 1/(1 − i/m) probes. Averaging that over all n keys gives</p>
+ </div>
+ <p class="eq">(1/α) · ln(1 / (1 − α))</p>
+ <div class="text">
+  <p>which is about 1.39 when the table is half full and 2.56 when it is 90% full. Successful searches are cheaper because most keys went in while the table was still emptier.</p>
+  <p><b>Linear probing</b> does worse, because of its clusters. Knuth worked out its averages: about ½(1 + 1/(1 − α)<sup>2</sup>) probes for an unsuccessful search and ½(1 + 1/(1 − α)) for a successful one. <b>Chaining</b> needs the slot plus the keys compared: 1 + α for an unsuccessful search and about 1 + α/2 for a successful one, and it keeps working when α is above 1.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Expected probes</th><th>α = 0.5</th><th>α = 0.75</th><th>α = 0.9</th></tr></thead>
+  <tbody>
+   <tr><td>Uniform hashing, unsuccessful: 1/(1 − α)</td><td>2</td><td>4</td><td>10</td></tr>
+   <tr><td>Uniform hashing, successful: (1/α) ln(1/(1 − α))</td><td>1.39</td><td>1.85</td><td>2.56</td></tr>
+   <tr><td>Linear probing, unsuccessful: ½(1 + 1/(1 − α)<sup>2</sup>)</td><td>2.5</td><td>8.5</td><td>50.5</td></tr>
+   <tr><td>Linear probing, successful: ½(1 + 1/(1 − α))</td><td>1.5</td><td>2.5</td><td>5.5</td></tr>
+   <tr><td>Chaining, unsuccessful: 1 + α</td><td>1.5</td><td>1.75</td><td>1.9</td></tr>
+   <tr><td>Chaining, successful: 1 + α/2</td><td>1.25</td><td>1.38</td><td>1.45</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-probes"></div>
+  <figcaption>Expected probes for an unsuccessful search as the table fills, from α = 0 to 0.8. Chaining grows slowly (1.8 at α = 0.8), uniform hashing reaches 5, and linear probing shoots up to 13 because of its clusters.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Exact counts for one table.</b> When a question gives the table, count instead of using a formula. For a successful search, average over the stored keys the number of probes each one needs, which is the number it used when it was inserted. For an unsuccessful search with linear probing, start at every slot in turn (all home slots equally likely), count the probes until an empty slot, counting the empty slot too, and average over the m starting slots. For the table of GATE 2009 (Chapter 6):</p>
+ </div>
+<pre class="calc">successful (probes to find each key):
+12:1 18:1 13:1 2:3 3:3 23:4 5:3 15:5
+total 21, average 21/8 = 2.625
+
+unsuccessful (start slot: probes,
+the empty slot counted):
+0:1  1:1  2:9  3:8  4:7
+5:6  6:5  7:4  8:3  9:2
+total 46, average 46/10 = 4.6</pre>
+ <div class="text">
+  <p>Starting at slot 2, the search walks through the full slots 2 to 9, wraps round and stops at the empty slot 0: 9 probes. Starting in an empty slot costs just 1.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Under uniform hashing, 1/(1 − α) gives round numbers for round load factors: α = 1/2 → 2, 2/3 → 3, 3/4 → 4, 4/5 → 5, 9/10 → 10. Turn it round to size a table: to keep unsuccessful searches to 4 probes, keep α at or below 3/4.</p></div>
+ <div class="box trap"><b>Trap</b><p>Books differ on whether the final empty slot of an unsuccessful search counts as a probe. This book counts it, since a probe is a look at a slot. If your average comes out exactly 1 more than one of the options, the question counts only the full slots.</p></div>
+</div></section>
+
+<!-- ============ 11 REHASHING ============ -->
+<section id="grow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Deleting, rehashing and growing a table</h2>
+ <div class="text">
+  <p><b>Deleting</b> is easy with chaining: unlink the node. With open addressing it needs the DELETED mark of Chapter 5, and tombstones slow down later searches.</p>
+  <p><b>Rehashing.</b> As keys are added, α rises and every search slows down (Chapter 10). The fix is to rehash: make a new, larger table, usually about twice the size and often a prime, and insert every key again with the new hash function. Keys cannot just be copied across to the same slot numbers, because their slots depend on m: k mod 7 and k mod 17 are different numbers. Rehashing also clears out every tombstone.</p>
+ </div>
+<pre class="calc">old table (m = 7, k mod 7, linear):
+slot  0  1  2  3  4  5  6
+key   -  15 22 10 29 5  -
+
+new table (m = 17, k mod 17), keys
+taken from the old table in order:
+15 → 15     22 → 5     10 → 10
+29 → 12     5 → 5 taken, so 6</pre>
+ <div class="text">
+  <p>In the old table, 29 needed 4 probes. In the new one, every key but 5 sits in its home slot and the worst search needs 2 probes.</p>
+  <p><b>What growing costs.</b> One rehash moves all n keys: Θ(n), which is slow for that one insertion. But if the table <b>doubles</b> each time it fills, rehashes are rare: starting from 2 slots, inserting 50 keys triggers rehashes at the 3rd, 5th, 9th, 17th and 33rd insertion, which move 2 + 4 + 8 + 16 + 32 = 62 keys. In general the moves add up to less than 2n, because each rehash moves half as many keys as the next one. So n insertions cost Θ(n) in total: <b>Θ(1) amortized</b> per insertion. Growing by a fixed amount instead (say 10 more slots each time) would cost Θ(n<sup>2</sup>) in total.</p>
+  <p>Tables also shrink: when α falls below about 1/4 after many deletions, halving the table saves space, at the same amortized cost.</p>
+  <p><b>Growing one bucket at a time.</b> Databases often cannot afford to rehash a whole file at once. <b>Extendible hashing</b> and other dynamic schemes grow the table a little at a time instead: when one bucket overflows, only that bucket is split in two, using one more bit of the hash value to decide which keys go to which half.</p>
+ </div>
+ <div class="box key"><b>GATE 2021 (databases)</b><p>A dynamic scheme for 4-bit keys picks one of 4 main entries by the 2 lowest bits of the key. When an entry gets a second key, its keys are split into a 0 side and a 1 side by the 3rd lowest bit, and a side that collides again is split by the 4th lowest bit; nothing is split until it has to be. In the final state, entry 00 is empty; entry 01 has one key on its 0 side and its 1 side split again into two keys; entry 10 is split once into two keys; entry 11 holds one key. Which order of insertions gives this? Write the keys in binary. For 10, 9, 6, 7, 5, 13: 10 (1010) and 6 (0110) share entry 10 and differ in the 3rd bit, so it splits once. 7 (0111) sits alone in entry 11. 9 (1001), 5 (0101) and 13 (1101) share entry 01: 9 goes to the 0 side, while 5 and 13 both go to the 1 side and differ in the 4th bit, so that side splits again. That is exactly the drawn state. The other options put 4 (0100) into entry 00, or send 9 and 1 (0001) to the same side so that the 0 side splits instead, or leave entry 11 empty.</p></div>
+ <div class="box trick"><b>Trick</b><p>Doubling gives Θ(1) amortized; adding a constant gives Θ(n) amortized. In a rehash count, list the table sizes at which rehashes happen and add them up: with doubling from m<sub>0</sub>, the keys moved are m<sub>0</sub> + 2m<sub>0</sub> + 4m<sub>0</sub> + …, up to the last size below n.</p></div>
+ <div class="box trap"><b>Trap</b><p>After a rehash the order of keys in the new table depends on the order in which they are reinserted, and collisions in the new table are resolved as usual. Do not just put each key at k mod m<sub>new</sub> without checking that the slot is free.</p></div>
+</div></section>
+
+<!-- ============ 12 UNIVERSAL HASHING ============ -->
+<section id="univ" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Universal hashing: beating a bad set of keys</h2>
+ <div class="text">
+  <p>Every fixed hash function has a weak spot. There are far more possible keys than slots, so some slot is the home of at least 1/m of all possible keys (the pigeonhole principle again). Someone who knows the function can pick n keys that all have that home: with h(k) = k mod 10 they just pick 10, 20, 30, … Every key then lands in one chain, or one cluster, and every search takes Θ(n). Being clever does not help: the division method, the multiplication method, any function fixed in advance can be beaten this way.</p>
+  <p>The fix is to <b>choose the hash function at random</b> when the table is created, from a whole family of functions, and then keep using that one. The person choosing the keys may know the family, but not which member was picked, so no set of keys is bad for most of the family.</p>
+  <p><b>Universal family.</b> A family H of hash functions is universal if, for any two different keys x and y, at most |H|/m of the functions make them collide. In other words, for a function picked at random from H,</p>
+ </div>
+ <p class="eq">P(h(x) = h(y)) ≤ 1/m   for every pair of keys x ≠ y</p>
+ <div class="text">
+  <p>That is the same chance as if the two keys were thrown into random slots, and now it holds for <i>every</i> set of keys, chosen by anyone. With chaining, the chain that a search for k walks holds, on average, at most n/m = α other keys. The average is taken over the choice of the function, not over the keys.</p>
+  <p><b>A universal family.</b> Pick a prime p larger than every key. For each a from 1 to p − 1 and each b from 0 to p − 1 there is one function:</p>
+ </div>
+ <p class="eq">h<sub>a,b</sub>(k) = ((a·k + b) mod p) mod m</p>
+ <div class="text">
+  <p>That gives p(p − 1) functions, and this family is universal. For example, with p = 13 and m = 5, the function with a = 4 and b = 7 gives:</p>
+ </div>
+<pre class="calc">h(9) = ((4·9 + 7) mod 13) mod 5
+     = (43 mod 13) mod 5
+     = 4 mod 5 = 4
+h(3) = ((4·3 + 7) mod 13) mod 5
+     = (19 mod 13) mod 5
+     = 6 mod 5 = 1</pre>
+ <div class="text">
+  <p>A program that tries all 13 × 12 = 156 functions of this family on every pair of keys from 0 to 12 finds that no pair collides under more than 22 of them: 22/156 ≈ 0.14, below the promised 1/5.</p>
+ </div>
+ <div class="box key"><b>GATE 2023</b><p>An adversary chooses the keys to cause as many collisions as possible, and there are more keys than slots. Which hashing strategy counters this best? The division method and the multiplication method are both fixed functions, so the adversary can work out keys that all collide. Choosing between them by whether the number of keys is prime changes nothing. <b>Universal hashing</b> picks the function at random, so the adversary cannot know which keys collide.</p></div>
+ <div class="text">
+  <p><b>Perfect hashing.</b> Sometimes the set of keys never changes, such as the reserved words of a programming language or the files on a read-only disc. Then a search can be made Θ(1) even in the worst case, with two levels of hashing:</p>
+  <ol>
+   <li>Hash the n keys into n slots with a function from a universal family, as with chaining.</li>
+   <li>Give each slot j, holding n<sub>j</sub> keys, its own small table of n<sub>j</sub><sup>2</sup> slots and its own universal function, picked so that its n<sub>j</sub> keys do not collide at all. With n<sub>j</sub><sup>2</sup> slots, the expected number of colliding pairs is C(n<sub>j</sub>, 2)/n<sub>j</sub><sup>2</sup>, which is less than 1/2, so a random function works more than half the time, and a few tries are enough.</li>
+  </ol>
+  <p>A search computes two hash values and looks at one slot in each level: two probes, always. The small tables could in principle be large, but the expected total of all the n<sub>j</sub><sup>2</sup> is less than 2n, so the whole structure takes Θ(n) space.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>“Adversary”, “malicious input” or “worst-case keys” in a hashing question points to <b>universal hashing</b>. “Static set of keys”, “no collisions” or “worst-case O(1) lookup” points to <b>perfect hashing</b>.</p></div>
+ <div class="box trap"><b>Trap</b><p>Universal hashing does not make the worst case Θ(1). An unlucky choice of function can still send every key to one slot. What it promises is a good <i>expected</i> cost for every set of keys, where the luck is in the choice of the function, not in the keys.</p></div>
+</div></section>
+
+<!-- ============ 13 WHEN TO HASH ============ -->
+<section id="when" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>When to use a hash table, and when not to</h2>
+ <div class="text">
+  <p>A hash table answers one kind of question very fast: <b>is this exact key there?</b> Anything built on that is a good job for hashing:</p>
+  <ul>
+   <li>the symbol table of a compiler, which looks up every name it reads;</li>
+   <li>counting how often each word appears (key: the word, value: its count);</li>
+   <li>removing duplicates, or finding the first repeated element;</li>
+   <li>checking whether two arrays share an element: put one array into a table and look up each element of the other, Θ(n) on average instead of Θ(n log n) by sorting;</li>
+   <li>caches, which remember answers already worked out.</li>
+  </ul>
+  <p>A classic example is <b>two-sum</b>: given an array of numbers that are not negative, do two of its elements add up to a target t? For each element x, look up t − x among the elements already seen, then add x. Using <code>insert</code> and <code>search</code> from Chapter 4:</p>
+ </div>
+<pre class="calc">int twosum(int a[], int n, int t) {
+  for (int i = 0; i &lt; n; i++) {
+    int need = t - a[i];
+    if (need &gt;= 0 &amp;&amp; search(need))
+      return 1;
+    insert(a[i]);
+  }
+  return 0;
+}</pre>
+ <div class="text">
+  <p>Each element costs one search and one insertion, so the whole loop takes Θ(n) on average. Searching before inserting matters: with t = 10 and a single 5 in the array, inserting 5 first would find 5 itself and wrongly report a pair.</p>
+  <p><b>What a hash table cannot do well</b> is anything that needs the keys in order. A good hash function scatters the keys on purpose, so nothing about a key’s slot tells you which keys are just below or above it. The smallest key, the largest key, the next larger key, all keys between a and b, or all keys in sorted order: each needs a scan of the whole table. A balanced search tree keeps the keys in order and answers them quickly.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Hash table</th><th>Balanced BST (AVL)</th></tr></thead>
+  <tbody>
+   <tr><td>Search, insert, delete</td><td>Θ(1) on average, Θ(n) worst case</td><td>Θ(log n), even in the worst case</td></tr>
+   <tr><td>Smallest or largest key</td><td>Θ(m + n): scan the whole table</td><td>Θ(log n): go left or right to the end</td></tr>
+   <tr><td>Next larger key (successor)</td><td>Θ(m + n)</td><td>Θ(log n)</td></tr>
+   <tr><td>All r keys between a and b</td><td>Θ(m + n)</td><td>Θ(log n + r)</td></tr>
+   <tr><td>All keys in sorted order</td><td>Θ(m + n log n): collect, then sort</td><td>Θ(n): inorder walk</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2011 (databases)</b><p>A table r can be indexed on attribute A<sub>p</sub> by an ordered index or by hashing. Q1 selects the rows with A<sub>p</sub> = c; Q2 selects the rows with c<sub>1</sub> ≤ A<sub>p</sub> ≤ c<sub>2</sub>. Q1 is an exact-match question: hashing c goes straight to the matching rows. Q2 is a range: the hash values of c<sub>1</sub> and c<sub>2</sub> say nothing about the values in between, while an ordered index finds c<sub>1</sub> and reads forward in order up to c<sub>2</sub>. So <b>hashing beats ordered indexing on Q1, but not on Q2</b>.</p></div>
+ <div class="box key"><b>GATE 2026 (databases)</b><p>An index is dense if it has an entry for every search-key value in the file, and sparse otherwise. S1: a hash index must be dense. S2: a B<sup>+</sup> tree index can be sparse. A sparse index works by finding the nearest entry <i>below</i> the wanted key and reading on from there, which needs the entries in order. A hash index has no order, so it needs an entry for every key value: S1 is true. A B<sup>+</sup> tree keeps its entries in order, so on a file sorted by the key it can hold one entry per block: S2 is true. <b>Both are true.</b></p></div>
+ <div class="box trick"><b>Trick</b><p>Equality questions (“is it there?”, “how many times?”, “A = c”) → hashing. Order questions (smallest, largest, next, range, sorted, “c<sub>1</sub> ≤ A ≤ c<sub>2</sub>”) → a search tree or an ordered index.</p></div>
+ <div class="box trap"><b>Trap</b><p>“A hash table is always faster than a balanced BST” is false. A hash table wins on average for exact-match jobs, but its worst case is Θ(n) against the tree’s Θ(log n), and it loses outright on every job that needs order.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Dictionary jobs</td><td>Insert, search, delete. Hash table: Θ(1) on average, Θ(n) in the worst case.</td></tr>
+   <tr><td>Direct addressing</td><td>Key k lives in T[k]: Θ(1), but one entry for every possible key.</td></tr>
+   <tr><td>Home slot</td><td>h(k), a slot number from 0 to m − 1.</td></tr>
+   <tr><td>Collision</td><td>Two different keys with the same home slot. Unavoidable: far more keys than slots.</td></tr>
+   <tr><td>Two questions</td><td>Which slot does h give? What does the collision plan do when it is taken? Settle the first for every key first.</td></tr>
+   <tr><td>Division method</td><td>h(k) = k mod m. Take m prime, not close to a power of 2.</td></tr>
+   <tr><td>Bad table sizes</td><td>m = 10: last digit only. m = 2<sup>p</sup>: last p bits only. Even m: even keys never reach odd slots.</td></tr>
+   <tr><td>Keys with a common factor</td><td>All keys multiples of d: only m / gcd(d, m) slots are ever used.</td></tr>
+   <tr><td>(a·i + b) mod m</td><td>Reaches every slot exactly when gcd(a, m) = 1.</td></tr>
+   <tr><td>Multiplication method</td><td>⌊m × fraction part of (k × A)⌋, A ≈ 0.618. Works for any m, even 2<sup>p</sup>.</td></tr>
+   <tr><td>Folding, mid-square</td><td>Add the pieces of the key; square it and take the middle digits.</td></tr>
+   <tr><td>String hash</td><td>Characters as digits in base 31, Horner’s rule, mod m at every step.</td></tr>
+   <tr><td>Sum of codes</td><td>Bad: anagrams always collide, whatever m is.</td></tr>
+   <tr><td>Testing a function</td><td>Feed it the last digits 0 to 9 (for mod 10). i<sup>3</sup> mod 10 hits all ten; i<sup>2</sup> mod 10 only six.</td></tr>
+   <tr><td>Same key, same slot</td><td>A hash function never draws a new random number or reads the time at each call.</td></tr>
+   <tr><td>Load factor</td><td>α = n/m. Chaining: any value. Open addressing: α ≤ 1.</td></tr>
+   <tr><td>Simple uniform hashing</td><td>Each key lands in each slot with chance 1/m, independently of the others.</td></tr>
+   <tr><td>Keys in one slot</td><td>Expected n/m = α, even with different uniform functions for different keys.</td></tr>
+   <tr><td>Given slots empty</td><td>s given slots still empty after n keys: ((m − s)/m)<sup>n</sup>. Not a falling product.</td></tr>
+   <tr><td>Empty slots</td><td>Expected m(1 − 1/m)<sup>n</sup>: about 37% of the slots when n = m.</td></tr>
+   <tr><td>No collision at all</td><td>m(m − 1)…(m − n + 1) / m<sup>n</sup>. 23 keys in 365 slots: below 1/2. 5 keys in 10 slots: 0.30.</td></tr>
+   <tr><td>Colliding pairs</td><td>Expected C(n, 2) / m.</td></tr>
+   <tr><td>Expected counts</td><td>Chance for one key, slot or pair, times how many there are.</td></tr>
+   <tr><td>Chaining insert</td><td>At the front of the chain: Θ(1). Chains list their keys newest first.</td></tr>
+   <tr><td>Chain lengths</td><td>The average is always n/m. Longest and shortest need the hash values.</td></tr>
+   <tr><td>Chaining, unsuccessful</td><td>Θ(1 + α). For one table: n/m key comparisons on average.</td></tr>
+   <tr><td>Chaining, successful</td><td>1 + (n − 1)/(2m) comparisons on average, about 1 + α/2.</td></tr>
+   <tr><td>Chaining, exact</td><td>A key costs its place in its chain. Average over the keys.</td></tr>
+   <tr><td>Chaining, worst case</td><td>All keys in one chain: Θ(n). A balanced tree per slot makes it Θ(log n).</td></tr>
+   <tr><td>Open addressing</td><td>One key per slot. Follow h(k, 0), h(k, 1), … until a free slot.</td></tr>
+   <tr><td>Names</td><td>Closed hashing = open addressing (keys stay in the table). Open hashing = chaining.</td></tr>
+   <tr><td>Search stops</td><td>At the key, or at an EMPTY slot. Never at a DELETED one.</td></tr>
+   <tr><td>Insert stops</td><td>At an EMPTY or a DELETED slot.</td></tr>
+   <tr><td>Deleting</td><td>Mark the slot DELETED. Emptying it breaks searches for keys further along.</td></tr>
+   <tr><td>Linear probing</td><td>(h′(k) + i) mod m: first free slot at or after home, wrapping round the end.</td></tr>
+   <tr><td>Probes of a key</td><td>(slot − home) mod m + 1, for linear probing.</td></tr>
+   <tr><td>Primary clustering</td><td>The empty slot after a cluster of L full slots gets the next key with chance (L + 1)/m.</td></tr>
+   <tr><td>Probe sequences</td><td>Linear and quadratic: m. Double hashing: about m<sup>2</sup> (m(m − 1) for prime m).</td></tr>
+   <tr><td>Reading a table backwards</td><td>Every key between a key’s home and its slot was inserted before it. Keys at home need nothing.</td></tr>
+   <tr><td>Counting orders</td><td>Count the orders of the linked keys; each free key then multiplies by (keys placed so far + 1).</td></tr>
+   <tr><td>GATE 2010</td><td>33 must be last; 52 after 42, 23, 34; 46 free: 3! × 5 = 30 orders.</td></tr>
+   <tr><td>Quadratic probing</td><td>(h′(k) + i<sup>2</sup>) mod m: home, +1, +4, +9. Jumps of 1, 3, 5, 7.</td></tr>
+   <tr><td>Secondary clustering</td><td>Same home, same probe sequence (quadratic probing).</td></tr>
+   <tr><td>Quadratic, m prime</td><td>The first (m + 1)/2 probes are all different: works while less than half full.</td></tr>
+   <tr><td>Quadratic, m = 8</td><td>i<sup>2</sup> mod 8 is only 0, 1, 4: three slots. Use i(i + 1)/2 for powers of 2.</td></tr>
+   <tr><td>Double hashing</td><td>(h<sub>1</sub>(k) + i · h<sub>2</sub>(k)) mod m. Probe i straight from the formula.</td></tr>
+   <tr><td>Rules for h<sub>2</sub></td><td>Never 0, and gcd(h<sub>2</sub>(k), m) = 1. Slots reached: m / gcd(h<sub>2</sub>(k), m).</td></tr>
+   <tr><td>Safe set-ups</td><td>m prime with 1 ≤ h<sub>2</sub> &lt; m, or m = 2<sup>p</sup> with h<sub>2</sub> odd.</td></tr>
+   <tr><td>Probe numbering</td><td>Probe 0 is the home slot. Probe 1 is the second slot tried.</td></tr>
+   <tr><td>Uniform hashing, unsuccessful</td><td>1/(1 − α): 2, 3, 4, 5, 10 for α = 1/2, 2/3, 3/4, 4/5, 9/10.</td></tr>
+   <tr><td>Uniform hashing, successful</td><td>(1/α) ln(1/(1 − α)): 1.39 at α = 1/2.</td></tr>
+   <tr><td>Linear probing averages</td><td>Unsuccessful ½(1 + 1/(1 − α)<sup>2</sup>), successful ½(1 + 1/(1 − α)): 2.5 and 1.5 at α = 1/2.</td></tr>
+   <tr><td>Exact, one table</td><td>Successful: average of each key’s probes. Unsuccessful (linear): start at every slot, count up to the first empty slot.</td></tr>
+   <tr><td>Rehashing</td><td>New table about twice as big; insert every key again with the new function. Clears tombstones.</td></tr>
+   <tr><td>Doubling</td><td>Total moves below 2n: Θ(1) amortized per insertion. Growing by a constant amount: Θ(n) amortized.</td></tr>
+   <tr><td>Extendible hashing</td><td>Split only the full bucket, using one more bit of the hash value.</td></tr>
+   <tr><td>The adversary</td><td>Any fixed hash function has a set of keys that all collide.</td></tr>
+   <tr><td>Universal family</td><td>P(h(x) = h(y)) ≤ 1/m for any two different keys, h picked at random once.</td></tr>
+   <tr><td>h<sub>a,b</sub></td><td>((a·k + b) mod p) mod m, p prime and above every key: p(p − 1) functions.</td></tr>
+   <tr><td>Perfect hashing</td><td>Fixed keys, two levels, n<sub>j</sub><sup>2</sup> slots for n<sub>j</sub> keys: Θ(1) worst-case search, Θ(n) space.</td></tr>
+   <tr><td>Hash for</td><td>Exact match: look up, count, remove duplicates, two-sum, rows with A = c.</td></tr>
+   <tr><td>Do not hash for</td><td>Smallest, largest, next key, ranges, sorted order: use a search tree.</td></tr>
+   <tr><td>Database indexes</td><td>A hash index must be dense; a B<sup>+</sup> tree index can be sparse.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. Probes are counted from 0 in formulas, and every probe, including the last empty slot of an unsuccessful search, counts as one look.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · The worst case <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A hash table with m slots uses chaining and holds n keys. In the worst case, a search for a key takes:</p>
+  <ol class="op"><li>(A) Θ(1)</li><li>(B) Θ(log n)</li><li>(C) Θ(n)</li><li>(D) Θ(n/m)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>In the worst case every key has the same home slot, so all n keys sit in one chain, and a search for the last of them walks all n. Θ(1) and Θ(1 + n/m) are averages under simple uniform hashing, and Θ(log n) is a balanced BST.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Choosing the table size <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Every key that will be stored is a multiple of 8. With h(k) = k mod m, which table size spreads such keys over the most slots?</p>
+  <ol class="op"><li>(A) 64</li><li>(B) 100</li><li>(C) 97</li><li>(D) 128</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Keys that are multiples of 8 can reach only m / gcd(8, m) slots.</p>
+<pre class="calc">m    gcd(8, m)  slots used
+64   8          8
+100  4          25
+97   1          97
+128  8          16</pre>
+  <p>97 is prime, so it shares no factor with 8 and every slot can be used.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · The multiplication method <span class="meta">NAT · 1 mark</span></h3>
+  <p>The multiplication method with m = 16 and A = 0.618 puts key 50 in slot ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">50 × 0.618 = 30.9
+fraction   = 0.9
+16 × 0.9   = 14.4
+h(50)      = ⌊14.4⌋ = 14</pre></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Always the same slot <span class="meta">MCQ · 1 mark</span></h3>
+  <p>h(s) = (sum of the ASCII codes of the characters of s) mod m. For which pair of strings is h the same for every table size m?</p>
+  <ol class="op"><li>(A) stop and pots</li><li>(B) stop and step</li><li>(C) stop and shop</li><li>(D) stop and stops</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>stop and pots have the same letters, so their codes add up to the same number, 454, and every m gives the same remainder. The other pairs have different sums: step has e for o (10 less), shop has h for t (12 less), and stops has an extra s (115 more), so they collide only for the few m that divide the difference. With m = 101: stop 50, pots 50, step 40, shop 38, stops 64.</p>
+  <p>The polynomial hash of Chapter 2 tells the anagrams apart: with the ASCII codes, base 31 and m = 101, stop goes to slot 35 and pots to slot 46.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · A string hash <span class="meta">NAT · 1 mark</span></h3>
+  <p>With the string hash of Chapter 2, the letter codes a = 1, b = 2, c = 3, d = 4, base 31 and m = 101, taking mod 101 at every step, the slot of “bad” is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 38</p>
+<pre class="calc">"b": h = 2
+"a": h = (2·31 + 1) mod 101
+       = 63
+"d": h = (63·31 + 4) mod 101
+       = 1957 mod 101 = 38</pre></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · The most even spread <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The keys i = 0, 1, 2, …, 999 are hashed into 10 buckets. Which function puts the same number of keys into every bucket?</p>
+  <ol class="op"><li>(A) (5 × i) mod 10</li><li>(B) (i<sup>2</sup> + 1) mod 10</li><li>(C) (4 × i + 1) mod 10</li><li>(D) (7 × i) mod 10</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Each function depends only on the last digit of i, and each last digit appears 100 times. So follow the ten last digits:</p>
+<pre class="calc">last digit 0 1 2 3 4 5 6 7 8 9
+5i         0 5 0 5 0 5 0 5 0 5
+i²+1       1 2 5 0 7 6 7 0 5 2
+4i+1       1 5 9 3 7 1 5 9 3 7
+7i         0 7 4 1 8 5 2 9 6 3</pre>
+  <p>7i sends the ten last digits to ten different buckets, so every bucket gets exactly 100 keys. 5i uses only buckets 0 and 5, i<sup>2</sup> + 1 only six buckets, and 4i + 1 only the five odd ones. (7 has no common factor with 10; 5 and 4 do.)</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Size from the load factor <span class="meta">NAT · 1 mark</span></h3>
+  <p>A chained hash table must hold 1200 keys with a load factor of 2.5. The number of slots is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 480</p>
+  <p>α = n/m, so m = n/α = 1200/2.5 = 480. A load factor above 1 is fine with chaining: the chains hold 2.5 keys on average.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Expected empty slots <span class="meta">NAT · 2 marks</span></h3>
+  <p>8 keys are inserted into a chained table of 8 slots under simple uniform hashing. The expected number of empty slots is ____ (to two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.75 (2.74 to 2.75 accepted)</p>
+<pre class="calc">P(a slot stays empty)
+  = (7/8)^8 = 0.3436
+expected empty slots
+  = 8 × 0.3436 = 2.75</pre>
+  <p>About a third of the slots stay empty, although there are as many keys as slots.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Two slots still empty <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A table with 50 slots uses chaining, under simple uniform hashing. Three keys are inserted. The probability that slots 0 and 1 are both still empty is:</p>
+  <ol class="op"><li>(A) (48 × 48 × 48) / 50<sup>3</sup></li><li>(B) (48 × 47 × 46) / 50<sup>3</sup></li><li>(C) (48 × 47 × 46) / (50 × 49 × 48)</li><li>(D) 1 − (2/50)<sup>3</sup></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Each key must land in one of the other 48 slots, with probability 48/50, and the keys land independently, since with chaining they may share a slot: (48/50)<sup>3</sup> ≈ 0.885. (B) and (C) count only the ways for the three keys to go to three different slots: (C) would be right if the keys were forced into different slots, which chaining does not do. (D) is 1 minus the chance that all three keys land in slots 0 and 1, a different event.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · The birthday paradox, small <span class="meta">NAT · 2 marks</span></h3>
+  <p>Keys are inserted one by one into a chained table of 10 slots under simple uniform hashing. The smallest number of keys for which the probability of at least one collision is more than 1/2 is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">n  P(no collision)
+3  10·9·8/10³ = 0.720
+4  × 7/10     = 0.504
+5  × 6/10     = 0.3024</pre>
+  <p>With 4 keys the chance of a collision is 1 − 0.504 = 0.496, just below 1/2. With 5 keys it is 1 − 0.3024 = 0.6976.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Colliding pairs <span class="meta">NAT · 1 mark</span></h3>
+  <p>20 keys are hashed into 50 slots under simple uniform hashing. The expected number of pairs of keys that collide is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.8</p>
+  <p>There are C(20, 2) = 190 pairs, and each pair collides with probability 1/50: 190/50 = 3.8.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Facts about the load factor <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) With chaining, the load factor can be more than 1.</li><li>(B) With open addressing, the load factor can never be more than 1.</li><li>(C) Under simple uniform hashing, the expected number of keys in a slot equals the load factor.</li><li>(D) Doubling the number of slots while keeping the same keys doubles the load factor.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A): chains can grow, so n can be larger than m (GATE 2015 had α = 80). (B): every key needs a slot of its own. (C): each of the n keys is in a given slot with chance 1/m, so the slot expects n/m = α keys. (D) is false: α = n/m, so doubling m halves α.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · The longest chain <span class="meta">NAT · 1 mark</span></h3>
+  <p>The keys 10, 22, 31, 4, 15, 28, 17, 88, 59 are inserted into a table of 7 slots with h(k) = k mod 7 and chaining. The length of the longest chain is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">k     10 22 31 4 15 28 17 88 59
+k%7    3  1  3 4  1  0  3  4  3</pre>
+  <p>Slot 3 gets 10, 31, 17 and 59: a chain of 4. Slots 1 and 4 get two keys each, slot 0 one, and slots 2, 5 and 6 none.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Longest, shortest, average <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The keys 9, 17, 25, 3, 11, 6, 14, 30, 22, 2 are inserted into a table of 8 slots with h(k) = k mod 8 and chaining. The longest, shortest and average chain lengths are:</p>
+  <ol class="op"><li>(A) 4, 0 and 1.25</li><li>(B) 3, 0 and 1.25</li><li>(C) 4, 1 and 1.25</li><li>(D) 4, 0 and 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">k   9 17 25 3 11 6 14 30 22 2
+k%8 1  1  1 3  3 6  6  6  6 2</pre>
+  <p>Slot 6 gets 6, 14, 30 and 22, the longest chain (4). Slot 1 gets three keys, slot 3 two and slot 2 one, and slots 0, 4, 5 and 7 get none (shortest, 0). The average is always n/m = 10/8 = 1.25, which rules out (D) at once.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Successful searches in chains <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the table of Q14, every new key went to the front of its chain. Each stored key is searched for once. The average number of key comparisons per search is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">slot 1: 25:1 17:2 9:3    = 6
+slot 2: 2:1              = 1
+slot 3: 11:1 3:2         = 3
+slot 6: 22:1 30:2 14:3 6:4 = 10
+total 20, average 20/10 = 2</pre>
+  <p>Each key costs its place in its chain, newest first. For comparison, a search for a missing key walks its slot’s whole chain: 10/8 = 1.25 comparisons on average when all 8 home slots are equally likely.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Tombstones <span class="meta">MSQ · 2 marks</span></h3>
+  <p>An open-addressing table marks deleted slots as DELETED. Which statements are true?</p>
+  <ol class="op"><li>(A) A search that reaches a DELETED slot stops and reports the key as absent.</li><li>(B) An insertion may put its key into a DELETED slot.</li><li>(C) If deletion emptied the slot instead, a later search could miss a key that is in the table.</li><li>(D) DELETED slots never slow down later searches.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>A search must pass a DELETED slot, since keys further along may have walked past it while it was full: (A) is false, and (C) is the reason for the mark. An insertion may reuse the slot: (B). Searches still step over every tombstone, so many of them do slow searches down: (D) is false, which is why such tables are rebuilt from time to time.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Deleting without a mark <span class="meta">NAT · 2 marks</span></h3>
+  <p>The keys 15, 25, 35, 16, 45 are inserted into a table of 10 slots with h(k) = k mod 10 and linear probing. Then 25 is deleted by simply emptying its slot. Of the four keys left, the number that a search can still find is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+<pre class="calc">slot  5  6  7  8  9
+key  15 25 35 16 45
+after emptying slot 6:
+key  15  - 35 16 45</pre>
+  <p>15 is in its home slot 5 and is found at once. 35 (home 5) looks at slot 5, then finds slot 6 empty and stops. 16 (home 6) finds its home empty. 45 (home 5) stops at slot 6 like 35. Only 15 is found, although all four keys are still in the table.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · A linear-probing table <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The keys 41, 22, 31, 53, 62, 49, 39 are inserted in this order into a table of 10 slots with h(k) = k mod 10 and linear probing. The table, from slot 0 to slot 9, is:</p>
+  <ol class="op"><li>(A) − 31 62 53 − − − − − 39</li><li>(B) 39 41 22 53 − 31 62 − − 49</li><li>(C) 39 41 22 31 53 62 − − − 49</li><li>(D) − 41 22 31 53 62 − − 39 49</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">key home probes       slot
+41   1   1             1
+22   2   2             2
+31   1   1 2 3         3
+53   3   3 4           4
+62   2   2 3 4 5       5
+49   9   9             9
+39   9   9 0           0</pre>
+  <p>39 finds its home 9 taken and wraps round to slot 0. (B) is what quadratic probing would give, (A) lets each new key overwrite the key in its home slot, and (D) moves 39 backwards.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Average successful search <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the table of Q18, each stored key is searched for once. The average number of probes per search is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>A search repeats the probes of the key’s insertion: 1 + 1 + 3 + 2 + 4 + 1 + 2 = 14 probes for 7 keys, and 14/7 = 2.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Average unsuccessful search <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the table of Q18, a search for a key that is not there starts at each of the 10 slots with equal probability and stops at the first empty slot, which counts as a probe. The average number of probes is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.8</p>
+<pre class="calc">start  0 1 2 3 4 5 6 7 8 9
+probes 7 6 5 4 3 2 1 1 1 8
+total 38, average 38/10 = 3.8</pre>
+  <p>A search starting at slot 9 looks at 9, wraps round to 0 and walks on through 5, then stops at the empty slot 6: 8 probes.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Where the next key goes <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the table of Q18, the next key inserted, under simple uniform hashing, lands in slot 6 with probability ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.8</p>
+  <p>The empty slots are 6, 7 and 8. A key goes to slot 6 if its home is 6 or any slot of the cluster in front of it, which runs 9, 0, 1, 2, 3, 4, 5 (round the end). That is 8 of the 10 home slots: 0.8. Slots 7 and 8 get the key only if it is their own home: 0.1 each.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · A possible order <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A table of 10 slots uses h(k) = k mod 10 and linear probing. After six insertions it holds 47, 50, 12 in slots 0, 1, 2 and 27, 37, 19 in slots 7, 8, 9, and the other slots are empty. Which insertion order could have produced it?</p>
+  <ol class="op"><li>(A) 27, 19, 37, 50, 47, 12</li><li>(B) 12, 27, 37, 47, 19, 50</li><li>(C) 19, 27, 12, 37, 47, 50</li><li>(D) 27, 37, 19, 12, 50, 47</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">key home slot must come after
+27   7    7   -
+37   7    8   27
+19   9    9   -
+47   7    0   27 37 19
+50   0    1   47
+12   2    2   -</pre>
+  <p>47 walked from 7 round to 0, past 27, 37 and 19. (A) and (D) put 50 before 47, so 50 would take slot 0. (B) puts 47 before 19, so 47 would stop in slot 9. (C) obeys every condition.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Counting orders <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the table of Q22, the number of insertion orders that produce it is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>27, 37, 47 and 50 must come in this order. 19 must come before 47, so it goes into one of the 3 gaps in front of 47: 3 orders of these five keys. 12 is free and can go into any of the 6 gaps among them: 3 × 6 = 18. (A program that tries all 720 orders finds the same 18.)</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A quadratic-probing table <span class="meta">NAT · 2 marks</span></h3>
+  <p>The keys 27, 15, 40, 53, 66 are inserted in this order into a table of 13 slots with h(k, i) = (k mod 13 + i<sup>2</sup>) mod 13. Key 66 is stored in slot ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">key home probes       slot
+27   1   1             1
+15   2   2             2
+40   1   1 2 5         5
+53   1   1 2 5 10     10
+66   1   1 2 5 10 4    4</pre>
+  <p>66 tries 1, then 1 + 1 = 2, 1 + 4 = 5, 1 + 9 = 10, and finally 1 + 16 = 17, which is slot 4. Four of the keys share home slot 1 and all follow the same sequence: secondary clustering.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · A table of 8 <span class="meta">NAT · 1 mark</span></h3>
+  <p>With h(k, i) = (h′(k) + i<sup>2</sup>) mod 8, the number of different slots that one key can ever try is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">i        0 1 2 3 4 5 6 7
+i² mod 8 0 1 4 1 0 1 4 1</pre>
+  <p>The offsets are only 0, 1 and 4, so a key tries just 3 slots, and an insertion can fail with 5 slots empty. (An even i gives a multiple of 4, which leaves 0 or 4; an odd i always leaves 1.)</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A prime table <span class="meta">NAT · 1 mark</span></h3>
+  <p>With h(k, i) = (h′(k) + i<sup>2</sup>) mod 13, the number of different slots that one key can ever try is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">i         0 1 2 3 4  5  6
+i² mod 13 0 1 4 9 3 12 10</pre>
+  <p>For i = 7 to 12 the values come back in reverse (7<sup>2</sup> = 49 leaves 10, like 6<sup>2</sup>), and after that they repeat. So 7 slots, which is (13 + 1)/2, as Chapter 8 promises for a prime table.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Clustering <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) Linear probing suffers from primary clustering.</li><li>(B) Quadratic probing removes secondary clustering.</li><li>(C) With double hashing, two keys with the same home slot usually follow different probe sequences.</li><li>(D) With quadratic probing, two keys with the same home slot follow the same probe sequence.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) is backwards: quadratic probing removes primary clustering but still has secondary clustering, which is exactly (D). Double hashing gives two keys with the same home different steps whenever their h<sub>2</sub> values differ: (C).</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A probe from the formula <span class="meta">NAT · 1 mark</span></h3>
+  <p>Double hashing uses h<sub>1</sub>(k) = k mod 17, h<sub>2</sub>(k) = 1 + (k mod 13) and probe i at (h<sub>1</sub>(k) + i · h<sub>2</sub>(k)) mod 17, counting probes from 0. For k = 100, probe 2 goes to slot ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+<pre class="calc">h1(100) = 100 mod 17 = 15
+h2(100) = 1 + (100 mod 13)
+        = 1 + 9 = 10
+probe 2 = (15 + 2·10) mod 17
+        = 35 mod 17 = 1</pre></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A double-hashing table <span class="meta">NAT · 2 marks</span></h3>
+  <p>Double hashing with m = 13, h<sub>1</sub>(k) = k mod 13 and h<sub>2</sub>(k) = 1 + (k mod 11). The keys 18, 41, 22, 44, 59, 32 are inserted in this order. Key 32 is stored in slot ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">key h1 h2 probes  slot
+18   5  8  5        5
+41   2  9  2        2
+22   9  1  9        9
+44   5  1  5 6      6
+59   7  5  7        7
+32   6 11  6 4      4</pre>
+  <p>32 finds its home 6 taken by 44 and jumps 11 slots: (6 + 11) mod 13 = 4, which is free.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · A safe second function <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A table has 12 slots and uses double hashing. Which second hash function lets every key reach every slot?</p>
+  <ol class="op"><li>(A) h<sub>2</sub>(k) = k mod 12</li><li>(B) h<sub>2</sub>(k) = 2 + (k mod 10)</li><li>(C) h<sub>2</sub>(k) = 1 + 6 × (k mod 2)</li><li>(D) h<sub>2</sub>(k) = 1 + (k mod 11)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>h<sub>2</sub> must never be 0 and must share no factor with 12. (A) gives 0 for the multiples of 12. (B) gives 2 to 11, among them 2, 3, 4, 6, 8, 9 and 10, which share a factor with 12. (D) gives 1 to 11: the right form for a prime table, but not for 12. (C) gives only 1 or 7, and neither shares a factor with 12.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Slots reached <span class="meta">NAT · 1 mark</span></h3>
+  <p>Double hashing with m = 15. A key has home slot 4 and step h<sub>2</sub>(k) = 6. The number of different slots its probe sequence visits is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>m / gcd(6, 15) = 15/3 = 5. The probes go 4, 10, 1, 7, 13 and then back to 4.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Probe sequences <span class="meta">NAT · 1 mark</span></h3>
+  <p>Double hashing with m = 13, where h<sub>1</sub>(k) can be any of 0 to 12 and h<sub>2</sub>(k) any of 1 to 12. The number of different probe sequences is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 156</p>
+  <p>A probe sequence is fixed by its start and its step, and different pairs give different sequences, since their first two probes already differ. 13 × 12 = 156, against only 13 for linear or quadratic probing.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · An unsuccessful search <span class="meta">NAT · 1 mark</span></h3>
+  <p>Under uniform hashing, the expected number of probes in an unsuccessful search of an open-addressing table with load factor 0.8 is at most ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>1/(1 − α) = 1/0.2 = 5.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · A successful search <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under uniform hashing, the expected number of probes in a successful search of an open-addressing table that is half full, (1/α) ln(1/(1 − α)), is ____ (to two decimal places).</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.39 (1.38 to 1.39 accepted)</p>
+  <p>(1/0.5) × ln(1/0.5) = 2 ln 2 ≈ 1.386. Fewer than the 2 probes of an unsuccessful search, because most keys went in while the table was emptier.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Linear probing <span class="meta">NAT · 1 mark</span></h3>
+  <p>With linear probing and load factor 0.5, the expected number of probes in an unsuccessful search, ½(1 + 1/(1 − α)<sup>2</sup>), is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.5</p>
+  <p>½(1 + 1/0.25) = ½(1 + 4) = 2.5, against 2 under uniform hashing. At α = 0.9 the gap is far wider: 50.5 against 10.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Moves while doubling <span class="meta">NAT · 2 marks</span></h3>
+  <p>A hash table starts with 4 slots. Whenever it is full and another key arrives, it doubles its size and moves every stored key into the new table. After 100 insertions into the empty table, the total number of keys moved is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 124</p>
+<pre class="calc">rehash at key  moves  new size
+  5              4       8
+  9              8      16
+ 17             16      32
+ 33             32      64
+ 65             64     128
+total moves    124</pre>
+  <p>That is less than 2 × 100, as the amortized argument of Chapter 11 promises.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Universal hashing <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A family H of hash functions into m slots is universal if:</p>
+  <ol class="op"><li>(A) every function in H spreads every set of keys evenly</li><li>(B) for any two different keys, at most |H|/m of the functions in H make them collide</li><li>(C) no function in H ever makes two keys collide</li><li>(D) every function in H has the form k mod p for a prime p</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Universality is a promise about the family, for every fixed pair of keys: a member picked at random makes them collide with chance at most 1/m. No single function can spread every set of keys evenly or avoid all collisions, since there are far more keys than slots.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · One member of the family <span class="meta">NAT · 1 mark</span></h3>
+  <p>With h<sub>a,b</sub>(k) = ((a·k + b) mod p) mod m, p = 17, m = 6, a = 5 and b = 3, key 11 goes to slot ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+<pre class="calc">5·11 + 3  = 58
+58 mod 17 = 7
+7 mod 6   = 1</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Search first, then insert <span class="meta">MCQ · 2 marks</span></h3>
+  <p>In <code>twosum</code> from Chapter 13, the two steps inside the loop are swapped: each element is inserted first, and then t − a[i] is searched for. The table starts empty. For which input does the changed function give a wrong answer?</p>
+  <ol class="op"><li>(A) a = {5}, t = 10</li><li>(B) a = {3, 7}, t = 10</li><li>(C) a = {2, 4}, t = 10</li><li>(D) a = {5, 5}, t = 10</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>With 5 inserted first, the search for 10 − 5 = 5 finds that same element and reports a pair, although the array has only one element. In (B) and (D) a real pair exists and both versions find it; in (C) neither version finds one, which is correct.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Constant-time jobs <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A chained hash table holds n keys in Θ(n) slots, under simple uniform hashing. Which of these take Θ(1) expected time?</p>
+  <ol class="op"><li>(A) Search for a given key</li><li>(B) Insert a new key</li><li>(C) Find the smallest key</li><li>(D) Delete a given key</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Search, insert and delete each work on one chain, whose expected length is α = Θ(1). The smallest key could be in any slot, so finding it needs a scan of the whole table: Θ(n). A balanced BST would find it in Θ(log n).</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (hash values, chains, probe sequences, tables, insertion orders and their counts, probe averages, probabilities and the costs of growing a table) was worked out a second time by a program, and every piece of C code was compiled and run. The past GATE questions mentioned in the chapters were checked against their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head,arrow}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const path=(d,st)=>`<path d="${d}" style="fill:none;${st}"/>`;
+/* a table cell with an optional fill f and a centred key t in style st */
+const box=(x,y,wd,h,t,f,st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,String(t),'middle','lab',`${mono};font-size:15px${st?';'+st:''}`));
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+/* a slot number */
+const ix=(x,y,s,a='middle')=>tx(x,y,String(s),a,'sm','opacity:.7');
+/* a small slot number in the top left corner of a cell */
+const cix=(x,y,s)=>tx(x+4,y+12,String(s),'start','ix','opacity:.8');
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+/* a quadratic curve from (x1,y1) to (x2,y2) through the control point (cx,cy), with an arrow head at the end */
+const curve=(x1,y1,cx,cy,x2,y2,c='currentColor',st='')=>{const a=Math.atan2(y2-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y2-Math.sin(a)*6;
+ return `<path d="M${r1(x1)} ${r1(y1)}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}${st?';'+st:''}"/>`+head(x2,y2,a,c);};
+/* a hop along a row of cells, from x a to x b on the edge y, bowed by k (negative: upwards) */
+const hop=(a,b,y,k,c,st='')=>curve(a,y,(a+b)/2,y+k,b,y,c,st);
+/* the centre of cell i of a row that starts at x0 with cells cw wide */
+const C=(x0,cw)=>i=>x0+i*cw+cw/2;
+/* a bar with 4px rounded ends, standing on the baseline */
+const bar=(x,base,wd,ht,c)=>{const r=Math.min(4,ht),t=base-ht;return `<path d="M${r1(x)} ${r1(base)}V${r1(t+r)}A${r} ${r} 0 0 1 ${r1(x+r)} ${r1(t)}H${r1(x+wd-r)}A${r} ${r} 0 0 1 ${r1(x+wd)} ${r1(t+r)}V${r1(base)}Z" style="fill:${c}"/>`;};
+const NUL='stroke:currentColor;stroke-width:1.4;opacity:.7';
+const GOLD='var(--gold)',BLUE='var(--blue)',RED='var(--red)',GREEN='var(--green)';
+/* chart colours, checked for colour-blind separation on the light and dark page */
+const S1='light-dark(#257de0,#338ced)',S2='light-dark(#f47230,#e76624)',S3='light-dark(#00b894,#00a888)';
+
+/* hero: k mod 7 with chaining (left) and with linear probing (right), on the blue band */
+{const g='#ffd166',cell='fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.65);stroke-width:1.4',hot='fill:rgba(255,209,102,.3);stroke:rgba(255,255,255,.8);stroke-width:1.4';
+ const val=(x,y,v,h)=>tx(x,y,String(v),'middle','lab',`${mono};font-size:16px;fill:${h?g:'#fff'}`);
+ const num=(x,y,t)=>tx(x,y,String(t),'end','sm','opacity:.85;fill:#fff');
+ const one=k=>k===15||k===22||k===29;
+ const top=34,rh=30,ch=24;
+ let b='';
+ b+=tx(156,18,'chaining','middle','sm','opacity:.9;fill:#fff')+tx(362,18,'linear probing','middle','sm','opacity:.9;fill:#fff');
+ [[],[29,22,15],[],[10],[],[5],[]].forEach((c,i)=>{const y=top+i*rh,yc=y+ch/2;
+  b+=num(24,yc+5,i)+rect(30,y,36,ch,cell);
+  if(!c.length){b+=line(36,y+ch-5,60,y+5,'stroke:#fff;stroke-width:1.4;opacity:.8');return;}
+  b+=`<circle cx="48" cy="${yc}" r="3.2" style="fill:#fff"/>`+arrow(48,yc,88,yc,'#fff');
+  c.forEach((k,j)=>{const x=88+j*68;
+   b+=rect(x,y,34,ch,cell)+val(x+17,yc+6,k,one(k))+rect(x+34,y,20,ch,cell);
+   if(j<c.length-1)b+=`<circle cx="${x+44}" cy="${yc}" r="3.2" style="fill:#fff"/>`+arrow(x+44,yc,x+68,yc,'#fff');
+   else b+=line(x+38,y+ch-5,x+50,y+5,'stroke:#fff;stroke-width:1.4;opacity:.8');});});
+ ['',15,22,10,29,5,''].forEach((k,i)=>{const y=top+i*rh;b+=num(330,y+ch/2+5,i)+rect(338,y,48,ch,k===29?hot:cell);if(k!=='')b+=val(362,y+ch/2+6,k,one(k));});
+ for(let i=1;i<4;i++){const y1=top+i*rh+ch/2,y2=y1+rh;b+=curve(388,y1,406,(y1+y2)/2,388,y2,g);}
+ b+=tx(156,top+7*rh+12,'15, 22 and 29 all belong in slot 1','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ b+=tx(362,top+7*rh+12,'29 tries 1, 2, 3, 4','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ put('hero',svg(`0 0 450 ${top+7*rh+20}`,'Five keys, 15, 22, 10, 29 and 5, stored in 7 slots by k mod 7. Left, chaining: slot 1 holds the list 29, 22, 15, slot 3 holds 10 and slot 5 holds 5, and the other slots are empty. Right, linear probing: slot 1 holds 15, slot 2 holds 22, slot 3 holds 10, slot 4 holds 29 and slot 5 holds 5. 29 tried slots 1, 2 and 3 before it found slot 4 free.',b,450));}
+
+/* chapter 1: many possible keys, few slots */
+{let b='';const sx=318,sw=50,sy=28,sh=26;
+ b+=rect(10,28,210,262,'fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1.4;stroke-dasharray:6 5',26);
+ b+=sm(115,18,'all possible keys','middle','opacity:1')+sm(268,18,'h(k) = k mod 10','middle','opacity:1')+sm(sx+sw/2,18,'slots','middle','opacity:1');
+ [['7781',45,58],['300',150,58],['316',40,146],['8128',100,146],['77',190,146],['58',42,196],['999',108,200],['64',184,196],['611',40,242],['1234567',160,248]]
+  .forEach(([t,x,y])=>{b+=sm(x,y,t,'middle',`${mono};opacity:.4`);});
+ for(let i=0;i<10;i++)b+=box(sx,sy+i*sh,sw,sh,'',i===2?'var(--tr)':'')+ix(sx+sw+8,sy+i*sh+sh/2+5,i,'start');
+ [[42,70,78,2],[52,150,122,2],[2025,92,170,5],[37,160,216,7],[19,74,266,9]].forEach(([k,x,y,s])=>{const wd=String(k).length*9+16,c=k===52?RED:'currentColor';
+  b+=rect(x-wd/2,y-12,wd,24,`fill:var(--bg);stroke:${c};stroke-width:1.4`,12)+tx(x,y+5,String(k),'middle','lab',`${mono};font-size:14px`);
+  b+=arrow(x+wd/2+3,y,sx-3,sy+s*sh+sh/2,c);});
+ b+=sm(sx+sw+24,sy+2*sh+sh/2+5,'collision','start',strong(RED));
+ put('fig-idea',svg('0 0 460 296','On the left, a large region of possible keys: a few stored keys, 42, 52, 2025, 37 and 19, among many others that are never stored. Arrows send each stored key to slot k mod 10 of a table of 10 slots on the right: 42 to slot 2, 52 also to slot 2, 2025 to slot 5, 37 to slot 7 and 19 to slot 9. Slot 2 is marked as a collision.',b,460));
+ centre('fig-idea');}
+
+/* chapter 2: multiples of 4 by k mod 8 and by k mod 7 */
+{let b='';const K=[4,8,12,16,20,24,28,32,36,40],cw=26,base=150;
+ const panel=(x0,m,title,f)=>{let s=sm(x0+m*cw/2,18,title,'middle','opacity:1');
+  const st=Array.from({length:m},()=>[]);K.forEach(k=>st[k%m].push(k));
+  st.forEach((ks,i)=>{const x=x0+i*cw;s+=box(x,base+2,cw-2,22,'','')+ix(x+(cw-2)/2,base+18,i);
+   ks.forEach((k,j)=>{const y=base-22*(j+1);s+=box(x,y,cw-2,20,'',f)+tx(x+(cw-2)/2,y+14.5,String(k),'middle','sm',`${mono};opacity:1;font-size:12px`);});});
+  return s;};
+ b+=panel(14,8,'k mod 8','var(--tr)')+panel(258,7,'k mod 7','var(--tn)');
+ put('fig-spread',svg('0 0 460 184','The keys 4, 8, 12 and so on up to 40, stacked over the slot each one goes to. With k mod 8, slot 0 holds 8, 16, 24, 32 and 40, slot 4 holds 4, 12, 20, 28 and 36, and slots 1, 2, 3, 5, 6 and 7 stay empty. With k mod 7, slot 0 holds 28, slot 1 holds 8 and 36, slot 2 holds 16, slot 3 holds 24, slot 4 holds 4 and 32, slot 5 holds 12 and 40, and slot 6 holds 20.',b,460));
+ centre('fig-spread');}
+
+/* chapter 3: how many slots hold 0, 1, 2, 3 or more keys when 10 keys go into 10 slots */
+{let b='';const D=[['0',3.487,'no key'],['1',3.874,'one key'],['2',1.937,'two keys'],['3',0.574,'three keys'],['4+',0.128,'four or more keys']],base=186,sc=36,bw=36;
+ b+=sm(30,18,'expected number of slots, out of 10','start','opacity:1');
+ D.forEach(([t,v,what],i)=>{const xc=80+i*64,ht=v*sc;
+  b+=bar(xc-bw/2,base,bw,ht,S1)+tx(xc,base-ht-7,v.toFixed(2),'middle','lab','font-weight:400')+tx(xc,base+20,t,'middle','lab');
+  b+=`<rect x="${xc-32}" y="24" width="64" height="${base-24}" style="fill:transparent"><title>${v.toFixed(2)} of the 10 slots hold ${what}, on average</title></rect>`;});
+ b+=line(40,base,380,base,'stroke:currentColor;stroke-opacity:.4;stroke-width:1');
+ b+=sm(210,base+42,'keys in the slot','middle','opacity:1');
+ put('fig-load',svg(`0 0 420 ${base+50}`,'Bar chart of the expected number of slots, out of 10, that hold a given number of keys when 10 keys are hashed into 10 slots: 3.49 slots hold no key, 3.87 hold one key, 1.94 hold two, 0.57 hold three and 0.13 hold four or more.',b,420));
+ centre('fig-load');}
+
+/* chapter 4: the chained table of GATE 2014 */
+{let b='';const top=30,rh=34,h=26;
+ b+=sm(54,18,'slot','middle')+sm(100,18,'chain, newest first','start');
+ [[],[10,19,28],[20],[12],[],[5],[33,15],[],[17]].forEach((c,i)=>{const y=top+i*rh,yc=y+h/2;
+  b+=ix(28,yc+5,i,'end')+box(36,y,36,h,'','');
+  if(!c.length){b+=line(41,y+h-5,67,y+5,NUL);return;}
+  b+=`<circle cx="54" cy="${yc}" r="3.2" class="dot"/>`+arrow(54,yc,98,yc);
+  c.forEach((k,j)=>{const x=100+j*80;
+   b+=box(x,y,40,h,k,i===1?'var(--tg)':'')+box(x+40,y,22,h,'','');
+   if(j<c.length-1)b+=`<circle cx="${x+51}" cy="${yc}" r="3.2" class="dot"/>`+arrow(x+51,yc,x+78,yc);
+   else b+=line(x+44,y+h-5,x+58,y+5,NUL);});});
+ put('fig-chain',svg(`0 0 340 ${top+9*rh}`,'A table of 9 slots with chaining, each chain listed newest key first. Slot 0 is empty. Slot 1 holds 10, then 19, then 28. Slot 2 holds 20. Slot 3 holds 12. Slot 4 is empty. Slot 5 holds 5. Slot 6 holds 33, then 15. Slot 7 is empty. Slot 8 holds 17.',b,340));
+ centre('fig-chain');}
+
+/* chapter 5: deleting 22 by emptying its slot, or by marking it D */
+{let b='';const x0=20,cw=46,h=38,cx=C(x0,cw);
+ const row=(t0,title,vals,f3,st3,probes,c,res)=>{let s=sm(x0,t0,title,'start','opacity:1');const top=t0+34;
+  vals.forEach((v,i)=>{s+=box(x0+i*cw,top,cw,h,v,i===3?f3:'',i===3?st3:'')+ix(cx(i),top+h+16,i);});
+  for(let i=0;i+1<probes.length;i++)s+=hop(cx(probes[i]),cx(probes[i+1]),top,-34,c);
+  return s+sm(x0+7*cw+10,top+h/2+5,res,'start',strong(c));};
+ b+=row(18,'Slot 3 emptied: the search for 32 stops at slot 3',['','',12,'',32,'',''],'var(--tr)','',[2,3],RED,'32 not found');
+ b+=row(138,'Slot 3 marked D: the search for 32 goes on to slot 4',['','',12,'D',32,'',''],'var(--tg)',strong(GOLD),[2,3,4],GREEN,'32 found');
+ put('fig-tomb',svg('0 0 440 246','Two copies of a table holding 12 in slot 2 and 32 in slot 4, after 22 was deleted from slot 3. In the first, slot 3 was emptied: the search for 32 probes slot 2, then slot 3, finds it empty and reports 32 not found. In the second, slot 3 holds the mark D: the search probes slots 2 and 3, passes the mark and finds 32 in slot 4.',b,440));
+ centre('fig-tomb');}
+
+/* chapter 6: GATE 2009 by linear probing */
+{let b='';const x0=15,cw=42,top=26,h=38,cx=C(x0,cw);
+ ['','',12,13,2,3,23,5,18,15].forEach((v,i)=>{b+=ix(cx(i),top-8,i)+box(x0+i*cw,top,cw,h,v,v===15?'var(--tg)':'',v===15?strong(GOLD):'');});
+ [[2,2,4],[3,3,5],[23,3,6],[5,5,7],[15,5,9]].forEach(([k,home,slot],j)=>{const y=top+h+22+j*22,c=k===15?GOLD:'currentColor';
+  b+=tx(cx(home)-12,y+5,String(k),'end','sm',`${mono};${k===15?strong(GOLD):'opacity:1'}`);
+  for(let s=home;s<slot;s++)b+=`<circle cx="${cx(s)}" cy="${y}" r="3.2" style="fill:${c}"/>`;
+  b+=arrow(cx(home),y,cx(slot),y,c);});
+ put('fig-linear',svg(`0 0 450 ${top+h+22+4*22+14}`,'The table after inserting 12, 18, 13, 2, 3, 23, 5 and 15 by linear probing with k mod 10: slots 0 and 1 are empty, then 12, 13, 2, 3, 23, 5, 18 and 15 sit in slots 2 to 9. Under the table, an arrow for each key that had to move, with a dot at each full slot it passed: 2 from slot 2 to slot 4, 3 from slot 3 to slot 5, 23 from slot 3 to slot 6, 5 from slot 5 to slot 7, and 15 from slot 5 to slot 9.',b,450));
+ centre('fig-linear');}
+
+/* chapter 6: primary clustering */
+{let b='';const x0=15,cw=41,top=40,h=36,cx=C(x0,cw),full=[1,3,4,5,6],base=172,P={0:1,2:2,7:5,8:1,9:1};
+ const br=(a,c,t)=>{const xa=x0+a*cw+3,xc=x0+(c+1)*cw-3;return path(`M${xa} 34V28H${xc}V34`,'stroke:currentColor;stroke-width:1.2;opacity:.7')+sm((xa+xc)/2,20,t,'middle','opacity:1');};
+ b+=br(1,1,'cluster of 1')+br(3,6,'cluster of 4');
+ for(let i=0;i<10;i++){b+=box(x0+i*cw,top,cw,h,'',full.includes(i)?'var(--be)':'')+ix(cx(i),top+h+16,i);
+  if(P[i]){const v=P[i];b+=bar(cx(i)-12,base,24,v*10,S1)+sm(cx(i),base-v*10-6,`${v}/10`,'middle','opacity:1');
+   b+=`<rect x="${x0+i*cw}" y="${top}" width="${cw}" height="${base-top}" style="fill:transparent"><title>Slot ${i} gets the next key with probability ${v}/10</title></rect>`;}}
+ b+=line(x0,base,x0+10*cw,base,'stroke:currentColor;stroke-opacity:.4;stroke-width:1');
+ b+=sm(x0+5*cw,base+20,'chance that the next key lands in each empty slot','middle','opacity:1');
+ put('fig-cluster',svg(`0 0 440 ${base+28}`,'A table of 10 slots in which slot 1 and slots 3 to 6 are full: a cluster of 1 and a cluster of 4. Bars under the empty slots give the chance that the next key lands there: slot 0, 1 in 10; slot 2, 2 in 10; slot 7, 5 in 10; slots 8 and 9, 1 in 10 each.',b,440));
+ centre('fig-cluster');}
+
+/* chapter 7: reading GATE 2010 backwards */
+{let b='';const x0=15,cw=42,top=70,h=38,cx=C(x0,cw);
+ ['','',42,23,34,52,46,33,'',''].forEach((v,i)=>{b+=box(x0+i*cw,top,cw,h,v,v===52?'var(--be)':v===33?'var(--bm)':'')+cix(x0+i*cw,top,i);});
+ [2,3,4].forEach(s=>{const d=5-s;b+=hop(cx(s),cx(5)+12*(d-2),top,-(14+16*d),BLUE);});
+ [3,4,5,6].forEach(s=>{const d=7-s;b+=hop(cx(s),cx(7)+10*(d-2.5),top+h,14+14*d,GOLD);});
+ b+=sm(cx(3)+26,26,'inserted before 52','middle',strong(BLUE));
+ b+=sm(cx(4)+21,top+h+54,'inserted before 33','middle',strong(GOLD));
+ put('fig-order',svg(`0 0 450 ${top+h+62}`,'The table 42, 23, 34, 52, 46, 33 in slots 2 to 7. Arrows above the table run from 42, 23 and 34 to 52, which had to walk from slot 2 to slot 5, so those three were inserted before it. Arrows below run from 23, 34, 52 and 46 to 33, which walked from slot 3 to slot 7, so those four were inserted before it.',b,450));
+ centre('fig-order');}
+
+/* chapter 8: the same keys by linear and by quadratic probing */
+{let b='';const x0=16,cw=38,h=36,cx=C(x0,cw);
+ const row=(top,vals)=>{let s='';vals.forEach((v,i)=>{s+=box(x0+i*cw,top,cw,h,v,v===57?'var(--tg)':'',v===57?strong(GOLD):'')+ix(cx(i),top+h+16,i);});return s;};
+ b+=sm(x0,18,'linear probing: 57 tries 2, 3, 4, 5, 6','start','opacity:1');
+ b+=row(54,['','',24,35,46,14,57,'','','','']);
+ for(let s=2;s<6;s++)b+=hop(cx(s),cx(s+1),54,-24,GOLD);
+ b+=sm(x0,138,'quadratic probing: 57 tries 2, 3, 6, 0','start','opacity:1');
+ const t2=202;
+ b+=row(t2,[57,'',24,35,14,'',46,'','','','']);
+ b+=hop(cx(2),cx(3),t2,-24,GOLD)+sm((cx(2)+cx(3))/2,t2-16,'+1','middle',strong(GOLD));
+ b+=hop(cx(3),cx(6),t2,-44,GOLD)+sm((cx(3)+cx(6))/2,t2-6,'+3','middle',strong(GOLD));
+ b+=hop(cx(6),cx(0),t2,-84,GOLD)+sm((cx(6)+cx(0))/2,t2-46,'+5, round the end','middle',strong(GOLD));
+ put('fig-quad',svg(`0 0 450 ${t2+h+24}`,'Two tables of 11 slots holding 24, 35, 46, 14 and 57. Linear probing: the five keys fill slots 2 to 6, and 57 tried slots 2, 3, 4, 5 and 6, one step at a time. Quadratic probing: 57 is in slot 0, 24 in slot 2, 35 in slot 3, 14 in slot 4 and 46 in slot 6; 57 tried slot 2, then jumped 1 slot to slot 3, 3 slots to slot 6, and 5 slots round the end of the table to slot 0.',b,450));
+ centre('fig-quad');}
+
+/* chapter 9: GATE 2025 by double hashing */
+{let b='';const x0=16,cw=38,top=70,h=38,cx=C(x0,cw);
+ ['',67,79,25,'','',50,'',63,'',24].forEach((v,i)=>{b+=box(x0+i*cw,top,cw,h,v,v===24?'var(--tg)':v===79?'var(--be)':'',v===24?strong(GOLD):'')+cix(x0+i*cw,top,i);});
+ b+=sm(x0,18,'24: home 2, step 4, tries 2, 6, 10','start','opacity:1');
+ b+=hop(cx(2),cx(6),top,-56,GOLD)+sm(cx(4),top-32,'+4','middle',strong(GOLD));
+ b+=hop(cx(6),cx(10),top,-56,GOLD)+sm(cx(8),top-32,'+4','middle',strong(GOLD));
+ b+=hop(cx(2),cx(5),top+h,48,BLUE,'stroke-dasharray:5 4')+sm(cx(3.5),top+h+38,'+3','middle',strong(BLUE));
+ b+=hop(cx(5),cx(8),top+h,48,BLUE,'stroke-dasharray:5 4')+sm(cx(6.5),top+h+38,'+3','middle',strong(BLUE));
+ b+=sm(x0,top+h+64,'79: home 2, step 3, would try 2, 5, 8, …','start','opacity:1');
+ put('fig-double',svg(`0 0 450 ${top+h+72}`,'A table of 11 slots holding 67 in slot 1, 79 in slot 2, 25 in slot 3, 50 in slot 6, 63 in slot 8 and 24 in slot 10. Arrows above show 24 jumping 4 slots at a time, from slot 2 to slot 6 to slot 10. Dashed arrows below show the way 79 would go, 3 slots at a time, from slot 2 to slot 5 to slot 8.',b,450));
+ centre('fig-double');}
+
+/* chapter 10: expected probes of an unsuccessful search as the table fills */
+{let b='';const X=a=>50+a*312.5,Y=p=>236-p*15;
+ const F=[['uniform hashing',a=>1/(1-a),S1],['linear probing',a=>(1+1/((1-a)*(1-a)))/2,S2],['chaining',a=>1+a,S3]];
+ b+=sm(50,17,'expected probes, unsuccessful search','start','opacity:1');
+ [0,5,10].forEach(p=>{b+=line(50,Y(p),300,Y(p),`stroke:currentColor;stroke-opacity:${p?.12:.4};stroke-width:1`)+sm(42,Y(p)+4,String(p),'end');});
+ [0,0.2,0.4,0.6,0.8].forEach(a=>{b+=sm(X(a),Y(0)+18,String(a),'middle');});
+ b+=sm(X(0.4),Y(0)+38,'load factor α','middle','opacity:1');
+ F.forEach(([n,f,c])=>{let d='';for(let i=0;i<=160;i++){const a=i/200;d+=(i?'L':'M')+r1(X(a))+' '+r1(Y(f(a)));}
+  b+=`<path d="${d}" style="fill:none;stroke:${c};stroke-width:2;stroke-linejoin:round"/>`;
+  const v=f(0.8);b+=`<circle cx="${r1(X(0.8))}" cy="${r1(Y(v))}" r="4" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`+tx(X(0.8)+10,Y(v)+5,`${n} ${+v.toFixed(2)}`,'start','sm','opacity:1');});
+ for(let k=1;k<=8;k++){const a=k/10,vals=F.map(([n,f])=>`${n} ${+f(a).toFixed(2)}`).join(', ');
+  b+=`<rect x="${r1(X(a-0.05))}" y="${Y(14)}" width="${r1(X(0.1)-X(0))}" height="${Y(0)-Y(14)}" style="fill:transparent"><title>α = ${a}: ${vals}</title></rect>`;}
+ put('fig-probes',svg('0 0 440 282','Line chart of the expected number of probes in an unsuccessful search as the load factor grows from 0 to 0.8. Chaining rises slowly from 1 to 1.8. Uniform hashing rises from 1 to 5. Linear probing stays a little above uniform hashing at first, then shoots up to 13 at a load factor of 0.8.',b,440));
+ centre('fig-probes');}
+}
+</script>
+</body>
+</html>

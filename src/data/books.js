@@ -133,5 +133,15 @@ export const BOOKS = [
     chapters: { 'Graphs': '' },
     summary: 'Graph words, degrees and the handshake rule, storing a graph as an adjacency matrix or adjacency lists, breadth first search and the shortest paths and levels it finds, which visiting orders BFS can give, depth first search with discovery and finish times, tree, back, forward and cross edges, connected components, cycles and two-colouring, topological order by Kahn’s method and by DFS, strongly connected components, cut vertices and bridges, shortest paths with weights, and what each job costs with a matrix or with lists, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-hashing',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Hashing, made simple',
+    file: '/book-content/cs/pds/hashing.html',
+    chapters: { 'Hashing': '' },
+    summary: 'Hash tables and home slots, good and bad hash functions (division, multiplication, folding, strings), the load factor and the chance questions GATE asks about empty slots and collisions, chaining with exact search costs, open addressing with DELETED marks, linear probing and clustering, which insertion orders give a table, quadratic probing and double hashing, the expected number of probes, rehashing and dynamic hashing, universal and perfect hashing, and when a hash table is the right tool, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
