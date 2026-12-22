@@ -143,5 +143,15 @@ export const BOOKS = [
     chapters: { 'Hashing': '' },
     summary: 'Hash tables and home slots, good and bad hash functions (division, multiplication, folding, strings), the load factor and the chance questions GATE asks about empty slots and collisions, chaining with exact search costs, open addressing with DELETED marks, linear probing and clustering, which insertion orders give a table, quadratic probing and double hashing, the expected number of probes, rehashing and dynamic hashing, universal and perfect hashing, and when a hash table is the right tool, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-c-programming',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Programming in C, made simple',
+    file: '/book-content/cs/pds/c-programming.html',
+    chapters: { 'Programming Languages': '' },
+    summary: 'What a variable really holds (sizes, signed and unsigned, integer and real division, conversions and casts), operators with precedence, ++, short-circuits and bit tricks, loops and switch with fall-through, functions and call by value, pointers, arrays and pointer arithmetic, two-dimensional arrays in memory, strings, scope and static variables, the stack and the heap with malloc and free, recursion, counting calls and building tables, and reading a function to say what it computes, worked through on 90 past GATE questions, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
