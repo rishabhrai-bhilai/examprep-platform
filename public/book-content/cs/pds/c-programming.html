@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Programming in C for GATE</title>
+<meta name="description" content="A study book on programming in C for GATE CS, in plain language: types and conversions, operators and precedence, loops and switch, functions and call by value, pointers, arrays and pointer arithmetic, two-dimensional arrays, strings, scope and static variables, memory and malloc, recursion, counting calls, and reading code the way GATE asks you to, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Programming in C, made simple</h1>
+   <p class="lead">GATE gives you a short C program and asks what it prints. This book shows how to answer like the computer would: how C stores values, how operators and loops work, what a function can and cannot change, how pointers, arrays and strings sit in memory, and how to trace recursion without getting lost, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 97 past questions on this chapter, from every one of the 20 years from 2007 to 2026: more than on any other chapter of the subject. Almost all of them hand you a few lines of C and ask for the output, the return value or what goes wrong. This book works through 90 of them step by step; the other 7, on trees, linked lists and Young tableaux, are worked through in the other books of this subject.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">A function gets copies of its arguments. Swapping the copies leaves main’s a and b as they were. Passing their addresses lets the function reach back and swap a and b themselves.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#types">Types and values</a><a href="#ops">Operators</a><a href="#flow">Loops and switch</a><a href="#funcs">Functions</a><a href="#ptr">Pointers</a><a href="#arr">Arrays</a><a href="#twod">2D arrays</a><a href="#str">Strings</a><a href="#scope">Scope and static</a><a href="#mem">Memory</a><a href="#rec">Recursion</a><a href="#count">Counting calls</a><a href="#read">Reading code</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 TYPES AND VALUES ============ -->
+<section id="types" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Types and values: what a variable really holds</h2>
+ <div class="text">
+  <p>A variable is a named box in memory. Its <b>type</b> decides two things: how many bytes the box takes, and how the bits inside are read. The same 32 bits mean one number as an <code>int</code>, another as an <code>unsigned int</code> and something else again as a <code>float</code>. Most GATE output questions turn on this, so start here.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Type</th><th>Usual size</th><th>What it holds</th></tr></thead>
+  <tbody>
+  <tr><td><code>char</code></td><td>1 byte (always)</td><td>a small integer; a character is stored as its code number</td></tr>
+  <tr><td><code>short</code></td><td>2 bytes</td><td>−32768 to 32767</td></tr>
+  <tr><td><code>int</code></td><td>4 bytes</td><td>−2147483648 to 2147483647</td></tr>
+  <tr><td><code>unsigned int</code></td><td>4 bytes</td><td>0 to 4294967295</td></tr>
+  <tr><td><code>long</code></td><td>8 bytes (4 on Windows)</td><td>a wider integer</td></tr>
+  <tr><td><code>float</code></td><td>4 bytes</td><td>a real number, about 7 correct digits</td></tr>
+  <tr><td><code>double</code></td><td>8 bytes</td><td>a real number, about 15 correct digits</td></tr>
+  <tr><td>any pointer</td><td>8 bytes (4 on 32-bit machines)</td><td>an address</td></tr>
+  </tbody>
+</table></div>
+ <div class="text">
+  <p>The C standard only fixes minimum sizes, so these are the sizes on today’s usual 64-bit machines. When a size matters, GATE states it (“assume an integer takes 4 bytes”); always use the size the question gives.</p>
+  <p><b>Characters are numbers.</b> A <code>char</code> holds the code of a character, and C lets you do arithmetic with it. The codes GATE expects you to know are the ASCII ones:</p>
+ </div>
+<pre class="calc">'A' = 65 ... 'Z' = 90
+'a' = 97 ... 'z' = 122
+'0' = 48 ... '9' = 57
+' ' = 32   '\n' = 10   '\0' = 0
+'a' - 'A' = 32
+'7' - '0' = 7
+'a' + 2   = 'c' (99)</pre>
+ <div class="text">
+  <p>So a lower-case letter is its capital plus 32, a digit character minus <code>'0'</code> is its value, and adding to a letter moves along the alphabet. <code>printf("%c", 66)</code> prints <code>B</code>, and <code>printf("%d", 'B')</code> prints <code>66</code>: the format decides how the number is shown. The formats you will meet are <code>%d</code> (int), <code>%u</code> (unsigned), <code>%ld</code> (long), <code>%c</code> (one character), <code>%f</code> (a double, with 6 digits after the point, so 2.5 prints as 2.500000), <code>%s</code> (a string) and <code>%p</code> (an address).</p>
+ </div>
+
+ <h3>Integer division throws away the fraction</h3>
+ <div class="text">
+  <p>When both sides of <code>/</code> are integers, the result is an integer: the fraction is dropped, rounding <b>towards zero</b>. The remainder <code>%</code> takes the sign of the left operand. The two always fit together: <code>(a / b) * b + a % b == a</code>.</p>
+ </div>
+<pre class="calc"> 7 /  2 =  3      7 %  2 =  1
+-7 /  2 = -3     -7 %  2 = -1
+ 7 / -2 = -3      7 % -2 =  1
+ 2 /  5 =  0      2 %  5 =  2</pre>
+ <div class="box trap"><b>Trap</b><p><code>%</code> works only on integers, and <code>-7 / 2</code> is −3, not −4. Rounding towards zero is fixed by the C standard since C99, so GATE answers follow it.</p></div>
+
+ <h3>Mixed types: the conversion happens one operator at a time</h3>
+ <div class="text">
+  <p>When an operator gets two different types, C first converts them to a common type, by these rules (the <b>usual arithmetic conversions</b>):</p>
+  <ul>
+   <li><code>char</code> and <code>short</code> are first turned into <code>int</code> (integer promotion).</li>
+   <li>If either side is <code>double</code>, the other side becomes <code>double</code> (and the same with <code>float</code>).</li>
+   <li>If one side is <code>int</code> and the other <code>unsigned int</code>, the <code>int</code> becomes <code>unsigned int</code>.</li>
+  </ul>
+  <p>The key point is that this happens <b>separately for each operator</b>, in the order the expression is worked out. A <code>double</code> somewhere in the expression does not make the whole expression real: <code>1 / 2 * 4.0</code> is <code>0 * 4.0</code> = 0.0, while <code>4.0 * 1 / 2</code> is 4.0 / 2 = 2.0.</p>
+ </div>
+ <figure>
+  <div id="fig-expr"></div>
+  <figcaption>The expression of GATE 2015 as a tree, worked out from the bottom up. 2 * 3 / 4 and 8 / 5 stay integers (1 and 1); only 2.0 / 5 is real (0.4). The total 2.4 is stored in an int, which keeps 2.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>With <code>int j;</code>, what does <code>j = 2 * 3 / 4 + 2.0 / 5 + 8 / 5;</code> store? Work left to right within each operator level. 2 * 3 = 6 and 6 / 4 = 1 (integer division). 2.0 / 5 = 0.4 (a double). 8 / 5 = 1. Then 1 + 0.4 = 1.4 and 1.4 + 1 = 2.4, both doubles. Storing 2.4 in the int j drops the fraction: <b>j = 2</b>. The question then runs a switch on j; Chapter 3 finishes it.</p></div>
+ <div class="text">
+  <p><b>Assignment converts too.</b> Storing a real number in an integer variable drops the fraction towards zero (<code>int k = -2.7;</code> gives −2), and storing a wide integer in a narrow one keeps only its low bits (C promises this for unsigned types, and every usual compiler does the same for signed ones). A <b>cast</b> converts on purpose: <code>(double)7 / 2</code> is 3.5, but <code>(double)(7 / 2)</code> is 3.0, because the division inside the brackets happens first.</p>
+ </div>
+
+ <h3>Unsigned numbers go round in a circle</h3>
+ <div class="text">
+  <p>An <code>unsigned int</code> has no negative values. Arithmetic on it wraps round modulo 2<sup>32</sup>: one below 0 is 4294967295, the largest value. The bits are the same as for a signed int; only the reading differs. The picture shows this with 3-bit numbers, where there are just 8 patterns.</p>
+ </div>
+ <figure>
+  <div id="fig-ring"></div>
+  <figcaption>Eight 3-bit patterns read two ways: as unsigned numbers (outside) and as signed two’s-complement numbers (inside). Starting at 3 and going back 5 steps lands on 110, which is 6 unsigned and −2 signed. With 32 bits, 3u − 5u is 2<sup>32</sup> − 2 = 4294967294.</figcaption>
+ </figure>
+ <div class="text">
+  <p>This matters most when a signed and an unsigned value meet. By the third rule above, the signed one is converted to unsigned, so −1 turns into 4294967295 and the comparison <code>-1 &lt; 1u</code> is <b>false</b>. Functions such as <code>strlen</code> and the <code>sizeof</code> operator give unsigned results, which is how this trap reaches GATE.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>A function computes <code>int len = ((strlen(s) - strlen(t)) &gt; c) ? strlen(s) : strlen(t);</code> with <code>unsigned int c = 0</code>, for s = "abc" and t = "defgh", and prints len. strlen returns an unsigned type, so 3 − 5 does not give −2: it wraps round to a huge positive number, which is greater than 0. The condition is true and len = strlen(s) = <b>3</b>. Only when the two lengths are equal is the difference 0 and the condition false.</p></div>
+ <div class="text">
+  <p><b>Overflow.</b> An unsigned calculation that goes past the largest value wraps round, silently. A signed calculation that goes past the range is <b>undefined behaviour</b>: C promises nothing at all. Either way the answer is wrong, so careful code orders its operations to keep the numbers small.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>With <code>unsigned int</code> n and p, which statement best sets p to <sup>n</sup>C<sub>3</sub> = n(n − 1)(n − 2)/6 when n is large? (A) <code>n * (n-1) * (n-2) / 6</code> builds the full triple product first, the value most likely to overflow. (B) <code>n * (n-1) / 2 * (n-2) / 3</code> divides as early as it can, and every division is exact: of two consecutive numbers one is even, so n(n − 1)/2 is a whole number, and multiplying by n − 2 gives 3 × <sup>n</sup>C<sub>3</sub>, a multiple of 3. (C) <code>n * (n-1) / 3 * (n-2) / 2</code> divides n(n − 1) by 3, which is not always exact: for n = 5 it computes 20 / 3 = 6, then 6 × 3 / 2 = 9 instead of 10. (D) divides by 6.0, but the triple product is still worked out in unsigned arithmetic first, so it overflows just like (A). The answer is <b>(B)</b>.</p></div>
+ <div class="text">
+  <p><b>Real numbers are approximate.</b> A <code>float</code> or <code>double</code> stores a binary fraction, so 0.1 cannot be stored exactly and <code>0.1 + 0.2 == 0.3</code> is false. Numbers made of halves, quarters, eighths and so on (0.5, 0.25, 0.0625 = 1/16) are stored exactly, which is why GATE loops that keep halving a float end cleanly (Chapter 3).</p>
+  <p><b>sizeof</b> is an operator, worked out by the compiler, that gives a size in bytes: <code>sizeof(int)</code> is 4 and <code>sizeof(char)</code> is always 1. Its result is unsigned. One surprise: in C a character constant such as <code>'a'</code> has type int, so <code>sizeof('a')</code> is 4, not 1.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For any expression, work it out one operator at a time and write the <b>type</b> next to each value (int, unsigned, double). Most “surprising” outputs come from a step that was integer division, or from a negative number that became unsigned.</p></div>
+</div></section>
+
+<!-- ============ 2 OPERATORS ============ -->
+<section id="ops" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Operators: precedence, ++, short-circuits and bits</h2>
+ <div class="text">
+  <p>An expression such as <code>a + b * c</code> could be read two ways. <b>Precedence</b> decides which operator grabs its operands first (<code>*</code> before <code>+</code>), and <b>associativity</b> decides the grouping when the same level repeats (<code>a - b - c</code> is <code>(a - b) - c</code>, but <code>a = b = c</code> is <code>a = (b = c)</code>). The table lists the levels from the tightest to the loosest.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Level</th><th>Operators</th><th>Grouping</th></tr></thead>
+  <tbody>
+  <tr><td>1 postfix</td><td><code>a[i]</code> <code>f(x)</code> <code>p-&gt;m</code> <code>s.m</code> <code>x++</code> <code>x--</code></td><td>left to right</td></tr>
+  <tr><td>2 unary</td><td><code>++x</code> <code>--x</code> <code>!</code> <code>~</code> <code>-x</code> <code>*p</code> <code>&amp;x</code> <code>sizeof</code> <code>(type)</code></td><td>right to left</td></tr>
+  <tr><td>3 multiply</td><td><code>*</code> <code>/</code> <code>%</code></td><td>left to right</td></tr>
+  <tr><td>4 add</td><td><code>+</code> <code>-</code></td><td>left to right</td></tr>
+  <tr><td>5 shift</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>left to right</td></tr>
+  <tr><td>6 compare</td><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>left to right</td></tr>
+  <tr><td>7 equality</td><td><code>==</code> <code>!=</code></td><td>left to right</td></tr>
+  <tr><td>8–10 bitwise</td><td><code>&amp;</code>, then <code>^</code>, then <code>|</code></td><td>left to right</td></tr>
+  <tr><td>11–12 logical</td><td><code>&amp;&amp;</code>, then <code>||</code></td><td>left to right</td></tr>
+  <tr><td>13 conditional</td><td><code>c ? x : y</code></td><td>right to left</td></tr>
+  <tr><td>14 assignment</td><td><code>=</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&amp;=</code> <code>^=</code> <code>|=</code></td><td>right to left</td></tr>
+  <tr><td>15 comma</td><td><code>,</code></td><td>left to right</td></tr>
+  </tbody>
+</table></div>
+ <div class="box trick"><b>Trick</b><p>Remember the order as a sentence: <b>postfix, unary, arithmetic (<code>*</code> before <code>+</code>), shifts, comparisons (<code>&lt;</code> before <code>==</code>), bitwise (<code>&amp; ^ |</code>), logical (<code>&amp;&amp;</code> before <code>||</code>), <code>?:</code>, assignment, comma</b>. Only the unary operators, <code>?:</code> and assignment group from the right.</p></div>
+ <div class="box trap"><b>Trap</b><p>The bitwise operators are looser than <code>==</code>, so <code>a &amp; b == 2</code> means <code>a &amp; (b == 2)</code>. Shifts are looser than <code>+</code>, so <code>x &lt;&lt; 1 + 1</code> is <code>x &lt;&lt; 2</code>. And <code>!a == b</code> means <code>(!a) == b</code>. When in doubt, the compiler groups exactly as the table says, never as the spacing suggests.</p></div>
+ <div class="text">
+  <p>Precedence says how an expression is <b>grouped</b>, not in what order its parts are <b>worked out</b>. In <code>f() + g()</code> C may call g first. Only <code>&amp;&amp;</code>, <code>||</code>, <code>?:</code> and the comma operator promise to work out their left side first. Questions that depend on any other order (such as the order in which function arguments are worked out) must say so, and GATE does when it matters.</p>
+ </div>
+
+ <h3>++ and −−: before or after</h3>
+ <div class="text">
+  <p><code>++m</code> adds 1 to m and gives the <b>new</b> value; <code>m++</code> gives the <b>old</b> value and adds 1 afterwards. On a line by itself the two do the same thing; the difference shows only when the value is used.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>What does this print?</p></div>
+<pre class="calc">int m = 10, n, n1;
+n = ++m;     /* m = 11, n = 11  */
+n1 = m++;    /* n1 = 11, m = 12 */
+n--;         /* n = 10          */
+--n1;        /* n1 = 10         */
+n -= n1;     /* n = 10 - 10     */
+printf("%d", n);</pre>
+<pre class="calc">output
+0</pre>
+ <div class="box trap"><b>Trap</b><p>Never change the same variable twice in one expression, as in <code>i = i++ + ++i;</code>. That is <b>undefined behaviour</b>: different compilers print different things, and none of them is wrong. GATE questions avoid it, so if an option relies on such an expression, it is not the intended answer.</p></div>
+
+ <h3>Comparisons give 0 or 1, and &amp;&amp; and || can stop early</h3>
+ <div class="text">
+  <p>A comparison such as <code>a &lt; b</code> has the int value 1 when true and 0 when false. In a condition, any non-zero value counts as true. <code>!</code> turns any non-zero value into 0 and 0 into 1, so <code>!!x</code> is 1 for every non-zero x.</p>
+  <p><code>a &amp;&amp; b</code> works out a first; if a is false (0), the answer is already 0 and <b>b is never evaluated</b>. Likewise <code>a || b</code> skips b when a is true. Anything inside the skipped part, such as a <code>++</code> or a function call, simply does not happen. This is called <b>short-circuit evaluation</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>With <code>count = 0</code> and <code>i = 0</code>, the loop <code>for (j = -3; j &lt;= 3; j++) if ((j &gt;= 0) &amp;&amp; (i++)) count = count + j;</code> runs, then <code>count = count + i;</code> and count is printed. For j = −3, −2, −1 the left side is false, so <code>i++</code> never runs. For j = 0, <code>i++</code> gives the old value 0 (false) and i becomes 1. For j = 1, 2, 3 it gives 1, 2, 3 (true), so count gains 1 + 2 + 3 = 6 while i climbs to 4. Finally count = 6 + 4 = <b>10</b>: option (B), “compiles and prints 10”.</p></div>
+ <div class="text">
+  <p><b>The conditional operator</b> <code>c ? x : y</code> works out c, then only one of x and y. Nested ones are read from the right, so <code>a ? b : c ? d : e</code> means <code>a ? b : (c ? d : e)</code>.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>For <code>a = (x &gt; y) ? ((x &gt; z) ? x : z) : ((y &gt; z) ? y : z);</code>, which values make a = 4? The expression picks the largest of the three numbers, so a = 4 needs 4 to be the maximum: x = 3, y = 4, z = 2, option <b>(A)</b>. The other options give 6, 6 and 5.</p></div>
+
+ <h3>Assignment has a value too</h3>
+ <div class="text">
+  <p><code>x = 5</code> is itself an expression with the value 5, which is why <code>a = b = 0</code> works (right to left). It is also why reading characters is written <code>while ((c = getchar()) != '\n')</code>: the brackets make the assignment happen first, then the comparison. Without them, <code>c = getchar() != '\n'</code> compares first and stores 0 or 1 in c.</p>
+  <p>A compound assignment treats its whole right side as one unit: <code>x *= 2 + 3</code> means <code>x = x * (2 + 3)</code>. The <b>comma operator</b> works out its left side, throws the value away and gives the right side: <code>x = (a = 2, a + 3)</code> stores 5. (The commas between function arguments are not this operator.)</p>
+ </div>
+
+ <h3>Bitwise operators</h3>
+ <div class="text">
+  <p>These work on the binary digits of integers, one position at a time. <code>&amp;</code> gives 1 where both bits are 1, <code>|</code> where either is, <code>^</code> (exclusive or) where they differ, and <code>~</code> flips every bit. <code>x &lt;&lt; k</code> shifts left by k places, which multiplies by 2<sup>k</sup>; <code>x &gt;&gt; k</code> shifts right, which divides a non-negative x by 2<sup>k</sup> and drops the remainder.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p>With <code>char a = 'P', b = 'x';</code>, the program prints <code>(a &amp; b) + '*'</code>, <code>(a | b) - '-'</code> and <code>(a ^ b) + '+'</code> as characters, given '*' = 42, '+' = 43 and '-' = 45. Write the two codes in binary and work each operator bit by bit:</p></div>
+<pre class="calc">'P' =  80 = 1010000
+'x' = 120 = 1111000
+a &amp; b     = 1010000 =  80
+a | b     = 1111000 = 120
+a ^ b     = 0101000 =  40
+ 80 + 42  = 122 = 'z'
+120 - 45  =  75 = 'K'
+ 40 + 43  =  83 = 'S'</pre>
+ <div class="text">
+  <p>It prints <b>z K S</b>, option (A).</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>What does <code>func(435)</code> return, where <code>while (num) { count++; num &gt;&gt;= 1; }</code> counts the shifts? Each shift drops one binary digit, and the loop stops when none are left, so the count is the number of binary digits. 435 = 110110011 in binary (256 + 128 + 32 + 16 + 2 + 1), which has <b>9</b> digits.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bit facts worth knowing by heart: <code>x &amp; 1</code> is 1 exactly when x is odd. <code>x &amp; (x - 1)</code> clears the lowest 1 bit, so a loop of it counts the 1 bits. <code>x ^ x</code> is 0. <code>1 &lt;&lt; k</code> is 2<sup>k</sup>. A loop that halves a positive n until it reaches 0 runs ⌊log<sub>2</sub> n⌋ + 1 times: once per binary digit.</p></div>
+</div></section>
+
+<!-- ============ 3 LOOPS AND SWITCH ============ -->
+<section id="flow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Loops and switch: following the flow</h2>
+ <div class="text">
+  <p>C has three loops. <code>while (test) body</code> checks before each round, so the body may run zero times. <code>do body while (test);</code> checks after each round, so the body runs <b>at least once</b>. And <code>for (init; test; step) body</code> is just a tidy way to write</p>
+ </div>
+<pre class="calc">init;
+while (test) {
+  body;
+  step;
+}</pre>
+ <figure>
+  <div id="fig-for"></div>
+  <figcaption>The order in which a for loop runs its parts. init runs once. Then test, and while it is true: body, step, test again. When test is false, the loop ends without running body or step.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2019</b><p>A function <code>r()</code> returns <code>num--</code> for a static num that starts at 7, so its calls return 7, 6, 5, … in turn. What does <code>for (r(); r(); r()) printf("%d", r());</code> print? Follow the order of the picture, one call at a time:</p></div>
+<pre class="calc">part  r() gives  prints
+init      7
+test      6     (true)
+body      5        5
+step      4
+test      3     (true)
+body      2        2
+step      1
+test      0     (false: stop)</pre>
+ <div class="text">
+  <p>It prints <b>52</b>, option (B). Note that the init value 7 is thrown away, and the loop stops on the first test that gives 0.</p>
+  <p><b>break and continue.</b> <code>break</code> leaves the innermost loop or switch at once. <code>continue</code> skips the rest of the body and goes to the next round; in a for loop that means the <b>step still runs</b> before the test, while in a while loop it jumps straight to the test.</p>
+  <p><b>if and else.</b> An <code>else</code> always belongs to the nearest <code>if</code> above it that has no else yet, whatever the indentation says:</p>
+ </div>
+<pre class="calc">if (a &gt; 0)
+  if (b &gt; 0) x = 1;
+else x = 2;  /* the else of
+                if (b &gt; 0) */</pre>
+
+ <h3>switch jumps in and then falls through</h3>
+ <div class="text">
+  <p><code>switch (e)</code> works out e and <b>jumps</b> to the <code>case</code> label with that value, or to <code>default</code> if no case matches (or past the whole switch if there is no default). From there it runs every statement below, through the following case labels, until a <code>break</code> or the end of the switch. The labels are only entry points; they do not stop anything. Case values must be integer constants, and default may be written anywhere.</p>
+ </div>
+ <figure>
+  <div id="fig-switch"></div>
+  <figcaption>The switch of GATE 2015. Each value of i + k enters at its own label and falls through every printf below it, since there is no break: 3 calls from case 1 or 2, 2 from case 3, 1 from default.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>Chapter 1 found j = 2 in this program. Next, <code>k -= --j;</code> makes j = 1 and k = 0 − 1 = −1. The loop runs i = 0 to 4 and switches on i + k = −1, 0, 1, 2, 3. Case 1 and case 2 both start at the first printf and fall through three printf calls, case 3 through two, and default through one. The values −1 and 0 match no case, so they go to default. That gives 1 + 1 + 3 + 3 + 2 = <b>10</b> printf calls.</p></div>
+ <div class="text">
+  <p>GATE 2012 used the same idea with characters: with <code>inChar = 'A'</code>, the switch enters at <code>case 'A'</code> and, with no break anywhere, prints “Choice A”, then “Choice B”, then “No Choice”.</p>
+ </div>
+
+ <h3>Counting how many times a loop runs</h3>
+ <div class="text">
+  <p>For a loop whose variable is multiplied or divided, list its values until the test fails. The loop <code>j = 1; while (j &lt;= n) j = j * 2;</code> runs its body for j = 1, 2, 4, …, 2<sup>m</sup> where 2<sup>m</sup> ≤ n, which is ⌊log<sub>2</sub> n⌋ + 1 times; the test itself runs once more, the time it fails. GATE 2007 asked for the number of comparisons this loop makes; the official answer, ⌊log<sub>2</sub> n⌋ + 1, counts the ones that come out true.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>For n = 2<sup>40</sup>: <code>for (i = n; i &gt; 1; i = i/2) j++;</code> halves i from 2<sup>40</sup> down to 1, so j = 40. Then <code>for ( ; j &gt; 1; j = j/2) sum++;</code> runs for j = 40, 20, 10, 5 and 2, and stops at 1. The function returns <b>5</b>, option (B).</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Real numbers in a loop: with float i = 2.0, j = 1.0 and sum = 0, the loop <code>while (i/j &gt; 0.0625) { j = j + j; sum = sum + i/j; printf(...); }</code> doubles j each round. The test sees i/j = 2, 1, 0.5, 0.25, 0.125, all above 0.0625, and then 0.0625, which is not. All these values are exact in binary, so the loop prints sum <b>5</b> times.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Starting with a = 6 and b = 0, the loop <code>while (a &lt; 10) { a = a / 12 + 1; a += b; }</code> sets a = 6 / 12 + 1 = 1 in its first round, and from then on 1 / 12 + 1 = 1 every round. a never reaches 10, so the program is stuck in an <b>infinite loop</b>: option (C).</p></div>
+ <div class="box trick"><b>Trick</b><p>A loop variable that is multiplied or divided by a constant c runs about log<sub>c</sub> n times; one that is added to or subtracted from runs about n times. Before counting, check that the variable really moves towards the exit: a step that leaves it unchanged (as in GATE 2024) means the loop never ends.</p></div>
+</div></section>
+
+<!-- ============ 4 FUNCTIONS ============ -->
+<section id="funcs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Functions: C always passes copies</h2>
+ <div class="text">
+  <p>A function call happens in four steps:</p>
+  <ol>
+   <li>The arguments are worked out.</li>
+   <li>Each parameter is a <b>new local variable</b> of the function, set to a <b>copy</b> of its argument.</li>
+   <li>The body runs. Its local variables exist only while this call is running.</li>
+   <li><code>return v</code> sends v back (converted to the return type), and the call’s local variables, parameters included, disappear.</li>
+  </ol>
+  <p>Step 2 is the rule behind most GATE questions on functions: <b>C passes every argument by value</b>. Whatever the function does to a parameter, it changes only its own copy, never the caller’s variable, even when the two have the same name. The picture at the top of the book shows it with swap.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Two swap functions are called with a = 4, b = 5, c = 6, and the program prints c − a − b.</p></div>
+<pre class="calc">void f1(int a, int b) {
+  int c;
+  c = a; a = b; b = c;
+}
+void f2(int *a, int *b) {
+  int c;
+  c = *a; *a = *b; *b = c;
+}
+int main(void) {
+  int a = 4, b = 5, c = 6;
+  f1(a, b);    /* swaps copies */
+  f2(&amp;b, &amp;c);  /* swaps b, c   */
+  printf("%d", c - a - b);
+  return 0;
+}</pre>
+<pre class="calc">output
+-5</pre>
+ <div class="text">
+  <p><code>f1</code> swaps its own copies and changes nothing in main. <code>f2</code> gets the addresses of b and c and swaps the variables themselves, so b = 6 and c = 5. The output is 5 − 4 − 6 = −5. The names a, b, c inside f1 and f2 have nothing to do with main’s a, b, c.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>A pointer and a value in the same call: <code>f(&amp;i, j)</code> with i = 5, j = 10, where <code>void f(int *p, int m) { m = m + 5; *p = *p + m; }</code>. Inside f, m is a copy of j and becomes 15; j stays 10. <code>*p</code> is main’s i, which becomes 5 + 15 = 20. So <code>i + j</code> prints <b>30</b>.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>With <code>int jumble(int x, int y) { x = 2*x + y; return x; }</code> and main’s x = 2, y = 5: <code>y = jumble(y, x)</code> passes 5 and 2 and stores 2 × 5 + 2 = 12 in y; then <code>x = jumble(y, x)</code> passes 12 and 2 and stores 2 × 12 + 2 = 26 in x. It prints <b>26</b>. Only the return values change main’s variables, through the assignments in main.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Nested calls are worked out from the inside: with <code>g(n) = n + 10</code> and <code>f(n) = g(2n)</code>, the loop adds g(f(1)) = g(g(2)) = g(12) = 22 and g(f(2)) = g(g(4)) = g(14) = 24. The sum printed is <b>46</b>.</p></div>
+
+ <h3>The order of the arguments is not fixed</h3>
+ <div class="text">
+  <p>C works out all the arguments before the function starts, but it does not say in which order. If the arguments print something or change shared variables, the output depends on the compiler, so a fair question must tell you the order.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>Assume arguments are worked out <b>from right to left</b>. g(p) prints p and returns it; h(q) prints q and returns it; <code>f(x, y)</code> calls <code>g(x)</code> and then <code>h(y)</code>. What does <code>f(g(10), h(20))</code> print? First the arguments, right one first: h(20) prints 20, then g(10) prints 10. Then f runs its body: g(10) prints 10 and h(20) prints 20. The output is <b>20101020</b>, option (A).</p></div>
+
+ <h3>Types must match the declaration</h3>
+ <div class="text">
+  <p>A function must be declared before it is called, for example by a <b>prototype</b> such as <code>void f(int, short);</code>, so the compiler can check each call: the right number of arguments, types that can be converted, and no use of a value that a <code>void</code> function does not return.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>Given <code>void f(int, short);</code>, <code>int i = 100; short s = 12; short *p = &amp;s;</code>, which call has no type error? (A) <code>f(s, *s)</code> and (C) <code>f(i, *s)</code> apply <code>*</code> to s, which is not a pointer. (B) <code>i = f(i, s)</code> stores the result of a void function. (D) <code>f(i, *p)</code> passes an int and the short that p points to: correct. The answer is <b>(D)</b>.</p></div>
+ <div class="text">
+  <p>Because a function returns at most one value, C gives back more results through pointers, the way <code>scanf</code> does. GATE 2014 asked about <code>int i; int *pi = &amp;i; scanf("%d", pi); printf("%d\n", i + 5);</code>: pi holds the address of i, so scanf stores the number typed into i, and the program prints that number plus 5, with no error of any kind: option (D).</p>
+ </div>
+
+ <h3>Call by reference (C++)</h3>
+ <div class="text">
+  <p>C++ (but not C) has <b>reference</b> parameters, written <code>int &amp;x</code>. Such a parameter is not a copy: it is another name for the caller’s variable, so changing x changes the caller’s variable at once. GATE uses this once, together with recursion.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>The first parameter is a reference and the second a value. What is <code>f(p, p)</code> for p = 5?</p></div>
+<pre class="calc">int f(int &amp;x, int c) {
+  c = c - 1;
+  if (c == 0) return 1;
+  x = x + 1;
+  return f(x, c) * x;
+}</pre>
+ <div class="text">
+  <p>Every call has its own copy of c: the first call gets 5 and makes it 4, the next gets 4 and makes it 3, and so on down to the fifth call, whose c becomes 0, so it returns 1. But all calls share one x, which is p itself. The four calls before the last each add 1 to it, so p is 9 by the time the fifth call returns. Then each of those four levels multiplies by x on the way back, and x is 9 for all of them: 1 × 9 × 9 × 9 × 9 = 9<sup>4</sup> = <b>6561</b>, option (B). (This reading works out <code>f(x, c)</code> before the <code>x</code> beside it, as the official answer does.)</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Do not multiply 6 × 7 × 8 × 9 (= 3024, option A): that would be right if each level kept its own copy of x. With a reference there is only one x, and by the time any multiplication happens it is already 9.</p></div>
+</div></section>
+
+<!-- ============ 5 POINTERS ============ -->
+<section id="ptr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Pointers: an address in a box</h2>
+ <div class="text">
+  <p>Every variable lives at some <b>address</b> in memory. <code>&amp;x</code> gives the address of x. A <b>pointer</b> is a variable that holds an address: <code>int *p;</code> declares p as a pointer to an int, and after <code>p = &amp;x;</code> we say p points to x. Then <code>*p</code> (read “the thing p points to”) <b>is</b> x: reading *p reads x, and <code>*p = 7</code> stores 7 in x.</p>
+  <p>Keep two kinds of assignment apart:</p>
+  <ul>
+   <li><code>p = q;</code> changes <b>where p points</b>. Nothing else changes.</li>
+   <li><code>*p = *q;</code> copies the <b>value</b> that q points to into the variable that p points to.</li>
+  </ul>
+  <p>A pointer parameter is still a copy (Chapter 4), so a function can change <code>*p</code>, the caller’s variable, but changing <code>p</code> itself only moves the function’s own copy.</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>With globals i = 0 and j = 1, <code>f(&amp;i, &amp;j)</code> runs <code>void f(int *p, int *q) { p = q; *p = 2; }</code>. <code>p = q</code> makes f’s copy of p point to j. Then <code>*p = 2</code> stores 2 in j. i is untouched, so the program prints <b>0 2</b>, option (D).</p></div>
+ <div class="box key"><b>GATE 2016</b><p><code>mystery(int *ptra, int *ptrb)</code> swaps its two pointer parameters with a temporary pointer. That only swaps the function’s copies of the addresses; no int is ever changed. So after <code>mystery(&amp;a, &amp;b)</code>, the test <code>if (a &lt; c)</code> (2016 &lt; 4, false) and <code>mystery(&amp;a, &amp;d)</code>, a is still <b>2016</b>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p><code>printxy(1, 1)</code> runs <code>x = 0; ptr = &amp;x; y = *ptr; *ptr = 1;</code> on its own parameters and prints x and y. y copies the value 0 at that moment; then x becomes 1 through the pointer. Output: <b>1,0</b>, option (C).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>What does this print?</p></div>
+<pre class="calc">int *ptr, a, b, c;
+a = 5; b = 11; c = 20;
+ptr = &amp;a; *ptr = c; /* a = 20 */
+ptr = &amp;c;
+a = *(&amp;b);          /* a = 11 */
+c = *ptr - a;       /* 20-11  */
+printf("%d", c);</pre>
+<pre class="calc">output
+9</pre>
+ <div class="text">
+  <p><code>*(&amp;b)</code> is simply b: the address of b, followed back to b. When the last line runs, ptr points to c, which is still 20, so c = 20 − 11 = 9.</p>
+  <p>GATE 2022 and GATE 2025 asked the same kind of question. In 2022, <code>p = &amp;x; *p = 10;</code> changes x to 10, and <code>*(&amp;z[0] + 1) += 3;</code> adds 3 to z[1] (the int after z[0], see Chapter 6), so x, z[0], z[1] print as 10, 10, 14. In 2025, <code>foo(z, b)</code> with <code>z = &amp;a</code> and <code>void foo(int *p, int x) { *p = x; }</code> stores b’s value 25 in a.</p>
+ </div>
+
+ <h3>Pointers to pointers</h3>
+ <div class="text">
+  <p>A pointer is a variable too, so it has an address, and that address can be stored in a <b>pointer to a pointer</b>: <code>int **pp = &amp;p;</code>. Then <code>*pp</code> is p, and <code>**pp</code> is the int that p points to. A function that must change the caller’s pointer needs such a parameter, just as a function that must change an int needs an <code>int *</code>.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>What is printed?</p></div>
+<pre class="calc">int f(int x, int *py,
+      int **ppz) {
+  int y, z;
+  **ppz += 1; z = **ppz;
+  *py += 2;   y = *py;
+  x += 3;
+  return x + y + z;
+}
+int main(void) {
+  int c, *b, **a;
+  c = 4; b = &amp;c; a = &amp;b;
+  printf("%d", f(c, b, a));
+  return 0;
+}</pre>
+ <figure>
+  <div id="fig-ptr"></div>
+  <figcaption>The call f(c, b, a) of GATE 2008. x is a copy of c’s value 4. py holds c’s address, and ppz holds b’s address, so both *py and **ppz are c itself. Only x is separate from c.</figcaption>
+ </figure>
+<pre class="calc">**ppz += 1   c = 5      z = 5
+*py += 2     c = 7      y = 7
+x += 3       x = 4 + 3 = 7
+return 7 + 7 + 5 = 19</pre>
+<pre class="calc">output
+19</pre>
+ <div class="text">
+  <p>The answer is 19, option (B). The trap is x: it was copied when c was still 4, so it never sees the two changes made to c through the pointers.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p><code>fun1(char *s1, char *s2)</code> swaps its parameters, and <code>fun2(char **s1, char **s2)</code> swaps <code>*s1</code> and <code>*s2</code>. With <code>char *str1 = "Hi", *str2 = "Bye";</code>, <code>fun1(str1, str2)</code> swaps copies, so the program prints “Hi Bye”. <code>fun2(&amp;str1, &amp;str2)</code> gets the addresses of the two pointers and swaps the pointers themselves, so it then prints “Bye Hi”. Output: <b>Hi Bye Bye Hi</b>, option (A).</p></div>
+ <div class="text">
+  <p><b>NULL</b> is the pointer value that points nowhere. Following a NULL pointer, or a pointer that was never given a value, is undefined behaviour, which in practice usually crashes the program (Chapter 10). Every pointer has the same size whatever it points to: 8 bytes on a 64-bit machine.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>In a declaration the <code>*</code> belongs to each name separately: <code>int *p, q;</code> makes p a pointer but q a plain int. Write <code>int *p, *q;</code> for two pointers.</p></div>
+ <div class="box trick"><b>Trick</b><p>For any pointer question, draw boxes: one box per variable, with its value inside, and an arrow from each pointer to the box it points to. Then work line by line: <code>p = …</code> moves an arrow; <code>*p = …</code> changes the box at the end of the arrow; a function call makes new boxes for the parameters.</p></div>
+</div></section>
+
+<!-- ============ 6 ARRAYS ============ -->
+<section id="arr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Arrays and pointer arithmetic</h2>
+ <div class="text">
+  <p>An array is a row of variables of one type, side by side in memory. After <code>int a[5] = {2, 4, 6, 8, 10};</code>, if a[0] is at address 1000 and an int takes 4 bytes, then a[1] is at 1004, a[2] at 1008, and in general a[i] is at 1000 + 4i. A shorter list leaves the rest 0 (<code>int b[5] = {30, 50, 10};</code> gives b[3] = b[4] = 0), and <code>int c[] = {…};</code> takes its size from the list. C never checks that an index is inside the array.</p>
+  <p>In almost every expression, the name of an array turns into a <b>pointer to its first element</b>: a means &amp;a[0]. (The two exceptions are <code>sizeof a</code>, the size of the whole array, and <code>&amp;a</code>, the address of the whole array.)</p>
+ </div>
+
+ <h3>Adding to a pointer moves it by whole elements</h3>
+ <div class="text">
+  <p>If p points to an element of an array, <code>p + k</code> points k elements further on: the address grows by k × (size of one element). If p and q point into the same array, <code>q - p</code> is the number of elements between them, not the number of bytes. And the index operator is defined by pointer arithmetic:</p>
+ </div>
+ <p class="eq">a[i]  means  *(a + i)</p>
+ <div class="text">
+  <p>Since <code>a + i</code> equals <code>i + a</code>, even <code>i[a]</code> means the same as a[i]. It looks strange, but GATE has used it.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>With <code>double a[2] = {20.0, 25.0}, *p = a, *q = p + 1;</code>, what do <code>(int)(q - p)</code> and <code>(int)(*q - *p)</code> print? q is one element after p, so q − p = 1, even though the addresses differ by 8 bytes. *q − *p = 25.0 − 20.0 = 5. Output: <b>1,5</b>, option (B).</p></div>
+ <div class="box key"><b>GATE 2019</b><p>With <code>int arr[] = {1,2,3,4,5,6,7,8,9,0,1,2,5}, *ip = arr + 4;</code>, <code>ip[1]</code> is <code>*(arr + 4 + 1)</code> = arr[5] = <b>6</b>.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>What does this print?</p></div>
+<pre class="calc">int a[] = {2, 4, 6, 8, 10};
+int i, sum = 0, *b = a + 4;
+for (i = 0; i &lt; 5; i++)
+  sum = sum + (*b - i)
+            - *(b - i);
+printf("%d\n", sum);</pre>
+ <figure>
+  <div id="fig-arr"></div>
+  <figcaption>b points to a[4] = 10, so *b − i is 10 − i, while b − i walks back through the array and *(b − i) reads 10, 8, 6, 4, 2. Each round adds the difference: 0, 1, 2, 3, 4.</figcaption>
+ </figure>
+<pre class="calc">i  *b - i  *(b - i)  adds
+0    10       10       0
+1     9        8       1
+2     8        6       2
+3     7        4       3
+4     6        2       4
+sum                   10</pre>
+<pre class="calc">output
+10</pre>
+ <div class="text">
+  <p>Watch the brackets: <code>*b - i</code> is <code>(*b) - i</code>, the value 10 minus i, because <code>*</code> is tighter than <code>-</code>; <code>*(b - i)</code> moves the pointer first.</p>
+ </div>
+
+ <h3>*p++ and its cousins</h3>
+ <div class="text">
+  <p>The postfix <code>++</code> is tighter than the unary <code>*</code>, so these four look alike but do different things. Say p points to a[0] = 1 and a[1] = 5:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Expression</th><th>Means</th><th>Value</th><th>Afterwards</th></tr></thead>
+  <tbody>
+  <tr><td><code>*p++</code></td><td><code>*(p++)</code></td><td>1 (a[0])</td><td>p points to a[1]</td></tr>
+  <tr><td><code>(*p)++</code></td><td>add 1 to a[0], give the old value</td><td>1</td><td>a[0] = 2, p unchanged</td></tr>
+  <tr><td><code>*++p</code></td><td><code>*(++p)</code></td><td>5 (a[1])</td><td>p points to a[1]</td></tr>
+  <tr><td><code>++*p</code></td><td><code>++(*p)</code></td><td>2 (new a[0])</td><td>a[0] = 2, p unchanged</td></tr>
+  </tbody>
+</table></div>
+ <div class="box key"><b>GATE 2025</b><p>What does this print?</p></div>
+<pre class="calc">int a;
+int arr[5] = {30, 50, 10};
+int *ptr;
+ptr = &amp;arr[0] + 1; /* arr[1] */
+a = *ptr;          /* a = 50 */
+(*ptr)++;          /* arr[1] = 51 */
+ptr++;             /* arr[2] */
+printf("%d", a + (*ptr) + arr[1]);</pre>
+<pre class="calc">output
+111</pre>
+ <div class="text">
+  <p>a copied 50 before the increment, ptr now points to arr[2] = 10, and arr[1] is 51: 50 + 10 + 51 = 111.</p>
+ </div>
+
+ <h3>Arrays as function parameters</h3>
+ <div class="text">
+  <p>An array is never copied into a function. <code>int f(int a[], int n)</code> means exactly <code>int f(int *a, int n)</code>: the function gets a pointer to the caller’s first element. So changes to a[i] inside the function change the caller’s array, and <code>sizeof a</code> inside the function is the size of a pointer, not of the array. That is why such functions also take the length n.</p>
+  <p>Recursive functions often pass <code>a + 1, n - 1</code>: the same array without its first element. Work these from the <b>end</b> of the array back to the front, writing down what each call returns.</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>For <code>a[] = {12, 7, 13, 4, 11, 6}</code>, f(a, 6) returns 0 for an empty array, <code>*a + f(a+1, n-1)</code> when the first element is even, and <code>*a - f(a+1, n-1)</code> when it is odd. From the back:</p></div>
+<pre class="calc">f(6)                   = 6 + 0  =  6
+f(11, 6)               = 11 - 6 =  5
+f(4, 11, 6)            = 4 + 5  =  9
+f(13, 4, 11, 6)        = 13 - 9 =  4
+f(7, 13, 4, 11, 6)     = 7 - 4  =  3
+f(12, 7, ..., 6)       = 12 + 3 = 15</pre>
+ <div class="text">
+  <p>It prints 15, option (C).</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p><code>f(p, n)</code> returns 0 when n ≤ 1, and otherwise <code>max(f(p+1, n-1), p[0] - p[1])</code>. So it is the largest difference between an element and the next one, or 0 if all are negative. For {3, 5, 2, 6, 4} the differences are −2, 3, −4, 2, so it prints <b>3</b>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p><code>foo(S, size)</code> returns 0 for size 0 and 1 for size 1; otherwise it adds 1 when <code>S[0] != S[1]</code> and moves on to <code>S + 1</code>. It counts the places where the value changes, plus 1: the number of runs of equal values. A = {0, 1, 2, 2, 2, 0, 0, 1, 1} has the runs 0 | 1 | 2 2 2 | 0 0 | 1 1, so it prints <b>5</b>.</p></div>
+
+ <h3>Arrays of pointers</h3>
+ <div class="box key"><b>GATE 2015</b><p>With <code>static int a[] = {10, 20, 30, 40, 50};</code> and <code>static int *p[] = {a, a+3, a+4, a+1, a+2};</code>, then <code>int **ptr = p; ptr++;</code>, what does <code>printf("%d%d", ptr - p, **ptr)</code> print? ptr now points to p[1], so ptr − p = 1. *ptr is p[1] = a + 3, and **ptr is a[3] = 40. The two numbers are printed with no space: <b>140</b>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Rewrite every pointer expression with square brackets before working it out: <code>*(b - i)</code> is b[−i], <code>ip[1]</code> with ip = arr + 4 is arr[5], <code>**ptr</code> with ptr = p + 1 is p[1][0]. Then count elements, not bytes; bytes matter only when the question prints addresses.</p></div>
+</div></section>
+
+<!-- ============ 7 2D ARRAYS ============ -->
+<section id="twod" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Two-dimensional arrays: rows laid end to end</h2>
+ <div class="text">
+  <p><code>int x[4][3];</code> is an array of 4 rows, and each row is an array of 3 ints. Memory is a single line, so C stores the rows one after another: x[0][0], x[0][1], x[0][2], then x[1][0], and so on. This is called <b>row-major</b> order. With R rows, C columns, elements of s bytes and the array starting at address B:</p>
+ </div>
+ <p class="eq">address of x[i][j] = B + (i × C + j) × s</p>
+ <div class="text">
+  <p>Now read the pointer expressions with the types in mind:</p>
+  <ul>
+   <li><code>x</code> turns into a pointer to row 0, and a <b>row</b> is what it counts in: <code>x + i</code> is i rows further on, i × C × s bytes.</li>
+   <li><code>*(x + i)</code>, which is <code>x[i]</code>, is row i itself, an array of ints. Like any array it turns into a pointer to its first element, so it has the <b>same address</b> as x + i but now counts in single ints.</li>
+   <li><code>*(x + i) + j</code> is the address of x[i][j], and <code>*(*(x + i) + j)</code> is x[i][j].</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p><code>unsigned int x[4][3] = {{1,2,3},{4,5,6},{7,8,9},{10,11,12}};</code> starts at address 2000, with 4-byte ints. What does <code>printf("%u, %u, %u", x+3, *(x+3), *(x+2)+3)</code> print?</p></div>
+ <figure>
+  <div id="fig-2d"></div>
+  <figcaption>The twelve ints of x in memory, 4 bytes each, from address 2000. x + 3 jumps 3 rows of 12 bytes to 2036. *(x + 3) is row 3, at the same address. *(x + 2) + 3 starts at row 2 (2024) and moves 3 ints on, which is again 2036.</figcaption>
+ </figure>
+<pre class="calc">x + 3        = 2000 + 3·12   = 2036
+*(x + 3)     = row 3 at        2036
+*(x + 2) + 3 = 2024 + 3·4    = 2036</pre>
+ <div class="text">
+  <p>All three are <b>2036</b>, option (A). Option (C) mistakes *(x + 3) for the value 10, but *(x + 3) is still an address: the row, not an element of it.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>With <code>int a[4][5]</code> holding 1 to 20 row by row, what is <code>*(*(a + **a + 2) + 3)</code>? First <code>**a</code> is a[0][0] = 1. So it is <code>*(*(a + 3) + 3)</code> = a[3][3], the fourth number of the fourth row: 15 + 4 = <b>19</b>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p><code>int arr[4][5]</code> holds <code>arr[i][j] = 10*i + j</code>. What is <code>*(arr[1] + 9)</code>? arr[1] starts at element number 1 × 5 = 5 of the whole block, so arr[1] + 9 is element 14. Row 1 has only 5 ints, so the pointer runs on into the next rows: element 14 is row 2, column 4 (14 = 2 × 5 + 4), which holds 10 × 2 + 4 = <b>24</b>, option (C).</p></div>
+
+ <h3>Initialising, passing and walking</h3>
+ <div class="text">
+  <p>A 2D array can be initialised row by row, <code>{{1,2,3},{4,5,6}}</code>, or with one flat list, <code>{1,2,3,4,5,6}</code>, which fills the elements in memory order. Missing values are 0. With more dimensions the rule is the same: each inner brace fills the next whole block, in row-major order.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p><code>int a[3][3][3]</code> is initialised with three braces of nine numbers each: {1, …, 9}, {10, …, 18}, {19, …, 27}. Each brace fills one 3 × 3 block a[i], row by row, so a[i][j][k] = 9i + 3j + k + 1. The loop prints a[i][j][k] for k = 0, 1, 2 with j fixed at 0, one line per i: the first row of each block. Output: <b>1 2 3 / 10 11 12 / 19 20 21</b>, option (A).</p></div>
+ <div class="text">
+  <p>A function that takes a 2D array must be told the number of columns, as in <code>void f(int a[][3], int rows)</code>: without C the compiler cannot work out i × C + j. Some languages (Fortran, for example) store arrays <b>column by column</b> instead; then the address of x[i][j] is B + (j × R + i) × s.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>In pseudocode, for every i and every j from 1 to n, A[i][j] and A[j][i] are swapped (through Temp, adding and then subtracting C = 100, which cancels out). What is output? Every pair off the diagonal is swapped twice, once when the loop is at (i, j) and once at (j, i), and the diagonal is “swapped” with itself. So the matrix ends up exactly as it started: option <b>(A)</b>, the matrix A itself.</p></div>
+ <div class="box trick"><b>Trick</b><p>To transpose a matrix in place, swap only above the diagonal: <code>for (i = 0; i &lt; n; i++) for (j = i + 1; j &lt; n; j++)</code>. And to locate any element of a 2D array, turn it into one flat index i × C + j first; then answer questions about running past a row with plain counting.</p></div>
+</div></section>
+
+<!-- ============ 8 STRINGS ============ -->
+<section id="str" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Strings: characters up to a zero</h2>
+ <div class="text">
+  <p>C has no separate string type. A <b>string</b> is a row of chars that ends with the <b>null character</b> <code>'\0'</code>, whose code is 0. The literal <code>"GATE"</code> takes 5 bytes: G, A, T, E and the '\0'. Everything that reads a string (printf with <code>%s</code>, strlen, strcpy) simply walks forward from the address it is given until it meets a '\0'.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Declaration</th><th>What you get</th><th>sizeof</th><th>strlen</th></tr></thead>
+  <tbody>
+  <tr><td><code>char s[] = "GATE";</code></td><td>an array of 5 chars, your own copy; you may change it</td><td>5</td><td>4</td></tr>
+  <tr><td><code>char s[10] = "GATE";</code></td><td>an array of 10 chars; the unused ones are '\0'</td><td>10</td><td>4</td></tr>
+  <tr><td><code>char *p = "GATE";</code></td><td>a pointer to a string literal kept in read-only memory; changing it is undefined behaviour</td><td>8 (a pointer)</td><td>4</td></tr>
+  </tbody>
+</table></div>
+ <div class="text">
+  <p><code>strlen(s)</code> counts the characters before the first '\0'. <code>strcpy(d, s)</code> copies s into d, '\0' included. <code>strcmp(a, b)</code> compares letter by letter and returns a negative number, 0 or a positive number. And <code>printf("%s", q)</code> prints from q onwards, so passing <code>s + 2</code> prints the string without its first two characters.</p>
+ </div>
+ <div class="box key"><b>GATE 2011</b><p>With <code>char c[] = "GATE2011"; char *p = c;</code>, what does <code>printf("%s", p + p[3] - p[1]);</code> print? p[3] is 'E' (69) and p[1] is 'A' (65), so the expression is p + 69 − 65 = p + 4: printing starts at character 4.</p></div>
+ <figure>
+  <div id="fig-str"></div>
+  <figcaption>The array c holds G, A, T, E, 2, 0, 1, 1 and the '\0'. p[3] − p[1] = 'E' − 'A' = 4, so printing starts at c[4] and runs to the '\0': 2011.</figcaption>
+ </figure>
+ <div class="text">
+  <p>It prints <b>2011</b>, option (C). (The expression is worked out left to right, as (p + 69) − 65; strictly, p + 69 points far past the array for a moment, but every compiler gives the intended answer.)</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>With <code>char *c = "GATECSIT2017", *p = c;</code>, what is <code>strlen(c + 2[p] - 6[p] - 1)</code>? 2[p] is p[2] = 'T' (84) and 6[p] is p[6] = 'I' (73). So the argument is c + 84 − 73 − 1 = c + 10, which points at "17". Its length is <b>2</b>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p><code>char s1[7] = "1234", *p; p = s1 + 2; *p = '0'; printf("%s", s1);</code> replaces s1[2], the '3', with the character '0'. It prints <b>1204</b>, option (C). The array has room for 7 chars, so s1[4], s1[5] and s1[6] are all '\0'.</p></div>
+
+ <h3>Copying a string onto itself</h3>
+ <div class="box key"><b>GATE 2025</b><p>What does this print?</p></div>
+<pre class="calc">void stringcopy(char *s,
+                char *t) {
+  while (*t)
+    *s++ = *t++;
+}
+int main(void) {
+  char a[30] = "@#Hello World!";
+  stringcopy(a, a + 2);
+  printf("%s\n", a);
+  return 0;
+}</pre>
+ <figure>
+  <div id="fig-copy"></div>
+  <figcaption>stringcopy moves the 12 characters of “Hello World!” two places to the left. It stops when t reaches the '\0' and never copies it, so the old last two characters, d and !, are still there, followed by the original '\0'.</figcaption>
+ </figure>
+<pre class="calc">output
+Hello World!d!</pre>
+ <div class="text">
+  <p>The loop copies <code>*t</code> while it is not '\0', so the terminator itself is never written. The answer is option (D). A correct copy loop is <code>while ((*s++ = *t++))</code>, which copies the '\0' and then stops.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>Which statements are true about <code>int fX(char *a) { char *b = a; while (*b) b++; return b - a; }</code>? The function walks b to the '\0' and returns how many chars it passed: it is strlen. It only reads the string, so it returns 4 for <code>fX("abcd")</code> (A), for an array <code>char c[] = "abcd"</code> (B) and for a pointer <code>char *c = "abcd"</code> (D). (C), “will not compile”, is false. Answer: <b>(A), (B) and (D)</b>.</p></div>
+ <div class="box trap"><b>Trap</b><p><code>sizeof</code> and <code>strlen</code> are different questions. For <code>char s[20] = "data";</code>, sizeof s is 20 (the whole array) and strlen(s) is 4. For <code>char *p = "data";</code>, sizeof p is the size of a pointer. And a char array that is exactly as long as its letters, with no room for the '\0', is not a string at all: printing it reads past its end.</p></div>
+ <div class="box trick"><b>Trick</b><p>For any string question, write the characters in boxes with their index numbers underneath, <b>including the '\0'</b>. Turn character arithmetic into numbers ('E' − 'A' = 4), find the box the pointer lands on, and read forward to the '\0'.</p></div>
+</div></section>
+
+<!-- ============ 9 SCOPE AND STATIC ============ -->
+<section id="scope" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Scope and lifetime: local, global and static</h2>
+ <div class="text">
+  <p>Two different questions can be asked about any variable. Its <b>scope</b>: where in the program text can its name be used? Its <b>lifetime</b>: when does the variable exist while the program runs? The kind of variable answers both.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>Scope (where the name works)</th><th>Lifetime</th><th>Starts as</th></tr></thead>
+  <tbody>
+  <tr><td>local (auto)</td><td>its block, from the declaration on</td><td>made fresh each time the block runs, gone at its end</td><td>garbage, unless initialised</td></tr>
+  <tr><td>static local</td><td>its block, from the declaration on</td><td>the whole run: <b>one</b> variable shared by all calls</td><td>its initial value, set once before the program starts (0 if none)</td></tr>
+  <tr><td>global</td><td>from the declaration to the end of the file (other files can use it with <code>extern</code>)</td><td>the whole run</td><td>0, unless initialised</td></tr>
+  <tr><td>static global</td><td>the rest of its own file only</td><td>the whole run</td><td>0, unless initialised</td></tr>
+  <tr><td>register</td><td>like a local</td><td>like a local</td><td>garbage, unless initialised; asks for a CPU register, so its address cannot be taken</td></tr>
+  </tbody>
+</table></div>
+ <div class="text">
+  <p><b>Shadowing.</b> A declaration in an inner block may reuse a name from outside. Inside that block the name means the new variable; the outer one is hidden, untouched, until the block ends. Two declarations of the same name in the <b>same</b> block are an error.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>Which of these compile? P1 has a global <code>int a=5;</code> and <code>int a=7;</code> inside main. P2 declares <code>int a=5; int a=7;</code> in main. P3 declares <code>int a=5; float a=7;</code> in main. In P1 the two a’s are in different scopes, so the inner one simply shadows the global. P2 and P3 declare a twice in the same block: an error, whatever the types. Answer: <b>only P1</b>, option (A).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>What does this print?</p></div>
+<pre class="calc">void func(int i, int j) {
+  if (i &lt; j) {
+    int i = 0;      /* a new i */
+    while (i &lt; 10) {
+      j += 2;
+      i++;
+    }
+  }
+  printf("%d", i);  /* the old i */
+}
+int main(void) {
+  int i = 9, j = 10;
+  func(i, j);
+  return 0;
+}</pre>
+<pre class="calc">output
+9</pre>
+ <div class="text">
+  <p>The loop counts the inner i up to 10, but that variable ends with its block. The printf is outside the block, where i means the parameter again, still 9.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>main has a local x = 1 and runs <code>x += f1() + f2() + f3() + f2();</code>. <code>f1</code> has a local x = 25 and returns 26. <code>f2</code> has a static x = 50 and returns 51, then 52 on its second call. <code>f3</code> has no x of its own, so it uses the global x = 10: <code>x *= 10</code> makes it 100, and it returns 100. So main’s x becomes 1 + 26 + 51 + 100 + 52 = <b>230</b>. (C may call the four functions in any order, but the two calls of f2 still give 51 and 52 between them, so the total is the same.)</p></div>
+
+ <h3>static locals remember between calls</h3>
+ <div class="text">
+  <p>A static local variable is set up once, before main starts, and then keeps its value from one call to the next. The line <code>static int d = 1;</code> is <b>not</b> run again on each call: it only says what d starts as. Every call of the function, including recursive calls that are running at the same time, sees the same d.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>What does <code>count(3)</code> print?</p></div>
+<pre class="calc">void count(int n) {
+  static int d = 1;
+  printf("%d ", n);
+  printf("%d ", d);
+  d++;
+  if (n &gt; 1) count(n - 1);
+  printf("%d ", d);
+}</pre>
+ <figure>
+  <div id="fig-static"></div>
+  <figcaption>Each call of count has its own n, but all three share one d, kept with the global variables. Going down, the calls print n and d (3 1, 2 2, 1 3) and raise d to 4. Coming back up, each call prints d once more, and by then d is 4 for all of them.</figcaption>
+ </figure>
+<pre class="calc">output
+3 1 2 2 1 3 4 4 4</pre>
+ <div class="text">
+  <p>That is option (A). If d were an ordinary local, each call would start a fresh d = 1, and the output would be 3 1 2 1 1 1 2 2 2.</p>
+ </div>
+ <div class="box key"><b>GATE 2023</b><p><code>funcp()</code> has <code>static int x = 1;</code>, adds 1 to it and returns it. main runs <code>x = funcp(); y = funcp() + x;</code>: the first call returns 2, the second 3, so x = 2, y = 3 + 2 = 5, and it prints x + y = <b>7</b>.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Two static variables called a, a global b = 0, and a local b:</p></div>
+<pre class="calc">int a, b, c = 0;
+void prtFun(void);
+int main(void) {
+  static int a = 1;  /* Line 1 */
+  prtFun();
+  a += 1;
+  prtFun();
+  printf("\n %d %d ", a, b);
+}
+void prtFun(void) {
+  static int a = 2;  /* Line 2 */
+  int b = 1;
+  a += ++b;
+  printf("\n %d %d ", a, b);
+}</pre>
+<pre class="calc">output
+
+ 4 2
+ 6 2
+ 2 0</pre>
+ <div class="text">
+  <p>prtFun’s a starts at 2 and is shared by both calls; its b is a new local 1 each time. First call: b becomes 2 and a = 2 + 2 = 4, printing 4 2. main’s own a becomes 2. Second call: a = 4 + 2 = 6, printing 6 2. Finally main prints its own a, 2, and the global b, which nobody changed: 0. Output 4 2, 6 2, 2 0: option (C). Every printf starts with <code>\n</code>, which is why the output begins with an empty line.</p>
+  <p>GATE asked the same program again with Line 1 as <code>auto int a = 1;</code> and Line 2 as <code>register int a = 2;</code>. Now prtFun’s a is an ordinary local, set to 2 on every call, so both calls print 4 2; main still prints 2 0. Output 4 2, 4 2, 2 0: option (D).</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p><code>total(v)</code> adds the number of 1 bits of v to a <b>static</b> count and returns count. main adds total(i) to x for i = 5, 4, 3, 2, 1. The 1 bits are 2, 1, 2, 1, 1, so count runs 2, 3, 5, 6, 7, and x = 2 + 3 + 5 + 6 + 7 = <b>23</b>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A stack is kept in a global pointer A and in <code>static int size = 0, stkTop = 0;</code> inside stkFunc. main sets the <b>global</b> stkTop to −1, but inside stkFunc the name stkTop means its own static one, which starts at 0. The calls set size = 10, push 5, push 10, and then the program prints the sum of two pops: 10 + 5 = <b>15</b>.</p></div>
+ <div class="box key"><b>Static and dynamic scoping</b><p>C uses <b>static</b> (lexical) scoping: a name means the declaration that encloses it in the program text. Some languages use <b>dynamic</b> scoping instead: a name means the most recent declaration still alive in the chain of calls. Take a global x = 1, a function f that prints x, and a function g that declares its own x = 2 and calls f. Calling g prints 1 under static scoping (f’s text sees only the global x) and 2 under dynamic scoping (g’s x is the most recent one alive).</p></div>
+ <div class="box trick"><b>Trick</b><p>Mark every variable in the program as <b>L</b> (local: new each call), <b>S</b> (static: one copy, keeps its value) or <b>G</b> (global). Then trace with one column per S and G variable, and a fresh set of L variables for every call.</p></div>
+</div></section>
+
+<!-- ============ 10 MEMORY ============ -->
+<section id="mem" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Memory: stack, heap, malloc and structs</h2>
+ <div class="text">
+  <p>A running C program keeps its memory in four areas. The picture shows them in the usual order of addresses.</p>
+ </div>
+ <figure>
+  <div id="fig-mem"></div>
+  <figcaption>The memory of a running C program. The code and the data area are fixed when the program starts. The heap grows upwards as malloc hands out memory, and the stack grows downwards as functions are called, one frame per call that is still running.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>What</th><th>Where it lives</th></tr></thead>
+  <tbody>
+  <tr><td>the program’s instructions</td><td>code (text) area</td></tr>
+  <tr><td>global variables and <code>static</code> variables (local or global)</td><td>data area</td></tr>
+  <tr><td>string literals such as <code>"GATE"</code></td><td>a read-only part of the data area</td></tr>
+  <tr><td>memory from <code>malloc</code>, <code>calloc</code>, <code>realloc</code></td><td>heap</td></tr>
+  <tr><td>parameters, ordinary local variables (arrays included), the return address of each call</td><td>stack, in the frame of that call</td></tr>
+  <tr><td><code>register</code> variables</td><td>a CPU register, if the compiler agrees</td></tr>
+  </tbody>
+</table></div>
+ <div class="box key"><b>GATE 2026</b><p>Which is stored in the heap? A static variable inside a function lives in the data area; an array declared inside a function and the return address of a call live on the stack. Only <b>(C)</b>, an array created with <code>malloc()</code>, is on the heap.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Match: (P) <code>static char var;</code> is a variable in the data area (ii). (Q) <code>m = malloc(10); m = NULL;</code> throws away the only pointer to the 10 bytes, a lost memory that can no longer be freed (iv). (R) <code>char *ptr[10];</code> is an array of 10 pointers, a row of locations that hold addresses (i). (S) <code>register int var1;</code> asks for a CPU register (iii). That is option <b>(A)</b>.</p></div>
+
+ <h3>malloc and free</h3>
+ <div class="text">
+  <p><code>malloc(n)</code> reserves n bytes on the heap and returns their address as a <code>void *</code>, a pointer of no particular type, which C converts to any other pointer type without a cast. It returns NULL when no memory is left. The bytes start as garbage (<code>calloc</code> gives zeroed memory). Unlike a local variable, heap memory stays until the program calls <code>free(p)</code>, even after the function that asked for it has returned.</p>
+  <p>Three mistakes come up again and again:</p>
+  <ul>
+   <li>A <b>memory leak</b>: the last pointer to a heap block is overwritten or lost before the block is freed. The block can never be freed now.</li>
+   <li>A <b>dangling pointer</b>: a pointer to memory that is no longer valid, such as a block that has been freed, or a local variable of a function that has returned. Using it is undefined behaviour.</li>
+   <li>Following <b>NULL</b> or an <b>uninitialised pointer</b>: also undefined behaviour, and usually a crash.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>main does <code>int *x = malloc(sizeof(int));</code>, sets <code>*x</code> to 0 through a helper that returns x, and then, since x is not NULL, does <code>x = (int *)malloc(sizeof(int));</code> again, sets it to 10, prints it and frees it. The second malloc overwrites the only pointer to the first block, which is never freed: a <b>memory leak</b>, option (D). The missing cast on the first malloc is fine in C, <code>NULL == x</code> is a normal comparison, and x is never used after the free, so nothing dangles.</p></div>
+ <div class="box key"><b>GATE 2017</b><p><code>join(m, n)</code> sets <code>p = n</code> and walks <code>while (p-&gt;next != NULL) p = p-&gt;next;</code> before linking m at the end. If n is an empty list, p is NULL and <code>p-&gt;next</code> follows a NULL pointer. So join either appends m to n or dereferences NULL: option <b>(B)</b>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A program mallocs a head node (value 0) and three more nodes (values 1, 2, 3), linking each to the next, but never sets the last node’s next. Then it walks with index 0 to 3, printing head-&gt;value, moving <code>head = head-&gt;next</code> and printing again. At index 3 it moves from the last node to its unset next pointer, which holds garbage, and reads through it: it <b>dereferences an uninitialised pointer</b>, option (D). (A missing <code>return</code> at the end of main is not an error in C.)</p></div>
+
+ <h3>Structures</h3>
+ <div class="text">
+  <p>A <code>struct</code> groups several members under one name. They are stored in the order they are declared. For a struct variable s, <code>s.m</code> is a member; for a pointer p to a struct, <code>p-&gt;m</code> means <code>(*p).m</code>. <code>typedef</code> gives a type a shorter name, as in <code>typedef struct node node;</code>. Unlike an array, a struct is copied whole when it is assigned or passed to a function.</p>
+  <p>The size of a struct is at least the sum of its members, and often more: the compiler may leave unused <b>padding</b> bytes so that each member sits at an address that suits its type. <code>struct { char c; int i; }</code> usually takes 8 bytes, not 5. Members that are all chars need no padding. A <code>union</code> is the opposite of a struct: all its members share the same bytes, so its size is that of its largest member, rounded up for alignment if needed: <code>union { char c[5]; int i; }</code> usually takes 8 bytes.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p><code>struct Ournode { char x, y, z; };</code> is set to <code>{'1', '0', 'a' + 2}</code>, and q points to it. What does <code>printf("%c, %c", *((char*)q + 1), *((char*)q + 2));</code> print? Casting q to <code>char *</code> makes it count in single bytes, so +1 reaches y and +2 reaches z. y is the character '0', and z is 'a' + 2 = 'c'. With <code>%c</code> they print without quotes: <b>0, c</b>, option (A).</p></div>
+ <div class="box trick"><b>Trick</b><p>For a memory question ask, for each pointer: where does it point (stack, heap, data, NULL, garbage)? Is that memory still alive? Who else points to it? A heap block that nothing points to is a leak; a pointer to something dead is dangling.</p></div>
+</div></section>
+
+<!-- ============ 11 RECURSION ============ -->
+<section id="rec" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Recursion: calls that wait for calls</h2>
+ <div class="text">
+  <p>A recursive function solves a problem by calling itself on a smaller one. It needs a <b>base case</b> that answers without calling itself, and every call must move closer to a base case; otherwise the calls never stop.</p>
+  <p>Each call gets its <b>own frame</b> on the stack, with its own parameters and local variables. When a call makes another call, it waits, with its frame intact, until the inner call returns. So in a recursive function:</p>
+  <ul>
+   <li>code <b>before</b> the recursive call runs on the way down, in the order of the calls;</li>
+   <li>code <b>after</b> it runs on the way back up, in the <b>reverse</b> order.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>What does <code>foo("ABCD EFGH")</code> print?</p></div>
+<pre class="calc">void foo(char *a) {
+  if (*a &amp;&amp; *a != ' ') {
+    foo(a + 1);
+    putchar(*a);
+  }
+}</pre>
+ <figure>
+  <div id="fig-stack"></div>
+  <figcaption>The calls of foo on “ABCD EFGH”. Each call checks its first character and calls itself on the rest; the call that sees the space stops at once. Then the waiting calls finish from the deepest one up, each printing its own character: D, C, B, A.</figcaption>
+ </figure>
+ <div class="text">
+  <p>It prints <b>DCBA</b>, option (D): the putchar comes after the call, so the characters come out in reverse, and the space stops the recursion before E is ever reached.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p><code>fX()</code> runs <code>if ((a = getchar()) != '\n') fX(); if (a != '\n') putchar(a);</code> with a local char a. On input 1234 and a newline, four calls read 1, 2, 3, 4, the fifth reads the newline and does not recurse, and then the calls print on the way back: <b>4321</b>, option (C).</p></div>
+ <div class="box key"><b>GATE 2008</b><p>To print an input line in reverse with <code>void reverse(void) { int c; if (?1) reverse(); ?2 }</code>, the call must first read its own character into its own c, then recurse, then print: ?1 is <code>((c = getchar()) != '\n')</code> and ?2 is <code>putchar(c);</code>, option <b>(D)</b>. (The deepest call, which read the newline, prints it first.) Option (B) has the brackets in the wrong place, and (C) tests c before giving it a value.</p></div>
+
+ <h3>Return values are built on the way back</h3>
+ <div class="text">
+  <p>When the result of the recursive call is used in a calculation, write the calls down first, then fill in the return values from the deepest call upwards.</p>
+ </div>
+ <div class="box key"><b>GATE 2011</b><p><code>foo(n, r)</code> returns <code>(n % r) + foo(n / r, r)</code> for n &gt; 0 and 0 for n = 0. Each call takes off the last digit of n in base r, so foo adds up the digits of n in base r. foo(345, 10) = 5 + 4 + 3 = <b>12</b>. foo(513, 2): 513 = 1000000001 in binary, so it returns <b>2</b>.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>What is <code>fun(5, &amp;x)</code> with x = 15?</p></div>
+<pre class="calc">int fun(int n, int *f_p) {
+  int t, f;
+  if (n &lt;= 1) {
+    *f_p = 1;
+    return 1;
+  }
+  t = fun(n - 1, f_p);
+  f = t + *f_p;
+  *f_p = t;
+  return f;
+}</pre>
+<pre class="calc">call    t  *f_p in  f  *f_p out
+fun(1)  -     -     1     1
+fun(2)  1     1     2     1
+fun(3)  2     1     3     2
+fun(4)  3     2     5     3
+fun(5)  5     3     8     5</pre>
+ <div class="text">
+  <p>All the calls share x through f_p. The base case overwrites the 15 with 1, and then each call returns the sum of the two previous results: the Fibonacci numbers 1, 2, 3, 5, 8. The answer is <b>8</b>, option (B).</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>Two functions call each other: <code>fun1(n)</code> returns at n = 0, else prints n, calls <code>fun2(n - 2)</code> and prints n again; <code>fun2(n)</code> returns at n = 0, else prints n, calls <code>fun1(++n)</code> and prints n again. Note that <code>++n</code> changes fun2’s own n before the second print. What does fun1(5) print?</p></div>
+<pre class="calc">fun1(5)  prints 5 ........ 5
+ fun2(3)  prints 3 ...... 4
+  fun1(4)  prints 4 .... 4
+   fun2(2)  prints 2 .. 3
+    fun1(3)  prints 3 . 3
+     fun2(1)  prints 1 2
+      fun1(2)  prints 2 2
+       fun2(0)  returns</pre>
+ <div class="text">
+  <p>Read the first prints down the left, then the second prints from the bottom up: 5 3 4 2 3 1 2, then 2 2 3 3 4 4 5. Output: <b>53423122233445</b>, option (A).</p>
+ </div>
+
+ <h3>When recursion never stops</h3>
+ <div class="text">
+  <p>If some call never reaches a base case, the calls go on until the stack runs out of room and the program is killed (a <b>stack overflow</b>, an abnormal end). A loop that never ends inside one call is different: the program simply runs for ever.</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p><code>convert(n)</code> prints n if n &lt; 0, and otherwise calls <code>convert(n/2)</code> and then prints n % 2. For a positive n the calls go n, n/2, …, 1, 0, 0, 0, …: 0 / 2 is 0, which is never below 0, so no call ever returns. Every printf comes after a call that never returns, so nothing is printed and the program does not end normally: option <b>(D)</b>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p><code>foo(val)</code> runs <code>while (val &gt; 0) x = x + foo(val--);</code>: the post-decrement passes the old value, so foo(3) calls foo(3) again before anything changes, and the calls pile up until the stack overflows: abnormal termination. <code>bar(val)</code> runs <code>while (val &gt; 0) x = x + bar(val - 1);</code>: the calls go down to bar(0), which returns 0, but val itself never changes, so bar(1) loops for ever. Answer: <b>(C)</b>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p><code>f(j)</code> has <code>static int i = 50;</code> and, when <code>i == j</code>, prints “something” and calls <code>f(i)</code>, which is f(50) again. For j = 50 the calls never end and the stack runs out: option <b>(D)</b>. For any other j it returns 0 at once.</p></div>
+ <div class="box trick"><b>Trick</b><p>Before tracing, check every recursive call: is its argument closer to a base case? Watch for <code>n/2</code> with a base case that 0 never meets, <code>val--</code> passing the old value, and a loop whose variable the body never changes.</p></div>
+</div></section>
+
+<!-- ============ 12 COUNTING CALLS ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Counting calls, building tables and static variables in recursion</h2>
+ <div class="text">
+  <p>Many GATE questions do not ask what a recursive function returns, but how many times it is called or how many times it prints. Count with a <b>recurrence</b>: the number of calls for an input is 1 (this call) plus the calls made by each recursive call it makes.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p><code>calc(a, b)</code> adds 1 to a global counter, returns <code>a*a*a</code> when b == 3, and otherwise calls <code>calc(a, b/3)</code> once. For calc(4, 81), b goes 81, 27, 9, 3: four calls, so the counter prints <b>4</b>. The values returned do not matter for the count.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>How many stars does <code>Count(1024, 1024)</code> print?</p></div>
+<pre class="calc">Count(x, y) {
+  if (y != 1) {
+    if (x != 1) {
+      print("*");
+      Count(x/2, y);
+    } else {
+      y = y - 1;
+      Count(1024, y);
+    }
+  }
+}</pre>
+ <div class="text">
+  <p>For a fixed y, x halves 1024, 512, …, 2 with a star each time: 10 stars. When x reaches 1, y drops by 1 and x starts again at 1024. So every value of y from 1024 down to 2 gets 10 stars, and y = 1 gets none: 1023 × 10 = <b>10230</b>.</p>
+ </div>
+
+ <h3>Drawing the call tree</h3>
+ <div class="text">
+  <p>When a function calls itself more than once, draw the calls as a tree and write each return value next to its call, starting from the leaves.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>What does <code>foo(15, 15, 10)</code> return?</p></div>
+<pre class="calc">int foo(int x, int y, int q) {
+  if ((x &lt;= 0) &amp;&amp; (y &lt;= 0))
+    return q;
+  if (x &lt;= 0)
+    return foo(x, y-q, q);
+  if (y &lt;= 0)
+    return foo(x-q, y, q);
+  return foo(x, y-q, q)
+       + foo(x-q, y, q);
+}</pre>
+ <figure>
+  <div id="fig-tree"></div>
+  <figcaption>The calls of foo(15, 15, 10), written as (x, y). A call with both numbers positive splits in two; a call with one number at most 0 just lowers the other until both are at most 0, and then returns 10. There are six such ends, so the total is 6 × 10 = 60.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The answer is <b>60</b>. There is a shortcut: each call takes 10 off x or off y, x needs 2 such steps to reach 0 or below and y needs 2, and every order of those 4 steps is one path down the tree. There are C(4, 2) = 6 orders, each ending in a return of q = 10.</p>
+ </div>
+
+ <h3>Filling a table from the bottom up</h3>
+ <div class="text">
+  <p>When the same calls are repeated many times, do not trace them one by one. Work out f(1), then f(2), f(3), … in a table, each from the values already found.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>What is <code>fun(5)</code>?</p></div>
+<pre class="calc">int fun(int n) {
+  int x = 1, k;
+  if (n == 1) return x;
+  for (k = 1; k &lt; n; ++k)
+    x = x + fun(k) * fun(n - k);
+  return x;
+}</pre>
+<pre class="calc">fun(1) = 1
+fun(2) = 1 + 1·1           =  2
+fun(3) = 1 + 1·2 + 2·1     =  5
+fun(4) = 1 + 1·5 + 2·2
+           + 5·1           = 15
+fun(5) = 1 + 1·15 + 2·5
+           + 5·2 + 15·1    = 51</pre>
+ <div class="text">
+  <p>The answer is <b>51</b>. Each x is a local variable, so every call starts its own sum at 1.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p><code>bar(n)</code> returns 0 for n = 1 and <code>1 + bar(n/2)</code> otherwise, which is ⌊log<sub>2</sub> n⌋. <code>foo(n)</code> returns 1 for n = 1 and <code>1 + foo(bar(n))</code> otherwise. What is the smallest n with foo(n) = 5? Build upwards: foo(1) = 1. foo(n) = 2 first for n = 2 (bar(2) = 1). foo(n) = 3 needs bar(n) = 2, first at n = 4. foo(n) = 4 needs bar(n) = 4, first at n = 16. foo(n) = 5 needs bar(n) = 16, first at n = 2<sup>16</sup> = <b>65536</b>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p><code>func(start, end)</code> works on the length L = end + 1 − start: it returns 0 when L &lt; 1 (or start or end is negative); when L % 3 == 0 it shortens L by 1; when L % 3 == 1 it adds 1 and shortens L by 1; when L % 3 == 2 it shortens L by 2. Follow the remainder: 1 → 0 adds 1; 2 → 0 adds nothing; and from 0 the steps go 0 → 2 → 0 → 2 → … and never meet a 1 again. So at most one 1 is ever added: the largest possible value is <b>1</b>.</p></div>
+
+ <h3>Static variables inside recursion</h3>
+ <div class="text">
+  <p>A static variable is shared by all the calls that are running at once, so a change made deep in the recursion is seen by every call afterwards, including the calls that are still waiting.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>What is <code>f(5)</code>?</p></div>
+<pre class="calc">int f(int n) {
+  static int r = 0;
+  if (n &lt;= 0) return 1;
+  if (n &gt; 3) {
+    r = n;
+    return f(n - 2) + 2;
+  }
+  return f(n - 1) + r;
+}</pre>
+ <div class="text">
+  <p>f(5) sets r = 5 and returns f(3) + 2. No later call has n &gt; 3, so r stays 5. f(3) = f(2) + 5, f(2) = f(1) + 5, f(1) = f(0) + 5 and f(0) = 1. Back up: f(1) = 6, f(2) = 11, f(3) = 16, f(5) = 18: option (D).</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p><code>fun1(n)</code> has a static i and adds 1 to it once per call with n &gt; 0, so a call fun1(n) adds n to i and returns the total so far. <code>fun2(n)</code> has its own static i, adds fun1(n) to it and then calls fun2(n − 1). So fun2(5) adds fun1(5), fun1(4), …, fun1(1). fun1’s total grows 5, 9, 12, 14, 15, and fun2’s i grows 5, 14, 26, 40, 55. fun2(5) returns <b>55</b>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Number of calls: write C(n) = 1 + the C of each call made, and fill it in from small n. Number of prints: the same, with “1” replaced by the prints of one call. Return values: a table from the base case upwards. Static variables: keep one running value outside the table and update it in the order the calls really happen.</p></div>
+</div></section>
+
+<!-- ============ 13 READING CODE ============ -->
+<section id="read" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Reading code: what does this function compute?</h2>
+ <div class="text">
+  <p>Some questions hand you a function and ask for its value on a large input, or what it does for every input. Do not trace a large input step by step. Instead:</p>
+  <ol>
+   <li>run it by hand on tiny inputs (0, 1, 2, 3, …) and make a table;</li>
+   <li>guess the pattern and give it a name;</li>
+   <li>check the guess against the code, then use it on the question’s input.</li>
+  </ol>
+  <p>A few shapes come back again and again:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code shape</th><th>Computes</th></tr></thead>
+  <tbody>
+  <tr><td><code>n % 10 + f(n / 10)</code></td><td>the sum of the decimal digits of n</td></tr>
+  <tr><td><code>n % r + f(n / r, r)</code></td><td>the sum of the digits of n in base r</td></tr>
+  <tr><td><code>count++; n &gt;&gt;= 1;</code> until n is 0</td><td>the number of binary digits</td></tr>
+  <tr><td><code>count += n &amp; 1; n &gt;&gt;= 1;</code></td><td>the number of 1 bits</td></tr>
+  <tr><td>take the smaller from the larger until they are equal</td><td>the greatest common divisor (gcd)</td></tr>
+  <tr><td><code>b == 0 ? a : f(b, a % b)</code></td><td>the gcd, by Euclid’s method</td></tr>
+  <tr><td><code>f(n / 2);</code> then <code>print(n % 2)</code></td><td>n in binary, most significant bit first</td></tr>
+  <tr><td><code>r = r * 10 + n % 10; n /= 10;</code></td><td>the digits of n reversed</td></tr>
+  <tr><td>square <code>ex</code> every round; multiply it into <code>tot</code> when the next bit of b is 1</td><td>a<sup>b</sup>, by fast exponentiation</td></tr>
+  </tbody>
+</table></div>
+ <div class="box key"><b>GATE 2021</b><p><code>SomeFunction(x, y)</code> returns 1 if x or y is 1, returns x when x == y, and otherwise takes the smaller number from the larger and calls itself again. That is the subtraction form of the gcd (the early return of 1 is the case gcd = 1). For (15, 255): 255 = 17 × 15, so the calls go (15, 240), (15, 225), …, (15, 15) and it returns <b>15</b>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p><code>do { if (x &gt; y) x = x - y; else y = y - x; } while (x != y);</code> with x = 126 and y = 105 is the same gcd loop: (21, 105), (21, 84), (21, 63), (21, 42), (21, 21). It prints <b>21</b> = gcd(126, 105).</p></div>
+ <div class="box key"><b>GATE 2020</b><p><code>tob(b, arr)</code> stores the binary digits of b in arr, lowest first, and returns how many there are. <code>pp(a, b)</code> then runs <code>if (arr[i] == 1) tot = tot * ex; ex = ex * ex;</code> over those digits, starting from tot = 1 and ex = a. This is fast exponentiation, so pp(3, 4) = 3<sup>4</sup> = <b>81</b>:</p></div>
+<pre class="calc">b = 4 = 100 in binary
+bit  ex before  tot after
+ 0       3          1
+ 0       9          1
+ 1      81         81</pre>
+ <div class="box key"><b>GATE 2025</b><p><code>gate(n)</code> first finds t, the power of 10 with as many digits as n. Then it peels the digits off from the left (<code>d = n / t; n = n % t; t /= 10;</code>) while <code>turn</code> flips 0, 1, 0, 1, …, and keeps the digit only when turn is 1: the 2nd, 4th, … digits. For 14362 the digits are 1, 4, 3, 6, 2, so it keeps 4 and 6 and returns <b>46</b>.</p></div>
+ <div class="box key"><b>GATE 2024</b><p><code>f(x, y)</code> runs <code>x = x + x + y;</code> y times. Each round doubles x and adds y, so x + y doubles each round, and after y rounds x = 2<sup>y</sup>(x + y) − y. For x = 20, y = 10 that is 1024 × 30 − 10 = 30710: neither above 2<sup>20</sup> (A) nor below 2<sup>10</sup> (C). For x = 20, y = 20 it is 2<sup>20</sup> × 40 − 20, and for x = 10, y = 20 it is 2<sup>20</sup> × 30 − 20, both above 2<sup>20</sup>. Answer: <b>(B) and (D)</b>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p><code>f(x)</code> returns x when |x<sup>2</sup> − 3| &lt; 0.01 (read <code>abs</code> as the absolute value of a double) and otherwise returns <code>f(x/2 + 1.5/x)</code>. The new value x/2 + 1.5/x is Newton’s step towards √3, so f always ends near √3 ≈ 1.732. For f(q) to return q itself, q must already pass the test: q<sup>2</sup> must lie between 2.99 and 3.01, so q is about <b>1.73</b> (1.72 to 1.74 was accepted).</p></div>
+
+ <h3>Loop invariants</h3>
+ <div class="text">
+  <p>A <b>loop invariant</b> is a statement that is true before the loop starts and stays true after every round. When the loop ends, the invariant and the failed test together say what the loop has achieved: its <b>post-condition</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>The loop <code>while (r &gt;= y) { r = r - y; q = q + 1; }</code> on unsigned ints is meant to divide x by y. Which starting condition makes it end with <code>x == y*q + r</code>? The invariant is x == y·q + r: a round takes y from r and adds 1 to q, which keeps y·q + r the same. So it only has to be true at the start, which q == 0 and r == x guarantee, and the loop must end, which needs y &gt; 0. Answer: <b>(C)</b> <code>(q == 0) &amp;&amp; (r == x) &amp;&amp; (y &gt; 0)</code>. (B) leaves q unknown and (D) leaves r unknown.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>The same loop in pseudocode starts with q := 0, r := x for positive x and y. When it ends, the invariant x = qy + r still holds and the test r ≥ y has failed, so the post-condition is <b>{x = qy + r ∧ r &lt; y}</b>, option (B): q is the quotient and r the remainder.</p></div>
+
+ <h3>Adding up the cost of operations</h3>
+ <div class="text">
+  <p>One past question on this chapter is about the cost of operations rather than about C. It asks which data structure handles a mix of operations most cheaply, and it is answered the way Chapter 12 counted calls: for each kind of operation, multiply how many there are by what one of them costs, then add.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>An algorithm does N inserts, and √(log N) each of finds, deletes and decrease-keys. A delete or a decrease-key is handed a pointer to its record, so it need not search. Which structure gives the smallest total?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Structure</th><th>One insert</th><th>One find</th><th>One delete, one decrease-key</th><th>Total</th></tr></thead>
+  <tbody>
+  <tr><td>unsorted array</td><td>O(1), at the end</td><td>O(N)</td><td>O(1) each</td><td>O(N √(log N))</td></tr>
+  <tr><td>min-heap</td><td>O(log N)</td><td>O(N)</td><td>O(log N) each</td><td>O(N log N)</td></tr>
+  <tr><td>sorted array</td><td>O(N)</td><td>O(log N)</td><td>O(N) each</td><td>O(N<sup>2</sup>)</td></tr>
+  <tr><td>sorted doubly linked list</td><td>O(N)</td><td>O(N)</td><td>O(1) delete, O(N) decrease-key</td><td>O(N<sup>2</sup>)</td></tr>
+  </tbody>
+</table></div>
+ <div class="text">
+  <p>The N inserts decide it, so the insert must be cheap. In an unsorted array an insert goes at the end, a delete moves the last element into the hole, and a decrease-key just changes the key in place: all O(1). Only the √(log N) finds cost O(N) each, which adds N·√(log N), still less than the heap’s N log N for its inserts. The answer is <b>(A)</b>, the unsorted array. In a sorted list a decrease-key may have to move the node far towards the front, hence O(N).</p>
+  <p>GATE also asks for code that walks trees and linked lists (GATE 2007, 2012, 2014 and 2023 on trees; 2008 and 2026 on lists), and in 2015 it asked how many entries move when 1 is removed from a Young tableau. Those questions are worked through in the books “Trees, search trees and heaps, made simple”, “Stacks, queues and linked lists, made simple” and “Arrays, made simple”.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>If an option says “prints the binary of n”, “returns the gcd”, “counts the leaves” and so on, test it on two tiny inputs before believing it. One wrong value is enough to rule it out, and the input 0 or 1 often is that value.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Sizes</td><td>char 1 byte (always), int 4, double 8, any pointer 8 (4 on 32-bit). Use the sizes the question gives.</td></tr>
+   <tr><td>Characters</td><td>'A' = 65, 'a' = 97, '0' = 48, '\0' = 0. Lower case = upper case + 32; a digit’s value is c − '0'.</td></tr>
+   <tr><td>printf formats</td><td>%d int, %u unsigned, %c one character, %f double (6 decimals), %s string, %p address.</td></tr>
+   <tr><td>Integer division</td><td>Drops the fraction towards zero: −7 / 2 = −3. % takes the sign of the left side: −7 % 2 = −1.</td></tr>
+   <tr><td>Division identity</td><td>(a / b) * b + a % b == a, always.</td></tr>
+   <tr><td>Mixed types</td><td>Converted one operator at a time: 1 / 2 * 4.0 = 0.0, but 4.0 * 1 / 2 = 2.0.</td></tr>
+   <tr><td>Conversions</td><td>char and short become int; int meets double: double; int meets unsigned: unsigned.</td></tr>
+   <tr><td>Signed meets unsigned</td><td>−1 becomes 4294967295, so −1 &lt; 1u is false. strlen and sizeof give unsigned results.</td></tr>
+   <tr><td>Unsigned wrap-round</td><td>Arithmetic modulo 2<sup>32</sup>: 3u − 5u = 4294967294.</td></tr>
+   <tr><td>Overflow</td><td>Unsigned wraps; signed overflow is undefined. Divide early when it is exact: n(n − 1)/2 × (n − 2)/3.</td></tr>
+   <tr><td>Real to int</td><td>Assignment drops the fraction towards zero: int k = −2.7 gives −2.</td></tr>
+   <tr><td>Casts</td><td>(double)7 / 2 = 3.5, but (double)(7 / 2) = 3.0.</td></tr>
+   <tr><td>Real numbers</td><td>0.1 is not stored exactly; 0.5, 0.25, 0.0625 are. Never compare reals with ==.</td></tr>
+   <tr><td>sizeof('a')</td><td>4 in C: a character constant has type int.</td></tr>
+   <tr><td>Precedence</td><td>Postfix, unary, * / %, + −, shifts, &lt; &gt;, == !=, &amp; ^ |, &amp;&amp; ||, ?:, assignment, comma.</td></tr>
+   <tr><td>Grouping from the right</td><td>Unary operators, ?: and assignments: a = b = c is a = (b = c).</td></tr>
+   <tr><td>Bitwise below ==</td><td>a &amp; b == 2 is a &amp; (b == 2); x &lt;&lt; 1 + 1 is x &lt;&lt; 2.</td></tr>
+   <tr><td>++x and x++</td><td>++x gives the new value, x++ the old one. Never change one variable twice in an expression.</td></tr>
+   <tr><td>Order of work</td><td>Only &amp;&amp;, ||, ?: and the comma fix the order. f() + g() and function arguments may go either way.</td></tr>
+   <tr><td>Short-circuit</td><td>a &amp;&amp; b skips b when a is 0; a || b skips b when a is not 0. A skipped ++ never happens.</td></tr>
+   <tr><td>True and false</td><td>Comparisons give 1 or 0; any non-zero value is true; !x is 1 only for x = 0.</td></tr>
+   <tr><td>Assignment in a test</td><td>(c = getchar()) != '\n' needs its brackets; without them c gets 0 or 1.</td></tr>
+   <tr><td>Compound assignment</td><td>x *= 2 + 3 means x = x * 5.</td></tr>
+   <tr><td>Bit tricks</td><td>x &amp; 1: is x odd? x &amp; (x − 1) clears the lowest 1. 1 &lt;&lt; k = 2<sup>k</sup>. x &gt;&gt; 1 halves a non-negative x.</td></tr>
+   <tr><td>Halving loop</td><td>Runs ⌊log<sub>2</sub> n⌋ + 1 times for n ≥ 1: once per binary digit.</td></tr>
+   <tr><td>for loop</td><td>init once; then test, body, step, test, … continue still runs the step.</td></tr>
+   <tr><td>do-while</td><td>The body runs at least once.</td></tr>
+   <tr><td>Dangling else</td><td>An else belongs to the nearest if that has no else.</td></tr>
+   <tr><td>switch</td><td>Jumps to the matching case, then falls through to the next break; default when nothing matches.</td></tr>
+   <tr><td>Stuck loops</td><td>Check that the variable moves towards the exit (GATE 2024: a = a / 12 + 1 stays at 1).</td></tr>
+   <tr><td>Call by value</td><td>A function gets copies; changing a parameter never changes the caller’s variable.</td></tr>
+   <tr><td>Through a pointer</td><td>*p = … changes the caller’s variable; p = … moves only the function’s own copy of the address.</td></tr>
+   <tr><td>Swaps</td><td>swap(int a, int b) changes nothing outside; swap(int *a, int *b) works; to swap two pointers pass char **.</td></tr>
+   <tr><td>Argument order</td><td>Not fixed by C; GATE states it when it matters (GATE 2024, right to left: 20101020).</td></tr>
+   <tr><td>Reference (C++)</td><td>int &amp;x is the caller’s own variable, one x for all recursive calls (GATE 2013: 9<sup>4</sup> = 6561).</td></tr>
+   <tr><td>a[i]</td><td>Means *(a + i), so i[a] works too.</td></tr>
+   <tr><td>Pointer arithmetic</td><td>p + k moves k elements; q − p counts elements, not bytes.</td></tr>
+   <tr><td>*p++</td><td>*(p++): read, then move p. (*p)++ changes the value; *++p moves first; ++*p changes first.</td></tr>
+   <tr><td>Array parameters</td><td>int a[] in a parameter list is a pointer: sizeof gives the pointer size, and changes reach the caller.</td></tr>
+   <tr><td>Starting values</td><td>int b[5] = {30, 50, 10} gives b[3] = b[4] = 0. Globals and statics start at 0; locals hold garbage.</td></tr>
+   <tr><td>2D address</td><td>x[i][j] is at B + (i × C + j) × s, row after row.</td></tr>
+   <tr><td>Row pointers</td><td>x + i moves whole rows; *(x + i) has the same address but moves one element at a time.</td></tr>
+   <tr><td>Past the end of a row</td><td>Turn it into one flat index: *(arr[1] + 9) in a 4 × 5 array is element 5 + 9 = 14, row 2, column 4.</td></tr>
+   <tr><td>Strings</td><td>End with '\0'. sizeof counts the whole array; strlen counts the letters before '\0'.</td></tr>
+   <tr><td>Literals</td><td>char *p = "…" points to read-only memory; char s[] = "…" is your own copy to change.</td></tr>
+   <tr><td>Printing from inside</td><td>printf("%s", s + k) prints from character k up to the '\0'.</td></tr>
+   <tr><td>Copy loops</td><td>while (*t) *s++ = *t++; never copies the '\0'; while ((*s++ = *t++)); does.</td></tr>
+   <tr><td>Scope and lifetime</td><td>Local: new in each call. Static: one copy, set once, keeps its value. Global: the whole run, starts at 0.</td></tr>
+   <tr><td>Shadowing</td><td>An inner declaration hides the outer name until its block ends; the same name twice in one block is an error.</td></tr>
+   <tr><td>Static or dynamic scoping</td><td>C is static: a name means the declaration around it in the text. Dynamic: the most recent one alive in the calls.</td></tr>
+   <tr><td>Memory areas</td><td>Code; data (globals, statics, literals); heap (malloc); stack (locals, parameters, return addresses).</td></tr>
+   <tr><td>Memory leak</td><td>The last pointer to a malloc block is lost before free.</td></tr>
+   <tr><td>Dangling pointer</td><td>Points to freed memory or to a local of a function that has returned.</td></tr>
+   <tr><td>NULL and garbage</td><td>Following NULL or an uninitialised pointer is undefined behaviour, usually a crash.</td></tr>
+   <tr><td>Structs</td><td>Members in order; p-&gt;m is (*p).m; padding can make sizeof larger than the sum of the members.</td></tr>
+   <tr><td>Unions</td><td>All members share the same bytes: the size of the largest member, rounded up for alignment.</td></tr>
+   <tr><td>Recursion order</td><td>Before the call: on the way down, in order. After the call: on the way back up, reversed.</td></tr>
+   <tr><td>Endless recursion</td><td>Ends in a stack overflow (abnormal end); an endless loop inside one call runs for ever.</td></tr>
+   <tr><td>Counting calls</td><td>C(n) = 1 + the calls each call makes; fill in a table from the base case.</td></tr>
+   <tr><td>Call trees</td><td>Write return values from the leaves up. GATE 2021: foo(15, 15, 10) = 10 × C(4, 2) = 60.</td></tr>
+   <tr><td>Static in recursion</td><td>One copy shared by every active call: a change made deep down is seen on the way back.</td></tr>
+   <tr><td>Code patterns</td><td>n % 10 + f(n / 10): digit sum. Smaller from larger until equal: gcd. Square and multiply: power.</td></tr>
+   <tr><td>Loop invariants</td><td>True before the loop and after every round; with the failed test it gives the post-condition.</td></tr>
+   <tr><td>Cost of a mix of operations</td><td>Add up count × cost of one, for each kind of operation. The kind with by far the largest count must be cheap.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. As in GATE, an int takes 4 bytes and a char 1 byte, and every program includes the headers it needs (stdio.h, string.h, stdlib.h). A fragment runs inside main.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Integer and real division <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a = 7, b = 2;
+double d = a / b + a % b
+         + (double)a / b;
+printf("%.1f", d);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7.5</p>
+<pre class="calc">a / b          = 3
+a % b          = 1
+(double)a / b  = 3.5
+total          = 7.5</pre>
+  <p>a / b divides two ints, so the fraction is dropped. The cast turns a into 7.0 before the last division, so that one is real.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Dividing a negative number <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does <code>printf("%d", -7 / 2 * 2 + -7 % 2);</code> print?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −7</p>
+<pre class="calc">-7 / 2     = -3  (towards 0)
+-3 * 2     = -6
+-7 % 2     = -1  (sign of -7)
+-6 + -1    = -7</pre>
+  <p>This is the rule (a / b) * b + a % b == a with a = −7 and b = 2, so the answer had to be −7 whatever the numbers.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Signed meets unsigned <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a = -1;
+unsigned int b = 1;
+if (a &lt; b) printf("less");
+else printf("more");</pre>
+  <ol class="op"><li>(A) less</li><li>(B) more</li><li>(C) Nothing: the program does not compile</li><li>(D) It depends on the compiler</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>When an int meets an unsigned int, the int is converted to unsigned. −1 becomes the largest unsigned value (4294967295 with 32 bits), which is not less than 1. The C standard fixes this conversion, so (D) is false too.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Character arithmetic <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">char s = 'G';
+int k = s - 'A';
+putchar('a' + (k + 3) % 26);</pre>
+  <ol class="op"><li>(A) J</li><li>(B) d</li><li>(C) j</li><li>(D) 106</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>k = 'G' − 'A' = 6, the place of G in the alphabet counted from 0. (6 + 3) % 26 = 9, and 'a' + 9 is 'j' (code 106). putchar prints the character, not its code, so (D) is wrong, and starting from 'a' gives a lower-case letter, so (A) is wrong. This is a Caesar shift by 3; the % 26 wraps round after z.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · ++ and -- <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int m = 4, n;
+n = m++ * 2;
+n += --m;
+printf("%d", n);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">n = m++ * 2   uses 4: n = 8
+              then m = 5
+n += --m      m = 4 first
+              n = 8 + 4 = 12</pre></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Short-circuit <span class="meta">MCQ · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a = 0, b = 0, c = 0;
+for (int i = 0; i &lt; 6; i++)
+  if (i % 2 == 0 || ++a &gt; 1)
+    if (i &gt; 2 &amp;&amp; ++b)
+      c += i;
+printf("%d %d %d", a, b, c);</pre>
+  <ol class="op"><li>(A) 6 3 12</li><li>(B) 3 2 9</li><li>(C) 2 3 12</li><li>(D) 3 3 12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>++a runs only when i % 2 == 0 is false, that is for odd i; ++b runs only when i &gt; 2 is true.</p>
+<pre class="calc">i  ++a  first if  ++b  c
+0  -    true      -    0
+1  a=1  false     -    0
+2  -    true      -    0
+3  a=2  true      b=1  3
+4  -    true      b=2  7
+5  a=3  true      b=3  12</pre>
+  <p>Running ++a every time would give (A); reading it as a++ would give (B).</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Precedence <span class="meta">NAT · 1 mark</span></h3>
+  <p>With <code>int a = 5, b = 6;</code>, what does <code>printf("%d", a &amp; b == 6);</code> print?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>== is above &amp; in the precedence table, so this is a &amp; (b == 6) = 5 &amp; 1. In binary 101 &amp; 001 = 001, which is 1. Reading it as (a &amp; b) == 6 would give 4 == 6, which is 0.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Counting 1 bits <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">unsigned x = 182;
+int c = 0;
+while (x) {
+  x &amp;= x - 1;
+  c++;
+}
+printf("%d", c);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>x &amp; (x − 1) clears the lowest 1 bit of x, so the loop runs once for each 1 bit. 182 = 10110110 in binary:</p>
+<pre class="calc">x         x &amp; (x - 1)
+10110110  10110100
+10110100  10110000
+10110000  10100000
+10100000  10000000
+10000000  00000000</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Counting rounds <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int c = 0;
+for (int i = 1; i &lt; 100; i *= 3)
+  c++;
+printf("%d", c);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>i takes the values 1, 3, 9, 27 and 81; the next one, 243, fails i &lt; 100. The loop runs once for each power of 3 below 100.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · A switch without every break <span class="meta">NAT · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int t = 0;
+for (int i = 1; i &lt;= 4; i++)
+  switch (i % 3) {
+    case 0: t += 1;
+    case 1: t += 10; break;
+    default: t += 100;
+  }
+printf("%d", t);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 131</p>
+<pre class="calc">i  i % 3  runs          t
+1  1      +10           10
+2  2      default +100  110
+3  0      +1, +10       121
+4  1      +10           131</pre>
+  <p>case 0 has no break, so it falls through into case 1 and stops at that break.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · A for loop made of calls <span class="meta">MCQ · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int s = 10;
+int g(void) { return s -= 3; }
+int main(void) {
+  int c = 0;
+  for (g(); g() &gt; 0; g())
+    c++;
+  printf("%d %d", c, s);
+}</pre>
+  <ol class="op"><li>(A) 1 -2</li><li>(B) 2 -2</li><li>(C) 1 1</li><li>(D) 2 -5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">init  s = 7
+test  s = 4   true:  c = 1
+step  s = 1
+test  s = -2  false: stop</pre>
+  <p>Every part of the loop is a call of g, so s also drops on the test that fails.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Call by value <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int f(int x, int y) {
+  x = x + y;
+  y = x - y;
+  return x * y;
+}
+int main(void) {
+  int a = 3, b = 4;
+  int c = f(a, b);
+  printf("%d", a + b + c);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+  <p>Inside f, x = 7 and y = 7 − 4 = 3, so f returns 21. x and y are copies, so a and b are still 3 and 4: 3 + 4 + 21 = 28. Thinking that a and b became 7 and 3 gives 31.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · The order of the arguments <span class="meta">NAT · 2 marks</span></h3>
+  <p>Assume that the arguments of a call are worked out from left to right. What does this print?</p>
+<pre class="calc">int t = 1;
+int p(int v) {
+  t = t * 10 + v;
+  return v;
+}
+void show(int a, int b) {
+  printf("%d", t + a + b);
+}
+int main(void) {
+  show(p(2), p(3));
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 128</p>
+<pre class="calc">p(2)  t = 1·10 + 2  = 12
+p(3)  t = 12·10 + 3 = 123
+show  123 + 2 + 3   = 128</pre>
+  <p>Both calls of p finish before show starts. From right to left, p(3) would run first: t would become 13 and then 132, and the output would be 137. C itself does not fix this order, which is why GATE has to state it.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Adding up calls <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the functions below, what is f(1) + f(2) + f(3) + f(4)?</p>
+<pre class="calc">int g(int n) {
+  return n * n - 1;
+}
+int f(int n) {
+  return g(n + 1) - g(n);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 24</p>
+  <p>Each f(n) is g(n + 1) − g(n), so in the sum every middle g cancels:</p>
+<pre class="calc">  g(2) - g(1) + g(3) - g(2)
++ g(4) - g(3) + g(5) - g(4)
+= g(5) - g(1) = 24 - 0 = 24</pre>
+  <p>Directly: f(n) = (n + 1)<sup>2</sup> − n<sup>2</sup> = 2n + 1, and 3 + 5 + 7 + 9 = 24.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Moving a pointer <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a = 3, b = 7;
+int *p = &amp;a, *q = &amp;b;
+*p = *q + 1;
+p = q;
+*p = *p * 2;
+printf("%d", a + b);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 22</p>
+<pre class="calc">*p = *q + 1   a = 8
+p = q         p points to b
+*p = *p * 2   b = 14
+a + b         = 22</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · A pointer parameter that moves <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">void g(int *p, int *q) {
+  *p = *q;
+  p = q;
+  *p = 5;
+}
+int main(void) {
+  int x = 1, y = 2;
+  g(&amp;x, &amp;y);
+  printf("%d %d", x, y);
+}</pre>
+  <ol class="op"><li>(A) 5 2</li><li>(B) 2 2</li><li>(C) 2 5</li><li>(D) 5 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>*p = *q copies y’s 2 into x. p = q changes only g’s own copy of the address, so p now points to y, and *p = 5 writes into y. The result is x = 2, y = 5.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · A pointer to a pointer <span class="meta">NAT · 2 marks</span></h3>
+  <p>What is the value of y after this code?</p>
+<pre class="calc">int x = 10, y = 20;
+int *p = &amp;x, *q = &amp;y;
+int **pp = &amp;p;
+*pp = q;
+**pp += 5;
+p = &amp;x;
+*q = *p + **pp;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+<pre class="calc">*pp = q       p points to y
+**pp += 5     y = 25
+p = &amp;x        p points to x
+**pp          now *p, which is x
+*q = 10 + 10  y = 20</pre>
+  <p>pp holds the address of p, not of y, so once p points to x again, **pp is x. Taking **pp to be y still would give 10 + 25 = 35.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Indexing from a pointer <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a[] = {5, 10, 15, 20, 25};
+int *p = a + 1;
+printf("%d",
+       p[2] + *(a + 4) - 1[p]);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 30</p>
+  <p>p starts at a[1]. p[2] is a[3] = 20, *(a + 4) is a[4] = 25, and 1[p] is p[1] = a[2] = 15. 20 + 25 − 15 = 30.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · *p++ and its cousins <span class="meta">MCQ · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int a[] = {1, 5, 9}, *p = a;
+int x = *p++;
+int y = (*p)++;
+int z = *++p;
+printf("%d %d %d %d",
+       x, y, z, a[1]);</pre>
+  <ol class="op"><li>(A) 1 5 9 6</li><li>(B) 1 6 9 6</li><li>(C) 2 5 9 5</li><li>(D) 1 5 9 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">x = *p++    x = 1, p to a[1]
+y = (*p)++  y = 5, a[1] = 6
+z = *++p    p to a[2], z = 9</pre>
+  <p>(*p)++ gives the old value 5 and then raises a[1] to 6.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Recursion along an array <span class="meta">NAT · 2 marks</span></h3>
+  <p>With <code>int a[] = {6, 9, 2, 7};</code>, what is f(a, 4)?</p>
+<pre class="calc">int f(int *a, int n) {
+  if (n == 1) return a[0];
+  int m = f(a + 1, n - 1);
+  return a[0] &gt; m ? a[0] - m
+                  : m - a[0];
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>f returns the difference between a[0] and f of the rest, always taken as a positive number. Work it out from the back:</p>
+<pre class="calc">f({7})        = 7
+f({2,7})      = 7 - 2 = 5
+f({9,2,7})    = 9 - 5 = 4
+f({6,9,2,7})  = 6 - 4 = 2</pre></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Rows and flat positions <span class="meta">NAT · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int m[3][4];
+for (int i = 0; i &lt; 3; i++)
+  for (int j = 0; j &lt; 4; j++)
+    m[i][j] = 4 * i + j + 1;
+printf("%d", *(*(m + 2) + 1)
+           + *(m[0] + 6));</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17</p>
+  <p>The array holds 1 to 12, row after row. *(*(m + 2) + 1) is m[2][1] = 8 + 1 + 1 = 10. m[0] + 6 runs past the 4 ints of row 0 to flat position 6, which is m[1][2] = 7. 10 + 7 = 17.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Three addresses <span class="meta">MCQ · 2 marks</span></h3>
+  <p><code>int a[5][4]</code> starts at address 1000. Which addresses do <code>a + 2</code>, <code>*(a + 2) + 3</code> and <code>&amp;a[2][2]</code> hold?</p>
+  <ol class="op"><li>(A) 1008, 1020, 1016</li><li>(B) 1032, 1044, 1040</li><li>(C) 1032, 1035, 1034</li><li>(D) 1040, 1052, 1048</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A row of a is 4 ints, which is 16 bytes.</p>
+<pre class="calc">a + 2         1000 + 2·16 = 1032
+*(a + 2) + 3  1032 + 3·4  = 1044
+&amp;a[2][2]      1032 + 2·4  = 1040</pre>
+  <p>(A) moves a + 2 by two ints instead of two rows, (C) counts bytes instead of ints, and (D) takes a row to be 5 ints.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Column by column <span class="meta">NAT · 2 marks</span></h3>
+  <p>A language stores a 2D array A of 6 rows and 13 columns column by column, with rows and columns counted from 0. Each element takes 4 bytes, and A starts at address 4000. What is the address of A[4][7]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4184</p>
+  <p>Before A[4][7] come 7 whole columns of 6 elements each, and then 4 elements of column 7:</p>
+<pre class="calc">(7 × 6 + 4) × 4 = 184
+4000 + 184      = 4184</pre>
+  <p>Stored row by row, as in C, it would be 4000 + (4 × 13 + 7) × 4 = 4236.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Printing from the middle <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">char s[] = "PROGRAM";
+printf("%s", s + (s[1] - s[0]) + 1);</pre>
+  <ol class="op"><li>(A) OGRAM</li><li>(B) RAM</li><li>(C) ROGRAM</li><li>(D) GRAM</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>s[1] − s[0] = 'R' − 'P' = 2, so printing starts at s + 3 and runs to the '\0': G, R, A, M.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · sizeof and strlen <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">char s[20] = "data";
+printf("%zu", sizeof s + strlen(s));</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 24</p>
+  <p>sizeof s is the size of the whole array, 20 bytes, however much of it is used. strlen(s) counts the 4 letters before the '\0'. 20 + 4 = 24.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Every other a <span class="meta">MCQ · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">char s[] = "banana";
+int k = 0;
+for (char *p = s; *p; p++)
+  if (*p == 'a' &amp;&amp; k++ % 2 == 0)
+    *p = 'o';
+printf("%s", s);</pre>
+  <ol class="op"><li>(A) bonono</li><li>(B) bonano</li><li>(C) banono</li><li>(D) banana</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Because of the short-circuit, k++ runs only for an 'a', so k counts the a’s: it is 0, 1 and 2 when the three a’s are tested. The first and third a pass k % 2 == 0 and become o; the second stays.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Three variables called k <span class="meta">NAT · 2 marks</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int k = 5;
+int f(void) {
+  static int k = 1;
+  k *= 2;
+  return k;
+}
+int g(void) {
+  k += 3;
+  return k;
+}
+int main(void) {
+  int k = 100;
+  int s = f() + g() + f() + g();
+  printf("%d", s + k);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 125</p>
+  <p>f uses its own static k: it returns 2, then 4. g uses the global k: 8, then 11. main’s k is a third variable, 100, which neither function can see. Whatever order the four calls run in, s = 2 + 8 + 4 + 11 = 25, and 25 + 100 = 125.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Before and after a declaration <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">int x = 2;
+{
+  x++;
+  int x = 10;
+  x += 5;
+}
+printf("%d", x);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The x++ comes before the inner x is declared, so it still means the outer x, which becomes 3. From <code>int x = 10;</code> to the closing brace, x means the inner variable; it becomes 15 and ends with the block. The printf sees the outer x: 3.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Static and dynamic scoping <span class="meta">MCQ · 2 marks</span></h3>
+  <p>This program is written in a C-like language. What does it print under static scoping, and what under dynamic scoping?</p>
+<pre class="calc">int x = 1;
+void show() { print(x); }
+void set()  { x = 5; show(); }
+void outer() {
+  int x = 2;
+  set();
+  show();
+}
+main() { outer(); show(); }</pre>
+  <ol class="op"><li>(A) static 555, dynamic 551</li><li>(B) static 555, dynamic 555</li><li>(C) static 525, dynamic 551</li><li>(D) static 551, dynamic 525</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><b>Static scoping.</b> set and show are written outside outer, so in their text x is always the global x. set makes it 5, and all three calls of show print 5: 555.</p>
+  <p><b>Dynamic scoping.</b> x means the most recent x still alive. While outer runs, that is outer’s x: set changes it from 2 to 5, and the two calls of show made during outer print 5. When outer returns, its x is gone, so main’s call of show finds the global x, still 1: 551.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Leaks and dangling pointers <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these leak memory or use a dangling pointer?</p>
+  <ol class="op"><li>(A) <code>int *p = malloc(sizeof(int)); p = malloc(sizeof(int));</code></li><li>(B) <code>int *p = malloc(sizeof(int)); free(p); *p = 3;</code></li><li>(C) <code>int *g(void) { int x = 1; return &amp;x; }</code> followed by <code>printf("%d", *g());</code></li><li>(D) <code>int *p = malloc(sizeof(int)); int *q = p; free(q); p = NULL;</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) The second malloc overwrites the only pointer to the first block: a leak. (B) The block is written to after it was freed: a dangling pointer. (C) x dies when g returns, so the address g hands back dangles. (D) is fine: p and q point to the same block, freeing it through q frees it, and p is then set to NULL, so nothing dangles and nothing leaks.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · What goes wrong? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What is wrong with this function?</p>
+<pre class="calc">void echo(const char *src) {
+  char *buf =
+      malloc(strlen(src) + 1);
+  strcpy(buf, src);
+  printf("%s\n", buf);
+}</pre>
+  <ol class="op"><li>(A) buf is one byte too small</li><li>(B) strcpy reads past the end of src</li><li>(C) Every call leaks memory</li><li>(D) Nothing is wrong</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>strlen(src) + 1 leaves room for the '\0', so the copy fits: (A) and (B) are false. But buf is never freed, and when echo returns, the only pointer to the block is gone, so every call leaks strlen(src) + 1 bytes. A <code>free(buf);</code> at the end fixes it. (Careful code would also check that malloc did not return NULL.)</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · The bytes of a struct <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does this print?</p>
+<pre class="calc">struct rec { char a, b, c, d; };
+struct rec v = {'w', 'x', 'y', 'z'};
+char *p = (char *)&amp;v + 1;
+printf("%d", *(p + 2) - *p);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>A struct made only of chars needs no padding, so its members are 4 bytes in a row. p points to b ('x') and p + 2 to d ('z'). 'z' − 'x' = 2.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Before and after the call <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does f(3) print?</p>
+<pre class="calc">void f(int n) {
+  if (n == 0) return;
+  printf("%d", n);
+  f(n - 1);
+  printf("%d", n + 3);
+}</pre>
+  <ol class="op"><li>(A) 362514</li><li>(B) 321456</li><li>(C) 321654</li><li>(D) 123456</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The first printf runs on the way down: 3, 2, 1. The second runs on the way back up, deepest call first, so n = 1, 2, 3 print 4, 5, 6. (A) would need both prints before the call, and (C) would print the second half on the way down.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Digits from the right <span class="meta">NAT · 2 marks</span></h3>
+  <p>What is h(475)?</p>
+<pre class="calc">int h(int n) {
+  if (n &lt; 10) return n;
+  return h(n / 10) + n % 10 * 2;
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+<pre class="calc">h(4)   = 4
+h(47)  = h(4) + 7·2  = 18
+h(475) = h(47) + 5·2 = 28</pre>
+  <p>h keeps the first digit and doubles all the others: 4 + 14 + 10. n % 10 * 2 means (n % 10) * 2, since % and * share one level and group from the left.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Which calls end? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these calls return?</p>
+  <ol class="op"><li>(A) <code>fa(7)</code>, with <code>int fa(int n) { if (n == 0) return 0; return fa(n - 2); }</code></li><li>(B) <code>fb(7)</code>, with <code>int fb(int n) { if (n &lt;= 0) return 0; return fb(n / 2); }</code></li><li>(C) <code>fc(7)</code>, with <code>int fc(int n) { if (n &lt; 0) return 0; return fc(n / 2); }</code></li><li>(D) <code>fd(6)</code>, with <code>int fd(int n) { if (n == 1) return 1; return fd(n % 2 == 0 ? n / 2 : 3 * n + 1); }</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>Follow the argument of each call:</p>
+<pre class="calc">fa  7, 5, 3, 1, -1, -3, ...
+fb  7, 3, 1, 0: stops
+fc  7, 3, 1, 0, 0, 0, ...
+fd  6, 3, 10, 5, 16, 8, 4,
+    2, 1: stops</pre>
+  <p>fa jumps over 0, and in fc, 0 / 2 is 0, which is never below 0. Those two recurse until the stack runs out.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Counting calls <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many calls of g happen in all when main calls g(6)? Count that first call too.</p>
+<pre class="calc">int g(int n) {
+  if (n &lt;= 1) return 1;
+  return g(n - 1) + g(n - 2);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 25</p>
+  <p>The calls made by g(n) number C(n) = 1 + C(n − 1) + C(n − 2), with C(0) = C(1) = 1:</p>
+<pre class="calc">n     0  1  2  3  4   5   6
+C(n)  1  1  3  5  9  15  25</pre></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Halving twice <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is t(16)?</p>
+<pre class="calc">int t(int n) {
+  if (n &lt; 2) return 0;
+  return 1 + t(n / 2) + t(n / 2);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15</p>
+<pre class="calc">t(1)  = 0
+t(2)  = 1 + 0 + 0 = 1
+t(4)  = 1 + 1 + 1 = 3
+t(8)  = 1 + 3 + 3 = 7
+t(16) = 1 + 7 + 7 = 15</pre>
+  <p>The calls form a full binary tree whose 16 leaves are the calls t(1); t counts the 15 calls above them.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · A static counter in recursion <span class="meta">NAT · 2 marks</span></h3>
+  <p>What is f(4)?</p>
+<pre class="calc">int f(int n) {
+  static int calls = 0;
+  calls++;
+  if (n &lt;= 1) return calls;
+  int a = f(n - 1);
+  int b = f(n - 2);
+  return a + b;
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>calls counts every call made so far, and each base case returns that count. The two calls are separate statements, so f(n − 1) always runs before f(n − 2). In the order the calls happen:</p>
+<pre class="calc">call      #  returns
+f(4)      1  15 + 17 = 32
+ f(3)     2  9 + 6 = 15
+  f(2)    3  4 + 5 = 9
+   f(1)   4  4
+   f(0)   5  5
+  f(1)    6  6
+ f(2)     7  8 + 9 = 17
+  f(1)    8  8
+  f(0)    9  9</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · What does it compute? <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is r(1230, 0)?</p>
+<pre class="calc">int r(int n, int acc) {
+  if (n == 0) return acc;
+  return r(n / 10,
+           acc * 10 + n % 10);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 321</p>
+<pre class="calc">n     acc
+1230  0
+123   0
+12    3
+1     32
+0     321</pre>
+  <p>r reverses the digits of n. Reversed, 1230 would start with its 0, but a leading 0 adds nothing to an int: 0321 is just 321.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · A loop invariant <span class="meta">MCQ · 2 marks</span></h3>
+  <p>a and b are non-negative integers, small enough that nothing overflows. Which statement is true before the loop and after every round, and what does s hold at the end?</p>
+<pre class="calc">int x = a, y = b, s = 0;
+while (y &gt; 0) {
+  if (y % 2 == 1) s = s + x;
+  x = 2 * x;
+  y = y / 2;
+}</pre>
+  <ol class="op"><li>(A) s == x · y, and s = a · b at the end</li><li>(B) s + x + y == a + b, and s = a + b at the end</li><li>(C) s + x · y == a · b, and s = a · b at the end</li><li>(D) x · y == a · b, and s = 0 at the end</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>At the start, s + x · y = 0 + a · b. In a round with y even, x doubles and y halves, so x · y stays the same. With y odd, y / 2 is (y − 1) / 2, so the new x · y is 2x · (y − 1) / 2 = x · y − x, and adding x to s makes up for it. When the loop ends, y = 0, so s = a · b. (A) and (D) are already false at the start, when s = 0 and x · y = a · b. This is how a computer can multiply using only doubling, halving and adding.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every program in this book was compiled and run, and every output shown under a program is the output it really gave. Every answer, to the 40 questions above and to the past GATE questions in the chapters, was worked out a second time by a program, and the GATE answers were checked against the official ones.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head,arrow}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+/* a memory cell with an optional fill f and a centred value t */
+const box=(x,y,wd,h,t,f,st='')=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" class="cl"${f?` style="fill:${f}"`:''}/>`+(t===''||t==null?'':tx(x+wd/2,y+h/2+5,String(t),'middle','lab',`${mono};font-size:15px${st?';'+st:''}`));
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const code=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'lab',`${mono};font-size:14px${st?';'+st:''}`);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+/* a quadratic curve from (x1,y1) to (x2,y2) through the control point (cx,cy), with an arrow head at the end */
+const curve=(x1,y1,cx,cy,x2,y2,c='currentColor',st='')=>{const a=Math.atan2(y2-cy,x2-cx),ex=x2-Math.cos(a)*6,ey=y2-Math.sin(a)*6;
+ return `<path d="M${r1(x1)} ${r1(y1)}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${c}${st?';'+st:''}"/>`+head(x2,y2,a,c);};
+/* a hop along a row of cells, from x a to x b on the edge y, bowed by k (negative: upwards) */
+const hop=(a,b,y,k,c,st='')=>curve(a,y,(a+b)/2,y+k,b,y,c,st);
+/* a rounded block with a stroke and a fill */
+const blk=(x,y,wd,h,f,rx=8)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`,rx);
+/* a pointer: a dot in a cell */
+const pdot=(x,y,c='currentColor')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="3.4" style="fill:${c}"/>`;
+const GOLD='var(--gold)',BLUE='var(--blue)',RED='var(--red)',GREEN='var(--green)';
+
+/* hero: swap gets copies (above) or addresses (below), on the blue band */
+{const W='#fff',g='#ffd166',cell='fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.65);stroke-width:1.4',hot='fill:rgba(255,209,102,.3);stroke:rgba(255,255,255,.8);stroke-width:1.4';
+ const val=(x,y,v,h)=>tx(x,y,String(v),'middle','lab',`${mono};font-size:16px;fill:${h?g:W}`);
+ const nm=(x,y,t,a)=>tx(x,y,t,a,'lab',`${mono};font-size:15px;fill:${W}`);
+ const note=(x,y,t,c=W,a='middle',bold=false)=>tx(x,y,t,a,'sm',`opacity:${bold?1:.9};fill:${c}${bold?';font-weight:700':''}`);
+ const cw=56,ch=30,mx=80,sx=300;
+ const panel=(y0,byAddr)=>{
+  let s=note(220,y0+14,byAddr?'swap(&amp;a, &amp;b): the function gets addresses':'swap(a, b): the function gets copies',W,'middle',true);
+  s+=note(mx+cw/2,y0+40,'main')+note(sx+cw/2,y0+40,'swap');
+  [0,1].forEach(i=>{const y=y0+50+i*40,yc=y+ch/2;
+   s+=nm(mx-10,yc+5,i?'b':'a','end');
+   s+=rect(mx,y,cw,ch,byAddr?hot:cell)+val(mx+cw/2,yc+6,byAddr?(i?4:5):(i?5:4),byAddr);
+   s+=rect(sx,y,cw,ch,byAddr?cell:hot)+nm(sx+cw+10,yc+5,byAddr?(i?'q':'p'):(i?'y':'x'),'start');
+   if(byAddr)s+=pdot(sx+cw/2,yc,W)+arrow(sx+cw/2-6,yc,mx+cw+3,yc,g)+note((mx+cw+sx)/2,yc-8,i?'q = &amp;b':'p = &amp;a',g);
+   else s+=val(sx+cw/2,yc+6,i?4:5,true)+arrow(mx+cw+3,yc,sx-3,yc,W)+note((mx+cw+sx)/2,yc-8,'copy');});
+  s+=note(mx+cw/2,y0+146,byAddr?'a and b swapped':'still 4 and 5',byAddr?g:W,'middle',byAddr);
+  s+=note(sx+cw/2,y0+146,byAddr?'p and q point back':'copies swapped',byAddr?W:g,'middle',!byAddr);
+  return s;};
+ let b=panel(5,false)+line(20,168,420,168,'stroke:#fff;stroke-opacity:.35;stroke-width:1.2')+panel(177,true);
+ put('hero',svg('0 0 440 332','Two calls of swap. Above, swap(a, b): main’s a = 4 and b = 5 are copied into swap’s x and y. swap exchanges its copies, so x = 5 and y = 4, while a and b stay 4 and 5. Below, swap(&a, &b): swap’s p and q hold the addresses of a and b and point back to them, so swapping through them makes a = 5 and b = 4.',b,440));}
+
+/* chapter 1: the expression of GATE 2015 as a tree */
+{const I=BLUE,D=RED;
+ const N=[['=',150,28,'j = 2',I],['j',70,84,'',I],['+',230,84,'2.4',D],['+',160,140,'1.4',D],['/',330,140,'1',I],['/',100,196,'1',I],['/',230,196,'0.4',D],['8',300,196,'',I],['5',370,196,'',I],['*',60,252,'6',I],['4',140,252,'',I],['2.0',200,252,'',D],['5',260,252,'',I],['2',30,308,'',I],['3',90,308,'',I]];
+ const E=[[0,1],[0,2],[2,3],[2,4],[3,5],[3,6],[4,7],[4,8],[5,9],[5,10],[6,11],[6,12],[9,13],[9,14]];
+ const op=n=>'=+/*'.includes(n[0]);
+ let b='';
+ E.forEach(([p,c])=>{const [,x1,y1]=N[p],[,x2,y2]=N[c],a=Math.atan2(y2-y1,x2-x1),r2=op(N[c])?17:11;
+  b+=line(x1+Math.cos(a)*17,y1+Math.sin(a)*17,x2-Math.cos(a)*r2,y2-Math.sin(a)*r2,'stroke:currentColor;stroke-opacity:.55;stroke-width:1.4');});
+ N.forEach(([t,x,y,v,c])=>{
+  if(op([t])){b+=`<circle cx="${x}" cy="${y}" r="16" class="cl"/>`+tx(x,y+6,t,'middle','lab',`${mono};font-size:17px`);
+   b+=tx(x+22,y+5,v,'start','lab',`fill:${c};font-weight:700`);}
+  else b+=tx(x,y+6,t,'middle','lab',`${mono};font-size:16px;fill:${c}`);});
+ b+=rect(250,288,12,12,`fill:${I}`,2)+sm(268,299,'int value','start','opacity:1');
+ b+=rect(250,310,12,12,`fill:${D}`,2)+sm(268,321,'double value','start','opacity:1');
+ put('fig-expr',svg('0 0 420 330','The expression 2 * 3 / 4 + 2.0 / 5 + 8 / 5 as a tree, stored in j. 2 * 3 is 6 and 6 / 4 is 1, both ints. 2.0 / 5 is the double 0.4. 8 / 5 is the int 1. 1 + 0.4 is 1.4 and 1.4 + 1 is 2.4, both doubles. Storing 2.4 in the int j gives 2.',b,420));
+ centre('fig-expr');}
+
+/* chapter 1: 3-bit patterns on a ring, read unsigned (outside) and signed (inside) */
+{const cx=220,cy=192,R=92,deg=Math.PI/180;
+ const P=(k,r)=>[cx+r*Math.cos((-90+k*45)*deg),cy+r*Math.sin((-90+k*45)*deg)];
+ let b=`<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.4"/>`;
+ /* back 5 steps from 3: over the top, counter-clockwise, to 6 */
+ const RA=158,A=t=>[cx+RA*Math.cos(t*deg),cy+RA*Math.sin(t*deg)],[ax,ay]=A(45),[ex,ey]=A(-178),[hx,hy]=A(-180);
+ b+=`<path d="M${r1(ax)} ${r1(ay)}A${RA} ${RA} 0 1 0 ${r1(ex)} ${r1(ey)}" class="w" style="stroke:${GOLD}"/>`+head(hx,hy+5,Math.PI/2,GOLD);
+ b+=`<circle cx="${r1(ax)}" cy="${r1(ay)}" r="4" style="fill:${BLUE}"/>`;
+ b+=sm(cx,22,'3 − 5: back 5 steps','middle',strong(GOLD));
+ for(let k=0;k<8;k++){const [x,y]=P(k,R),st=k===3,en=k===6;
+  b+=rect(x-23,y-13,46,26,`fill:${en?'var(--bm)':st?'var(--be)':'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`,6)+code(x,y+5,k.toString(2).padStart(3,'0'));
+  const [ux,uy]=P(k,R+38),[ix,iy]=P(k,R-38),c=en?`fill:${GOLD};font-weight:700`:st?`fill:${BLUE};font-weight:700`:'';
+  b+=tx(ux,uy+5,String(k),'middle','lab',c);
+  b+=tx(ix,iy+5,k<4?String(k):'−'+(8-k),'middle','lab',c||'opacity:.75');}
+ b+=sm(10,20,'outside: unsigned','start','opacity:1')+sm(10,38,'inside: signed','start','opacity:1');
+ put('fig-ring',svg('0 0 440 340','The eight 3-bit patterns 000 to 111 on a ring. Outside, each is read as an unsigned number from 0 to 7. Inside, the same patterns read as signed numbers: 0, 1, 2, 3, then −4, −3, −2, −1. An arrow starts at 011, which is 3, and goes back 5 steps over the top to 110, which is 6 unsigned and −2 signed.',b,440));
+ centre('fig-ring');}
+
+/* chapter 3: the order in which a for loop runs */
+{let b='';const X=60,Wd=120,cx=X+Wd/2;
+ const bx=(y,t,f)=>blk(X,y,Wd,34,f)+code(cx,y+22,t);
+ b+=bx(14,'init','var(--tb)');
+ b+=`<path d="M${cx} 78L${cx+64} 106L${cx} 134L${cx-64} 106Z" style="fill:var(--tg);stroke:currentColor;stroke-opacity:.55;stroke-width:1.2"/>`+code(cx,111,'test');
+ b+=bx(174,'body','var(--tb)')+bx(234,'step','var(--tb)');
+ b+=arrow(cx,48,cx,77)+arrow(cx,134,cx,173)+arrow(cx,208,cx,233);
+ b+=sm(cx+8,158,'true','start',strong(GREEN));
+ b+=`<polyline class="w" points="${X},251 26,251 26,106"/>`+arrow(26,106,X-5,106);
+ b+=arrow(cx+64,106,252,106)+sm(cx+94,98,'false','middle',strong(RED));
+ b+=blk(254,89,118,34,'var(--tr)')+sm(313,111,'loop ends','middle','opacity:1');
+ b+=sm(X+Wd+12,36,'runs once','start')+sm(X+Wd+12,256,'then test again','start');
+ put('fig-for',svg('0 0 400 282','A flow chart of a for loop. init runs once and leads to test. If test is true, body runs, then step, and an arrow leads back to test. If test is false, the loop ends.',b,400));
+ centre('fig-for');}
+
+/* chapter 3: the switch of GATE 2015 */
+{let b='';const L=20,BX=124,BW=116,BH=34,cx=BX+BW/2;
+ b+=code(L,34,'case 1:','start')+code(L,78,'case 2:','start')+code(L,138,'case 3:','start')+code(L,198,'default:','start');
+ [56,116,176].forEach(y=>b+=blk(BX,y,BW,BH,'var(--tb)')+code(cx,y+22,'printf'));
+ b+=`<polyline class="w" points="94,29 108,29 108,64"/>`+arrow(108,64,BX-1,64);
+ b+=arrow(cx,90,cx,115)+arrow(cx,150,cx,175);
+ b+=sm(322,26,'i + k','start','opacity:1');
+ [[73,'1 or 2','3 calls each'],[133,'3','2 calls'],[193,'−1 or 0','1 call each']].forEach(([y,v,n])=>{
+  b+=arrow(314,y,BX+BW+2,y,BLUE)+tx(322,y,v,'start','lab',`fill:${BLUE}`)+sm(322,y+16,n,'start');});
+ b+=sm(215,240,'−1, 0, 1, 2, 3 give 1 + 1 + 3 + 3 + 2 = 10 calls','middle',strong('currentColor'));
+ put('fig-switch',svg('0 0 430 252','The switch of GATE 2015. Labels case 1 and case 2 lead into the first printf, case 3 into the second and default into the third, and each printf falls through to the next. i + k = 1 or 2 runs 3 printf calls, 3 runs 2, and −1 or 0 runs 1 through default. For i + k = −1, 0, 1, 2, 3 that is 1 + 1 + 3 + 3 + 2 = 10 calls.',b,430));
+ centre('fig-switch');}
+
+/* chapter 5: the call f(c, b, a) of GATE 2008 */
+{let b='';const cw=60,ch=32,MX=90,FX=300,Y=[52,112,172];
+ b+=rect(20,34,166,184,'fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:5 4',12)+sm(103,24,'main','middle','opacity:1;font-weight:700');
+ b+=rect(246,34,174,184,'fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:5 4',12)+sm(333,24,'f(c, b, a)','middle','opacity:1;font-weight:700');
+ ['c','b','a'].forEach((n,i)=>b+=code(MX-10,Y[i]+21,n,'end'));
+ ['x','py','ppz'].forEach((n,i)=>b+=code(FX+cw+10,Y[i]+21,n,'start'));
+ b+=box(MX,Y[0],cw,ch,4,'var(--be)')+box(MX,Y[1],cw,ch,'')+box(MX,Y[2],cw,ch,'');
+ b+=box(FX,Y[0],cw,ch,4,'var(--bs)')+box(FX,Y[1],cw,ch,'')+box(FX,Y[2],cw,ch,'');
+ const m=MX+cw/2,f=FX+cw/2;
+ b+=pdot(m,Y[1]+16)+arrow(m,Y[1]+12,m,Y[0]+ch+2)+pdot(m,Y[2]+16)+arrow(m,Y[2]+12,m,Y[1]+ch+2);
+ b+=pdot(f,Y[1]+16,BLUE)+arrow(f-4,Y[1]+14,MX+cw+3,Y[0]+24,BLUE);
+ b+=pdot(f,Y[2]+16,BLUE)+arrow(f-4,Y[2]+14,MX+cw+3,Y[1]+24,BLUE);
+ b+=`<line x1="${MX+cw+3}" y1="${Y[0]+9}" x2="${FX-9}" y2="${Y[0]+9}" class="w" style="stroke-dasharray:5 4"/>`+head(FX-3,Y[0]+9,0);
+ b+=sm((MX+cw+FX)/2,Y[0]+3,'copy of 4','middle');
+ b+=sm(220,240,'*py and **ppz both reach c; x is a separate copy','middle',strong(BLUE));
+ put('fig-ptr',svg('0 0 440 252','Two frames. In main, c holds 4, b points to c and a points to b. In f, x holds a copy of 4, py points to c, and ppz points to b. So *py and **ppz are both c, while x is a separate copy.',b,440));
+ centre('fig-ptr');}
+
+/* chapter 6: b points to a[4]; b − i walks back */
+{let b='';const A=[2,4,6,8,10],x0=96,cw=64,y0=54,ch=36,C=k=>x0+k*cw+cw/2;
+ A.forEach((v,k)=>{const i=4-k;
+  b+=box(x0+k*cw,y0,cw,ch,v,k===4?'var(--be)':'')+tx(C(k),y0+ch+16,`a[${k}]`,'middle','ix');
+  b+=sm(C(k),22,i?`b − ${i}`:'b','middle',i?'opacity:1':strong(BLUE))+arrow(C(k),28,C(k),y0-2,i?'currentColor':BLUE);
+  b+=tx(C(k),132,String(i),'middle','lab',mono)+tx(C(k),158,String(10-i),'middle','lab',mono)+tx(C(k),184,String(10-i-v),'middle','lab',`${mono};fill:${GREEN};font-weight:700`);});
+ b+=sm(x0-12,132,'i','end','opacity:1')+sm(x0-12,158,'*b − i','end','opacity:1')+sm(x0-12,184,'adds','end',strong(GREEN));
+ b+=line(x0,142,x0+5*cw,142,'stroke:currentColor;stroke-opacity:.2')+line(x0,168,x0+5*cw,168,'stroke:currentColor;stroke-opacity:.2');
+ b+=sm(x0+2.5*cw,214,'sum = 0 + 1 + 2 + 3 + 4 = 10','middle',strong('currentColor'));
+ put('fig-arr',svg('0 0 440 226','The array a = 2, 4, 6, 8, 10. b points to a[4], and b − 1 to b − 4 point to a[3] down to a[0]. For i = 0 to 4, *b − i is 10, 9, 8, 7, 6 and *(b − i) is 10, 8, 6, 4, 2, so the rounds add 0, 1, 2, 3 and 4: a sum of 10.',b,440));
+ centre('fig-arr');}
+
+/* chapter 7: x[4][3] in memory from 2000 */
+{let b='';const x0=30,cw=32,y0=64,ch=34,E=i=>x0+i*cw;
+ for(let i=0;i<12;i++)b+=box(E(i),y0,cw,ch,i+1,i===9?'var(--bm)':'','font-size:14px');
+ for(let r=0;r<3;r++)b+=hop(E(3*r)+4,E(3*r+3)+4,y0,-28,BLUE)+sm(E(3*r+1.5)+4,y0-20,'+12','middle',`opacity:1;fill:${BLUE}`);
+ b+=sm(E(6),18,'x + 3: three rows of 12 bytes','middle',strong(BLUE));
+ for(let j=6;j<9;j++)b+=hop(E(j)+4,E(j+1)+4,y0+ch,18,RED);
+ b+=sm(E(7.5)+4,y0+ch+34,'*(x + 2) + 3: three ints of 4 bytes','middle',strong(RED));
+ for(let r=0;r<4;r++){const a=E(3*r)+3,z=E(3*r+3)-3,yb=152,c=r===3?GOLD:'currentColor';
+  b+=`<polyline class="w" points="${a},${yb-5} ${a},${yb} ${z},${yb} ${z},${yb-5}" style="stroke:${c};stroke-width:1.4"/>`;
+  b+=sm(E(3*r+1.5),170,`row ${r}`,'middle',r===3?strong(GOLD):'opacity:1')+sm(E(3*r+1.5),188,String(2000+12*r),'middle',r===3?strong(GOLD):'');}
+ put('fig-2d',svg('0 0 440 198','The twelve ints 1 to 12 of x in one line, in rows of three starting at 2000, 2012, 2024 and 2036. Three blue jumps of 12 bytes take x to x + 3, at 2036. Three red steps of 4 bytes take *(x + 2), at 2024, to *(x + 2) + 3, which is also 2036, the start of row 3.',b,440));
+ centre('fig-2d');}
+
+/* chapter 8: "GATE2011" and p + 4 */
+{let b='';const s=['G','A','T','E','2','0','1','1','\\0'],x0=22,cw=44,y0=52,ch=36,C=i=>x0+i*cw+cw/2;
+ s.forEach((t,i)=>b+=box(x0+i*cw,y0,cw,ch,t,i>=4&&i<=7?'var(--bm)':i===8?'var(--tr)':'')+tx(C(i),y0+ch+16,String(i),'middle','ix'));
+ b+=sm(C(0),22,'p','middle',strong('currentColor'))+arrow(C(0),28,C(0),y0-2);
+ b+=sm(C(4),22,'p + 4','middle',strong(GOLD))+arrow(C(4),28,C(4),y0-2,GOLD);
+ b+=sm(C(1),124,"'A' = 65",'middle','opacity:1')+sm(C(3),124,"'E' = 69",'middle','opacity:1');
+ b+=sm(220,154,'p[3] − p[1] = 69 − 65 = 4: printing starts at c[4]','middle',strong('currentColor'));
+ put('fig-str',svg('0 0 440 166','The array c with the characters G, A, T, E, 2, 0, 1, 1 and the null character, at indices 0 to 8. p points to c[0]. c[1] is A, code 65, and c[3] is E, code 69, so p[3] − p[1] = 4 and p + 4 points to c[4]. Printing from there gives 2011.',b,440));
+ centre('fig-str');}
+
+/* chapter 8: stringcopy(a, a + 2) moves the text two places left */
+{let b='';const S=['@','#','H','e','l','l','o','␣','W','o','r','l','d','!','\\0'],T=['H','e','l','l','o','␣','W','o','r','l','d','!','d','!','\\0'];
+ const x0=10,cw=28,ch=30,C=i=>x0+i*cw+cw/2,y1=34,y2=124;
+ b+=sm(x0,24,'before','start','opacity:1;font-weight:700');
+ S.forEach((t,i)=>b+=box(x0+i*cw,y1,cw,ch,t,'','font-size:14px')+tx(C(i),y1+ch+14,String(i),'middle','ix'));
+ b+=sm(x0,y2-10,'after stringcopy(a, a + 2)','start','opacity:1;font-weight:700');
+ T.forEach((t,i)=>b+=box(x0+i*cw,y2,cw,ch,t,i<12?'var(--be)':i<14?'var(--bs)':'','font-size:14px'));
+ b+=arrow(C(9),y1+ch+20,C(7)+2,y2-3,BLUE)+sm(C(9)+16,104,'moves 2 places left','start',`opacity:1;fill:${BLUE}`);
+ const br=(a,z,c,t)=>`<polyline class="w" points="${x0+a*cw+2},${y2+ch+4} ${x0+a*cw+2},${y2+ch+9} ${x0+z*cw-2},${y2+ch+9} ${x0+z*cw-2},${y2+ch+4}" style="stroke:${c};stroke-width:1.4"/>`+sm(x0+(a+z)/2*cw,y2+ch+26,t,'middle',strong(c));
+ b+=br(0,12,BLUE,'copied')+br(12,14,RED,'left over');
+ b+=sm(220,208,'printf prints Hello World!d!','middle',strong('currentColor'));
+ put('fig-copy',svg('0 0 440 218','Before: the array a holds @, #, H, e, l, l, o, a space, W, o, r, l, d, ! and the null character. After stringcopy(a, a + 2), the first 12 places hold Hello World!, each character moved two places to the left. Places 12 and 13 still hold the old d and !, and place 14 the old null character, so printf prints Hello World!d!.',b,440));
+ centre('fig-copy');}
+
+/* chapter 9: count(3) with one shared static d */
+{let b='';const FX=20,FW=184,FH=50;
+ b+=sm(FX+FW/2,24,'stack: one frame per call','middle','opacity:1;font-weight:700');
+ [3,2,1].forEach((n,k)=>{const y=36+k*64;
+  b+=blk(FX,y,FW,FH,'var(--tb)')+code(FX+12,y+21,`count(${n})`,'start')+code(FX+FW-12,y+21,`n = ${n}`,'end',`fill:${BLUE}`);
+  b+=sm(FX+12,y+40,`prints ${n} ${4-n}, later 4`,'start','opacity:.9');
+  b+=arrow(FX+FW+2,y+FH/2,293,112+k*9,GOLD);});
+ b+=sm(345,70,'data area','middle','opacity:1;font-weight:700');
+ b+=rect(270,80,150,100,'fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:5 4',12);
+ b+=box(296,104,64,34,4,'var(--bm)')+code(370,126,'d','start');
+ b+=sm(328,162,'was 1, 2, 3','middle','opacity:.9');
+ b+=sm(220,246,'output: 3 1 2 2 1 3 4 4 4','middle',strong('currentColor'));
+ put('fig-static',svg('0 0 440 258','Three stack frames, for count(3), count(2) and count(1), each with its own n: 3, 2 and 1. All three point to one variable d in the data area, which was 1, 2 and 3 on the way down and is 4 at the end. The calls print 3 1, 2 2 and 1 3 going down and 4 each coming back: 3 1 2 2 1 3 4 4 4.',b,440));
+ centre('fig-static');}
+
+/* chapter 10: the memory of a running program */
+{let b='';const X=24,W=170,cx=X+W/2;
+ const reg=(y1,y2,f,t,l1,l2)=>blk(X,y1,W,y2-y1,f,0)+tx(cx,(y1+y2)/2+5,t,'middle','lab')+sm(X+W+14,(y1+y2)/2-3,l1,'start','opacity:1')+sm(X+W+14,(y1+y2)/2+14,l2,'start');
+ b+=reg(24,74,'var(--be)','stack','locals, parameters, return','addresses: one frame per call');
+ b+=rect(X,74,W,100,'fill:none;stroke:currentColor;stroke-opacity:.4;stroke-width:1.2;stroke-dasharray:5 4');
+ b+=arrow(cx-34,78,cx-34,110,BLUE)+sm(cx-24,98,'grows down','start',`opacity:1;fill:${BLUE}`);
+ b+=arrow(cx-34,170,cx-34,138,GOLD)+sm(cx-24,158,'grows up','start',`opacity:1;fill:${GOLD}`);
+ b+=reg(174,218,'var(--bm)','heap','malloc, calloc, realloc:','stays until free');
+ b+=reg(218,262,'var(--bx)','data','globals, statics','and string literals');
+ b+=reg(262,306,'var(--bs)','code','the program’s','instructions');
+ b+=sm(cx,16,'high addresses','middle','opacity:1')+sm(cx,322,'low addresses','middle','opacity:1');
+ put('fig-mem',svg('0 0 440 330','The memory of a running program, from high addresses at the top to low at the bottom: the stack, which holds locals, parameters and return addresses and grows down; free space; the heap, which holds memory from malloc until it is freed and grows up; the data area with globals, statics and string literals; and the code.',b,440));
+ centre('fig-mem');}
+
+/* chapter 11: the calls of foo on "ABCD EFGH" */
+{let b='';const L=['A','B','C','D',' '],ord=['4th','3rd','2nd','1st'],FW=200,FH=36,X=k=>16+k*36,Y=k=>14+k*50;
+ L.forEach((c,k)=>{const x=X(k),y=Y(k);
+  b+=blk(x,y,FW,FH,k===4?'var(--tr)':'var(--tb)')+code(x+12,y+23,`foo: *a = '${c}'`,'start');
+  if(k<4){b+=arrow(x+50,y+FH,x+50,y+49)+sm(x+FW+12,y+23,`${ord[k]}: prints ${c}`,'start',strong(GOLD));
+   b+=curve(X(k+1)+FW,Y(k+1)+10,x+FW+14,y+FH+16,x+FW-8,y+FH+1,GOLD);}
+  else b+=sm(x+FW+12,y+23,'stops','start',strong(RED));});
+ b+=sm(220,282,'output: DCBA','middle',strong('currentColor'));
+ put('fig-stack',svg('0 0 440 292','Five calls of foo, each one step deeper: *a is A, B, C, D and then the space, where the calls stop. Coming back, the call that saw D prints first, then C, then B, then A, so the output is DCBA.',b,440));
+ centre('fig-stack');}
+
+/* chapter 12: the calls of foo(15, 15, 10) */
+{let b='';const Ly=[24,82,140,198,256],nw=58,nh=24;
+ const N=[['15, 15',220,0],['15, 5',94,1],['5, 15',346,1],['15, −5',40,2],['5, 5',148,2],['5, 5',292,2],['−5, 15',400,2],
+  ['5, −5',40,3],['5, −5',112,3],['−5, 5',184,3],['5, −5',256,3],['−5, 5',328,3],['−5, 5',400,3]];
+ [40,112,184,256,328,400].forEach(x=>N.push(['−5, −5',x,4]));
+ const E=[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7],[4,8],[4,9],[5,10],[5,11],[6,12],[7,13],[8,14],[9,15],[10,16],[11,17],[12,18]];
+ E.forEach(([p,c])=>{const [,x1,l1]=N[p],[,x2,l2]=N[c];b+=line(x1,Ly[l1]+nh/2,x2,Ly[l2]-nh/2,'stroke:currentColor;stroke-opacity:.5;stroke-width:1.4');});
+ N.forEach(([t,x,l])=>{const leaf=l===4;
+  b+=rect(x-nw/2,Ly[l]-nh/2,nw,nh,`fill:${leaf?'var(--bx)':'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`,6)+tx(x,Ly[l]+5,t,'middle','sm',`${mono};opacity:1`);
+  if(leaf)b+=tx(x,Ly[l]+34,'10','middle','lab',`fill:${GREEN};font-weight:700`);});
+ b+=tx(220+nw/2+8,Ly[0]+5,'= 60','start','lab',`fill:${GREEN};font-weight:700`);
+ b+=tx(94+nw/2+8,Ly[1]+5,'= 30','start','lab',`fill:${GREEN};font-weight:700`)+tx(346-nw/2-8,Ly[1]+5,'30 =','end','lab',`fill:${GREEN};font-weight:700`);
+ put('fig-tree',svg('0 0 440 300','The call tree of foo(15, 15, 10), each call written as x, y. 15, 15 calls 15, 5 and 5, 15. 15, 5 calls 15, −5 and 5, 5; 5, 15 calls 5, 5 and −5, 15. Each 5, 5 calls 5, −5 and −5, 5. Every path ends at −5, −5, which returns 10. There are six such ends, so 15, 5 and 5, 15 each return 30 and the whole call returns 60.',b,440));
+ centre('fig-tree');}
+}
+</script>
+</body>
+</html>
