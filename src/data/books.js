@@ -123,5 +123,15 @@ export const BOOKS = [
     chapters: { 'Trees': '' },
     summary: 'Tree words, binary trees and how many nodes fit in a given height, full, complete and perfect trees, preorder, inorder, postorder and level order, rebuilding a tree from two of its lists, recursive tree code in C, binary search trees with search, insertion, successor and deletion, what BST operations cost, AVL trees and their rotations, binary heaps in an array, heap insertion, deletion and building in linear time, counting tree shapes, BSTs and heaps, expression trees, and distances and the diameter, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-pds-graphs',
+    branch: 'CS',
+    subject: 'Programming & Data Structures',
+    title: 'Graphs, BFS and DFS, made simple',
+    file: '/book-content/cs/pds/graphs.html',
+    chapters: { 'Graphs': '' },
+    summary: 'Graph words, degrees and the handshake rule, storing a graph as an adjacency matrix or adjacency lists, breadth first search and the shortest paths and levels it finds, which visiting orders BFS can give, depth first search with discovery and finish times, tree, back, forward and cross edges, connected components, cycles and two-colouring, topological order by Kahn’s method and by DFS, strongly connected components, cut vertices and bridges, shortest paths with weights, and what each job costs with a matrix or with lists, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

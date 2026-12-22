@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Graphs, BFS and DFS for GATE</title>
+<meta name="description" content="A study book on graphs for GATE CS, in plain language: graph words and degrees, adjacency matrices and lists, breadth first search and the shortest paths it finds, which visiting orders BFS can give, depth first search with discovery and finish times, tree, back, forward and cross edges, connected components, cycles and two-colouring, topological order, strongly connected components, cut vertices and bridges, and what each job costs, with diagrams, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Programming &amp; Data Structures</p>
+   <h1>Graphs, BFS and DFS, made simple</h1>
+   <p class="lead">A graph is a set of points joined by lines: cities and roads, web pages and links, courses and their prerequisites. This book shows how to store a graph in C, how breadth first search and depth first search walk through it, and what those two searches can tell you, from shortest paths and cycles to the right order for a list of tasks, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 20 past questions on this chapter, from 12 of the 20 years between 2007 and 2026, and more graph-search questions are filed under Algorithms. Almost all of them test the same few ideas: the order in which BFS or DFS visits vertices, the tree each search builds, the kinds of edges left over, and the running time with a matrix or with lists. This book works through each of them step by step.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">One graph searched two ways from A. BFS spreads out in rings: B and C first, then D and E, then F. DFS runs down one long path, A, B, C, E, D, F, before it ever has to back up.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#words">Graph words</a><a href="#store">Storing a graph</a><a href="#bfs">BFS</a><a href="#bfsuse">What BFS finds</a><a href="#bfsorder">BFS orders</a><a href="#dfs">DFS</a><a href="#edges">DFS edges</a><a href="#comp">Components &amp; colours</a><a href="#topo">Topological order</a><a href="#scc">Strong components</a><a href="#cut">Cut vertices</a><a href="#paths">Shortest paths</a><a href="#cost">Costs</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 GRAPH WORDS ============ -->
+<section id="words" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Graph words: vertices, edges and degrees</h2>
+ <div class="text">
+  <p>A <b>graph</b> is a set of <b>vertices</b> (also called nodes) and a set of <b>edges</b>, each edge joining two vertices. Questions write it as G = (V, E). This book uses <b>n</b> for the number of vertices and <b>m</b> for the number of edges; GATE also writes |V| and |E|, or n and e. A tree is a graph too, a special one with no loops, so most tree words carry over.</p>
+  <p>The words GATE uses:</p>
+  <ul>
+   <li><b>Undirected edge</b> u–v: it can be walked both ways, like a two-way road. <b>Directed edge</b> u → v (also called an arc): only from u to v, like a one-way street. A graph is directed or undirected as a whole.</li>
+   <li><b>Adjacent</b>: u and v are adjacent, or <b>neighbours</b>, when an edge joins them.</li>
+   <li><b>Degree</b> of v: the number of edges at v. In a directed graph, the <b>out-degree</b> counts edges leaving v and the <b>in-degree</b> counts edges arriving at v.</li>
+   <li><b>Simple graph</b>: no edge from a vertex to itself (a self-loop) and at most one edge between two vertices. GATE’s graphs are simple unless the question says otherwise.</li>
+   <li><b>Path</b>: a sequence of vertices, each joined to the next by an edge, with no vertex repeated. Its <b>length</b> is its number of edges. (A <b>walk</b> may repeat vertices.)</li>
+   <li><b>Cycle</b>: a path that comes back to where it started. In a simple undirected graph a cycle needs at least 3 edges; in a directed graph u → v → u is already a cycle.</li>
+   <li><b>Connected</b>: an undirected graph is connected when there is a path between every two vertices. A <b>connected component</b> is a largest connected piece.</li>
+   <li><b>Tree</b>: connected and without a cycle. <b>Forest</b>: no cycle, so a set of separate trees.</li>
+   <li><b>Weighted graph</b>: every edge carries a number, such as a length or a cost.</li>
+   <li><b>DAG</b> (directed acyclic graph): a directed graph with no directed cycle.</li>
+  </ul>
+ </div>
+ <figure>
+  <div id="fig-words"></div>
+  <figcaption>The graph used through this book: 8 vertices and 10 edges. C has degree 4; G and H have degree 1. The gold path A, B, D, F, H has length 4. The blue cycle C, D, F, E has length 4, and A, B, C is a cycle of length 3. The degrees add up to 20, twice the number of edges.</figcaption>
+ </figure>
+ <div class="text">
+  <p>One fact about degrees solves many questions. Every edge has two ends, and each end adds 1 to the degree of its vertex. So adding up all the degrees counts every edge exactly twice. This is the <b>handshake rule</b>:</p>
+ </div>
+ <p class="eq">sum of all degrees = 2m</p>
+ <div class="text">
+  <p>For the graph above: 2 + 3 + 4 + 3 + 3 + 3 + 1 + 1 = 20 = 2 × 10. Since 2m is even, the number of vertices with an odd degree is always even. In a directed graph every edge leaves one vertex and enters one, so the out-degrees add up to m and the in-degrees add up to m as well.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To find a missing count, write the handshake rule as an equation. A graph with 9 edges in which every vertex has degree 3 must have 2 × 9 / 3 = 6 vertices. If some vertices have degree 2 and the rest degree 3, call the unknown count k and solve.</p></div>
+ <div class="text">
+  <p>A few counts come up again and again. Each one has a one-line reason:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Fact</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>At most n(n − 1)/2 edges (undirected), n(n − 1) (directed)</td><td>Every pair of vertices is joined at most once (once each way if directed). The graph with every pair joined is the <b>complete graph</b> K<sub>n</sub>.</td></tr>
+   <tr><td>A tree has n − 1 edges; a forest of c trees has n − c</td><td>Each tree with k vertices has k − 1 edges; add up over the c trees.</td></tr>
+   <tr><td>Connected needs at least n − 1 edges</td><td>It contains a spanning tree, which has n − 1 edges.</td></tr>
+   <tr><td>n or more edges force a cycle</td><td>Without a cycle the graph is a forest, which has at most n − 1 edges.</td></tr>
+   <tr><td>c components: at least n − c edges, at most (n − c + 1)(n − c)/2</td><td>Fewest: each component is a tree. Most: one complete component on n − c + 1 vertices and c − 1 single vertices.</td></tr>
+   <tr><td>More than (n − 1)(n − 2)/2 edges force connected</td><td>The most a disconnected graph can have is a complete graph on n − 1 vertices plus one lone vertex.</td></tr>
+   <tr><td>2<sup>n(n−1)/2</sup> simple graphs on n labelled vertices</td><td>Each of the n(n − 1)/2 pairs is either an edge or not.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>For example, 8 vertices in 2 components need at least 8 − 2 = 6 edges and can have at most 7 × 6 / 2 = 21 (a complete graph on 7 vertices and one lone vertex).</p>
+ </div>
+ <figure>
+  <div id="fig-kinds"></div>
+  <figcaption>Four kinds of graph. Directed: 1 → 2 → 3 → 1 is a cycle, and vertex 3 has in-degree 1 and out-degree 2. A DAG has no directed cycle. A forest is a set of trees: here 8 vertices in 2 trees, so 8 − 2 = 6 edges. The complete graph K<sub>5</sub> joins every pair: 5 × 4 / 2 = 10 edges.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>Length counts edges, not vertices: the path A, B, D, F, H has 5 vertices but length 4. Questions on DFS recursion depth count calls, which means vertices (Chapter 7). Check which one a question counts before you answer.</p></div>
+ <div class="text">
+  <p>A graph with m close to n (like a road map) is called <b>sparse</b>; one with m close to n<sup>2</sup> is <b>dense</b>. The difference matters as soon as the graph has to be stored, which is the next chapter.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 STORING A GRAPH ============ -->
+<section id="store" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Storing a graph: a matrix or lists</h2>
+ <div class="text">
+  <p>A program has to keep the edges in a form it can look up quickly. There are two standard ways, and the choice decides how fast every search in this book runs. In C the vertices are numbered 0 to n − 1.</p>
+  <p><b>Adjacency matrix.</b> An n × n table <code>adj</code>, where <code>adj[u][v]</code> is 1 when there is an edge from u to v and 0 when there is not. An undirected edge sets two entries, <code>adj[u][v]</code> and <code>adj[v][u]</code>, so the table is symmetric about its diagonal and holds 2m ones; in a simple graph the diagonal is all 0. A directed edge sets one entry, so there are m ones, the row of u adds up to its out-degree and the column of v adds up to its in-degree. For a weighted graph the entry holds the weight, with a special value such as ∞ for “no edge”.</p>
+ </div>
+<pre class="calc">#define N 100
+int adj[N][N];
+
+void add(int u, int v) {
+  adj[u][v] = 1;
+  adj[v][u] = 1;  /* undirected */
+}</pre>
+ <div class="text">
+  <p>The table has n<sup>2</sup> entries whatever the number of edges, so it takes Θ(n<sup>2</sup>) space: a graph with 10,000 vertices needs 100 million entries even if it has only 20,000 edges.</p>
+  <p><b>Adjacency lists.</b> An array of n linked lists, where the list of u holds the neighbours of u (in a directed graph, the vertices that u has an edge to). An undirected edge u–v puts v in the list of u and u in the list of v, so the lists hold 2m nodes in all; a directed graph’s lists hold m. With the array of n heads, that is Θ(n + m) space.</p>
+ </div>
+<pre class="calc">struct edge {
+  int v;
+  struct edge *next;
+};
+struct edge *head[N];
+
+void addl(int u, int v) {
+  struct edge *e = malloc(sizeof *e);
+  e->v = v;
+  e->next = head[u];
+  head[u] = e;
+}</pre>
+ <div class="text">
+  <p>For an undirected edge, call <code>addl(u, v)</code> and <code>addl(v, u)</code>. To go through the neighbours of u, follow the list: start at <code>head[u]</code> and move along <code>next</code> until NULL.</p>
+ </div>
+ <figure>
+  <div id="fig-store"></div>
+  <figcaption>One undirected graph stored both ways. The matrix is symmetric and holds 12 ones; the lists hold 12 nodes. Both are 2 × 6, twice the number of edges. Row 2 of the matrix and the list of vertex 2 both say: 2 is joined to 1, 3 and 4.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p><code>addl</code> puts each new node at the front of its list, so a list comes out in the reverse of the order its edges were added: adding 2, then 3, then 4 to the list of 1 gives 4, 3, 2. BFS and DFS take neighbours in list order, so this changes the order they visit vertices. When a question gives the lists, use them exactly as given; when it gives only a picture, any order of neighbours is possible.</p></div>
+ <div class="text">
+  <p>What each way costs:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Matrix</th><th>Lists</th></tr></thead>
+  <tbody>
+   <tr><td>Space</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Is u–v an edge?</td><td>Θ(1)</td><td>O(degree of u): scan its list</td></tr>
+   <tr><td>List all neighbours of u</td><td>Θ(n): scan the whole row</td><td>Θ(degree of u)</td></tr>
+   <tr><td>In-degree of one vertex (directed)</td><td>Θ(n): scan its column</td><td>Θ(n + m): scan every list</td></tr>
+   <tr><td>Add an edge</td><td>Θ(1)</td><td>Θ(1): at the head of the list</td></tr>
+   <tr><td>Reverse every edge (the transpose)</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Look at every edge once (BFS, DFS)</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Which to choose? A matrix answers “is there an edge u–v?” in one step, but to find the neighbours of u it must read a whole row of n entries, even if u has only two neighbours. Lists skip the zeros. BFS and DFS spend almost all their time listing neighbours, so they take Θ(n + m) with lists and Θ(n<sup>2</sup>) with a matrix. For a dense graph, where m is close to n<sup>2</sup>, the two costs are the same; for a sparse graph, lists win by a wide margin. Many GATE questions on running time turn on this one point.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>An undirected graph is stored as adjacency lists, so each edge u–v has two list nodes, v in the list of u and u in the list of v, called twins. How fast can every node get a pointer to its twin? Collect the 2m nodes with the pair (smaller end, larger end), bring equal pairs together with a linear-time sort such as radix sort (or a lookup table indexed by the pair), and link each pair: Θ(n + m). Nothing faster is possible, since every node has to be read once.</p></div>
+ <div class="box trick"><b>Trick</b><p>Powers of the matrix count walks. Entry (u, v) of A<sup>2</sup> is the number of walks of length 2 from u to v: for u ≠ v that is the number of common neighbours, and on the diagonal it is the degree of u. In general A<sup>k</sup> counts walks of length k. In an undirected simple graph the diagonal of A<sup>3</sup> adds up to 6 × (the number of triangles), since each triangle is walked from each of its 3 corners in 2 directions. For the graph of Chapter 1 that sum is 12, so it has 2 triangles: A, B, C and B, C, D.</p></div>
+</div></section>
+
+<!-- ============ 3 BFS ============ -->
+<section id="bfs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Breadth first search: ring by ring</h2>
+ <div class="text">
+  <p>Breadth first search (BFS) starts at a vertex s and spreads out in rings, like ripples on water. First it visits s, then all the neighbours of s, then all their neighbours that are still new, and so on. On a tree started at the root, this is exactly the level order.</p>
+  <p>A <b>queue</b> keeps the rings in order, since vertices found first must be handled first:</p>
+  <ol>
+   <li>Mark s as seen and put it in the queue.</li>
+   <li>Until the queue is empty: take the vertex u at the front and visit it. For every neighbour v of u that is not yet marked, mark v and add it at the rear.</li>
+  </ol>
+  <p>In C, with the matrix of Chapter 2 (vertex 0 printed as A, 1 as B, and so on), <code>dist[v]</code> records the ring of v:</p>
+ </div>
+<pre class="calc">int seen[N], dist[N], q[N];
+
+void bfs(int n, int s) {
+  int front = 0, rear = 0;
+  seen[s] = 1;
+  dist[s] = 0;
+  q[rear++] = s;
+  while (front &lt; rear) {
+    int u = q[front++];
+    printf("%c ", 'A' + u);
+    for (int v = 0; v &lt; n; v++)
+      if (adj[u][v] &amp;&amp; !seen[v]) {
+        seen[v] = 1;
+        dist[v] = dist[u] + 1;
+        q[rear++] = v;
+      }
+  }
+}</pre>
+ <div class="text">
+  <p>A vertex is marked when it is added to the queue, not when it is taken out, so no vertex is ever added twice; a queue of n places is enough. Here is BFS from A on the graph of Chapter 1, taking neighbours in alphabetical order (which is what the loop over v does):</p>
+ </div>
+<pre class="calc">take A    queue: B C
+take B    queue: C D
+take C    queue: D E
+take D    queue: E F
+take E    queue: F G
+take F    queue: G H
+take G    queue: H
+take H    queue: empty
+order: A B C D E F G H</pre>
+ <div class="text">
+  <p>When A is taken, both its neighbours are new. When B is taken, its neighbours are A, C and D, but only D is new. C adds E (A, B and D are already marked), D adds F, E adds G, and F adds H. Each time a vertex v is first found from u, the edge u–v joins the <b>BFS tree</b>, with u as the parent of v, and dist[v] = dist[u] + 1. So the BFS tree has n − 1 edges, and the depth of each vertex in it is its dist.</p>
+ </div>
+ <figure>
+  <div id="fig-bfs"></div>
+  <figcaption>BFS from A, drawn in rings (levels). Solid: the 7 tree edges, one for each vertex’s first discovery. Dashed: the 3 other edges. B–C joins two vertices of level 1; C–D and E–F join neighbouring levels. No edge jumps over a level.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>What it costs.</b> Each vertex goes into the queue once and comes out once: Θ(n) queue work. Each vertex taken out has its neighbours scanned. With lists that is deg(u) steps for u, and the degrees add up to 2m (m for a directed graph), so BFS takes <b>Θ(n + m)</b>. With a matrix, finding the neighbours of u means reading the whole row of n entries, so BFS takes <b>Θ(n<sup>2</sup>)</b> however few edges there are.</p>
+  <p><b>A whole graph.</b> BFS from s reaches only the vertices that have a path from s: its own component. To visit every vertex, start a new BFS from each vertex that is still unmarked. The trees together form a <b>BFS forest</b>, and the total cost is still Θ(n + m) with lists, since every vertex and edge is handled once.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Marking a vertex when it is taken out of the queue, instead of when it is added, still visits the vertices in the same order (a later copy is just skipped), but the same vertex can be added many times, once from each of its neighbours that is taken out before it. In the complete graph K<sub>4</sub>, BFS from one vertex then adds 1 + 3 + 2 + 1 = 7 entries for 4 vertices; in general up to m + 1, so a queue of n places is no longer enough.</p></div>
+</div></section>
+
+<!-- ============ 4 WHAT BFS FINDS ============ -->
+<section id="bfsuse" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>What BFS finds: shortest paths and levels</h2>
+ <div class="text">
+  <p><b>Shortest paths.</b> In an unweighted graph the distance from s to v is the fewest edges on any path between them. BFS finds the vertices in order of distance: first every vertex at distance 1, then distance 2, and so on. The reason is the queue: while the vertices of level k are being taken out, only vertices of level k + 1 are being added, so the queue never holds more than two neighbouring levels, the lower one in front. When v is first found, it is found from a vertex u of the lowest possible level, and dist[v] = dist[u] + 1 is the true distance. Following the parent links back from v gives a shortest path, so the BFS tree holds a shortest path from s to every vertex.</p>
+ </div>
+ <div class="box key"><b>GATE 2007 and 2014</b><p>GATE 2007 asked for the fastest way to find shortest paths from S to every vertex of an unweighted, undirected, connected graph: BFS from S, in Θ(n + m). Dijkstra’s algorithm also gives the right distances but pays for its priority queue, O((n + m) log n) with a binary heap. Warshall’s algorithm works on all pairs at once, Θ(n<sup>3</sup>). DFS is fast but can reach a vertex first by a long way round, so it does not find shortest paths. GATE 2014 asked what the BFS tree from W is good for: the shortest paths from W to every vertex. It says nothing about paths between two other vertices, and it works for every vertex, not only the leaves.</p></div>
+ <div class="text">
+  <p><b>The level rule.</b> Take any edge u–v of an undirected graph. When u is taken out of the queue, v is either marked already or gets marked right then, one level below u. So dist[v] ≤ dist[u] + 1, and the same argument from the side of v gives dist[u] ≤ dist[v] + 1:</p>
+ </div>
+ <p class="eq">|dist[u] − dist[v]| ≤ 1 for every edge u–v</p>
+ <div class="text">
+  <p>Every edge stays inside one level or joins two neighbouring levels. For a tree edge the difference is exactly 1; for any other edge it can be −1, 0 or 1, never 2 or more.</p>
+ </div>
+ <figure>
+  <div id="fig-levels"></div>
+  <figcaption>Where the edges of a BFS can go. An edge inside a level, or between neighbouring levels, is possible. An edge that jumps over a level is impossible: BFS would have found its lower end one ring earlier, from the upper end.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015, 2018 and 2025</b><p>GATE 2015 asked which value d(u) − d(v) cannot take for an edge u–v of a simple undirected graph that is not in the BFS tree: −1, 0, 1 or 2. Answer 2. GATE 2018 claimed that every edge joins depths i and j with |i − j| = 1. That is false: start BFS at one corner of a triangle, and the edge between the other two corners joins two vertices at depth 1. GATE 2025 offered the correct version as a true statement: the two ends of a non-tree edge are within ±1 of each other.</p></div>
+ <div class="text">
+  <p>In a directed graph only half of the rule survives. An edge u → v still gives dist[v] ≤ dist[u] + 1, so an edge can go down at most one level. But it can go up any number of levels; an edge from a deep vertex back to s is allowed.</p>
+  <p><b>Eccentricity, radius and diameter.</b> The <b>eccentricity</b> of v is its largest distance to any vertex, which is the height of the BFS tree started at v. The <b>diameter</b> of a connected graph is the largest eccentricity (the longest of all shortest paths), and the <b>radius</b> is the smallest. For any vertex v and any two vertices a and b, going from a to v and on to b takes at most 2 × ecc(v) edges, so d(a, b) ≤ 2 ecc(v). Taking a and b at the two ends of a diameter:</p>
+ </div>
+ <p class="eq">diameter / 2 ≤ height of any BFS tree ≤ diameter</p>
+ <figure>
+  <div id="fig-ecc"></div>
+  <figcaption>A path of 7 vertices. The number under each vertex is the height of the BFS tree started there, its eccentricity. From an end it is 6, the diameter; from the middle it is 3, half the diameter. No start does better than 3.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2025</b><p>A graph has 100 vertices, and its largest distance between two vertices is 30. What is true of every BFS tree? Its height is at least 30 / 2 = 15. It can be exactly 30 (start at one end of a longest shortest path), and for some graphs exactly 15 (start in the middle of a path of 31 vertices that has the other 69 vertices hanging off its middle). So “at least 15” is the only option that holds every time.</p></div>
+ <div class="text">
+  <p><b>BFS on a tree.</b> From the root, BFS is the level order, and level k of a binary tree holds at most 2<sup>k</sup> nodes. GATE 2016 asked how late a vertex at distance 4 from the root can come in BFS order: after full levels 0 to 3 (1 + 2 + 4 + 8 = 15 vertices) it can be the last of the 16 at level 4, so the 31st. To find the <b>diameter of a tree</b>, run BFS from any vertex, take a vertex u farthest from it, and run BFS again from u: the largest distance found is the diameter. GATE 2025 wrote out exactly these two steps as an algorithm and ran it on a 14-vertex tree drawn in a figure. On a tree the output is the diameter, so the answer was the number of edges on the longest path in the drawing: 6.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>The two-BFS trick is proved for trees only. Take K<sub>4</sub> with one edge removed: its diameter is 2, between the two vertices that are not joined. From a vertex joined to all three others every distance is 1, so the first BFS may pick u = the other vertex joined to everything, and the second BFS then reports 1.</p></div>
+</div></section>
+
+<!-- ============ 5 BFS ORDERS ============ -->
+<section id="bfsorder" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Which orders can BFS give?</h2>
+ <div class="text">
+  <p>BFS takes the neighbours of each vertex in whatever order its list holds them, so one graph has many BFS orders. GATE likes to list four orders and ask which one some BFS could produce.</p>
+  <p><b>A quick filter.</b> Distances from the start never go down along a BFS order: all of level 1 comes before any of level 2, and so on. An order that breaks this is wrong at once. Passing the filter is not enough, though.</p>
+  <p><b>The exact check.</b> Play BFS along the order itself. The first vertex is the start. Take the vertices of the order one by one, the way BFS takes them out of the queue. When u is taken, its neighbours that have not appeared yet must be exactly the next few vertices of the order, in any order among themselves. If this holds to the end, some BFS gives the order.</p>
+ </div>
+ <figure>
+  <div id="fig-gate17"></div>
+  <figcaption>The graph of GATE 2017, with the level of each vertex in a BFS from P: O and Q at distance 1, N and M at distance 2, R at distance 3.</figcaption>
+ </figure>
+ <div class="text">
+  <p>GATE 2017 asked which of four orders is a possible BFS order of this graph. The exact check on each:</p>
+ </div>
+<pre class="calc">(A) M N O P Q R
+    after M: N Q R expected
+    got N O P: fails
+(B) N Q M P O R
+    after N: M O Q expected
+    got Q M P: fails
+(C) Q M N R O P
+    after Q: M N O P expected
+    got M N R O: fails
+(D) P O Q N M R
+    after P: O Q    got O Q
+    after O: N      got N
+    after Q: M      got M
+    after N: nothing new
+    after M: R      got R: works</pre>
+ <div class="text">
+  <p>So the answer is (D). Here the quick filter alone would do: in (A), O is at distance 2 from M but comes before Q and R; in (B), P comes before O; in (C), R comes before O and P.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>The same picture without the edge O–Q. Now Q M N P O R passes the quick filter (Q, then M, N, P at distance 1, then O and R at distance 2) but fails the exact check. After Q come its neighbours M, N, P, and M is taken out first, so the only new neighbour of M, which is R, must come next. O is added only later, by N. The possible order among the options was Q M N P R O.</p></div>
+ <div class="text">
+  <p><b>Counting BFS orders.</b> In a tree searched from its root, each vertex adds all its children at once, in any order, and nothing else is free. So the number of BFS orders is the product of (number of children)! over all vertices. In a graph with cycles, which neighbours are still new depends on earlier choices, so count by cases. The graph of Chapter 1 has 4 BFS orders from A:</p>
+ </div>
+<pre class="calc">B before C: B adds D, C adds E
+  A B C D E F G H
+C before B: C adds D and E
+  D first:  A C B D E F G H
+  E first:  E adds F and G
+            A C B E D F G H
+            A C B E D G F H</pre>
+ <div class="box key"><b>GATE 2023</b><p>The vertices are the 8 subsets of {1, 2, 3}, with an edge between two sets when one is a proper subset of the other. The empty set is a subset of all 7 others, so BFS from it finds all 7 at once, in any order, and after that nothing new is left. So there are 7! = 5040 BFS orders. In general, a start joined to every other vertex gives (n − 1)! orders.</p></div>
+</div></section>
+
+<!-- ============ 6 DFS ============ -->
+<section id="dfs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Depth first search: go deep, then back up</h2>
+ <div class="text">
+  <p>Depth first search (DFS) explores like a person in a maze holding a ball of thread. From the current vertex it moves to a neighbour it has not visited yet, and from there to another new neighbour, as deep as it can go. When the current vertex has no new neighbour left, it backs up along the thread to the previous vertex and tries that one’s next neighbour. Recursion does the backing up for free:</p>
+ </div>
+<pre class="calc">int d[N], f[N], t = 0;
+
+void dfs(int n, int u) {
+  seen[u] = 1;
+  d[u] = ++t;
+  printf("%c ", 'A' + u);
+  for (int v = 0; v &lt; n; v++)
+    if (adj[u][v] &amp;&amp; !seen[v])
+      dfs(n, v);
+  f[u] = ++t;
+}</pre>
+ <div class="text">
+  <p>Each vertex gets two times from the clock t: its <b>discovery time</b> d, when its call starts, and its <b>finish time</b> f, when its call ends, after all its neighbours have been dealt with. The clock ticks once at each, so the times run from 1 to 2n. Here is DFS from A on the graph of Chapter 1, neighbours in alphabetical order, one line per step:</p>
+ </div>
+<pre class="calc">A d=1: B is new
+ B d=2: C is new
+  C d=3: D is new
+   D d=4: F is new
+    F d=5: E is new
+     E d=6: G is new
+      G d=7: nothing new, f=8
+     E: nothing more, f=9
+    F: H is new
+     H d=10: nothing new, f=11
+    F: f=12
+   D: f=13
+  C: E already seen, f=14
+ B: D already seen, f=15
+A: C already seen, f=16
+order: A B C D F E G H</pre>
+ <div class="text">
+  <p>Compare with BFS, which visited A B C D E F G H. DFS reached E only after F, along the long way A, B, C, D, F, E, because it always goes on from the newest vertex. When v is first reached from u, the edge u–v joins the <b>DFS tree</b>. The other edges each join a vertex to one of its ancestors; they are called <b>back edges</b>, and Chapter 7 explains why nothing else can happen in an undirected graph.</p>
+ </div>
+ <figure>
+  <div id="fig-dfs"></div>
+  <figcaption>DFS from A. Solid: the 7 tree edges, a long path A, B, C, D, F, E, G with H hanging off F. Dashed: the 3 back edges C–A, D–B and E–C, each from a vertex up to an ancestor. Next to each vertex: its discovery and finish times d/f.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>The stack.</b> The chain of recursive calls is always the path in the DFS tree from the root to the current vertex. When G is discovered the calls are A, B, C, D, F, E, G: seven deep. A vertex is <b>active</b> (on the stack) from time d to time f.</p>
+  <p><b>What it costs.</b> Exactly as for BFS: one call per vertex, and each call scans the neighbours of its vertex. With lists that is Θ(n + m); with a matrix each call reads a whole row, so Θ(n<sup>2</sup>). GATE 2014 asked for DFS on a graph stored as an adjacency matrix: Θ(n<sup>2</sup>).</p>
+  <p><b>A whole graph.</b> If the graph is not connected, call <code>dfs</code> again from every vertex that is still unseen. The trees together form the <b>DFS forest</b>.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>On a tree searched from its root, taking children left to right, DFS visits the nodes in preorder. And in the complete graph K<sub>n</sub>, every DFS tree is a single path: each new vertex always has an unvisited neighbour until all n are visited.</p></div>
+ <div class="text">
+  <p><b>Which orders can DFS give?</b> Keep the current path (the stack of calls). For each next vertex v of the order, first back up: remove the last vertex of the path while it has no unvisited neighbour. Then v must be an unvisited neighbour of the last vertex on the path. If this works to the end, some DFS gives the order.</p>
+  <p>On the graph of Chapter 1, A C E G F H D B is a DFS order. A, C, E, G is a path; G has no new neighbour, so back up to E, whose new neighbour F comes next; then H; back up to F, whose new neighbour D comes next; then B. But A B C E D F G H is not a DFS order: after A, B, C, E, the vertex E still has new neighbours F and G, so the next vertex must be one of them, not D.</p>
+  <p><b>DFS with a stack of your own.</b> Recursion can be replaced by an explicit stack. Push s; then repeatedly pop a vertex u, skip it if it is already visited, and otherwise visit it and push its unvisited neighbours, in reverse order so that the first neighbour is popped first:</p>
+ </div>
+<pre class="calc">void dfs2(int n, int s) {
+  int st[N * N], top = 0;
+  st[top++] = s;
+  while (top &gt; 0) {
+    int u = st[--top];
+    if (seen[u]) continue;
+    seen[u] = 1;
+    printf("%c ", 'A' + u);
+    for (int v = n - 1; v &gt;= 0; v--)
+      if (adj[u][v] &amp;&amp; !seen[v])
+        st[top++] = v;
+  }
+}</pre>
+ <div class="text">
+  <p>This visits the vertices in the same order as the recursive <code>dfs</code>. A vertex can be pushed more than once (once from each neighbour visited before it), which is why the stack has room for more than n entries; the copies are skipped when popped.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Marking a vertex when it is pushed, the way BFS marks on adding, does not give a DFS. In the figure below, A’s neighbours are taken in the order B, Y, X. The wrong version pops A and pushes X, Y, B, marking all three. It pops B and pushes C. When it pops C, both neighbours of C (B and X) are marked, so nothing is pushed. Then it pops Y and X: the order is A B C Y X. A real DFS that goes from A to B must go on to C and then to X, the only new neighbour of C: A B C X Y.</p></div>
+ <figure>
+  <div id="fig-trap"></div>
+  <figcaption>The same graph searched two ways. Left: marking on push makes A the parent of B, X and Y, and visits A B C Y X. Right: a real DFS goes A, B, C, X before backing up to A for Y. In the left tree, the edge C–X joins two different branches, which never happens in a DFS of an undirected graph.</figcaption>
+ </figure>
+</div></section>
+
+<!-- ============ 7 DFS EDGES ============ -->
+<section id="edges" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>DFS edges and the parenthesis rule</h2>
+ <div class="text">
+  <p>In a directed graph, DFS sorts every edge u → v into one of four kinds, by what it finds at v when it looks at the edge from u:</p>
+  <ul>
+   <li><b>Tree edge</b>: v was not yet discovered, so v becomes a child of u.</li>
+   <li><b>Back edge</b>: v is an ancestor of u that is still active, or u itself (a self-loop).</li>
+   <li><b>Forward edge</b>: v is a descendant of u, already finished, but not its child.</li>
+   <li><b>Cross edge</b>: v is already finished and is neither an ancestor nor a descendant of u: it lies in another branch, or in an earlier tree.</li>
+  </ul>
+  <p>It helps to give every vertex a colour: <b>white</b> before it is discovered, <b>grey</b> while it is active (on the stack), <b>black</b> once it is finished. When u looks at u → v: a white v gives a tree edge, a grey v a back edge, and a black v a forward edge if d[u] &lt; d[v] or a cross edge if d[u] &gt; d[v].</p>
+ </div>
+ <figure>
+  <div id="fig-edges"></div>
+  <figcaption>DFS on a directed graph, starting at a and then at e, neighbours in alphabetical order, with d/f next to each vertex. Tree edges are solid black; back edges red (c → a, g → e); the forward edge green (a → c, found after c had finished below b); cross edges blue (d → c inside the first tree, e → d from the second tree into the first).</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>The parenthesis rule.</b> Write “(v” when v is discovered and “v)” when it finishes. The result is always properly nested, like brackets in an expression. In time terms, for any two vertices u and v, their intervals [d, f] are either one inside the other (when one is an ancestor of the other) or completely apart. They never overlap partly, because a vertex discovered while u is active is a descendant of u and finishes before u does.</p>
+ </div>
+ <figure>
+  <div id="fig-paren"></div>
+  <figcaption>The intervals [d, f] of the DFS above, on a time line from 1 to 14. Each child’s bar sits inside its parent’s; c and d are side by side inside b; the two trees are apart. The brackets read (a (b (c c) (d d) b) a) (e (f (g g) f) e).</figcaption>
+ </figure>
+ <div class="text">
+  <p>Putting the kinds and the times together gives a table that answers many GATE questions on its own. For an edge u → v:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind of edge</th><th>Order of the four times</th></tr></thead>
+  <tbody>
+   <tr><td>Tree or forward</td><td>d[u] &lt; d[v] &lt; f[v] &lt; f[u]</td></tr>
+   <tr><td>Back</td><td>d[v] &lt; d[u] &lt; f[u] &lt; f[v]</td></tr>
+   <tr><td>Cross</td><td>d[v] &lt; f[v] &lt; d[u] &lt; f[u]</td></tr>
+   <tr><td>Never</td><td>d[u] &lt; f[u] &lt; d[v] &lt; f[v] (u would have discovered v), or any partial overlap</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Look at the finish times: for every edge except a back edge, f[v] &lt; f[u]. Two big results follow. A directed graph has a cycle exactly when DFS finds a back edge (Chapter 8). And in a DAG, which has no back edges, listing the vertices by decreasing finish time puts every edge forward (Chapter 9).</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>DFS on a DAG, with an edge (u, v). Which time patterns are never possible? (B) d[v] &lt; d[u] &lt; f[u] &lt; f[v] is a back edge, which would close a cycle, so never in a DAG. (D) d[u] &lt; d[v] &lt; f[u] &lt; f[v] overlaps partly, which breaks the parenthesis rule, so never in any graph. (A) is a tree or forward edge and (C) a cross edge; both happen. Answer: (B) and (D).</p></div>
+ <div class="text">
+  <p><b>Undirected graphs have only tree and back edges.</b> Say u is discovered before v, and u–v is an edge. While u is active, DFS cannot finish u until every neighbour of u has been reached, so v is reached while u is active and becomes a descendant of u. The edge then joins a vertex to its ancestor. A cross edge between two branches cannot happen. (Seen from u, the edge to a deeper descendant v looks like a forward edge, but it has already been met from the deeper end as a back edge, and it is counted once, as a back edge.) Since the DFS forest has n − c tree edges for c components, an undirected DFS finds exactly m − (n − c) back edges; in the graph of Chapter 1, 10 − 7 = 3.</p>
+ </div>
+ <div class="box key"><b>GATE 2018 and 2025</b><p>GATE 2018 statement I, “no edge of an undirected graph is a cross edge with respect to a DFS tree”, is true. GATE 2025 asked about BFS and DFS on an undirected simple graph. True: every non-tree edge of a DFS tree joins a vertex to its ancestor (the option called it a forward or back edge); the two ends of a non-tree edge of a BFS tree are at levels within ±1 of each other; BFS and DFS can both find the connected components. False: “a DFS tree is a shortest-path tree”. In the graph of Chapter 1, DFS reaches E by A, B, C, D, F, E, five edges, although E is two edges from A.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A 4 × 4 grid of one-way edges, with S at a corner. The grid holds three directed 4-cycles, and all its other edges lead from one group of vertices to another, never back. Any DFS from S finds exactly 3 back edges, one per cycle: it enters each 4-cycle at one vertex, goes round it, and meets the edge back to the entry vertex, and an edge between two different strong components (Chapter 10) is never a back edge. With cycles there is no topological order. Every directed graph has strong components (here 7: the three cycles and four single vertices), and not every pair has a path (no edge leaves the corner opposite S). Answer: (A) and (B).</p></div>
+ <div class="text">
+  <p><b>How deep can the recursion go?</b> At any moment the recursion depth is the number of vertices on the tree path from the root to the current vertex. Any simple path can be made a branch of the DFS tree: start at its first vertex, and at each vertex take the next vertex of the path first, which is still unvisited because a path never repeats a vertex. So the largest recursion depth possible, over all starts and all orders of neighbours, is the number of vertices on the longest simple path.</p>
+ </div>
+ <figure>
+  <div id="fig-depth"></div>
+  <figcaption>The graph of GATE 2014: two 3 × 3 grids joined through a middle vertex, with one pendant vertex on the middle vertex and one on the right grid, 21 vertices in all. The gold path covers both grids and the middle vertex: 19 vertices, so DFS can recurse 19 calls deep.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2014</b><p>The pendant vertex on the middle vertex can only be the end of a path, so a long path skips it. Colour a 3 × 3 grid like a chessboard: 5 squares of one colour (the corners and the centre) and 4 of the other. A path alternates colours, so a path through all 9 squares must start and end on the colour with 5. The best path covers the left grid, ending at the corner next to the middle vertex, then the middle vertex, then the right grid from its corner: 9 + 1 + 9 = 19. Taking the right pendant instead means ending the grid part at the square it hangs from, which has the colour with 4, so only 8 grid squares fit: 9 + 1 + 8 + 1 = 19 again. Maximum depth: 19.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>T is a DFS tree of a directed graph G and also a BFS tree from the same root. Then G has no forward edges: a forward edge u → w goes to a descendant at least two levels down, but the edge itself gives w a path one level below u, so BFS would have put w higher. Back edges can exist (v → x, x → v), and so can cross edges (v → x, v → y, y → x: x and y are both children of v in both searches, and y → x is a cross edge), so G may have edges outside T. Only “no forward edges” is always true.</p></div>
+</div></section>
+
+<!-- ============ 8 COMPONENTS, CYCLES, COLOURS ============ -->
+<section id="comp" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Components, cycles and two colours</h2>
+ <div class="text">
+  <p><b>Counting components.</b> Go through the vertices in turn. Each time you meet one that is still unseen, it starts a new component: add 1 and run DFS (or BFS) from it, which marks its whole component.</p>
+ </div>
+<pre class="calc">int components(int n) {
+  int count = 0;
+  for (int s = 0; s &lt; n; s++)
+    if (!seen[s]) {
+      count++;
+      dfs(n, s);
+    }
+  return count;
+}</pre>
+ <div class="text">
+  <p>Every vertex starts at most one search and every edge is looked at twice in all, so this takes Θ(n + m) with lists. Nothing faster is possible. A vertex with no edges is a component by itself, so every vertex must be looked at; and one unread edge could join two components, so every edge must be read too. That rules out Θ(n) and Θ(m) alone.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>The most efficient algorithm for the number of connected components of an undirected graph with n vertices and m edges takes Θ(m + n), for exactly the reasons above.</p></div>
+ <div class="text">
+  <p><b>Edges of the DFS forest.</b> The search makes one tree per component, and a tree with k vertices has k − 1 edges. Adding up over the c components:</p>
+ </div>
+ <p class="eq">edges in the DFS (or BFS) forest = n − c</p>
+ <figure>
+  <div id="fig-comp"></div>
+  <figcaption>11 vertices in 3 components. The DFS forest (solid) has 11 − 3 = 8 edges, whatever order the search takes. The other 2 edges (dashed) are back edges, and each one closes a cycle.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2024</b><p>The DFS forest of an undirected graph with 100 vertices has 40 edges. How many connected components does the graph have? Each component gives one tree, and the forest has n − c edges, so c = 100 − 40 = 60.</p></div>
+ <div class="text">
+  <p><b>Cycles in an undirected graph.</b> A back edge u–v joins u to an ancestor v; together with the tree path from v down to u, it closes a cycle. So an undirected graph has a cycle exactly when its DFS finds an edge outside the forest, which is when m &gt; n − c. With lists, the DFS can stop at the first back edge. Every edge it met before that was a tree edge, at most n − 1 of them, so the check takes O(n) time however many edges there are. GATE 2013 asked whether finding a cycle in an undirected graph is in P: yes, in linear time.</p>
+  <p><b>Cycles in a directed graph.</b> Here an edge to an already-visited vertex is not enough: forward and cross edges go to finished vertices and close no cycle. A directed cycle exists exactly when DFS finds a back edge, an edge to a grey vertex (one that is still active). With colours:</p>
+ </div>
+<pre class="calc">/* col: 0 white, 1 grey, 2 black */
+int col[N];
+
+int cyc(int n, int u) {
+  col[u] = 1;
+  for (int v = 0; v &lt; n; v++) {
+    if (!adj[u][v]) continue;
+    if (col[v] == 1) return 1;
+    if (col[v] == 0 &amp;&amp; cyc(n, v))
+      return 1;
+  }
+  col[u] = 2;
+  return 0;
+}</pre>
+ <div class="text">
+  <p>Call <code>cyc</code> from every vertex that is still white; the graph has a cycle if any call returns 1.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>In a directed graph, “DFS met a vertex it had already visited” does not mean a cycle. Take a → b, b → c, a → c. DFS from a goes a, b, c; back at a, the edge a → c meets c, already finished. That is a forward edge, and the graph is a DAG. Only an edge to a grey vertex closes a cycle. The undirected test (any edge outside the forest) works only for undirected graphs.</p></div>
+ <div class="text">
+  <p><b>Two colours.</b> A graph is <b>2-colourable</b> (or <b>bipartite</b>) if its vertices can be split into two sides with every edge going across. BFS tests this. Give s colour 0, and give each newly found vertex the colour opposite to the vertex that found it, which colours each level by its parity. If some edge joins two vertices of the same colour, the graph is not 2-colourable.</p>
+ </div>
+<pre class="calc">int side[N];  /* -1: no colour yet */
+
+int twocolour(int n, int s) {
+  int q[N], front = 0, rear = 0;
+  side[s] = 0;
+  q[rear++] = s;
+  while (front &lt; rear) {
+    int u = q[front++];
+    for (int v = 0; v &lt; n; v++) {
+      if (!adj[u][v]) continue;
+      if (side[v] == -1) {
+        side[v] = 1 - side[u];
+        q[rear++] = v;
+      } else if (side[v] == side[u])
+        return 0;   /* odd cycle */
+    }
+  }
+  return 1;
+}</pre>
+ <div class="text">
+  <p>Set every <code>side</code> to −1 first, and call <code>twocolour</code> from each vertex that still has no colour. It takes Θ(n + m) with lists. Why it is right: tree edges always join opposite colours. An edge joining two vertices of the same colour must lie inside one level, since neighbouring levels have opposite colours. The tree paths from its two ends up to their lowest common ancestor have the same length, so together with the edge they form a cycle of odd length. And an odd cycle can never be 2-coloured: going round it the colours must alternate, and an odd number of steps brings you back to the start with the wrong colour.</p>
+ </div>
+ <p class="eq">2-colourable ⇔ no cycle of odd length</p>
+ <figure>
+  <div id="fig-bip"></div>
+  <figcaption>Left: BFS from 1 colours the levels alternately, and every edge, the chord 1–4 too, goes across, so this graph is 2-colourable. Right: in a 5-cycle, BFS from 1 puts 3 and 4 both in level 2. The edge 3–4 joins two vertices of the same colour and closes the odd cycle 1, 2, 3, 4, 5.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2026</b><p>Statements about 2-colourable graphs. A 2-colourable graph may contain an odd cycle: false. It may contain even cycles: true (a 4-cycle is 2-colourable). The best test runs in Θ(|V| + |E|) with adjacency lists: true. It runs in Θ(|E| log |V|): false. Answer: (B) and (C).</p></div>
+ <div class="box trick"><b>Trick</b><p>Trees, even cycles and grids are 2-colourable; any graph with a triangle is not. A connected 2-colourable graph has exactly 2 colourings (swap the two colours), so one with c components has 2<sup>c</sup>.</p></div>
+</div></section>
+
+<!-- ============ 9 TOPOLOGICAL ORDER ============ -->
+<section id="topo" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Topological order: putting tasks in a valid order</h2>
+ <div class="text">
+  <p>A directed edge u → v often means “u must come before v”: a course before the course that needs it, or one step of a recipe before the next. A <b>topological order</b> lists all the vertices so that every edge points forward, from left to right. It exists exactly when the graph has no directed cycle, since no order can make every edge of a cycle point forward. So only DAGs have one.</p>
+  <p>Every DAG has at least one <b>source</b> (in-degree 0) and at least one <b>sink</b> (out-degree 0). Walk backwards along edges from any vertex: you can never repeat a vertex (that would be a cycle), so the walk must stop, and it stops at a source.</p>
+  <p><b>Kahn’s method: keep removing sources.</b> A source can always go first. Write it down and delete its edges; new sources appear. A queue holds the vertices whose in-degree has dropped to 0:</p>
+ </div>
+<pre class="calc">int indeg[N];
+
+void kahn(int n) {
+  int q[N], front = 0, rear = 0;
+  for (int u = 0; u &lt; n; u++)
+    for (int v = 0; v &lt; n; v++)
+      indeg[v] += adj[u][v];
+  for (int v = 0; v &lt; n; v++)
+    if (indeg[v] == 0) q[rear++] = v;
+  while (front &lt; rear) {
+    int u = q[front++];
+    printf("%c ", 'A' + u);
+    for (int v = 0; v &lt; n; v++)
+      if (adj[u][v]) {
+        indeg[v]--;
+        if (indeg[v] == 0)
+          q[rear++] = v;
+      }
+  }
+  if (rear &lt; n) printf("cycle!");
+}</pre>
+ <div class="text">
+  <p>On the DAG in the figure below, with edges C → A, C → D, A → B, D → B, D → E, B → F, E → F and G → E:</p>
+ </div>
+<pre class="calc">in-degrees: A1 B2 C0 D1 E2 F2 G0
+start: queue C G
+take C: A, D drop to 0   queue: G A D
+take G: E drops to 1     queue: A D
+take A: B drops to 1     queue: D
+take D: B, E drop to 0   queue: B E
+take B: F drops to 1     queue: E
+take E: F drops to 0     queue: F
+take F                   queue: empty
+order: C G A D B E F</pre>
+ <div class="text">
+  <p>If the queue runs empty while some vertices are left, every one of them still has an edge coming in from another, so they contain a cycle: Kahn’s method doubles as a cycle test. Each vertex is taken once and each edge lowers one in-degree once, so it takes Θ(n + m) with lists (the matrix code above takes Θ(n<sup>2</sup>)).</p>
+  <p><b>The DFS method: decreasing finish time.</b> Run DFS over the whole graph and write each vertex at the front of a list when it finishes. In a DAG every edge u → v has f[v] &lt; f[u] (Chapter 7: only a back edge breaks this), so v is written down first and u ends up to its left.</p>
+ </div>
+<pre class="calc">int ord[N], k;
+
+void visit(int n, int u) {
+  seen[u] = 1;
+  for (int v = 0; v &lt; n; v++)
+    if (adj[u][v] &amp;&amp; !seen[v])
+      visit(n, v);
+  ord[--k] = u;   /* at the front */
+}
+
+void topo(int n) {
+  k = n;
+  for (int u = 0; u &lt; n; u++)
+    if (!seen[u]) visit(n, u);
+}</pre>
+ <figure>
+  <div id="fig-topo"></div>
+  <figcaption>A DAG with the d/f times of a DFS in alphabetical order (it starts at A, then C, then G). The vertices finish in the order F, B, A, E, D, C, G; written the other way round they give the order G C D E A B F, shown below, where every edge points to the right.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The two methods gave different orders, C G A D B E F and G C D E A B F, and both are right: a DAG usually has many topological orders. A DAG has <b>exactly one</b> when every two neighbouring vertices of its order are joined by an edge, so that the order is a path through all the vertices. If two neighbours x and y in an order are not joined, swapping them keeps every edge pointing forward and gives a second order.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>How many topological orders has the DAG a → b → c → f, a → d → e → f? a must come first and f last. In between, b comes before c and d before e, and nothing else is fixed: choose which 2 of the 4 middle places hold b and c, and the order inside each pair is forced. C(4, 2) = 6.</p></div>
+ <div class="box key"><b>GATE 2014 and 2007</b><p>GATE 2014: edges P → Q, P → R, R → Q, S → Q, S → R. P and S are the sources and can come in either order, then R, then Q: PSRQ and SPRQ are both topological orders. GATE 2007: with the edge 1 → 3 in the DAG, the order 3 2 4 1 6 5 puts 3 before 1, so it is not a topological order. To test an order, check that every edge points forward.</p></div>
+ <div class="box trick"><b>Trick</b><p>A vertex with no edges at all can go anywhere: adding one to a DAG of k vertices multiplies the number of topological orders by k + 1, the number of places it can take.</p></div>
+ <div class="text">
+  <p><b>Shortest and longest paths in a DAG.</b> Go through the vertices in topological order and relax each edge u → v once: d[v] = min(d[v], d[u] + w(u, v)), or max for the longest path. When u’s turn comes, every edge into u has been used already, so d[u] is final. This takes Θ(n + m) with lists, for any weights, negative ones included. GATE 2026 asked for the fastest single-source shortest paths in a weighted DAG: Θ(m + n).</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 STRONG COMPONENTS ============ -->
+<section id="scc" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Strongly connected components</h2>
+ <div class="text">
+  <p>In a directed graph, u and v are <b>strongly connected</b> when each can reach the other by a directed path. This splits the vertices into groups, the <b>strongly connected components</b> (strong components, or SCCs): inside a group every vertex reaches every other one, and no two groups reach each other both ways. A vertex that lies on no cycle is a component by itself.</p>
+  <p>Shrink every component to a single vertex, and draw an edge between two components whenever some edge joins them. The result, the <b>condensation</b>, is always a DAG: a cycle through two components would let each one reach the other, and they would be one component.</p>
+ </div>
+ <figure>
+  <div id="fig-scc"></div>
+  <figcaption>A directed graph with 3 strong components, {a, b, c}, {d, e, f} and {g, h}, and on the right its condensation, a DAG. The edges c → d, e → g and b → g each go one way only, so they lie between components.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Reversing every edge gives the <b>transpose</b> G<sup>T</sup>. It has exactly the same strong components as G, since a path from u to v in G is a path from v to u in G<sup>T</sup>. GATE 2014 asked which graph made from G is sure to have the same strong components: G with every edge reversed.</p>
+  <p><b>Kosaraju’s method</b> finds the components with two passes of DFS:</p>
+  <ol>
+   <li>Run DFS on G and note the order in which the vertices finish.</li>
+   <li>Run DFS on G<sup>T</sup>, starting each new tree at the unvisited vertex that finished last in pass 1. Each tree of this second pass is one strong component.</li>
+  </ol>
+  <p>Why it works: the vertex that finishes last in pass 1 lies in a source component of the condensation, one that no edge enters. In G<sup>T</sup> no edge leaves that component, so the second DFS from there stays inside it and collects exactly that component. Set it aside; the next latest finisher lies in a source component of what is left, and so on.</p>
+ </div>
+<pre class="calc">int fin[N], nf = 0, comp[N];
+
+void pass1(int n, int u) {
+  seen[u] = 1;
+  for (int v = 0; v &lt; n; v++)
+    if (adj[u][v] &amp;&amp; !seen[v])
+      pass1(n, v);
+  fin[nf++] = u;   /* finished */
+}
+
+void pass2(int n, int u, int c) {
+  comp[u] = c;
+  for (int v = 0; v &lt; n; v++)
+    if (adj[v][u] &amp;&amp; comp[v] &lt; 0)
+      pass2(n, v, c);  /* v -> u */
+}
+
+int scc(int n) {
+  int c = 0;
+  for (int u = 0; u &lt; n; u++)
+    if (!seen[u]) pass1(n, u);
+  for (int u = 0; u &lt; n; u++)
+    comp[u] = -1;
+  for (int i = nf - 1; i &gt;= 0; i--)
+    if (comp[fin[i]] &lt; 0)
+      pass2(n, fin[i], c++);
+  return c;
+}</pre>
+ <div class="text">
+  <p>With a matrix, <code>adj[v][u]</code> reads the edge v → u, so pass 2 walks the reversed graph without building it. Each pass is one DFS: Θ(n + m) with lists, Θ(n<sup>2</sup>) with a matrix. On the graph in the figure, with neighbours in alphabetical order:</p>
+ </div>
+<pre class="calc">pass 1 (DFS on G), finish times:
+a16 b15 c14 d13 e12 g11 h10 f7
+pass 2 (DFS on the reversed graph,
+latest finisher first):
+from a: a c b      component 1
+from d: d f e      component 2
+from g: g h        component 3</pre>
+ <div class="box trap"><b>Trap</b><p>Pass 2 must take its starting vertices in decreasing finish time. Start it anywhere else and a tree can leak into a second component. On the graph above, a pass-2 DFS on G<sup>T</sup> started at d goes d → c (the edge c → d reversed), then on to b and a, and returns {a, b, c, d, e, f} as if it were one component.</p></div>
+ <div class="box trick"><b>Trick</b><p>A DAG with n vertices has n strong components, one per vertex; a strongly connected graph has 1. One new edge can merge many components at once: in a chain of components A → B → C → D, an edge from D back to A merges all four.</p></div>
+</div></section>
+
+<!-- ============ 11 CUT VERTICES ============ -->
+<section id="cut" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Cut vertices and bridges</h2>
+ <div class="text">
+  <p>A <b>cut vertex</b> (or articulation point) of a connected undirected graph is a vertex whose removal, together with its edges, disconnects the graph. A <b>bridge</b> is an edge whose removal disconnects it. In the graph of Chapter 1, E and F are cut vertices (removing E cuts off G, and removing F cuts off H), and E–G and F–H are bridges. An edge is a bridge exactly when it lies on no cycle.</p>
+  <p>The slow way removes each vertex in turn and checks the rest with a DFS: Θ(n(n + m)). One DFS is enough if it keeps one more number per vertex. <b>low[v]</b> is the smallest discovery time that can be reached from the subtree of v by going down tree edges and then taking at most one back edge up:</p>
+ </div>
+ <p class="eq">low[v] = min( d[v], d[w] for every back edge v–w, low[c] for every child c )</p>
+ <div class="text">
+  <p>An undirected DFS has no cross edges, so the only way out of the subtree of a child v, other than through its parent u, is a back edge from inside the subtree to a proper ancestor of u. That gives the rules:</p>
+  <ul>
+   <li>The <b>root</b> is a cut vertex exactly when it has 2 or more children in the DFS tree. Its subtrees have no edges between them, so removing the root separates them.</li>
+   <li>A vertex u other than the root is a cut vertex exactly when it has a child v with <b>low[v] ≥ d[u]</b>: nothing in the subtree of v climbs above u, so removing u cuts that subtree off.</li>
+   <li>A tree edge u–v, with v the child, is a bridge exactly when <b>low[v] &gt; d[u]</b>: the subtree of v cannot even get back to u another way. A back edge is never a bridge.</li>
+   <li>A <b>leaf</b> of the DFS tree is never a cut vertex: removing it leaves the rest of the DFS tree, which still connects everything else.</li>
+  </ul>
+ </div>
+<pre class="calc">int low[N], cut[N];
+
+int mn(int a, int b) {
+  return a &lt; b ? a : b;
+}
+
+void art(int n, int u, int p) {
+  int kids = 0;
+  d[u] = low[u] = ++t;
+  for (int v = 0; v &lt; n; v++) {
+    if (!adj[u][v]) continue;
+    if (v == p) continue;
+    if (d[v]) {       /* back edge */
+      low[u] = mn(low[u], d[v]);
+    } else {
+      kids++;
+      art(n, v, u);
+      low[u] = mn(low[u], low[v]);
+      if (p != -1 &amp;&amp; low[v] &gt;= d[u])
+        cut[u] = 1;
+    }
+  }
+  if (p == -1 &amp;&amp; kids &gt;= 2)
+    cut[u] = 1;
+}</pre>
+ <div class="text">
+  <p>It uses the d and t of Chapter 6, but the clock ticks only when a vertex is discovered, so the times run from 1 to n. Call <code>art(n, s, -1)</code> with every d at 0, so that a d of 0 means “not yet visited”. An edge to an already-visited v other than the parent is a back edge, and it can only lower low[u]. On the graph of Chapter 1, from A in alphabetical order:</p>
+ </div>
+<pre class="calc">vertex  A  B  C  D  F  E  G  H
+d       1  2  3  4  5  6  7  8
+low     1  1  1  2  3  3  7  8</pre>
+ <div class="text">
+  <p>G has no back edge, so low[G] = d[G] = 7. E has the back edge E–C, so low[E] = 3, and F gets 3 from its child E. D has the back edge D–B: low 2. C has C–A, and B and A get 1 from below.</p>
+ </div>
+ <figure>
+  <div id="fig-cut"></div>
+  <figcaption>The DFS of Chapter 6 with d and low next to each vertex. F has a child H with low 8 ≥ d[F] = 5, and E has a child G with low 7 ≥ d[E] = 6, so both are cut vertices (red). D is not, since its only child F has low 3 &lt; 4: the back edge E–C climbs above D. The bridges, E–G and F–H (red), are the tree edges with low[child] &gt; d[parent].</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2021</b><p>T is a DFS tree of a connected undirected graph G. (A) The root of T can never be a cut vertex: false; search a path of 3 vertices from its middle, and the root has 2 children. (B) The root is a cut vertex if and only if it has 2 or more children: true. (C) A leaf of T can be a cut vertex: false. (D) If u is a cut vertex, x an ancestor of u and y a descendant of u, then every path from x to y passes through u: false. Take the edges x–u, u–y, y–x and u–z, searched from x, going to u, then y, then z. u is a cut vertex (removing it cuts off z), yet the edge y–x joins x and y directly. Answer: (B).</p></div>
+</div></section>
+
+<!-- ============ 12 SHORTEST PATHS ============ -->
+<section id="paths" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Shortest paths: when BFS is enough</h2>
+ <div class="text">
+  <p>BFS measures distance by counting edges. That is the right measure when every edge costs the same. When edges carry different weights, the path with the fewest edges may not be the cheapest one.</p>
+ </div>
+ <figure>
+  <div id="fig-weights"></div>
+  <figcaption>BFS from S reaches A in one edge, but that edge costs 10. The path S, B, C, A has three edges and costs 1 + 1 + 1 = 3.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Which tool fits which graph (the Algorithms books cover the weighted ones in detail):</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Graph</th><th>Tool</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Unweighted, or all weights equal</td><td>BFS (then multiply by the common weight)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Weights 1 and 2 only</td><td>Split each weight-2 edge into two, with a new vertex in the middle; then BFS</td><td>Θ(n + m)</td></tr>
+   <tr><td>Weights 0 and 1 only</td><td>0-1 BFS: a double-ended queue, with neighbours over weight-0 edges added at the front and over weight-1 edges at the back</td><td>Θ(n + m)</td></tr>
+   <tr><td>Non-negative weights</td><td>Dijkstra’s algorithm</td><td>O((n + m) log n) with a binary heap; O(n<sup>2</sup>) with a plain array</td></tr>
+   <tr><td>Negative weights, but no negative cycle</td><td>Bellman–Ford</td><td>O(nm)</td></tr>
+   <tr><td>A DAG, any weights</td><td>Relax the edges in topological order (Chapter 9)</td><td>Θ(n + m)</td></tr>
+   <tr><td>All pairs, unweighted</td><td>BFS from every vertex</td><td>Θ(n(n + m))</td></tr>
+   <tr><td>All pairs, weighted</td><td>Floyd–Warshall</td><td>Θ(n<sup>3</sup>)</td></tr>
+   <tr><td>Which pairs can reach each other</td><td>Warshall’s algorithm, or a BFS or DFS from every vertex</td><td>Θ(n<sup>3</sup>), or Θ(n(n + m))</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Splitting weight-2 edges keeps BFS linear. With n vertices and m edges, k of them of weight 2, the new graph has n + k vertices and m + k edges, and a path’s number of edges in it equals its weight in the old graph.</p></div>
+ <div class="box trap"><b>Trap</b><p>DFS finds a path, not a shortest one (Chapter 7). And Dijkstra’s algorithm assumes there is no negative edge. With S → A of weight 2, S → B of 3, B → A of −2 and A → C of 1, it takes A out with distance 2 before it looks at B, and passes 2 + 1 = 3 on to C. The path S, B, A costs only 1, and S, B, A, C only 2, but A is already finished when the edge B → A is seen.</p></div>
+</div></section>
+
+<!-- ============ 13 COSTS ============ -->
+<section id="cost" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>What each job costs</h2>
+ <div class="text">
+  <p>Every search in this book handles each vertex and each edge a constant number of times. So with adjacency lists they all take Θ(n + m), and with a matrix Θ(n<sup>2</sup>), because finding the neighbours of one vertex means reading its whole row. One table for the whole book:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Matrix</th><th>Lists</th></tr></thead>
+  <tbody>
+   <tr><td>Store the graph</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Is u–v an edge?</td><td>Θ(1)</td><td>O(degree of u)</td></tr>
+   <tr><td>BFS or DFS of the whole graph</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Shortest paths from s, unweighted</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Connected components</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Cycle in an undirected graph</td><td>O(n<sup>2</sup>)</td><td>O(n): stop at the first back edge</td></tr>
+   <tr><td>Cycle in a directed graph</td><td>O(n<sup>2</sup>)</td><td>O(n + m)</td></tr>
+   <tr><td>Two-colouring test</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Topological order</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Strong components</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Cut vertices and bridges</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Transpose; all in-degrees</td><td>Θ(n<sup>2</sup>)</td><td>Θ(n + m)</td></tr>
+   <tr><td>Universal sink (below)</td><td>Θ(n)</td><td>O(n + m)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p><b>Why Θ(n + m) is the best possible.</b> For components, two-colouring and the like, an algorithm that skips some edge can be fooled: that one edge might join two components or close an odd cycle. And a vertex with no edges still has to be counted. So every vertex and every edge must be read, and answers like Θ(n) or Θ(m) alone are wrong. This is the reasoning behind GATE 2008 (components), 2016 (twin pointers) and 2026 (two-colouring). Note also that m is at most n<sup>2</sup>, so Θ(n + m) is never worse than Θ(n<sup>2</sup>); for a dense graph the two are the same.</p>
+  <p><b>A job where the matrix wins.</b> A <b>universal sink</b> in a directed graph is a vertex that every other vertex has an edge to, and that has no edge out: in-degree n − 1, out-degree 0. There can be at most one. Keep a candidate c and compare it with each other vertex v in turn. If c → v is an edge, c has an edge out and cannot be the sink, so v becomes the candidate. If not, v lacks the edge from c, so v cannot be the sink and c stays. After one pass only c can be the sink; check its row and its column.</p>
+ </div>
+<pre class="calc">int sink(int n) {
+  int c = 0;
+  for (int v = 1; v &lt; n; v++)
+    if (adj[c][v]) c = v;
+  for (int v = 0; v &lt; n; v++)
+    if (v != c &amp;&amp;
+        (adj[c][v] || !adj[v][c]))
+      return -1;   /* no sink */
+  return c;
+}</pre>
+ <div class="text">
+  <p>Two passes of n steps: Θ(n), without reading most of the n<sup>2</sup> entries. With out-lists, checking that every other vertex has an edge to the candidate means searching every list: O(n + m).</p>
+ </div>
+</div></section>
+
+<!-- ============ 14 TRICKS ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Handshake rule</td><td>Sum of degrees = 2m. So the number of odd-degree vertices is even.</td></tr>
+   <tr><td>Directed degrees</td><td>Sum of in-degrees = sum of out-degrees = m.</td></tr>
+   <tr><td>Most edges</td><td>Simple undirected: n(n − 1)/2. Directed, no self-loops: n(n − 1).</td></tr>
+   <tr><td>Trees and forests</td><td>A tree has n − 1 edges; a forest with c trees has n − c.</td></tr>
+   <tr><td>Cycle forced</td><td>A simple graph with n vertices and n or more edges always has a cycle.</td></tr>
+   <tr><td>Fewest edges to connect</td><td>n − 1. With c components, at least n − c edges.</td></tr>
+   <tr><td>Most edges with c components</td><td>One big component of n − c + 1 vertices, the rest single: (n − c + 1)(n − c)/2.</td></tr>
+   <tr><td>Always connected</td><td>Any simple graph with more than (n − 1)(n − 2)/2 edges is connected.</td></tr>
+   <tr><td>Path length</td><td>Counts edges. A path through k vertices has length k − 1.</td></tr>
+   <tr><td>Matrix vs lists</td><td>Matrix: n<sup>2</sup> cells, edge test Θ(1). Lists: Θ(n + m) space, 2m nodes undirected, m directed.</td></tr>
+   <tr><td>Insert at head</td><td>A list built by inserting at the head holds the neighbours in reverse order of insertion.</td></tr>
+   <tr><td>Matrix powers</td><td>(A<sup>k</sup>)[i][j] = number of walks of length k from i to j. Triangles = trace(A<sup>3</sup>)/6.</td></tr>
+   <tr><td>Transpose, in-degrees</td><td>Θ(n + m) with lists, Θ(n<sup>2</sup>) with a matrix.</td></tr>
+   <tr><td>Twin pointers</td><td>Θ(n + m): every entry must be touched once (GATE 2016).</td></tr>
+   <tr><td>BFS</td><td>Queue. Mark when added, not when taken out. Θ(n + m) lists, Θ(n<sup>2</sup>) matrix.</td></tr>
+   <tr><td>Mark on take-out</td><td>Still correct, but a vertex can enter the queue many times: up to m + 1 entries.</td></tr>
+   <tr><td>BFS distances</td><td>Fewest edges from s. The BFS tree is a shortest-path tree from s only.</td></tr>
+   <tr><td>Level rule</td><td>Undirected edge u–v: |d(u) − d(v)| ≤ 1. Never 2.</td></tr>
+   <tr><td>Directed level rule</td><td>Edge u → v: d(v) ≤ d(u) + 1. It can go up any number of levels.</td></tr>
+   <tr><td>BFS tree height</td><td>Between diameter/2 and diameter. From the best start it is the radius.</td></tr>
+   <tr><td>Binary tree in BFS</td><td>Level k holds at most 2<sup>k</sup> nodes; a node at depth k comes at most (2<sup>k+1</sup> − 1)th.</td></tr>
+   <tr><td>Tree diameter</td><td>BFS from anywhere to a farthest u, then BFS from u. Trees only.</td></tr>
+   <tr><td>BFS order filter</td><td>Distances from the start never go down along the order. Necessary, not enough.</td></tr>
+   <tr><td>BFS order check</td><td>Replay the queue: the new neighbours of each vertex must come next, as a block.</td></tr>
+   <tr><td>Count BFS orders</td><td>Tree from its root: product of (children)!. Start joined to all others: (n − 1)!.</td></tr>
+   <tr><td>DFS</td><td>Recursion or a stack. Θ(n + m) lists, Θ(n<sup>2</sup>) matrix.</td></tr>
+   <tr><td>Discovery and finish</td><td>Clock ticks at both: times 1 to 2n. Active from d to f.</td></tr>
+   <tr><td>Parenthesis rule</td><td>Two intervals [d, f] are nested or apart, never partly overlapping.</td></tr>
+   <tr><td>Tree or forward edge</td><td>d[u] &lt; d[v] &lt; f[v] &lt; f[u].</td></tr>
+   <tr><td>Back edge</td><td>d[v] &lt; d[u] &lt; f[u] &lt; f[v]. The edge goes to a grey vertex.</td></tr>
+   <tr><td>Cross edge</td><td>d[v] &lt; f[v] &lt; d[u] &lt; f[u]. The edge goes to a black vertex in another branch.</td></tr>
+   <tr><td>Never</td><td>d[u] &lt; f[u] &lt; d[v] &lt; f[v] for an edge u → v, or any partial overlap.</td></tr>
+   <tr><td>Finish times</td><td>f[v] &lt; f[u] for every edge u → v except a back edge.</td></tr>
+   <tr><td>Undirected DFS</td><td>Only tree and back edges. Back edges = m − (n − c).</td></tr>
+   <tr><td>DFS is not shortest</td><td>DFS can reach a vertex by a long way round. Use BFS for distances.</td></tr>
+   <tr><td>DFS order check</td><td>Back up while the last vertex has no new neighbour; the next vertex must be a new neighbour of the last one.</td></tr>
+   <tr><td>DFS of a tree, K<sub>n</sub></td><td>Tree from its root: preorder. K<sub>n</sub>: every DFS tree is a single path.</td></tr>
+   <tr><td>Iterative DFS</td><td>Mark when popped, push in reverse order. Marking on push is not DFS.</td></tr>
+   <tr><td>Recursion depth</td><td>Largest possible = vertices on the longest simple path.</td></tr>
+   <tr><td>Both DFS and BFS tree</td><td>Then there are no forward edges; back and cross edges can exist.</td></tr>
+   <tr><td>Components</td><td>One search per unseen vertex. Θ(n + m), and no faster.</td></tr>
+   <tr><td>Forest edges</td><td>DFS or BFS forest has n − c edges, so c = n − (forest edges).</td></tr>
+   <tr><td>Undirected cycle</td><td>Exists iff m &gt; n − c, iff DFS meets an edge outside the forest. O(n) with lists.</td></tr>
+   <tr><td>Directed cycle</td><td>Exists iff DFS finds an edge to a grey vertex. A black vertex is not a cycle.</td></tr>
+   <tr><td>Two colours</td><td>2-colourable iff no odd cycle. BFS colours by level parity: Θ(n + m).</td></tr>
+   <tr><td>Count two-colourings</td><td>2<sup>c</sup> for a 2-colourable graph with c components.</td></tr>
+   <tr><td>Topological order</td><td>Exists iff the graph is a DAG. Every edge points forward.</td></tr>
+   <tr><td>Sources and sinks</td><td>Every DAG has at least one source and at least one sink.</td></tr>
+   <tr><td>Kahn’s method</td><td>Keep taking a vertex of in-degree 0. Fewer than n taken: a cycle.</td></tr>
+   <tr><td>DFS method</td><td>Decreasing finish time is a topological order.</td></tr>
+   <tr><td>Unique order</td><td>Exactly one topological order iff each two neighbours in it are joined by an edge.</td></tr>
+   <tr><td>Count orders</td><td>Two independent chains of a and b vertices: C(a + b, a). An isolated vertex: × (k + 1).</td></tr>
+   <tr><td>Paths in a DAG</td><td>Relax edges in topological order: shortest or longest, any weights, Θ(n + m).</td></tr>
+   <tr><td>Strong components</td><td>Mutually reachable groups. Shrunk to points they form a DAG.</td></tr>
+   <tr><td>Transpose</td><td>Reversing every edge keeps the same strong components.</td></tr>
+   <tr><td>Kosaraju</td><td>DFS on G for finish times, then DFS on the reverse, latest finisher first.</td></tr>
+   <tr><td>Back edges and components</td><td>A back edge always lies inside one strong component.</td></tr>
+   <tr><td>Cut vertex</td><td>Root: 2 or more children. Other u: some child v with low[v] ≥ d[u]. A leaf never.</td></tr>
+   <tr><td>Bridge</td><td>Tree edge u–v with low[v] &gt; d[u]. An edge is a bridge iff it lies on no cycle.</td></tr>
+   <tr><td>Weighted shortest paths</td><td>Unequal weights: not BFS. 1 and 2: split the 2s. 0 and 1: 0-1 BFS.</td></tr>
+   <tr><td>Dijkstra</td><td>Needs non-negative weights. O((n + m) log n) with a heap.</td></tr>
+   <tr><td>Lower bound</td><td>Components, cycles, colouring: every vertex and edge must be read, Θ(n + m).</td></tr>
+   <tr><td>Universal sink</td><td>In-degree n − 1, out-degree 0. Matrix: Θ(n) by eliminating a candidate each step.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. All graphs are simple, and a path’s length counts its edges.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Counting vertices by degree <span class="meta">NAT · 1 mark</span></h3>
+  <p>A graph has 15 edges. Six of its vertices have degree 4, and every other vertex has degree 3. The number of vertices is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>The degrees add up to 2 × 15 = 30. The six vertices of degree 4 give 24, so the others give 6, which is two vertices of degree 3. That makes 6 + 2 = 8 vertices, and a simple graph with these degrees does exist.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Most edges with three components <span class="meta">NAT · 1 mark</span></h3>
+  <p>A graph has 10 vertices and exactly 3 connected components. The largest number of edges it can have is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+  <p>Put as many vertices as possible together: one complete component of 10 − 2 = 8 vertices, and two single vertices. That gives 8 × 7 / 2 = 28 edges. The formula (n − c + 1)(n − c)/2 says the same: 8 × 7 / 2.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Nodes in the lists <span class="meta">NAT · 1 mark</span></h3>
+  <p>An undirected graph with 7 vertices and 9 edges is stored as adjacency lists. The total number of nodes in all the lists is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>Each undirected edge u–v appears twice: v in the list of u and u in the list of v. So there are 2m = 18 nodes. A directed graph with 9 edges would have only 9.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · All in-degrees <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A directed graph with n vertices and m edges is stored as adjacency lists of out-going edges. The fastest way to find the in-degree of every vertex takes:</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(m)</li><li>(C) Θ(n + m)</li><li>(D) Θ(n<sup>2</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Set n counters to 0, then walk every list and add 1 to the counter of each vertex met. That is Θ(n) for the counters and Θ(m) for the walk. Every list node must be read, since any one of them changes some in-degree.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Walks of length 2 <span class="meta">NAT · 1 mark</span></h3>
+  <p>A graph has vertices A to H and edges A–B, A–C, B–C, B–D, C–D, C–E, D–F, E–F, E–G and F–H. M is its adjacency matrix. The entry of M<sup>2</sup> in row A, column D is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>(M<sup>2</sup>)[A][D] counts the walks of length 2 from A to D, one for each common neighbour of A and D. A’s neighbours are B and C; D’s are B, C and F. Common: B and C, so 2 (A, B, D and A, C, D).</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · A BFS order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A graph has vertices P, Q, R, S, T, U, V and edges P–Q, P–S, Q–R, Q–T, S–T, R–U, T–U and U–V. BFS starts at P, and every adjacency list is in alphabetical order. The order in which BFS visits the vertices is:</p>
+  <ol class="op"><li>(A) P Q R S T U V</li><li>(B) P Q S R T U V</li><li>(C) P Q S T R U V</li><li>(D) P Q R T U S V</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">take P    queue: Q S
+take Q    queue: S R T
+take S    queue: R T
+take R    queue: T U
+take T    queue: U
+take U    queue: V
+take V    queue: empty</pre>
+  <p>S is already in the queue when Q adds R and T, so S comes before them. (C) takes T before R, which an alphabetical list never does.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Parent and distance <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the BFS of Q6, the parent of U in the BFS tree and the distance of U from P are:</p>
+  <ol class="op"><li>(A) R, 3</li><li>(B) T, 3</li><li>(C) R, 2</li><li>(D) T, 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>U is a neighbour of both R and T, and both are at distance 2. R is taken out of the queue first, so R finds U: the parent is R, and d(U) = d(R) + 1 = 3.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Possible BFS orders <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A graph has vertices 1 to 7 and edges 1–2, 1–3, 1–4, 2–5, 3–5, 4–6, 5–7 and 6–7. Which of these are possible BFS orders starting at 1?</p>
+  <ol class="op"><li>(A) 1 3 2 4 5 6 7</li><li>(B) 1 2 3 4 6 5 7</li><li>(C) 1 4 3 2 5 6 7</li><li>(D) 1 2 4 3 5 6 7</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>All four pass the level filter (2, 3, 4 at distance 1; 5, 6 at distance 2; 7 at distance 3), so replay the queue. Level 1 is 2, 3 and 4 in some order. Vertex 5 is added by whichever of 2 and 3 comes first, and 6 by 4. So 5 must come before 6 exactly when that vertex comes before 4.</p>
+<pre class="calc">(A) 3 adds 5, 2 adds nothing,
+    4 adds 6: 5 then 6. Works.
+(B) 2 adds 5 before 4 adds 6,
+    but 6 comes before 5. Fails.
+(C) 4 adds 6 before 3 adds 5,
+    but 5 comes before 6. Fails.
+(D) 2 adds 5, 4 adds 6,
+    3 adds nothing. Works.</pre>
+  <p>Vertex 7 comes last in all of them, from whichever of 5 and 6 is taken first.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · BFS orders of a cube <span class="meta">NAT · 2 marks</span></h3>
+  <p>The vertices of a graph are the 8 corners of a cube and its edges are the 12 edges of the cube. BFS starts at one corner. Over all orders of the adjacency lists, the number of different orders in which BFS can visit the vertices is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>Level 1 holds the 3 neighbours of the start, in any of 3! = 6 orders. Level 2 holds 3 corners, each joined to two corners of level 1. The first level-1 corner taken out adds its two level-2 neighbours, in either order: 2 ways. The second adds the one level-2 corner still unseen, and the third adds nothing. Level 3 is the opposite corner, found last. So 6 × 2 = 12.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Directed levels <span class="meta">MSQ · 2 marks</span></h3>
+  <p>BFS is run on a directed graph from s, and d(x) is the distance of x from s. For an edge u → v with both ends reached, which values can d(u) − d(v) take?</p>
+  <ol class="op"><li>(A) −2</li><li>(B) −1</li><li>(C) 0</li><li>(D) 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>The edge gives v a path one step longer than u’s, so d(v) ≤ d(u) + 1, which means d(u) − d(v) ≥ −1. So −2 is impossible. −1 is any tree edge; 0 is an edge between two vertices of the same level; 5 is an edge from a vertex at distance 5 back to s. An edge can climb any number of levels, but drop only one.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · The shortest BFS tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>A connected graph has diameter 9: the largest distance between two of its vertices is 9. BFS may start at any vertex. The smallest possible height of a BFS tree of this graph is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>Take a and b at distance 9 and any start s. Going a to s to b takes at most 2 × height edges, so 9 ≤ 2 × height and the height is at least 4.5, so at least 5. A path of 10 vertices, which has diameter 9, gives exactly 5 from either of its two middle vertices.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Marking too late <span class="meta">NAT · 2 marks</span></h3>
+  <p>A version of BFS marks a vertex only when it is taken out of the queue: it takes u out, skips u if it is already marked, and otherwise marks u and adds every unmarked neighbour of u to the queue. It runs on the complete graph K<sub>5</sub> from one vertex. Counting the start, the total number of times a vertex is added to the queue is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>The start is added once. When it is taken out, it adds its 4 neighbours. The next one taken out has 3 unmarked neighbours, all already in the queue, and adds them again. The next adds 2, the next 1, and the last adds nothing. After that only copies are left, and they are skipped. 1 + 4 + 3 + 2 + 1 = 11. Marking on adding would have given 5.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · A DFS order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>DFS is run from P on the graph of Q6, with every adjacency list in alphabetical order. The order in which it visits the vertices is:</p>
+  <ol class="op"><li>(A) P Q R U T S V</li><li>(B) P Q S R T U V</li><li>(C) P Q R U V T S</li><li>(D) P S T U V R Q</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>From P the first neighbour is Q; from Q, R (P is seen); from R, U; from U, T (before V); from T, S. S has nothing new, and neither has T, so DFS backs up to U, whose last new neighbour is V. (B) is the BFS order. (C) and (D) are DFS orders too, but only with other list orders.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · A finish time <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the DFS of Q13, the clock starts at 1 and ticks once at every discovery and once at every finish. The finish time of U is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+<pre class="calc">P d=1
+ Q d=2
+  R d=3
+   U d=4
+    T d=5
+     S d=6, f=7
+    T f=8
+    V d=9, f=10
+   U f=11</pre>
+  <p>Then R, Q and P finish at 12, 13 and 14.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Not a DFS order <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For the graph of Q6, with the adjacency lists in any order, which of these is NOT a possible DFS order starting at P?</p>
+  <ol class="op"><li>(A) P S T U V R Q</li><li>(B) P Q T S U R V</li><li>(C) P Q R U S T V</li><li>(D) P Q R U V T S</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>In (C), after P, Q, R, U the vertex U still has new neighbours T and V, so the next vertex must be T or V. S is not a neighbour of U. The others work. (A): P, S, T, U, V; back up to U for R; then Q. (B): P, Q, T, S; back up to T for U; then R; back up to U for V. (D): P, Q, R, U, V; back up to U for T; then S.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Counting cross edges <span class="meta">NAT · 2 marks</span></h3>
+  <p>A directed graph has vertices 1 to 6 and edges 1 → 2, 1 → 3, 2 → 4, 3 → 2, 3 → 4, 4 → 1, 5 → 3, 5 → 6, 6 → 4 and 6 → 5. DFS starts at 1, takes neighbours in increasing order, and starts each new tree at the smallest unvisited vertex. The number of cross edges is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">1 d=1
+ 2 d=2
+  4 d=3: 4→1 back, f=4
+ 2 f=5
+ 3 d=6: 3→2, 3→4 cross
+ 3 f=7
+1 f=8
+5 d=9: 5→3 cross
+ 6 d=10: 6→4 cross,
+         6→5 back, f=11
+5 f=12</pre>
+  <p>Tree edges 1 → 2, 2 → 4, 1 → 3, 5 → 6; back edges 4 → 1, 6 → 5; cross edges 3 → 2, 3 → 4, 5 → 3, 6 → 4. Each cross edge goes to a vertex that has already finished in another branch or an earlier tree.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Possible times <span class="meta">MSQ · 2 marks</span></h3>
+  <p>u → v is an edge of a directed graph, and DFS gives the intervals [d[u], f[u]] and [d[v], f[v]]. Which of these pairs are possible?</p>
+  <ol class="op"><li>(A) [2, 9] and [3, 4]</li><li>(B) [5, 6] and [1, 8]</li><li>(C) [1, 4] and [5, 8]</li><li>(D) [6, 7] and [2, 3]</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(A) v inside u: a tree or forward edge. (B) u inside v: a back edge. (D) v finished before u started: a cross edge. (C) is impossible: u finished at 4 before v was discovered at 5, but while u was active it would have followed the edge u → v and discovered v.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Back edges <span class="meta">NAT · 1 mark</span></h3>
+  <p>A connected undirected graph has 12 vertices and 20 edges. The number of back edges found by any DFS of it is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>The DFS tree has 12 − 1 = 11 edges. An undirected DFS has only tree and back edges, so the other 20 − 11 = 9 are back edges, whatever the start and the order of the lists.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Deepest recursion in a tree <span class="meta">NAT · 2 marks</span></h3>
+  <p>A tree has a centre vertex with three legs; each leg is a path of 3 more vertices hanging from the centre, so there are 10 vertices. DFS may start at any vertex and take neighbours in any order. The largest possible recursion depth, counting the first call, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The recursion stack is always a simple path, and any simple path can be followed in full. The longest path runs from the end of one leg through the centre to the end of another: 3 + 1 + 3 = 7 vertices.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Searching a complete graph <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true for the complete graph K<sub>n</sub> with n ≥ 3?</p>
+  <ol class="op"><li>(A) Every DFS tree is a path</li><li>(B) Every BFS tree is a star: the start joined to all the others</li><li>(C) Every DFS finds exactly (n − 1)(n − 2)/2 back edges</li><li>(D) Some BFS tree has height 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) Every unvisited vertex is a neighbour of the current one, so DFS always goes deeper until all n are visited. (B) Every vertex is at distance 1 from the start, which finds them all at once; so (D) is false, the height is always 1. (C) The other n(n − 1)/2 − (n − 1) = (n − 1)(n − 2)/2 edges are back edges.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Components from the forest <span class="meta">NAT · 1 mark</span></h3>
+  <p>The DFS forest of an undirected graph with 50 vertices has 41 edges. The number of connected components of the graph is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>The forest has one tree per component, and its edges number n − c. So c = 50 − 41 = 9.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Which are 2-colourable <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these graphs are 2-colourable?</p>
+  <ol class="op"><li>(A) A cycle of 6 vertices</li><li>(B) A cycle of 7 vertices</li><li>(C) Every tree</li><li>(D) A 4 × 4 grid</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>A graph is 2-colourable exactly when it has no odd cycle. The 7-cycle is itself odd. A tree has no cycle at all. In a grid, colour each square by whether its row plus its column is even or odd, like a chessboard: every edge joins the two colours.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Counting colourings <span class="meta">NAT · 1 mark</span></h3>
+  <p>A forest has 12 vertices and 9 edges. The number of ways to colour its vertices with 2 colours, so that the two ends of every edge differ, is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>The forest has 12 − 9 = 3 trees. Each tree, once one vertex gets a colour, is coloured in exactly one way, so it has 2 colourings, and the trees are independent: 2<sup>3</sup> = 8.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · An edge to a finished vertex <span class="meta">MCQ · 1 mark</span></h3>
+  <p>During a DFS of a directed graph, the edge u → v is examined, and v has already finished (it is black). What can be concluded?</p>
+  <ol class="op"><li>(A) The graph has a cycle</li><li>(B) The edge is a forward or cross edge, and nothing follows about cycles</li><li>(C) v is an ancestor of u</li><li>(D) The graph has no cycle</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>An edge to a black vertex is a forward edge (v is a descendant of u) or a cross edge, and neither closes a cycle; a → b, b → c, a → c is a DAG with such an edge. (C) is wrong because an ancestor of u is still grey. The graph may still have a cycle somewhere else, so (D) is wrong too.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Edges that force connection <span class="meta">NAT · 1 mark</span></h3>
+  <p>The smallest number m such that every graph with 10 vertices and m edges is connected is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 37</p>
+  <p>The most edges a disconnected graph with 10 vertices can have is a complete graph on 9 vertices plus one single vertex: 9 × 8 / 2 = 36. With 37 edges the graph cannot be disconnected.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Counting topological orders <span class="meta">NAT · 2 marks</span></h3>
+  <p>A DAG has vertices a to g and edges a → c, b → c, c → d, c → e, d → f and e → f; vertex g has no edges. The number of topological orders is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+  <p>Leave g out first. a and b come first, in either order; then c; then d and e, in either order; then f. That is 2 × 2 = 4 orders of 6 vertices. g can go into any of the 7 places in each of them: 4 × 7 = 28.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A valid topological order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A DAG has edges C → A, C → D, A → B, D → B, D → E, B → F, E → F and G → E. Which of these is a topological order?</p>
+  <ol class="op"><li>(A) C A B D E G F</li><li>(B) G C D A E B F</li><li>(C) C D B A E G F</li><li>(D) C G D E F A B</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Look for an edge that points backwards. (A) puts B before D, against D → B. (C) puts B before A, against A → B. (D) puts F before B, against B → F. In (B) all 8 edges point forward.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Kahn’s method, smallest first <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Kahn’s method runs on the DAG of Q27. Whenever several vertices have in-degree 0, it takes the alphabetically smallest of them. The order it produces is:</p>
+  <ol class="op"><li>(A) C G A D B E F</li><li>(B) C A D B G E F</li><li>(C) G C D E A B F</li><li>(D) C A D G B E F</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">ready C G: take C, frees A D
+ready A D G: take A
+ready D G: take D, frees B
+ready B G: take B
+ready G: take G, frees E
+ready E: take E, frees F
+ready F: take F</pre>
+  <p>(A) is the order a plain queue gives, (C) the DFS method’s order, and (D) another valid order, but at its fourth step B and G are both ready, and B is smaller.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Facts about topological orders <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true?</p>
+  <ol class="op"><li>(A) Every DAG has a vertex of in-degree 0</li><li>(B) A DAG with a path through all its vertices has exactly one topological order</li><li>(C) If a DFS of a directed graph finds no back edge, the graph has a topological order</li><li>(D) On a graph with a cycle, Kahn’s method still outputs all n vertices</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) Walking backwards along edges can never repeat a vertex, so it stops at a source. (B) Each edge of the path fixes the order of its two ends, so the order is the path itself. (C) No back edge means no cycle, so the graph is a DAG. (D) The vertices on the cycle never reach in-degree 0, so they are never output.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Longest path in a DAG <span class="meta">NAT · 2 marks</span></h3>
+  <p>A weighted DAG has edges S → A (3), S → B (2), A → C (4), B → C (6), A → D (2), C → T (1) and D → T (5). The weight of the heaviest path from S to T is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>Relax the edges in the topological order S, A, B, D, C, T, keeping the largest total that reaches each vertex:</p>
+<pre class="calc">S 0
+A 0 + 3 = 3
+B 0 + 2 = 2
+D 3 + 2 = 5
+C max(3 + 4, 2 + 6) = 8
+T max(8 + 1, 5 + 5) = 10</pre>
+  <p>The heaviest path is S, A, D, T. (Keeping the smallest instead gives the lightest path, S, A, C, T, of weight 8.)</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Counting strong components <span class="meta">NAT · 2 marks</span></h3>
+  <p>A directed graph has vertices 1 to 9 and edges 1 → 2, 2 → 3, 3 → 1, 2 → 4, 4 → 5, 5 → 6, 6 → 4, 5 → 7, 7 → 8, 8 → 7 and 8 → 9. The number of strongly connected components is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The cycles 1, 2, 3 and 4, 5, 6 and 7, 8 give three components. 9 has no edge out, so it is a component by itself. The edges 2 → 4, 5 → 7 and 8 → 9 go one way only, so they merge nothing. An extra edge 9 → 6 would merge {4, 5, 6}, {7, 8} and {9} into one, leaving 2 components.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Facts about strong components <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true for every directed graph?</p>
+  <ol class="op"><li>(A) Shrinking each strong component to one vertex gives a DAG</li><li>(B) Reversing every edge keeps the same strong components</li><li>(C) Every back edge of a DFS joins two vertices of the same strong component</li><li>(D) Adding one edge lowers the number of strong components by at most 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) A cycle through two components would make them one. (B) Paths reverse too. (C) A back edge u → v goes to an ancestor v, which reaches u along the tree. (D) is false: in Q31, the edge 9 → 6 merges three components at once.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · The latest finisher <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the first pass of Kosaraju’s method, the vertex with the largest finish time lies in:</p>
+  <ol class="op"><li>(A) a source component: no edge enters it from another component</li><li>(B) a sink component: no edge leaves it</li><li>(C) the largest component</li><li>(D) a component with only one vertex</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Say the latest finisher lies in component C, and an edge came into C from another component D. Then D reaches C, but C does not reach D. If the search reached D first, the first vertex of D would stay active until every vertex of C had finished, and finish after them. If it reached C first, it would finish all of C without entering D, and D would finish later. Either way some vertex finishes after every vertex of C, which is impossible. That is why the second pass, on the reversed graph, starts there: no reversed edge leaves this component.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Cut vertices <span class="meta">NAT · 1 mark</span></h3>
+  <p>An undirected graph has vertices 1 to 8 and edges 1–2, 2–3, 3–1, 3–4, 4–5, 5–6, 6–4, 6–7 and 7–8. The number of cut vertices is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The graph is a triangle 1, 2, 3, joined by the edge 3–4 to a triangle 4, 5, 6, with a tail 6, 7, 8. Removing 3 cuts off 1 and 2; removing 4 cuts off the right part; removing 6 cuts off 7 and 8; removing 7 cuts off 8. The other vertices lie on a triangle or at the end of the tail, so removing them leaves the rest connected. The cut vertices are 3, 4, 6 and 7.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Bridges <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the graph of Q34, the number of bridges is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>A bridge is an edge on no cycle. The six triangle edges lie on cycles; 3–4, 6–7 and 7–8 do not. So there are 3 bridges.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Facts about cut vertices <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true for a connected undirected graph with at least 3 vertices?</p>
+  <ol class="op"><li>(A) A vertex of degree 1 is never a cut vertex</li><li>(B) An end of a bridge is a cut vertex unless its degree is 1</li><li>(C) An edge is a bridge if and only if it lies on no cycle</li><li>(D) A cut vertex always has degree at least 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A) Removing a vertex of degree 1 leaves its neighbour joined to everything else. (B) If u–v is a bridge and u has another neighbour w, removing u leaves v cut off from w. (C) An edge on a cycle can be replaced by the rest of the cycle; an edge on no cycle cannot. (D) is false: the middle vertex of a path of 3 vertices has degree 2 and is a cut vertex.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Splitting heavy edges <span class="meta">NAT · 1 mark</span></h3>
+  <p>A graph has 12 vertices and 16 edges: 10 of weight 2 and 6 of weight 1. To use BFS for shortest paths, every weight-2 edge is replaced by two weight-1 edges through a new middle vertex. The new graph has ____ edges.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 26</p>
+  <p>Each of the 10 heavy edges becomes 2 edges, adding 1 each: 16 + 10 = 26 edges, on 12 + 10 = 22 vertices. BFS on it still takes linear time.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Universal sink <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A directed graph with n vertices is given as an adjacency matrix. The fastest way to decide whether it has a universal sink (in-degree n − 1, out-degree 0) takes:</p>
+  <ol class="op"><li>(A) Θ(1)</li><li>(B) Θ(n)</li><li>(C) Θ(n log n)</li><li>(D) Θ(n<sup>2</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Each matrix entry read rules out one vertex: if c → v is an edge, c is not the sink; if not, v is not. After n − 1 reads one candidate is left, and 2(n − 1) more reads check its row and column. No method can do better than Θ(n), since some entry must be read for every vertex.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · All edges equal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Every edge of an undirected graph has weight 7. The fastest correct way to find the shortest path weights from s to every vertex is:</p>
+  <ol class="op"><li>(A) BFS from s, then multiply each distance by 7</li><li>(B) DFS from s, then multiply each depth by 7</li><li>(C) Dijkstra’s algorithm, which is needed for weighted graphs</li><li>(D) Bellman–Ford, which is needed for weighted graphs</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>With equal weights, the cheapest path is the one with fewest edges, and BFS finds those in Θ(n + m). DFS depths are not distances. Dijkstra and Bellman–Ford give the right answer, but more slowly.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Reading the matrix <span class="meta">NAT · 1 mark</span></h3>
+  <p>The matrix version of <code>dfs</code> from Chapter 6 is called once, as <code>dfs(9, 0)</code>, on a connected graph with 9 vertices. The total number of times the test <code>adj[u][v]</code> is evaluated is ____.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 81</p>
+  <p>The graph is connected, so dfs is called once for each of the 9 vertices, and each call runs its loop over all 9 values of v, evaluating adj[u][v] every time. 9 × 9 = 81, however many edges the graph has. That is why DFS with a matrix takes Θ(n<sup>2</sup>).</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book (BFS and DFS orders and their counts, distances, discovery and finish times, edge kinds, components, two-colourings, topological orders and their counts, strong components, cut vertices, bridges and path weights) was worked out a second time by a program, and every piece of C code was compiled and run. The past GATE questions mentioned in the chapters were checked against their official answers.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const R0=16;
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const TREE='stroke:currentColor;stroke-width:2.6';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.7';
+const GOLD='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const REDW='stroke:var(--red);stroke-width:3.2';
+const REDD='stroke:var(--red);stroke-width:2;stroke-dasharray:6 4';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius, o.st text style */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',st='',r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:1.8${st?';'+st:''}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const band=(x,y,wd,h,f,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" rx="${rx}" style="fill:${f}"/>`;
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+
+/* the graph used through the book */
+const G1={A:[40,110],B:[125,45],C:[125,175],D:[230,45],E:[230,175],F:[335,110],G:[335,235],H:[430,110]};
+const E1='AB AC BC BD CD CE DF EF EG FH'.split(' ');
+const g1n=(o={})=>Object.keys(G1).map(k=>nd(G1[k],k,o[k]||{})).join('');
+
+/* hero: the same graph searched by BFS (rings) and by DFS (one long path), on the blue band */
+{const g='#ffd166',W='rgba(255,255,255,.75)',fill='rgba(255,255,255,.1)';
+ const hn=(p,t,h)=>`<circle cx="${p[0]}" cy="${p[1]}" r="17" style="fill:${fill};stroke:${h?g:W};stroke-width:${h?2.6:1.6}"/>`+tx(p[0],p[1]+6,t,'middle','lab',`${mono};font-size:16px;fill:${h?g:'#fff'}`);
+ const he=(p,q,h)=>ed(p,q,h?`stroke:${g};stroke-width:3.2`:`stroke:${W};stroke-width:1.5`,17);
+ const HE='AB AC BC BD CE DE DF EF'.split(' ');
+ const L={A:[24,124],B:[74,76],C:[74,172],D:[140,76],E:[140,172],F:[190,124]};
+ const R={A:[262,124],B:[312,76],C:[312,172],D:[380,76],E:[380,172],F:[430,124]};
+ let b='';
+ [[69,72],[126,42],[166,28]].forEach(([r,deg],i)=>{const t=deg*Math.PI/180,x=L.A[0]+r*Math.cos(t),y1=L.A[1]-r*Math.sin(t),y2=L.A[1]+r*Math.sin(t);
+  b+=`<path d="M${r1(x)} ${r1(y1)}A${r} ${r} 0 0 1 ${r1(x)} ${r1(y2)}" style="fill:none;stroke:${g};stroke-width:1.4;stroke-dasharray:5 5;opacity:.7"/>`;});
+ for(const e of HE)b+=he(L[e[0]],L[e[1]],false);
+ for(const k in L)b+=hn(L[k],k,k==='A');
+ const lv={B:1,C:1,D:2,E:2,F:3};
+ for(const k in lv){const p=L[k];b+=tx(p[0]+(k==='F'?20:22),p[1]+(k==='F'?-20:k==='B'||k==='D'?-14:26),String(lv[k]),'middle','sm',`opacity:1;fill:${g};font-weight:700`);}
+ const path=['AB','BC','CE','ED','DF'];
+ for(const e of HE){const on=path.some(p=>p===e||p===e[1]+e[0]);if(!on)b+=he(R[e[0]],R[e[1]],false);}
+ for(const e of path)b+=he(R[e[0]],R[e[1]],true);
+ for(const k in R)b+=hn(R[k],k,true);
+ 'ABCEDF'.split('').forEach((k,i)=>{const p=R[k],dy=k==='A'||k==='F'?-26:(k==='B'||k==='D'?-26:26);b+=`<circle cx="${p[0]+15}" cy="${p[1]+dy}" r="9" style="fill:${g}"/>`+tx(p[0]+15,p[1]+dy+4,String(i+1),'middle','ix','opacity:1;fill:#0b2a49;font-weight:700');});
+ b+=tx(108,22,'BFS: ring by ring','middle','sm','opacity:.95;fill:#fff')+tx(346,22,'DFS: one long path','middle','sm','opacity:.95;fill:#fff');
+ b+=line(226,40,226,210,'stroke:rgba(255,255,255,.3);stroke-width:1');
+ b+=tx(108,226,'B C, then D E, then F','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ b+=tx(346,226,'A B C E D F','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ put('hero',svg('0 0 458 244','One graph with 6 vertices searched two ways from A. Left, breadth first search spreads in rings: B and C at distance 1, D and E at distance 2, F at distance 3. Right, depth first search follows one long path A, B, C, E, D, F.',b));
+ centre('hero');}
+
+/* chapter 1: the words, on the book's graph */
+{let b='';const P=G1;
+ b+=`<polygon points="${'CDFE'.split('').map(k=>P[k].join(',')).join(' ')}" style="fill:var(--tb);stroke:var(--blue);stroke-width:9;stroke-linejoin:round"/>`;
+ for(const e of E1)b+=ed(P[e[0]],P[e[1]]);
+ for(const e of ['AB','BD','DF','FH'])b+=ed(P[e[0]],P[e[1]],GOLD);
+ b+=g1n({A:{c:'var(--gold)',sw:2.6},H:{c:'var(--gold)',sw:2.6}});
+ b+=sm(230,20,'gold path A, B, D, F, H: length 4','middle',strong('var(--gold)'));
+ b+=sm(250,120,'cycle C, D, F, E','middle',strong('var(--blue)'))+sm(244,137,'length 4','middle',strong('var(--blue)'));
+ b+=sm(235,276,'degrees A2 B3 C4 D3 E3 F3 G1 H1: sum 20 = 2 × 10','middle','opacity:1');
+ put('fig-words',svg('0 0 470 286','A graph with vertices A to H and 10 edges: A–B, A–C, B–C, B–D, C–D, C–E, D–F, E–F, E–G, F–H. The path A, B, D, F, H is marked in gold, and the cycle C, D, F, E is shaded blue. The degrees are A 2, B 3, C 4, D 3, E 3, F 3, G 1, H 1, adding up to 20.',b,520));
+ centre('fig-words');}
+
+/* chapter 1: four kinds of graph */
+{let b='';const r=14;
+ b+=tx(115,20,'directed','middle')+tx(355,20,'DAG','middle')+tx(115,190,'forest','middle')+tx(355,190,'complete graph K5','middle');
+ const d={1:[40,55],2:[150,55],3:[95,125],4:[200,125]};
+ b+=ar(d[1],d[2],'currentColor','',r)+ar(d[2],d[3],'currentColor','',r)+ar(d[3],d[1],'currentColor','',r)+ar(d[3],d[4],'currentColor','',r);
+ for(const k in d)b+=nd(d[k],k,{r,c:k==='3'?'var(--gold)':'',sw:k==='3'?2.6:1.8});
+ b+=sm(115,165,'3: in-degree 1, out-degree 2');
+ const g={a:[270,90],b:[345,50],c:[345,130],d:[420,90]};
+ for(const e of ['ab','ac','bc','bd','cd'])b+=ar(g[e[0]],g[e[1]],'currentColor','',r);
+ for(const k in g)b+=nd(g[k],k,{r});
+ b+=sm(355,165,'no directed cycle');
+ const f={1:[60,215],2:[30,258],3:[90,258],4:[70,300],5:[110,300],6:[175,215],7:[150,258],8:[200,258]};
+ for(const e of ['12','13','34','35','67','68'])b+=ed(f[e[0]],f[e[1]],SOLID,r);
+ for(const k in f)b+=nd(f[k],k,{r});
+ b+=sm(115,335,'8 vertices, 2 trees, 6 edges');
+ const k5=[0,1,2,3,4].map(i=>{const t=(-90+72*i)*Math.PI/180;return [355+58*Math.cos(t),262+58*Math.sin(t)];});
+ for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)b+=ed(k5[i],k5[j],SOLID,12);
+ k5.forEach(p=>{b+=nd(p,'',{r:12});});
+ b+=sm(355,335,'every pair joined: 10 edges');
+ b+=line(235,8,235,340,'stroke:var(--line);stroke-width:1')+line(8,176,462,176,'stroke:var(--line);stroke-width:1');
+ put('fig-kinds',svg('0 0 470 345','Four small graphs. Directed: arrows 1 to 2, 2 to 3, 3 to 1 and 3 to 4, so vertex 3 has in-degree 1 and out-degree 2. A DAG on a, b, c, d with no directed cycle. A forest of two trees with 8 vertices and 6 edges. The complete graph on 5 vertices with all 10 edges.',b,520));
+ centre('fig-kinds');}
+
+/* chapter 2: one graph as a matrix and as lists */
+{let b='';const r=15;
+ const P={1:[40,90],2:[100,40],3:[100,140],4:[170,40],5:[170,140]};
+ const E=['12','13','23','24','35','45'];
+ for(const e of E){const hot=e.includes('2');b+=ed(P[e[0]],P[e[1]],hot?GOLD:SOLID,r);}
+ for(const k in P)b+=nd(P[k],k,{r,c:k==='2'?'var(--gold)':'',sw:k==='2'?2.6:1.8});
+ const M=[[0,1,1,0,0],[1,0,1,1,0],[1,1,0,0,1],[0,1,0,0,1],[0,0,1,1,0]];
+ const x0=268,y0=34,c=27;
+ b+=sm(x0+c*2.5,16,'adjacency matrix');
+ b+=band(x0-2,y0+c+1,c*5+4,c-2,'var(--tg)',4);
+ for(let i=0;i<5;i++){b+=num(x0+c*i+c/2,y0-2+0,'');b+=tx(x0+c*i+c/2,y0-4+0,String(i+1),'middle','ix','opacity:.8');b+=tx(x0-10,y0+c*i+c/2+4,String(i+1),'middle','ix','opacity:.8');
+  for(let j=0;j<5;j++){b+=`<rect x="${x0+c*j}" y="${y0+c*i}" width="${c}" height="${c}" style="fill:none;stroke:var(--line);stroke-width:1"/>`;
+   b+=tx(x0+c*j+c/2,y0+c*i+c/2+5,String(M[i][j]),'middle','lab',`${mono};font-size:14px;${M[i][j]?'opacity:1':'opacity:.35;font-weight:400'}${i===1&&M[i][j]?';fill:var(--gold)':''}`);}}
+ const L=[[2,3],[1,3,4],[1,2,5],[2,5],[3,4]];
+ const ly=198,lh=27,lx=150;
+ b+=sm(70,ly+lh*2-2,'adjacency')+sm(70,ly+lh*2+14,'lists');
+ L.forEach((row,i)=>{const y=ly+lh*i,hot=i===1;
+  if(hot)b+=band(lx-6,y-3,30+row.length*52+8,lh-2,'var(--tg)',4);
+  b+=`<rect x="${lx}" y="${y}" width="24" height="19" rx="3" style="fill:var(--tb);stroke:currentColor;stroke-opacity:.6"/>`+tx(lx+12,y+14,String(i+1),'middle','sm',`${mono};opacity:1;font-weight:700`);
+  row.forEach((v,j)=>{const x=lx+46+j*52;b+=line(x-22+(j?0:0),y+9.5,x-6,y+9.5,'stroke:currentColor;stroke-width:1.4')+head(x-1,y+9.5,0);
+   b+=`<rect x="${x}" y="${y}" width="28" height="19" rx="3" style="fill:var(--bg);stroke:currentColor;stroke-opacity:.6"/>`+tx(x+14,y+14,String(v),'middle','sm',`${mono};opacity:1${hot?';fill:var(--gold);font-weight:700':''}`);});});
+ put('fig-store',svg('0 0 470 340','An undirected graph on vertices 1 to 5 with edges 1–2, 1–3, 2–3, 2–4, 3–5 and 4–5, stored two ways. The adjacency matrix has rows 01100, 10110, 11001, 01001 and 00110, with 12 ones. The adjacency lists are 1: 2, 3; 2: 1, 3, 4; 3: 1, 2, 5; 4: 2, 5; 5: 3, 4. Row 2 and list 2 are highlighted: 2 is joined to 1, 3 and 4.',b,520));
+ centre('fig-store');}
+
+/* chapter 3: BFS from A, level by level */
+{let b='';const P=G1;
+ [[0,82],[82,177],[177,282],[282,382],[382,470]].forEach(([x1,x2],i)=>{if(i%2===0)b+=band(x1,0,x2-x1,262,'var(--tb)');b+=sm((x1+x2)/2,16,'level '+i,'middle','opacity:1;font-weight:700');});
+ const T=['AB','AC','BD','CE','DF','EG','FH'];
+ for(const e of E1)b+=ed(P[e[0]],P[e[1]],T.includes(e)?TREE:DASH);
+ b+=g1n({A:{c:'var(--gold)',sw:2.6}});
+ 'ABCDEFGH'.split('').forEach((k,i)=>{const p=P[k];b+=badge(p[0]+16,p[1]-17,i+1,'var(--gold)');});
+ put('fig-bfs',svg('0 0 470 262','Breadth first search from A on the book graph, with the levels shaded as columns: A at level 0; B and C at level 1; D and E at level 2; F and G at level 3; H at level 4. Solid tree edges A–B, A–C, B–D, C–E, D–F, E–G, F–H; dashed other edges B–C, C–D, E–F. Small numbers give the visiting order A, B, C, D, E, F, G, H.',b,520));
+ centre('fig-bfs');}
+
+/* chapter 4: where BFS edges can go */
+{let b='';const ys=[38,98,158,218];
+ ys.forEach((y,i)=>{if(i%2===0)b+=band(0,y-30,460,60,'var(--tb)');b+=sm(10,y+5,'level '+i,'start','opacity:1;font-weight:700');});
+ const s=[250,38],l1=[[150,98],[250,98],[350,98]],l2=[[120,158],[210,158],[310,158],[400,158]],l3=[[170,218],[270,218],[370,218]];
+ const T=[[s,l1[0]],[s,l1[1]],[s,l1[2]],[l1[0],l2[0]],[l1[0],l2[1]],[l1[2],l2[2]],[l1[2],l2[3]],[l2[1],l3[0]],[l2[2],l3[1]],[l2[3],l3[2]]];
+ for(const [p,q] of T)b+=ed(p,q,'stroke:currentColor;stroke-width:1.6;opacity:.6',8);
+ const OK='stroke:var(--green);stroke-width:3.2';
+ b+=ed(l2[1],l2[2],OK,8)+ed(l1[1],l2[2],OK,8);
+ b+=ed(l1[0],l3[0],'stroke:var(--red);stroke-width:2.6;stroke-dasharray:7 5',8);
+ const m=[l1[0][0]+(l3[0][0]-l1[0][0])*.25,l1[0][1]+(l3[0][1]-l1[0][1])*.25];
+ b+=line(m[0]-7,m[1]-7,m[0]+7,m[1]+7,'stroke:var(--red);stroke-width:3.4')+line(m[0]-7,m[1]+7,m[0]+7,m[1]-7,'stroke:var(--red);stroke-width:3.4');
+ for(const p of [s,...l1,...l2,...l3])b+=`<circle cx="${p[0]}" cy="${p[1]}" r="8" class="bl" style="stroke-width:1.8${p===s?';stroke:var(--gold);stroke-width:2.6':''}"/>`;
+ b+=key(40,272,OK,'possible: same level, or the next level')+key(40,296,'stroke:var(--red);stroke-width:2.6;stroke-dasharray:7 5','impossible: skipping a level');
+ put('fig-levels',svg('0 0 460 306','Four levels of a breadth first search, from the start at level 0 down to level 3, with the tree edges drawn thin. A green edge joins two vertices of level 2, and another green edge joins level 1 to level 2: both are possible. A red dashed edge from level 1 to level 3, crossed out, is impossible.',b,520));
+ centre('fig-levels');}
+
+/* chapter 4: eccentricities on a path */
+{let b='';const xs=[0,1,2,3,4,5,6].map(i=>40+62*i),y=78,e=[6,5,4,3,4,5,6];
+ b+=line(40,30,412,30,'stroke:var(--blue);stroke-width:1.6')+line(40,24,40,36,'stroke:var(--blue);stroke-width:1.6')+line(412,24,412,36,'stroke:var(--blue);stroke-width:1.6');
+ b+=sm(226,22,'diameter 6','middle',strong('var(--blue)'));
+ for(let i=0;i<6;i++)b+=ed([xs[i],y],[xs[i+1],y]);
+ xs.forEach((x,i)=>{b+=nd([x,y],String(i+1),i===3?{c:'var(--gold)',sw:2.8}:{});b+=num(x,y+42,String(e[i]),'middle',i===3?'var(--gold)':i===0||i===6?'var(--blue)':'currentColor');});
+ b+=sm(226,148,'height of the BFS tree started at each vertex');
+ b+=sm(226,166,'the smallest, 3, is the radius','middle',strong('var(--gold)'));
+ put('fig-ecc',svg('0 0 452 176','A path of 7 vertices numbered 1 to 7. Under each vertex, the height of the BFS tree started there: 6, 5, 4, 3, 4, 5, 6. The ends give 6, the diameter; the middle vertex 4 gives 3, the radius.',b,500));
+ centre('fig-ecc');}
+
+/* chapter 5: the GATE 2017 graph with BFS levels from P */
+{let b='';const P={M:[50,52],N:[180,52],O:[310,52],R:[50,182],Q:[180,182],P:[310,182]};
+ for(const e of ['MN','NO','MR','MQ','NQ','OQ','OP','QP'])b+=ed(P[e[0]],P[e[1]]);
+ b+=Object.keys(P).map(k=>nd(P[k],k,k==='P'?{c:'var(--gold)',sw:2.8}:{})).join('');
+ const lv={P:0,O:1,Q:1,N:2,M:2,R:3};
+ for(const k in lv){const p=P[k],up=p[1]<100;b+=badge(p[0]+(k==='M'||k==='R'?-26:26),p[1]+(up?-18:18),lv[k],k==='P'?'var(--gold)':'var(--blue)');}
+ b+=sm(180,228,'level of each vertex in a BFS from P');
+ put('fig-gate17',svg('0 0 360 236','Six vertices: M, N, O on top; R, Q, P below. Edges M–N, N–O, M–R, M–Q, N–Q, O–Q, O–P and Q–P. Badges give each vertex’s level in a BFS from P: P 0, O 1, Q 1, N 2, M 2, R 3.',b,440));
+ centre('fig-gate17');}
+
+/* chapter 6: DFS from A, with discovery and finish times */
+{let b='';const P=G1;
+ const T=['AB','BC','CD','DF','EF','EG','FH'];
+ for(const e of E1)b+=ed(P[e[0]],P[e[1]],T.includes(e)?TREE:REDD);
+ b+=g1n({A:{c:'var(--gold)',sw:2.6}});
+ const df={A:'1/16',B:'2/15',C:'3/14',D:'4/13',F:'5/12',E:'6/9',G:'7/8',H:'10/11'};
+ const pos={A:[40,148],B:[125,22],C:[125,213],D:[230,22],E:[230,213],F:[335,148],G:[360,240,'start'],H:[430,148]};
+ for(const k in df){const [x,y,a]=pos[k];b+=num(x,y,df[k],a||'middle','var(--blue)');}
+ b+=key(40,270,TREE,'tree edge')+key(170,270,REDD,'back edge')+sm(300,270,'d/f next to each vertex','start','opacity:1;fill:var(--blue);font-weight:700');
+ put('fig-dfs',svg('0 0 470 280','Depth first search from A on the book graph, neighbours in alphabetical order. Tree edges A–B, B–C, C–D, D–F, F–E, E–G and F–H are solid; back edges C–A, D–B and E–C are red and dashed. Discovery and finish times: A 1/16, B 2/15, C 3/14, D 4/13, F 5/12, E 6/9, G 7/8, H 10/11.',b,520));
+ centre('fig-dfs');}
+
+/* chapter 6: marking on push is not DFS */
+{let b='';const L={A:[115,52],B:[50,128],Y:[115,128],X:[180,128],C:[50,204]};
+ b+=tx(115,20,'marking on push','middle','lab','fill:var(--red)');
+ for(const e of ['AB','AY','AX','BC'])b+=ed(L[e[0]],L[e[1]],TREE);
+ b+=ed(L.C,L.X,REDD);
+ for(const k in L)b+=nd(L[k],k);
+ ['A','B','C','Y','X'].forEach((k,i)=>{const p=L[k];b+=badge(p[0]+17,p[1]-17,i+1,'var(--red)');});
+ b+=sm(115,250,'visits A B C Y X','middle','opacity:1;font-weight:700')+sm(115,270,'C–X joins two branches','middle',strong('var(--red)'));
+ const R={A:[310,52],B:[310,112],C:[310,172],X:[310,232],Y:[390,112]};
+ b+=tx(345,20,'real DFS','middle','lab','fill:var(--green)');
+ for(const e of ['AB','BC','CX','AY'])b+=ed(R[e[0]],R[e[1]],TREE);
+ b+=bow(R.X,R.A,60,'currentColor','stroke-dasharray:6 5;opacity:.7',true);
+ for(const k in R)b+=nd(R[k],k);
+ ['A','B','C','X','Y'].forEach((k,i)=>{const p=R[k];b+=badge(p[0]+17,p[1]-17,i+1,'var(--green)');});
+ b+=sm(392,250,'visits A B C X Y','middle','opacity:1;font-weight:700')+sm(392,270,'X–A is a back edge','middle',strong('var(--green)'));
+ b+=line(230,10,230,280,'stroke:var(--line);stroke-width:1');
+ put('fig-trap',svg('0 0 460 284','The graph with edges A–B, A–X, A–Y, B–C and C–X, searched two ways, with A’s neighbours taken in the order B, Y, X. Left, marking on push: A is the parent of B, Y and X, C hangs below B, the order is A B C Y X, and the edge C–X joins two branches. Right, a real DFS: the path A, B, C, X, then Y as a second child of A; the order is A B C X Y, and X–A is a back edge.',b,520));
+ centre('fig-trap');}
+
+/* chapter 7: the four kinds of edge in a directed DFS */
+{let b='';const P={a:[80,45],b:[80,125],c:[40,205],d:[125,205],e:[300,45],f:[300,125],g:[300,205]};
+ const BACK='stroke-dasharray:6 4',FWD='stroke-dasharray:2 4;stroke-linecap:round;stroke-width:2.4',CROSS='stroke-dasharray:11 4';
+ for(const e of ['ab','bc','bd','ef','fg'])b+=ar(P[e[0]],P[e[1]]);
+ b+=bow(P.c,P.a,62,'var(--red)',BACK)+bow(P.a,P.c,-26,'var(--green)',FWD);
+ b+=bow(P.g,P.e,-46,'var(--red)',BACK);
+ b+=ar(P.d,P.c,'var(--blue)',CROSS)+ar(P.e,P.d,'var(--blue)',CROSS);
+ for(const k in P)b+=nd(P[k],k,{st:mono});
+ const df={a:[104,50,'1/8','start'],b:[104,130,'2/7','start'],c:[40,243,'3/4','middle'],d:[125,243,'5/6','middle'],e:[274,50,'9/14','end'],f:[274,130,'10/13','end'],g:[274,210,'11/12','end']};
+ for(const k in df){const [x,y,t,a]=df[k];b+=num(x,y,t,a,'var(--vio)');}
+ b+=key(14,282,TREE,'tree')+key(108,282,`stroke:var(--red);stroke-width:2;${BACK}`,'back')+key(202,282,`stroke:var(--green);${FWD}`,'forward')+key(312,282,`stroke:var(--blue);stroke-width:2;${CROSS}`,'cross');
+ put('fig-edges',svg('0 0 400 292','A directed graph searched first from a, then from e, neighbours in alphabetical order. Times: a 1/8, b 2/7, c 3/4, d 5/6, e 9/14, f 10/13, g 11/12. Tree edges a to b, b to c, b to d, e to f, f to g. Back edges c to a and g to e, in red. Forward edge a to c, in green. Cross edges d to c and e to d, in blue.',b,480));
+ centre('fig-edges');}
+
+/* chapter 7: the intervals nest like brackets */
+{let b='';const X=t=>25+(t-1)*30;
+ const I=[['a',1,8,0,1],['b',2,7,1,1],['c',3,4,2,1],['d',5,6,2,1],['e',9,14,0,2],['f',10,13,1,2],['g',11,12,2,2]];
+ for(const [k,d,f,dep,tr] of I){const y=22+dep*36,c=tr===1?'var(--blue)':'var(--gold)',bg=tr===1?'var(--tb)':'var(--tg)';
+  b+=`<rect x="${X(d)}" y="${y}" width="${X(f)-X(d)}" height="28" rx="6" style="fill:${bg};stroke:${c};stroke-width:1.6"/>`+tx((X(d)+X(f))/2,y+19,k,'middle','lab',`${mono};fill:${c}`);}
+ b+=line(X(1),140,X(14),140,'stroke:currentColor;stroke-width:1.4');
+ for(let t=1;t<=14;t++)b+=line(X(t),135,X(t),145,'stroke:currentColor;stroke-width:1.2')+tx(X(t),162,String(t),'middle','ix','opacity:.85');
+ b+=sm(220,196,'(a (b (c c) (d d) b) a) (e (f (g g) f) e)','middle',`${mono};opacity:1;font-weight:700`);
+ put('fig-paren',svg('0 0 440 206','Bars for the intervals from discovery to finish on a time line from 1 to 14: a from 1 to 8, b from 2 to 7, c from 3 to 4, d from 5 to 6, e from 9 to 14, f from 10 to 13, g from 11 to 12. Each bar lies inside its parent’s bar; c and d sit side by side inside b. Below, the brackets (a (b (c c) (d d) b) a) (e (f (g g) f) e).',b,500));
+ centre('fig-paren');}
+
+/* chapter 7: the GATE 2014 graph and its longest path */
+{let b='';const Lg=(c,r)=>[30+55*c,35+60*r],Rg=(c,r)=>[260+55*c,35+60*r],m=[200,155],p=[200,95],q=[430,95];
+ const E=[];for(const G of [Lg,Rg])for(let r=0;r<3;r++)for(let c=0;c<3;c++){if(c<2)E.push([G(c,r),G(c+1,r)]);if(r<2)E.push([G(c,r),G(c,r+1)]);}
+ E.push([Lg(2,2),m],[m,p],[m,Rg(0,2)],[Rg(2,1),q]);
+ const path=[[0,0],[1,0],[2,0],[2,1],[1,1],[0,1],[0,2],[1,2],[2,2]].map(([c,r])=>Lg(c,r)).concat([m],[[0,2],[1,2],[2,2],[2,1],[1,1],[0,1],[0,0],[1,0],[2,0]].map(([c,r])=>Rg(c,r)));
+ b+=`<polyline points="${path.map(p=>p.join(',')).join(' ')}" style="fill:none;stroke:var(--gold);stroke-width:7;stroke-linejoin:round;stroke-linecap:round;opacity:.9"/>`;
+ for(const [u,v] of E)b+=ed(u,v,SOLID,10);
+ const all=[];for(const G of [Lg,Rg])for(let r=0;r<3;r++)for(let c=0;c<3;c++)all.push(G(c,r));all.push(m,p,q);
+ for(const v of all)b+=`<circle cx="${v[0]}" cy="${v[1]}" r="10" class="bl" style="stroke-width:1.8"/>`;
+ b+=badge(path[0][0]-1,path[0][1]-22,1,'var(--gold)')+badge(path[18][0]+2,path[18][1]-22,19,'var(--gold)');
+ b+=sm(240,200,'gold path: 9 + 1 + 9 = 19 vertices','middle',strong('var(--gold)'));
+ put('fig-depth',svg('0 0 470 208','Two 3 by 3 grids joined through a middle vertex, which also has a pendant vertex; the right grid has one more pendant vertex on its right side. A gold path snakes through all 9 vertices of the left grid, then the middle vertex, then all 9 vertices of the right grid: 19 vertices.',b,520));
+ centre('fig-depth');}
+
+/* chapter 8: a forest of three trees */
+{let b='';const P={A:[40,45],B:[120,45],C:[80,115],D:[80,185],E:[185,45],F:[265,45],G:[265,125],H:[185,125],I:[330,60],J:[385,120],K:[440,60]};
+ b+=band(14,18,132,192,'var(--tb)',18)+band(160,18,130,132,'var(--tg)',18)+band(306,30,158,120,'var(--tn)',18);
+ const T=['AB','BC','CD','EF','FG','GH','IJ','JK'],B=['AC','HE'];
+ for(const e of T)b+=ed(P[e[0]],P[e[1]],TREE);
+ for(const e of B)b+=ed(P[e[0]],P[e[1]],DASH);
+ for(const k in P)b+=nd(P[k],k);
+ b+=sm(80,232,'4 vertices, 3 tree edges')+sm(225,172,'4 vertices, 3 tree edges')+sm(385,172,'3 vertices, 2 tree edges');
+ put('fig-comp',svg('0 0 470 242','Three components. First: A, B, C, D with edges A–B, B–C, C–D in the DFS forest and A–C dashed. Second: the square E, F, G, H with E–F, F–G, G–H in the forest and H–E dashed. Third: I–J and J–K, both in the forest. The forest has 3 + 3 + 2 = 8 edges.',b,520));
+ centre('fig-comp');}
+
+/* chapter 8: two colours by BFS level */
+{let b='';const X='var(--be)',Y='var(--bm)';
+ const hx=[0,1,2,3,4,5].map(i=>{const t=(-90+60*i)*Math.PI/180;return [115+80*Math.cos(t),125+80*Math.sin(t)];});
+ for(let i=0;i<6;i++)b+=ed(hx[i],hx[(i+1)%6]);
+ b+=ed(hx[0],hx[3]);
+ const hc=[X,Y,X,Y,X,Y];
+ hx.forEach((p,i)=>{b+=nd(p,String(i+1),{f:hc[i]});});
+ b+=sm(115,240,'every edge joins two colours','middle',strong('var(--green)'));
+ const pg=[0,1,2,3,4].map(i=>{const t=(-90+72*i)*Math.PI/180;return [345+80*Math.cos(t),125+80*Math.sin(t)];});
+ for(let i=0;i<5;i++)b+=ed(pg[i],pg[(i+1)%5],i===2?REDW:SOLID);
+ const pc=[X,Y,X,X,Y];
+ pg.forEach((p,i)=>{b+=nd(p,String(i+1),{f:pc[i],c:i===2||i===3?'var(--red)':'',sw:i===2||i===3?2.6:1.8});});
+ b+=sm(345,240,'3–4 joins the same colour','middle',strong('var(--red)'));
+ b+=line(230,10,230,250,'stroke:var(--line);stroke-width:1');
+ put('fig-bip',svg('0 0 460 254','Left: a 6-cycle 1 to 6 with the chord 1–4. Vertices 1, 3, 5 are blue and 2, 4, 6 gold, and every edge, the chord too, joins a blue and a gold vertex. Right: a 5-cycle 1 to 5. Vertex 1 is blue, 2 and 5 gold, and 3 and 4 both blue, so the edge 3–4 joins two vertices of the same colour.',b,520));
+ centre('fig-bip');}
+
+/* chapter 9: a DAG, its DFS times, and the order by decreasing finish time */
+{let b='';const P={C:[40,72],G:[40,172],A:[150,52],D:[150,132],B:[260,72],E:[260,172],F:[370,122]};
+ const E=['CA','CD','AB','DB','DE','BF','EF','GE'];
+ for(const e of E)b+=ar(P[e[0]],P[e[1]]);
+ for(const k in P)b+=nd(P[k],k);
+ const df={A:[150,28,'1/6'],B:[260,48,'2/5'],F:[370,98,'3/4'],C:[40,48,'7/12'],D:[128,138,'8/11','end'],E:[260,209,'9/10'],G:[40,209,'13/14']};
+ for(const k in df){const [x,y,t,a]=df[k];b+=num(x,y,t,a||'middle','var(--blue)');}
+ const ord='GCDEABF'.split(''),Q={};ord.forEach((k,i)=>{Q[k]=[40+56*i,300];});
+ b+=line(14,226,406,226,'stroke:var(--line);stroke-width:1');
+ for(const e of E){const i=ord.indexOf(e[0]),j=ord.indexOf(e[1]);b+=j-i===1?ar(Q[e[0]],Q[e[1]],'currentColor','',14):bow(Q[e[0]],Q[e[1]],20*(j-i),'currentColor','',false,14);}
+ for(const k of ord)b+=nd(Q[k],k,{r:14,c:'var(--gold)',sw:2.2});
+ b+=sm(208,338,'decreasing finish time: every edge points right','middle',strong('var(--gold)'));
+ put('fig-topo',svg('0 0 420 346','A DAG with edges C to A, C to D, A to B, D to B, D to E, B to F, E to F and G to E. DFS times: A 1/6, B 2/5, F 3/4, C 7/12, D 8/11, E 9/10, G 13/14. Below, the vertices in decreasing finish time, G C D E A B F, with every edge arching to the right.',b,480));
+ centre('fig-topo');}
+
+/* chapter 10: strong components and the condensation */
+{let b='';const P={a:[40,150],b:[95,90],c:[95,210],f:[185,90],d:[185,210],e:[240,150],g:[330,150],h:[400,150]};
+ b+=band(14,64,108,172,'var(--tb)',22)+band(158,64,108,172,'var(--tg)',22)+band(304,122,122,56,'var(--tn)',22);
+ for(const e of ['ab','bc','ca','de','ef','fd'])b+=ar(P[e[0]],P[e[1]]);
+ b+=bow(P.g,P.h,14)+bow(P.h,P.g,14);
+ b+=ar(P.c,P.d,'var(--vio)','stroke-width:2.2')+ar(P.e,P.g,'var(--vio)','stroke-width:2.2')+bow(P.b,P.g,122,'var(--vio)','stroke-width:2.2');
+ for(const k in P)b+=nd(P[k],k,{st:mono});
+ const Cn={x:[68,282],y:[214,282],z:[356,282]},cw=72,ch=30;
+ const cb=(p,t,f)=>`<rect x="${p[0]-cw/2}" y="${p[1]-ch/2}" width="${cw}" height="${ch}" rx="15" style="fill:${f};stroke:currentColor;stroke-width:1.6"/>`+tx(p[0],p[1]+5,t,'middle','lab',mono);
+ const ca=(p,q)=>{const x1=p[0]+cw/2,x2=q[0]-cw/2;return line(x1,p[1],x2-6,q[1],'stroke:var(--vio);stroke-width:2.2')+head(x2,q[1],0,'var(--vio)');};
+ b+=ca(Cn.x,Cn.y)+ca(Cn.y,Cn.z);
+ b+=`<path d="M${Cn.x[0]} ${Cn.x[1]+ch/2}Q212 ${Cn.x[1]+70} ${Cn.z[0]-3} ${Cn.z[1]+ch/2+5}" style="fill:none;stroke:var(--vio);stroke-width:2.2"/>`+head(Cn.z[0],Cn.z[1]+ch/2,-Math.atan2(52,140),'var(--vio)');
+ b+=cb(Cn.x,'a b c','var(--tb)')+cb(Cn.y,'d e f','var(--tg)')+cb(Cn.z,'g h','var(--tn)');
+ b+=line(10,250,440,250,'stroke:var(--line);stroke-width:1')+sm(225,342,'each component shrunk to one vertex: a DAG');
+ put('fig-scc',svg('0 0 450 350','A directed graph with three shaded strong components: the cycle a, b, c; the cycle d, e, f; and g and h with edges both ways. Purple edges c to d, e to g and b to g go one way between components. Below, the condensation: a b c to d e f, d e f to g h, and a b c to g h, a DAG.',b,500));
+ centre('fig-scc');}
+
+/* chapter 11: low values, cut vertices and bridges */
+{let b='';const P=G1;
+ const T=['AB','BC','CD','DF','EF','EG','FH'],BR=['EG','FH'];
+ for(const e of E1)b+=ed(P[e[0]],P[e[1]],BR.includes(e)?REDW:T.includes(e)?TREE:DASH);
+ b+=g1n({E:{c:'var(--red)',sw:3.2},F:{c:'var(--red)',sw:3.2}});
+ const dl={A:'1/1',B:'2/1',C:'3/1',D:'4/2',F:'5/3',E:'6/3',G:'7/7',H:'8/8'};
+ const pos={A:[40,148],B:[125,22],C:[125,213],D:[230,22],E:[230,213],F:[335,148],G:[360,240,'start'],H:[430,148]};
+ for(const k in dl){const [x,y,a]=pos[k];b+=num(x,y,dl[k],a||'middle','var(--blue)');}
+ b+=sm(20,272,'d/low next to each vertex','start',strong('var(--blue)'))+key(210,272,REDW,'bridge')+sm(330,272,'red ring: cut vertex','start',strong('var(--red)'));
+ put('fig-cut',svg('0 0 470 282','The DFS from A on the book graph with discovery time and low value next to each vertex: A 1/1, B 2/1, C 3/1, D 4/2, F 5/3, E 6/3, G 7/7, H 8/8. Tree edges solid, back edges C–A, D–B, E–C dashed. E and F have red rings: they are cut vertices. The edges E–G and F–H are red: they are bridges.',b,520));
+ centre('fig-cut');}
+
+/* chapter 12: fewest edges is not cheapest */
+{let b='';const P={S:[40,110],A:[380,110],B:[150,190],C:[270,190]};
+ b+=ed(P.S,P.A,'stroke:var(--red);stroke-width:2.6');
+ for(const e of ['SB','BC','CA'])b+=ed(P[e[0]],P[e[1]],GOLD);
+ for(const k in P)b+=nd(P[k],k,{c:k==='S'?'var(--blue)':'',sw:k==='S'?2.6:1.8});
+ b+=num(210,100,'10','middle','var(--red)')+num(85,166,'1','middle','var(--gold)')+num(210,212,'1','middle','var(--gold)')+num(335,166,'1','middle','var(--gold)');
+ b+=sm(210,56,'BFS: 1 edge, cost 10','middle',strong('var(--red)'));
+ b+=sm(210,240,'shortest: 3 edges, cost 3','middle',strong('var(--gold)'));
+ put('fig-weights',svg('0 0 420 250','Four vertices S, A, B, C. The edge S–A has weight 10, in red: BFS reaches A by it, 1 edge of cost 10. The gold path S, B, C, A has three edges of weight 1: cost 3.',b,460));
+ centre('fig-weights');}
+}
+</script>
+</body>
+</html>
