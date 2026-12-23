@@ -153,5 +153,15 @@ export const BOOKS = [
     chapters: { 'Programming Languages': '' },
     summary: 'What a variable really holds (sizes, signed and unsigned, integer and real division, conversions and casts), operators with precedence, ++, short-circuits and bit tricks, loops and switch with fall-through, functions and call by value, pointers, arrays and pointer arithmetic, two-dimensional arrays in memory, strings, scope and static variables, the stack and the heap with malloc and free, recursion, counting calls and building tables, and reading a function to say what it computes, worked through on 90 past GATE questions, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-algorithms-time-complexity',
+    branch: 'CS',
+    subject: 'Algorithms',
+    title: 'Time complexity and recurrences, made simple',
+    file: '/book-content/cs/algorithms/time-complexity.html',
+    chapters: { 'Algorithm Analysis & Asymptotic Notations': '' },
+    summary: 'Counting the steps of an algorithm and its best, average and worst case, how fast functions grow and how to order them by taking logs, O, Ω, Θ, o and ω with c and n₀, counting the passes of nested loops with sums, loops that double, halve or take square roots, turning recursive code into a recurrence, solving recurrences by unrolling, by recursion trees and with the master theorem, square-root recurrences by a change of variable, amortized cost (doubling arrays, multipop stacks and binary counters), reading what a piece of code computes from a trace and an invariant, and the costs of the standard algorithms, with each of the 83 past GATE questions on the chapter answered, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

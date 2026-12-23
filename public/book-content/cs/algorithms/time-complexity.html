@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Time complexity for GATE</title>
+<meta name="description" content="A study book on time complexity and recurrences for GATE CS, in plain language: what is counted, worst, best and average case, growth rates, O, Ω, Θ, o and ω, counting loops, loops that double or halve, recurrences from recursive code, unrolling, the characteristic equation, recursion trees, the master theorem, square-root recurrences, amortized analysis, loop invariants and what standard algorithms cost, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Algorithms</p>
+   <h1>Time complexity and recurrences, made simple</h1>
+   <p class="lead">Time complexity tells you how the work of an algorithm grows as its input grows. This book shows how to count the steps of loops and recursive functions, how to compare growth with O, Ω and Θ, and how to solve every kind of recurrence GATE asks about, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 83 past questions on this chapter, from every one of the 20 years from 2007 to 2026: more than on any other chapter of Algorithms. They ask you to order functions by growth, count how often a loop runs, solve a recurrence or say what an algorithm costs. This book works through all 83. Of them, 24 are also filed under a chapter of Programming &amp; Data Structures, and the books on that subject cover them too.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Steps for n = 1024 items. n² needs about a million and n³ about a billion, but 2ⁿ needs a number with 309 digits.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#count">What we count</a><a href="#grow">Growth rates</a><a href="#notation">O, Ω and Θ</a><a href="#loops">Counting loops</a><a href="#logloops">Log loops</a><a href="#recur">Recurrences</a><a href="#unroll">Unrolling</a><a href="#tree">Recursion trees</a><a href="#master">Master theorem</a><a href="#sqrt">Square roots</a><a href="#amort">Amortized cost</a><a href="#identify">Reading code</a><a href="#costs">What things cost</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 WHAT WE COUNT ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>What we count: steps, input size and the worst case</h2>
+ <div class="text">
+  <p>How long does a program take? On a real machine that depends on the processor, the compiler, the language and even on what else is running. To compare <b>algorithms</b> rather than machines, we count <b>steps</b> instead of seconds. A step is one basic operation: a comparison, an assignment, an addition, one array access. Each of these takes at most some fixed time on any machine, so the number of steps tells us how the time grows.</p>
+  <p>The number of steps depends on the <b>input size n</b>: the number of elements in an array, the number of vertices and edges in a graph, the number of digits in a number. We write the count as a function of n, usually T(n).</p>
+  <p>Here is linear search, which looks for x in an array A of n elements:</p>
+ </div>
+<pre class="calc">int search(int A[], int n, int x) {
+  for (int i = 0; i &lt; n; i++)
+    if (A[i] == x) return i;
+  return -1;
+}</pre>
+ <div class="text">
+  <p>Even for one value of n, different inputs take different numbers of steps. If x is A[0], one comparison of A[i] with x is enough. If x is not in the array, all n elements are compared. So we name three cases:</p>
+  <ul>
+   <li><b>Worst case</b> W(n): the most steps over all inputs of size n. For linear search, n comparisons.</li>
+   <li><b>Best case</b> B(n): the fewest steps over all inputs of size n. For linear search, 1 comparison.</li>
+   <li><b>Average case</b> A(n): the average number of steps over all inputs of size n, under a stated assumption about how likely each input is. If x is in the array and each of the n positions is equally likely, linear search makes (1 + 2 + … + n)/n = (n + 1)/2 comparisons on average.</li>
+  </ul>
+  <p>An average can never be larger than the largest value or smaller than the smallest, so <b>B(n) ≤ A(n) ≤ W(n)</b> for every algorithm. When a question says only “the time complexity”, it means the worst case.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Case</th><th>Linear search</th><th>When it happens</th></tr></thead>
+  <tbody>
+   <tr><td>Best</td><td>1 comparison</td><td>x is the first element</td></tr>
+   <tr><td>Average</td><td>(n + 1)/2 comparisons</td><td>x is in the array, every position equally likely</td></tr>
+   <tr><td>Worst</td><td>n comparisons</td><td>x is the last element, or not there at all</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2012</b><p>W(n) and A(n) are the worst-case and average-case running times of an algorithm. Which is always true: A(n) = Ω(W(n)), A(n) = Θ(W(n)), A(n) = O(W(n)) or A(n) = o(W(n))?</p></div>
+ <div class="text">
+  <p>Since A(n) ≤ W(n) for every n, A(n) = O(W(n)) always holds: option <b>(C)</b>. The other three hold for some algorithms only. For linear search, A(n) = (n + 1)/2 and W(n) = n grow alike, so A(n) = o(W(n)) is false there. For quicksort the average is Θ(n log n) and the worst case Θ(n²), so A(n) = Ω(W(n)) and A(n) = Θ(W(n)) are false there.</p>
+ </div>
+
+ <h3>Why only the fastest-growing term matters</h3>
+ <div class="text">
+  <p>Suppose an algorithm takes T(n) = 3n² + 10n + 50 steps. Look at the three terms as n grows:</p>
+ </div>
+<pre class="calc">n       3n²        10n     50
+10      300        100     50
+100     30000      1000    50
+1000    3000000    10000   50</pre>
+ <div class="text">
+  <p>At n = 1000 the n² term is more than 99.6% of the total, and when n doubles, T(n) roughly quadruples, because the n² term does. The constant 3 changes with the machine and the compiler; the shape n² does not. So we keep only the fastest-growing term, drop its constant, and say that T(n) grows like n², written <b>T(n) = Θ(n²)</b>. Chapter 3 makes this exact.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Read what the question counts: the running time, the number of comparisons, the number of times one line runs, or the value a function returns. They can be different. Chapter 5 has a GATE question whose returned value is Θ(n² log n) while its running time is only Θ(n log n).</p></div>
+
+ <h3>How fast can any algorithm be?</h3>
+ <div class="text">
+  <p>Some questions ask about the best possible algorithm for a problem, not about one given algorithm. Two ideas settle most of them:</p>
+  <ul>
+   <li><b>An algorithm must read every part of the input that can change the answer.</b> If changing any one of the n elements could change the answer, every correct algorithm has to look at all of them, so it needs at least n steps in the worst case.</li>
+   <li><b>Sometimes a few looks are enough.</b> If the answer can always be found by examining a fixed number of elements, the cost is Θ(1), however large n is.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>To check whether an array of N integers is sorted (ascending or descending), an algorithm makes one pass and compares each element only with its neighbours. Its worst-case time is: both O(N) and Ω(N); O(N) but not Ω(N); Ω(N) but not O(N); or neither?</p></div>
+ <div class="text">
+  <p>In the worst case, a sorted array, the pass compares all N − 1 pairs of neighbours, so the worst-case time is Θ(N): both O(N) and Ω(N), option <b>(A)</b>. Do not mix up Ω with the best case. The worst-case time is one function of N, and it has an upper bound and a lower bound like any other function.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>An array A[1..n] of integers must be checked for this condition: for all i > j, A[i+1] − A[i] > A[j+1] − A[j]. What is the worst-case time of the fastest algorithm: Θ(n), Θ(log n), Θ(n log n) or Θ(n²)?</p></div>
+ <div class="text">
+  <p>The condition says that the gaps d<sub>i</sub> = A[i+1] − A[i] strictly increase. Because “greater than” chains (if d<sub>3</sub> > d<sub>2</sub> and d<sub>2</sub> > d<sub>1</sub>, then d<sub>3</sub> > d<sub>1</sub>), it is enough to compare each gap with the one before it: one pass, Θ(n). No algorithm can do better, because changing any one element can break the condition, so every element must be read. The answer is Θ(n), option <b>(A)</b>. Checking all pairs i > j directly would take Θ(n²), but that is not the fastest way.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>An unordered list holds n distinct elements. How many comparisons does it take to find an element that is neither the maximum nor the minimum?</p></div>
+ <div class="text">
+  <p>Take any three elements and find the middle one of the three: at most three comparisons. That element is larger than one element and smaller than another, so it cannot be the maximum or the minimum of the whole list. That is Θ(1), option <b>(D)</b>, whatever n is.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>What is the least number of comparisons needed to decide whether an integer appears more than n/2 times in a sorted array of n integers?</p></div>
+ <div class="text">
+  <p>Let x be the integer to check. In a sorted array its copies sit side by side. Find the first copy, at position i, with a binary search: Θ(log n) comparisons. x appears more than n/2 times exactly when its block reaches ⌊n/2⌋ places further on, so one more comparison, of A[i + ⌊n/2⌋] with x, settles it. That is Θ(log n), option <b>(B)</b>. If the question means any integer at all, take x to be the middle element: a block that fills more than half of the array must cover the middle position.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 GROWTH RATES ============ -->
+<section id="grow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Growth rates: which function wins in the end</h2>
+ <div class="text">
+  <p>Time complexity compares functions by how fast they grow as n gets large. A few kinds of growth come up again and again. Here they are from slowest to fastest, each with an example:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Growth</th><th>Name</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>constant</td><td>reading A[i], pushing onto a stack</td></tr>
+   <tr><td>log log n</td><td>doubly logarithmic</td><td>squaring a counter until it passes n</td></tr>
+   <tr><td>log n</td><td>logarithmic</td><td>binary search</td></tr>
+   <tr><td>√n</td><td>square root</td><td>trying divisors up to √n</td></tr>
+   <tr><td>n</td><td>linear</td><td>one pass over an array</td></tr>
+   <tr><td>n log n</td><td>n log n</td><td>merge sort, heap sort</td></tr>
+   <tr><td>n²</td><td>quadratic</td><td>looking at every pair; insertion sort in the worst case</td></tr>
+   <tr><td>n³</td><td>cubic</td><td>three nested loops; multiplying two n × n matrices the usual way</td></tr>
+   <tr><td>2ⁿ</td><td>exponential</td><td>trying every subset; the Towers of Hanoi</td></tr>
+   <tr><td>n!</td><td>factorial</td><td>trying every order of n items</td></tr>
+   <tr><td>nⁿ</td><td></td><td>every way to fill n places from n items</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>To place any function on this ladder, five facts are enough:</p>
+  <ol>
+   <li><b>Logs lose to powers.</b> Any power of log n grows slower than any power of n, however small: (log n)<sup>100</sup> = o(n<sup>0.01</sup>). The power may take a very long time to pull ahead, but it always does in the end.</li>
+   <li><b>Powers lose to exponentials.</b> n<sup>k</sup> = o(cⁿ) for every k and every c > 1. Even n<sup>100</sup> loses to 1.01ⁿ in the end.</li>
+   <li><b>A bigger base wins.</b> 2ⁿ = o(3ⁿ). So a constant inside an exponent matters: 2<sup>2n</sup> = 4ⁿ is not O(2ⁿ), while 2<sup>n+1</sup> = 2 · 2ⁿ is Θ(2ⁿ).</li>
+   <li><b>Factorials sit between.</b> 2ⁿ = o(n!) and n! = o(nⁿ). Also log(n!) = Θ(n log n), a fact GATE uses often.</li>
+   <li><b>The base of a log does not matter, but the base of a power does.</b> log<sub>2</sub> n = 3.32 · log<sub>10</sub> n differs only by a constant factor, so we just write log n. But 2<sup>log<sub>2</sub> n</sup> = n while 4<sup>log<sub>2</sub> n</sup> = n².</li>
+  </ol>
+ </div>
+
+ <h3>The log trick</h3>
+ <div class="text">
+  <p>To compare two functions that are hard to compare directly, take the log of both (base 2 here). Logs turn powers into products and exponents into ordinary factors, which are easy to compare. The rule: <b>f(n) = o(g(n)) exactly when log g(n) − log f(n) grows without limit.</b></p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>f(n)</th><th>log<sub>2</sub> f(n)</th><th>So f(n) is</th></tr></thead>
+  <tbody>
+   <tr><td>2<sup>log n</sup></td><td>log n</td><td>exactly n</td></tr>
+   <tr><td>4<sup>log n</sup></td><td>2 log n</td><td>exactly n²</td></tr>
+   <tr><td>n<sup>log n</sup></td><td>(log n)²</td><td>above every power of n, below 2ⁿ</td></tr>
+   <tr><td>n<sup>√n</sup></td><td>√n · log n</td><td>above n<sup>log n</sup>, below 2ⁿ</td></tr>
+   <tr><td>2ⁿ</td><td>n</td><td></td></tr>
+   <tr><td>10ⁿ</td><td>3.32 n</td><td>above 2ⁿ: a bigger base</td></tr>
+   <tr><td>n!</td><td>about n log n − 1.44 n</td><td>above 10ⁿ, below nⁿ</td></tr>
+   <tr><td>nⁿ</td><td>n log n</td><td></td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>Compare the difference of the logs, not their ratio. log(n²) = 2 log n and log(n³) = 3 log n are within a constant factor of each other, yet n² = o(n³), because the difference of the logs, log n, grows without limit.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>f(n) = 2ⁿ, g(n) = n! and h(n) = n<sup>log n</sup>. Which is true: f = O(g) and g = O(h); f = Ω(g) and g = O(h); g = O(f) and h = O(f); or h = O(f) and g = Ω(f)?</p></div>
+ <div class="text">
+  <p>The logs are n for f, about n log n for g and (log n)² for h. So h grows slowest, then f, then g: h(n) = O(f(n)) and g(n) = Ω(f(n)), option <b>(D)</b>. Each other option claims that n! is O of something smaller.</p>
+ </div>
+ <div class="box key"><b>GATE 2011</b><p>Put f<sub>1</sub> = 2ⁿ, f<sub>2</sub> = n<sup>3/2</sup>, f<sub>3</sub> = n log<sub>2</sub> n and f<sub>4</sub> = n<sup>log<sub>2</sub> n</sup> in increasing order of growth.</p></div>
+ <div class="text">
+  <p>The logs are n, 1.5 log n, log n + log log n and (log n)². In increasing order: f<sub>3</sub>, f<sub>2</sub>, f<sub>4</sub>, f<sub>1</sub>, option <b>(A)</b>. n log n is below n<sup>1.5</sup> because log n grows slower than n<sup>0.5</sup>.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>Put 10, √n, n, log<sub>2</sub> n and 100/n in increasing order of growth.</p></div>
+ <div class="text">
+  <p>100/n gets smaller and smaller as n grows, so in the end it is below any constant, even below 10. After the constant come log n, √n and n. The order is 100/n, 10, log<sub>2</sub> n, √n, n: option <b>(B)</b>. A constant is not the slowest possible growth: a function that shrinks is slower still.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>Put f<sub>1</sub> = 10ⁿ, f<sub>2</sub> = n<sup>log n</sup> and f<sub>3</sub> = n<sup>√n</sup> in increasing order of growth.</p></div>
+ <div class="text">
+  <p>The logs are 3.32 n, (log n)² and √n · log n. (log n)² is below √n · log n, because log n is below √n, and √n · log n is below 3.32 n. The order is f<sub>2</sub>, f<sub>3</sub>, f<sub>1</sub>, option <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>With logs to base 2, put n<sup>1/3</sup>, log(n), log(n!) and 2<sup>log(n)</sup> in increasing order of growth.</p></div>
+ <div class="text">
+  <p>2<sup>log n</sup> is just n, and log(n!) is Θ(n log n). So the order is log n, n<sup>1/3</sup>, 2<sup>log n</sup>, log(n!), option <b>(A)</b>. The trap is to see 2<sup>log n</sup> as an exponential: it is a plain n.</p>
+ </div>
+
+ <h3>Small values of n can mislead</h3>
+ <div class="text">
+  <p>Growth rates describe what happens for large n. For small n a slower-growing function can be the bigger one, especially when its constant is large. Asymptotic order only says that from some n on, the faster-growing function stays above.</p>
+ </div>
+ <figure>
+  <div id="fig-cross"></div>
+  <figcaption>n³ and 2ⁿ for n from 1 to 12, on a scale where each grid line is 8 times the one below. 2ⁿ is below n³ from n = 2 to n = 9, then passes it at n = 10, where 2<sup>10</sup> = 1024 is more than 10³ = 1000, and stays above it for good.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2010</b><p>A database has n = 10<sup>k</sup> records. Package A takes 0.0001n² time units and package B takes 10 n log<sub>10</sub> n. What is the smallest k for which B is preferred over A?</p></div>
+<pre class="calc">n = 10^k
+A = 0.0001 n²     = 10^(2k − 4)
+B = 10 n log₁₀ n  = k · 10^(k + 1)
+k = 5: A = 10^6,  B = 5 × 10^6
+k = 6: A = 10^8,  B = 6 × 10^7</pre>
+ <div class="text">
+  <p>At k = 5 package A is still faster, but at k = 6 package B is: the smallest k is 6, option <b>(C)</b>. For every larger k, B stays ahead, since A grows 100 times for each step of k and B only about 10 times.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To order functions, use the ladder and the log trick, never values at n = 10 or n = 100. Small n can put the functions in the wrong order, as n³ and 2ⁿ show.</p></div>
+</div></section>
+
+<!-- ============ 3 NOTATION ============ -->
+<section id="notation" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>O, Ω, Θ, o and ω: saying exactly how fast</h2>
+ <div class="text">
+  <p>Chapter 1 said that 3n² + 10n + 50 “grows like n²”. Five notations make statements like this exact. In each, f(n) and g(n) are positive functions, c is a positive constant and n<sub>0</sub> is a starting point. A statement only has to hold for all n ≥ n<sub>0</sub>, because small n do not matter.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Notation</th><th>In words</th><th>Exactly</th><th>Like</th></tr></thead>
+  <tbody>
+   <tr><td>f(n) = O(g(n))</td><td>f grows no faster than g</td><td>for some c and n<sub>0</sub>: f(n) ≤ c · g(n) for all n ≥ n<sub>0</sub></td><td>≤</td></tr>
+   <tr><td>f(n) = Ω(g(n))</td><td>f grows at least as fast as g</td><td>for some c and n<sub>0</sub>: f(n) ≥ c · g(n) for all n ≥ n<sub>0</sub></td><td>≥</td></tr>
+   <tr><td>f(n) = Θ(g(n))</td><td>f grows as fast as g</td><td>both: c<sub>1</sub> · g(n) ≤ f(n) ≤ c<sub>2</sub> · g(n) for all n ≥ n<sub>0</sub></td><td>=</td></tr>
+   <tr><td>f(n) = o(g(n))</td><td>f grows strictly slower than g</td><td>for every c, f(n) &lt; c · g(n) once n is large enough: f(n)/g(n) → 0</td><td>&lt;</td></tr>
+   <tr><td>f(n) = ω(g(n))</td><td>f grows strictly faster than g</td><td>f(n)/g(n) → ∞</td><td>></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>For example, 3n² + 10n + 50 = Θ(n²). The lower bound is easy: the function is at least 3n² for every n. For the upper bound, once n ≥ 10 both 10n and 50 are at most n²:</p>
+ </div>
+<pre class="calc">for n ≥ 10:  10n ≤ n²,  50 ≤ n²
+3n² ≤ 3n² + 10n + 50 ≤ 5n²
+so c₁ = 3, c₂ = 5, n₀ = 10</pre>
+ <figure>
+  <div id="fig-bounds"></div>
+  <figcaption>f(n) = 3n² + 10n + 50 against 3n² and 5n². For small n, f(n) is above 5n², but from n<sub>0</sub> = 10 on it stays between the two curves, so f(n) = Θ(n²). O needs only the upper curve, and Ω only the lower one.</figcaption>
+ </figure>
+
+ <h3>The limit test</h3>
+ <div class="text">
+  <p>Most of the time the quickest check is the ratio f(n)/g(n) as n grows:</p>
+  <ul>
+   <li>the ratio goes to 0: f = o(g), and so also f = O(g);</li>
+   <li>the ratio goes to a number L with 0 &lt; L &lt; ∞: f = Θ(g);</li>
+   <li>the ratio goes to ∞: f = ω(g), and so also f = Ω(g).</li>
+  </ul>
+  <p>If the ratio keeps jumping about without settling, the test says nothing, and you go back to the definitions.</p>
+ </div>
+
+ <h3>Rules that save time</h3>
+ <div class="text">
+  <ul>
+   <li>f = O(g) exactly when g = Ω(f). And f = Θ(g) exactly when f = O(g) and f = Ω(g).</li>
+   <li>All five are transitive: if f = O(g) and g = O(h), then f = O(h).</li>
+   <li>Constants vanish: 5f(n) = Θ(f(n)). A sum keeps its larger part: f + g = Θ(max(f, g)). Bounds multiply: if f<sub>1</sub> = O(g<sub>1</sub>) and f<sub>2</sub> = O(g<sub>2</sub>), then f<sub>1</sub>f<sub>2</sub> = O(g<sub>1</sub>g<sub>2</sub>).</li>
+   <li>o is stronger than O: f = o(g) gives f = O(g), and then f is neither Θ(g) nor Ω(g).</li>
+  </ul>
+ </div>
+ <div class="box trap"><b>Trap</b><p>O is only an upper bound, and it does not have to be tight: n = O(n²) and n = O(2ⁿ) are both true. When a question asks for the “tightest upper bound”, it wants the Θ answer.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>f(n) = n and g(n) = n². Which are true: f ∈ O(g), f ∈ Ω(g), f ∈ o(g), f ∈ Θ(g)?</p></div>
+ <div class="text">
+  <p>n/n² = 1/n goes to 0, so f ∈ o(g), and therefore also f ∈ O(g). It is neither Ω(g) nor Θ(g). Options <b>(A) and (C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>0³ + 1³ + … + n³ = X. Which can X be: I. Θ(n⁴), II. Θ(n⁵), III. O(n⁵), IV. Ω(n³)?</p></div>
+ <div class="text">
+  <p>The sum equals (n(n + 1)/2)², which is Θ(n⁴). So X can be Θ(n⁴), which is exact, or O(n⁵), a true upper bound that is not tight, or Ω(n³), a true lower bound that is not tight. It cannot be Θ(n⁵), which would claim that the sum grows like n⁵. So I or III or IV but not II: option <b>(C)</b>.</p>
+ </div>
+
+ <h3>When two functions cannot be compared</h3>
+ <div class="text">
+  <p>Two numbers can always be compared: one is smaller, or they are equal. Two functions cannot always be compared. If f is far above g for some n and far below it for others, again and again for ever, then neither f = O(g) nor f = Ω(g).</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>f(n) = n and g(n) = n<sup>1 + sin n</sup>, for positive integers n. Which are correct: I. f(n) = O(g(n)), II. f(n) = Ω(g(n))?</p></div>
+ <figure>
+  <div id="fig-sin"></div>
+  <figcaption>The exponent 1 + sin n of g(n) for n = 1 to 40, against the exponent 1 of f(n) = n. It keeps swinging between near 0 and near 2, so g(n) is sometimes close to n² and sometimes close to 1.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The exponent 1 + sin n swings between 0 and 2. Over the integers, sin n comes as close to 1 and as close to −1 as you like, again and again, so g(n) is sometimes almost n² and sometimes almost n⁰ = 1. When g(n) is almost n², the bound n ≥ c · g(n) fails; when g(n) is almost 1, the bound n ≤ c · g(n) fails. Both kinds of n go on for ever, so no n<sub>0</sub> works for either bound: neither I nor II, option <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p>Which is true for all positive functions f(n): (A) f(n²) = Θ(f(n)²) when f is a polynomial; (B) f(n²) = o(f(n)²); (C) f(n²) = O(f(n)²) when f is an exponential function; (D) f(n²) = Ω(f(n)²)?</p></div>
+ <div class="text">
+  <p>Test each claim on simple functions. For a polynomial with leading term a · n<sup>k</sup>, f(n²) behaves like a · n<sup>2k</sup> and f(n)² like a² · n<sup>2k</sup>: the same growth, so (A) is true. f(n) = n rules out (B), since f(n²) = n² = f(n)², which is not o. f(n) = 2ⁿ rules out (C): f(n²) = 2<sup>n²</sup> is far bigger than f(n)² = 2<sup>2n</sup>. f(n) = log n rules out (D): f(n²) = 2 log n, but f(n)² = (log n)² grows faster. The answer is <b>(A)</b>.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To test a claim about all functions, try n, n², log n, 2ⁿ and a constant. One counterexample is enough to rule a claim out.</p></div>
+</div></section>
+
+<!-- ============ 4 COUNTING LOOPS ============ -->
+<section id="loops" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Counting loops</h2>
+ <div class="text">
+  <p>Most code in GATE is loops, and the time of a loop is the number of times its body runs, multiplied by the cost of one run. Two rules cover simple cases:</p>
+  <ul>
+   <li><b>Loops one after another add.</b> A loop of n passes followed by a loop of n² passes costs n + n² = Θ(n²): the bigger one wins.</li>
+   <li><b>Nested loops multiply, when the inner loop does not depend on the outer one.</b> An outer loop of n passes around an inner loop of m passes runs the inner body n · m times.</li>
+  </ul>
+  <p>A loop that steps by a constant k, such as <code>for (i = 0; i &lt; n; i += k)</code>, runs ⌈n/k⌉ times: still Θ(n). A loop that runs a fixed number of times, even a million, is Θ(1), because the count does not grow with n.</p>
+ </div>
+
+ <h3>When the inner loop depends on the outer one</h3>
+ <div class="text">
+  <p>If the inner loop’s range uses the outer variable, write the count as a sum, one term for each pass of the outer loop, and add it up:</p>
+ </div>
+<pre class="calc">for (i = 1; i &lt;= n; i++)
+  for (j = 1; j &lt;= i; j++)
+    x++;</pre>
+ <div class="text">
+  <p>For i = 1 the inner loop runs once, for i = 2 twice, and so on up to n times. The total is 1 + 2 + … + n = n(n + 1)/2. That is about half of n², and half of n² is still Θ(n²).</p>
+ </div>
+ <figure>
+  <div id="fig-tri"></div>
+  <figcaption>The passes of this loop for n = 8, one cell for each pair (i, j) with j ≤ i. They fill a triangle of 1 + 2 + … + 8 = 36 cells, a little more than half of the 8 × 8 square.</figcaption>
+ </figure>
+ <div class="text">
+  <p>These sums come up again and again. Learn the first column; the last column is what you need for Θ:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Sum</th><th>Value</th><th>Growth</th></tr></thead>
+  <tbody>
+   <tr><td>1 + 2 + … + n</td><td>n(n + 1)/2</td><td>Θ(n²)</td></tr>
+   <tr><td>1² + 2² + … + n²</td><td>n(n + 1)(2n + 1)/6</td><td>Θ(n³)</td></tr>
+   <tr><td>1³ + 2³ + … + n³</td><td>(n(n + 1)/2)²</td><td>Θ(n⁴)</td></tr>
+   <tr><td>1<sup>k</sup> + 2<sup>k</sup> + … + n<sup>k</sup></td><td>about n<sup>k+1</sup>/(k + 1)</td><td>Θ(n<sup>k+1</sup>)</td></tr>
+   <tr><td>1 + 2 + 4 + … + 2<sup>k</sup></td><td>2<sup>k+1</sup> − 1</td><td>less than twice the last term</td></tr>
+   <tr><td>1 + r + r² + … for r &lt; 1</td><td>less than 1/(1 − r)</td><td>Θ(1): the first term wins</td></tr>
+   <tr><td>1 + 1/2 + 1/3 + … + 1/n</td><td>about ln n</td><td>Θ(log n)</td></tr>
+   <tr><td>log 1 + log 2 + … + log n</td><td>log(n!)</td><td>Θ(n log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>In a growing geometric series (doubling) the last term is more than all the others put together, so the sum is less than twice the last term. In a shrinking one (halving) the first term wins in the same way. Either way the sum is Θ(its largest term).</p></div>
+
+ <h3>Loops that choose values</h3>
+ <div class="text">
+  <p>When each loop starts just after the one outside it, the body runs once for every way to choose the values:</p>
+ </div>
+<pre class="calc">for (i = 0; i &lt; n; i++)
+  for (j = i + 1; j &lt; n; j++)
+    for (k = j + 1; k &lt; n; k++)
+      x++;</pre>
+ <div class="text">
+  <p>Every pass has i &lt; j &lt; k, three different values from 0 to n − 1, and every such choice of three values comes up exactly once. So the body runs C(n, 3) = n(n − 1)(n − 2)/6 times: Θ(n³). When a loop may start at the outer value itself (j from i, so j ≥ i), equal values are allowed too. Each such “≤” in the chain adds one to the top number: the triples with i ≤ j ≤ k from 1 to n number C(n + 2, 3).</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>How many multiplications does this perform?</p></div>
+<pre class="calc">D = 2
+for i = 1 to n do
+  for j = i to n do
+    for k = j + 1 to n do
+      D = D * 3</pre>
+ <div class="text">
+  <p>The values satisfy 1 ≤ i ≤ j &lt; k ≤ n: one “≤” and one “&lt;”, so the count is C(n + 1, 3) = (n + 1)n(n − 1)/6. You can also add it up directly: for fixed i and j the k loop runs n − j times, and the sums give the same result. That is one-sixth of the product of the three consecutive integers n − 1, n and n + 1: option <b>(C)</b>. For n = 3 it is 4: (1, 1, 2), (1, 1, 3), (1, 2, 3) and (2, 2, 3).</p>
+ </div>
+
+ <h3>Loops that can stop early</h3>
+ <div class="text">
+  <p>A loop with a <code>return</code> or a <code>break</code> inside may stop long before its range ends. Then the best case and the worst case differ, and the answer must say which one it gives.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>T(n) is the number of times the for loop runs in this code. Which is true: T(n) = O(√n) and Ω(√n); T(n) = O(√n) and Ω(1); T(n) = O(n) and Ω(√n); or none of these?</p></div>
+<pre class="calc">for (i = 2; i &lt;= sqrt(n); i++)
+  if (n % i == 0) {
+    printf("Not Prime\n");
+    return 0;
+  }
+return 1;</pre>
+ <div class="text">
+  <p>For an even n the loop stops in its first pass, at i = 2. For a prime n it runs all the way from 2 to √n, about √n passes. So T(n) is never more than about √n, but for half of all n it is 1: T(n) = O(√n) and T(n) = Ω(1), option <b>(B)</b>. Option (A) would need T(n) to be at least c√n for every large n, and the even numbers break that.</p>
+ </div>
+
+ <h3>Loops whose inner variable is never reset</h3>
+ <div class="text">
+  <p>A nested loop is not always quadratic. Look at whether the inner variable starts again at every pass of the outer loop. In this loop it never does:</p>
+ </div>
+<pre class="calc">i = 0; j = 0;
+while (i &lt; m &amp;&amp; j &lt; n)
+  if (A[i] &lt;= B[j]) i++;
+  else j++;</pre>
+ <div class="text">
+  <p>Every pass moves i or j one step forward, and neither ever moves back. i can move at most m times and j at most n times, so the loop runs at most m + n times: Θ(m + n). This is the main loop of merging two sorted arrays. Chapter 11 turns this way of counting into a method.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Do not multiply the ranges of two loops without checking. If the inner variable carries on from where it stopped, add up how far it can travel in total, not per pass.</p></div>
+</div></section>
+
+<!-- ============ 5 LOG LOOPS ============ -->
+<section id="logloops" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Loops that double, halve or jump</h2>
+ <div class="text">
+  <p>A loop whose variable is multiplied or divided at each pass reaches its limit very quickly. Doubling from 1 passes a million after only 20 steps, because 2<sup>20</sup> = 1 048 576. In general, doubling from 1 reaches n after about log<sub>2</sub> n steps, and halving n reaches 1 after about log<sub>2</sub> n steps. Here are the exact counts, for n ≥ 2:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Loop</th><th>Passes</th><th>Growth</th></tr></thead>
+  <tbody>
+   <tr><td><code>for (i = 1; i &lt; n; i *= 2)</code></td><td>⌈log<sub>2</sub> n⌉</td><td>Θ(log n)</td></tr>
+   <tr><td><code>for (i = 1; i &lt;= n; i *= 2)</code></td><td>⌊log<sub>2</sub> n⌋ + 1</td><td>Θ(log n)</td></tr>
+   <tr><td><code>for (i = n; i > 0; i /= 2)</code></td><td>⌊log<sub>2</sub> n⌋ + 1</td><td>Θ(log n)</td></tr>
+   <tr><td><code>for (i = n; i > 1; i /= 2)</code></td><td>⌊log<sub>2</sub> n⌋</td><td>Θ(log n)</td></tr>
+   <tr><td><code>for (i = 1; i &lt; n; i *= 3)</code></td><td>⌈log<sub>3</sub> n⌉</td><td>Θ(log n)</td></tr>
+   <tr><td><code>for (i = 2; i &lt; n; i = i * i)</code></td><td>⌈log<sub>2</sub> log<sub>2</sub> n⌉</td><td>Θ(log log n)</td></tr>
+   <tr><td><code>for (i = 1; i * i &lt;= n; i++)</code></td><td>⌊√n⌋</td><td>Θ(√n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Squaring is even faster than doubling: i goes 2, 4, 16, 256, 65 536, so its exponent doubles at each pass, and the exponent reaches log<sub>2</sub> n after log<sub>2</sub> log<sub>2</sub> n passes. To be sure of a count, list the values of the loop variable until the test fails, and count them.</p>
+ </div>
+ <figure>
+  <div id="fig-halve"></div>
+  <figcaption>Halving 100, as <code>i /= 2</code> does in C, until it reaches 1: seven values, one for each binary digit of 100, which is 1100100 in binary. The bars add up to 197, less than 2 × 100: when each pass does half the work of the one before, the first pass does about half of all of it.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2007</b><p>How many comparisons does <code>j = 1; while (j &lt;= n) j = j*2;</code> make, for any n > 0?</p></div>
+ <div class="text">
+  <p>The body runs for j = 1, 2, 4, …, 2<sup>m</sup> with 2<sup>m</sup> ≤ n, which is ⌊log<sub>2</sub> n⌋ + 1 times. The test j &lt;= n is true each of those times, and it runs once more, when it fails. The official answer, ⌊log<sub>2</sub> n⌋ + 1, option <b>(D)</b>, counts the comparisons that come out true.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>With 64-bit unsigned long, what does <code>fun(2<sup>40</sup>)</code> return?</p></div>
+<pre class="calc">for (i = n; i > 1; i = i/2) j++;
+for ( ; j > 1; j = j/2) sum++;
+return sum;</pre>
+ <div class="text">
+  <p>j and sum both start at 0. The first loop halves i from 2<sup>40</sup> down to 1: 40 passes, so j = 40. The second loop halves j while j > 1: j is 40, 20, 10, 5 and 2 at the five passes, then 1. So sum = 5, option <b>(B)</b>. Two halving loops one after the other give log<sub>2</sub> log<sub>2</sub> n.</p>
+ </div>
+
+ <h3>Nested loops with a log</h3>
+ <div class="text">
+  <p>When one of two nested loops doubles or halves, write the sum and use the table of Chapter 4. Six shapes cover almost every GATE question:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Outer loop</th><th>Inner loop</th><th>Total</th><th>Growth</th></tr></thead>
+  <tbody>
+   <tr><td>i = 1 to n</td><td>j doubles up to n</td><td>n · log n</td><td>Θ(n log n)</td></tr>
+   <tr><td>i doubles up to n</td><td>j = 1 to i</td><td>1 + 2 + 4 + … &lt; 2n</td><td>Θ(n)</td></tr>
+   <tr><td>i halves from n</td><td>j = 1 to i</td><td>n + n/2 + n/4 + … &lt; 2n</td><td>Θ(n)</td></tr>
+   <tr><td>i = 1 to n</td><td>j = 1 to n in steps of i</td><td>n/1 + n/2 + … + n/n, about n ln n</td><td>Θ(n log n)</td></tr>
+   <tr><td>i = 1 to n</td><td>j doubles up to i</td><td>log 1 + log 2 + … + log n = log(n!)</td><td>Θ(n log n)</td></tr>
+   <tr><td>i doubles up to n</td><td>j doubles up to i</td><td>1 + 2 + … + log n</td><td>Θ(log² n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>An inner loop that runs up to i is not always Θ(n²). If i itself only doubles, there are just log n outer passes and the inner counts form a geometric series: Θ(n), not Θ(n log n).</p></div>
+ <div class="box key"><b>GATE 2023</b><p>f<sub>1</sub>(n) and f<sub>2</sub>(n) are the number of times <code>x = x + 1</code> runs. Which are true: f<sub>1</sub> ∈ Θ(f<sub>2</sub>), f<sub>1</sub> ∈ o(f<sub>2</sub>), f<sub>1</sub> ∈ ω(f<sub>2</sub>), f<sub>1</sub> ∈ O(n)?</p></div>
+<pre class="calc">Function_1:
+while n > 1 do
+  for i = 1 to n do
+    x = x + 1;
+  n = floor(n/2);
+
+Function_2:
+for i = 1 to 100 * n do
+  x = x + 1;</pre>
+ <div class="text">
+  <p>Function_1 runs the inner loop n times, then ⌊n/2⌋ times, then ⌊n/4⌋ times and so on: a shrinking geometric series, so f<sub>1</sub>(n) is between n and 2n. f<sub>2</sub>(n) = 100n. Both are Θ(n), so f<sub>1</sub> ∈ Θ(f<sub>2</sub>) and f<sub>1</sub> ∈ O(n): options <b>(A) and (D)</b>. The constant 100 does not make f<sub>2</sub> grow faster.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>What is the time complexity of this function?</p></div>
+<pre class="calc">for (i = 1; i &lt;= n; i++)
+  for (j = 1; j &lt; n; j += i)
+    printf(" %d %d", i, j);</pre>
+ <div class="text">
+  <p>For each i, j goes 1, 1 + i, 1 + 2i, … while it stays below n: ⌈(n − 1)/i⌉ passes, about n/i. Adding over all i gives about n(1 + 1/2 + 1/3 + … + 1/n), which is about n ln n: Θ(n log n), option <b>(C)</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-harm"></div>
+  <figcaption>The inner loop of GATE 2017 for n = 16: the number of passes for each i is ⌈15/i⌉. The bars fall off like 16/i, so their total, 57 here, grows like n times 1 + 1/2 + … + 1/n.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>Which most closely approximates the value returned by <code>fun1</code>: n³, n(log n)², n log n or n log(log n)?</p></div>
+<pre class="calc">for (i = 1; i &lt; n; ++i) {
+  p = 0;
+  for (j = n; j > 1; j = j/2)
+    ++p;
+  for (k = 1; k &lt; p; k = k*2)
+    ++q;
+}
+return q;</pre>
+ <div class="text">
+  <p>The j loop halves n until it reaches 1, so p = ⌊log<sub>2</sub> n⌋. The k loop then doubles k up to p, adding about log<sub>2</sub> p to q. This happens n − 1 times, so q is about n · log<sub>2</sub>(log<sub>2</sub> n): option <b>(D)</b>. The running time is different: the j loop alone costs log n per pass, so the function takes Θ(n log n) time.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>What is the value returned by this function: Θ(n²), Θ(n² log n), Θ(n³) or Θ(n³ log n)?</p></div>
+<pre class="calc">int i, j, k = 0;
+for (i = n/2; i &lt;= n; i++)
+  for (j = 2; j &lt;= n; j = j*2)
+    k = k + n/2;
+return k;</pre>
+ <div class="text">
+  <p>The outer loop runs about n/2 times and the inner loop ⌊log<sub>2</sub> n⌋ times, so the line <code>k = k + n/2</code> runs about (n/2) log<sub>2</sub> n times, adding n/2 each time. The value returned is about (n/2) · log<sub>2</sub> n · (n/2) = n² log<sub>2</sub> n / 4: Θ(n² log n), option <b>(B)</b>. The running time is only Θ(n log n): adding a big number takes no longer than adding a small one.</p>
+ </div>
+</div></section>
+
+<!-- ============ 6 RECURRENCES ============ -->
+<section id="recur" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>From recursive code to a recurrence</h2>
+ <div class="text">
+  <p>A recursive function solves a problem by calling itself on smaller inputs. Its time T(n) is the time of those calls plus the work it does itself. Writing that down gives a <b>recurrence</b>, an equation that defines T(n) through T of smaller values:</p>
+ </div>
+ <p class="eq">T(n) = (time of the recursive calls) + (work done outside them)</p>
+ <div class="text">
+  <p>with a base case, such as T(1) = 1, for the smallest inputs. Three things to read off the code:</p>
+  <ol>
+   <li><b>How many calls</b> one run of the function makes, in the worst case. A call inside a loop that runs k times counts k times.</li>
+   <li><b>The size of each call</b>: n − 1, n/2, √n and so on.</li>
+   <li><b>The work outside the calls</b>: a loop over all n elements adds cn, a few statements add a constant c.</li>
+  </ol>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code</th><th>Recurrence</th><th>Solution</th></tr></thead>
+  <tbody>
+   <tr><td>factorial: n * fact(n − 1)</td><td>T(n) = T(n − 1) + c</td><td>Θ(n)</td></tr>
+   <tr><td>binary search: look in one half</td><td>T(n) = T(n/2) + c</td><td>Θ(log n)</td></tr>
+   <tr><td>visit both halves, constant extra work</td><td>T(n) = 2T(n/2) + c</td><td>Θ(n)</td></tr>
+   <tr><td>merge sort: sort both halves, then merge</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td></tr>
+   <tr><td>find the smallest, then sort the rest</td><td>T(n) = T(n − 1) + cn</td><td>Θ(n²)</td></tr>
+   <tr><td>fib(n − 1) + fib(n − 2)</td><td>T(n) = T(n − 1) + T(n − 2) + c</td><td>Θ(1.618ⁿ)</td></tr>
+   <tr><td>Towers of Hanoi</td><td>T(n) = 2T(n − 1) + 1</td><td>2ⁿ − 1 moves</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The last column is what Chapters 7 to 10 teach you to find. This chapter is about the middle column.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p><code>f(n/2) + f(n/2)</code> makes two calls, but <code>2 * f(n/2)</code> makes only one. The first is T(n) = 2T(n/2) + c, which is Θ(n); the second is T(n) = T(n/2) + c, which is Θ(log n). The values returned are the same; the times are not.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Which recurrence gives the optimal time of the Towers of Hanoi with n discs: 2T(n − 2) + 2, 2T(n − 1) + n, 2T(n/2) + 1 or 2T(n − 1) + 1?</p></div>
+ <div class="text">
+  <p>To move n discs from peg A to peg C, move the top n − 1 discs to peg B, move the largest disc to C, then move the n − 1 discs from B onto it. No move can be saved: the largest disc can only move when all the others sit on the third peg. So T(n) = 2T(n − 1) + 1, option <b>(D)</b>, which comes to 2ⁿ − 1 moves.</p>
+ </div>
+
+ <h3>The quicksort recurrence</h3>
+ <div class="text">
+  <p>Quicksort compares every element with a pivot, which takes cn, and splits the array into the elements below the pivot and those above it. Then it sorts the two parts. If the parts have k and n − 1 − k elements, T(n) = T(k) + T(n − 1 − k) + cn. The split decides everything:</p>
+  <ul>
+   <li><b>Worst case</b>: the pivot is the smallest or the largest element every time, so one part is empty. T(n) = T(n − 1) + cn, which is Θ(n²).</li>
+   <li><b>Best case</b>: the pivot is the median every time. T(n) = 2T(n/2) + cn, which is Θ(n log n).</li>
+   <li><b>Any split by a fixed fraction</b>, even 1 to 9, still gives Θ(n log n). Chapter 8 shows why.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Which recurrence gives the worst-case time of quicksort on n ≥ 2 numbers, with c a constant: 2T(n/2) + cn, T(n − 1) + T(1) + cn, 2T(n − 1) + cn or T(n/2) + cn?</p></div>
+ <div class="text">
+  <p>In the worst case every split leaves one part with all the other elements: T(n) = T(n − 1) + T(1) + cn, option <b>(B)</b>. Writing T(1) or T(0) for the tiny part makes no difference: it is a constant.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>Quicksort always takes the central element of the array as its pivot. What is the tightest upper bound for its worst case: O(n²), O(n log n), Θ(n log n) or O(n³)?</p></div>
+ <div class="text">
+  <p>Any fixed rule for picking the pivot can be beaten by an input built for it. Here, put the smallest element in the middle, and arrange the rest so that the middle of what remains is again the smallest, and so on. Then every split is as bad as it can be, and the worst case is Θ(n²): option <b>(A)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>A pivot rule splits the list into two parts, each with at least one-fifth of the elements. T(n) is the number of comparisons to sort n elements. Then T(n) ≤ 2T(n/5) + n, T(n/5) + T(4n/5) + n, 2T(4n/5) + n or 2T(n/2) + n?</p></div>
+ <div class="text">
+  <p>The worst allowed split puts n/5 elements on one side and 4n/5 on the other, after about n comparisons with the pivot. So T(n) ≤ T(n/5) + T(4n/5) + n, option <b>(B)</b>. Option (C) would mean two parts of 4n/5 each, which together hold more elements than the list has.</p>
+ </div>
+
+ <h3>Counting the calls</h3>
+ <div class="text">
+  <p>Some questions ask how many times a function is called. Write a recurrence for the count itself: one for the call, plus the calls that it makes.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>get(6) is called from main. How many times is get invoked before control returns to main?</p></div>
+<pre class="calc">void get(int n) {
+  if (n &lt; 1) return;
+  get(n-1);
+  get(n-3);
+  printf("%d", n);
+}</pre>
+ <div class="text">
+  <p>Let C(n) be the number of calls that get(n) causes, itself included. A call with n &lt; 1 returns at once, so C(n) = 1 there. Otherwise C(n) = 1 + C(n − 1) + C(n − 3). Build the values upwards:</p>
+ </div>
+<pre class="calc">C(n) = 1 for n &lt; 1
+C(1) = 1 + C(0) + C(−2) = 3
+C(2) = 1 + C(1) + C(−1) = 5
+C(3) = 1 + C(2) + C(0)  = 7
+C(4) = 1 + C(3) + C(1)  = 11
+C(5) = 1 + C(4) + C(2)  = 17
+C(6) = 1 + C(5) + C(3)  = 25</pre>
+ <div class="text">
+  <p>get is invoked 25 times, the first call from main included: option <b>(B)</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-calls"></div>
+  <figcaption>The calls that get(4) makes. Each call with n ≥ 1 calls get(n − 1) and then get(n − 3). The calls with n &lt; 1, drawn faint, return at once. There are 11 calls in all, as C(4) = 11 says.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2008</b><p>f1(n) returns n for n = 0 or 1, and 2*f1(n − 1) + 3*f1(n − 2) otherwise. f2(n) fills arrays X, Y and Z in one loop from 2 to n. What are their running times?</p></div>
+ <div class="text">
+  <p>f1 calls itself twice, on n − 1 and n − 2, so its time obeys T(n) = T(n − 1) + T(n − 2) + c, the same as Fibonacci: it grows like 1.618ⁿ, which Chapter 7 explains. f2 does a constant amount of work for each i from 2 to n: Θ(n). The answer is <b>(B)</b>, Θ(2ⁿ) and Θ(n). Strictly, f1 takes Θ(1.618ⁿ) time, which is O(2ⁿ) but not Θ(2ⁿ); the options only separate exponential from linear.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>For n ≥ m, how many recursive calls does this make?</p></div>
+<pre class="calc">int gcd(n, m) {
+  if (n % m == 0) return m;
+  n = n % m;
+  return gcd(m, n);
+}</pre>
+ <div class="text">
+  <p>Each call turns (n, m) into (m, n % m). When m ≤ n, n % m is less than n/2: if m ≤ n/2, then n % m &lt; m ≤ n/2, and if m > n/2, then n % m = n − m &lt; n/2. So every two calls, the first number falls below half of what it was, and there are at most about 2 log<sub>2</sub> n calls. Two consecutive Fibonacci numbers are the slowest case: gcd(89, 55) makes 8 recursive calls, and such a pair needs about log<sub>1.618</sub> n calls, which is also Θ(log n). So the worst case is Θ(log n): option <b>(A)</b>.</p>
+ </div>
+
+ <h3>Recurrences for problems, not code</h3>
+ <div class="text">
+  <p>A recurrence can also describe the best answer to a problem. Write one term for each choice of the first step, and keep the best. This is the idea behind dynamic programming.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>You move from 0 to 100 on the number line. Each step moves right by 1, or takes a shortcut, a fixed pair i &lt; j that lets you jump from i to j. At most one shortcut involves any number, and from 9 there is a shortcut to 15. T(k) is the fewest steps from k to 100, and T(9) = 1 + min(T(y), T(z)). What is yz?</p></div>
+ <div class="text">
+  <p>From 9 the first step goes either to 10, one unit right, or to 15, by the shortcut. There is no other shortcut from 9. After that step you need T(10) or T(15) more steps, so T(9) = 1 + min(T(10), T(15)), and yz = 10 × 15 = <b>150</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 7 UNROLLING ============ -->
+<section id="unroll" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Solving recurrences by unrolling</h2>
+ <div class="text">
+  <p>The most direct way to solve a recurrence is to <b>unroll</b> it: replace T on the right by its own formula, again and again, until a pattern shows. Then the recurrence turns into a sum, and Chapter 4 has the sums.</p>
+ </div>
+<pre class="calc">T(n) = T(n−1) + n,   T(0) = 0
+     = T(n−2) + (n−1) + n
+     = T(n−3) + (n−2) + (n−1) + n
+     …
+     = T(0) + 1 + 2 + … + n
+     = n(n+1)/2</pre>
+ <div class="text">
+  <p>So T(n) = Θ(n²). The same steps on the Towers of Hanoi recurrence:</p>
+ </div>
+<pre class="calc">T(n) = 2T(n−1) + 1,   T(0) = 0
+     = 4T(n−2) + 2 + 1
+     = 8T(n−3) + 4 + 2 + 1
+     …
+     = 2ⁿT(0) + 2ⁿ⁻¹ + … + 2 + 1
+     = 2ⁿ − 1</pre>
+ <div class="text">
+  <p>And on a halving recurrence, with n a power of 2:</p>
+ </div>
+<pre class="calc">T(n) = T(n/2) + n,   T(1) = 1
+     = T(n/4) + n/2 + n
+     …
+     = T(1) + 2 + 4 + … + n/2 + n
+     = 2n − 1</pre>
+ <div class="text">
+  <p>These come up so often that it pays to know them by heart:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Recurrence</th><th>Unrolls to</th><th>Growth</th></tr></thead>
+  <tbody>
+   <tr><td>T(n) = T(n − 1) + c</td><td>c + c + … , n terms</td><td>Θ(n)</td></tr>
+   <tr><td>T(n) = T(n − 1) + n</td><td>n + (n − 1) + … + 1</td><td>Θ(n²)</td></tr>
+   <tr><td>T(n) = T(n − 1) + n<sup>k</sup></td><td>n<sup>k</sup> + (n − 1)<sup>k</sup> + … + 1</td><td>Θ(n<sup>k+1</sup>)</td></tr>
+   <tr><td>T(n) = T(n − 1) + log n</td><td>log n + log(n − 1) + … = log(n!)</td><td>Θ(n log n)</td></tr>
+   <tr><td>T(n) = 2T(n − 1) + c</td><td>c(1 + 2 + 4 + … + 2<sup>n−1</sup>)</td><td>Θ(2ⁿ)</td></tr>
+   <tr><td>T(n) = T(n/2) + c</td><td>c + c + … , log<sub>2</sub> n terms</td><td>Θ(log n)</td></tr>
+   <tr><td>T(n) = T(n/2) + n</td><td>n + n/2 + n/4 + …</td><td>Θ(n)</td></tr>
+   <tr><td>T(n) = 2T(n/2) + c</td><td>c(1 + 2 + 4 + … + n)</td><td>Θ(n)</td></tr>
+   <tr><td>T(n) = 2T(n/2) + n</td><td>n + n + … , log<sub>2</sub> n terms</td><td>Θ(n log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2009</b><p>T(n) = n for n ≤ 3, and T(n) = T(n/3) + cn otherwise. What is T(n)?</p></div>
+ <div class="text">
+  <p>Unrolling gives cn + cn/3 + cn/9 + … , a shrinking geometric series that is less than 1.5cn, plus a constant for the base case. So T(n) = Θ(n), option <b>(A)</b>.</p>
+ </div>
+
+ <h3>Dividing out the doubling</h3>
+ <div class="text">
+  <p>For T(n) = a · T(n − 1) + f(n), divide both sides by aⁿ. The new function S(n) = T(n)/aⁿ satisfies S(n) = S(n − 1) + f(n)/aⁿ, which unrolls into a plain sum.</p>
+ </div>
+ <div class="box key"><b>GATE 2025</b><p>T(n) = 2T(n − 1) + n2ⁿ for n > 0, and T(0) = 1. Which is correct: Θ(n²2ⁿ), Θ(n2ⁿ), Θ((log n)²2ⁿ) or Θ(4ⁿ)?</p></div>
+<pre class="calc">divide by 2ⁿ:
+T(n)/2ⁿ = T(n−1)/2ⁿ⁻¹ + n
+S(n)    = S(n−1) + n,   S(0) = 1
+S(n)    = 1 + n(n+1)/2
+T(n)    = 2ⁿ(1 + n(n+1)/2)</pre>
+ <div class="text">
+  <p>So T(n) = Θ(n²2ⁿ), option <b>(A)</b>. Check: T(1) = 2 · 1 + 2 = 4, and the formula gives 2 · (1 + 1) = 4.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>For this function, which are true: (A) x = 20, y = 10 returns more than 2<sup>20</sup>; (B) x = 20, y = 20 returns more than 2<sup>20</sup>; (C) x = 20, y = 10 returns less than 2<sup>10</sup>; (D) x = 10, y = 20 returns more than 2<sup>20</sup>?</p></div>
+<pre class="calc">int f(int x, int y) {
+  for (int i = 0; i &lt; y; i++)
+    x = x + x + y;
+  return x;
+}</pre>
+ <div class="text">
+  <p>Each pass turns x into 2x + y. Add y to both sides: x + y turns into 2x + 2y = 2(x + y). So x + y doubles at each of the y passes, and the function returns (x + y) · 2<sup>y</sup> − y. For x = 20, y = 10 that is 30 · 1024 − 10 = 30 710, which is more than 2<sup>10</sup> but far less than 2<sup>20</sup> = 1 048 576: (A) and (C) are false. For x = 20, y = 20 it is 40 · 2<sup>20</sup> − 20, and for x = 10, y = 20 it is 30 · 2<sup>20</sup> − 20: (B) and (D) are true.</p>
+ </div>
+
+ <h3>Linear recurrences: the characteristic equation</h3>
+ <div class="text">
+  <p>A recurrence such as T(n) = a · T(n − 1) + b · T(n − 2), with constants a and b and no extra term, does not unroll neatly. Instead, try T(n) = rⁿ. Dividing by r<sup>n−2</sup> gives the <b>characteristic equation</b> r² = a · r + b. Then:</p>
+  <ul>
+   <li>with two different roots r<sub>1</sub> and r<sub>2</sub>, T(n) = A · r<sub>1</sub>ⁿ + B · r<sub>2</sub>ⁿ;</li>
+   <li>with one repeated root r, T(n) = (A + Bn) · rⁿ.</li>
+  </ul>
+  <p>Find A and B from T(0) and T(1). The growth comes from the largest root, as long as its coefficient is not zero. For Fibonacci, r² = r + 1 has the roots 1.618 and −0.618, so F(n) grows like 1.618ⁿ. A constant term, as in T(n) = T(n − 1) + T(n − 2) + c, does not change this: T(n) + c follows the plain Fibonacci rule.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>T(0) = 1, T(1) = 2 and T(n) = 5T(n − 1) − 6T(n − 2) for n ≥ 2. Is T(n) Θ(2ⁿ), Θ(n2ⁿ), Θ(3ⁿ) or Θ(n3ⁿ)?</p></div>
+<pre class="calc">r² = 5r − 6  →  r = 2 or r = 3
+T(n) = A·2ⁿ + B·3ⁿ
+T(0): A + B   = 1
+T(1): 2A + 3B = 2
+so B = 0, A = 1:  T(n) = 2ⁿ</pre>
+ <div class="text">
+  <p>T(n) = Θ(2ⁿ), option <b>(A)</b>. The trap is to answer Θ(3ⁿ) from the larger root alone: these starting values make its coefficient zero. Check: T(2) = 5 · 2 − 6 · 1 = 4 = 2².</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>With f1 and f2 as above, what do f1(8) and f2(8) return?</p></div>
+ <div class="text">
+  <p>f1(n) = 2f1(n − 1) + 3f1(n − 2) with f1(0) = 0 and f1(1) = 1. Its characteristic equation r² = 2r + 3 has the roots 3 and −1, and the starting values give f1(n) = (3ⁿ − (−1)ⁿ)/4. So f1(8) = (6561 − 1)/4 = 1640. In f2, Y[i] = 2X[i] and Z[i] = 3X[i], so the line X[i] = Y[i−1] + Z[i−2] says X[i] = 2X[i−1] + 3X[i−2]: the same rule, from the same start. The values are 0, 1, 2, 7, 20, 61, 182, 547, 1640, and both functions return 1640: option <b>(C)</b>.</p>
+ </div>
+
+ <h3>Recurrences on n/2 that you solve by trying values</h3>
+ <div class="box key"><b>GATE 2022</b><p>f(1) = 1, f(2n) = 2f(n) − 1 and f(2n + 1) = 2f(n) + 1 for n ≥ 1. Which are true: (A) f(2ⁿ − 1) = 2ⁿ − 1; (B) f(2ⁿ) = 1; (C) f(5 · 2ⁿ) = 2ⁿ⁺¹ + 1; (D) f(2ⁿ + 1) = 2ⁿ + 1?</p></div>
+<pre class="calc">n     1 2 3 4 5 6 7 8 9 10
+f(n)  1 1 3 1 3 5 7 1 3 5
+f(20) = 2·f(10) − 1 = 9</pre>
+ <div class="text">
+  <p>(A) holds for 1, 3 and 7, and it carries on: f(2ⁿ⁺¹ − 1) = 2f(2ⁿ − 1) + 1. (B) holds because f(2ⁿ⁺¹) = 2f(2ⁿ) − 1 = 2 − 1 = 1. (C) holds for 5, 10 and 20 (3, 5 and 9), and it carries on: f(5 · 2ⁿ⁺¹) = 2f(5 · 2ⁿ) − 1 = 2(2ⁿ⁺¹ + 1) − 1 = 2ⁿ⁺² + 1. (D) fails: f(5) = 3, not 5. The answer is <b>(A), (B) and (C)</b>. The table shows the pattern: f starts again at 1 at each power of 2 and climbs in steps of 2, so f(n) = 2(n − 2<sup>k</sup>) + 1, where 2<sup>k</sup> is the largest power of 2 not above n.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For a recurrence you cannot see through, work out the first ten values by hand. GATE options can usually be checked or ruled out from those values alone.</p></div>
+</div></section>
+
+<!-- ============ 8 RECURSION TREES ============ -->
+<section id="tree" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Recursion trees: adding up the work level by level</h2>
+ <div class="text">
+  <p>Unrolling gets messy when a function makes several calls. A <b>recursion tree</b> lays out the same work as a picture. Each node is one call, written with the work that call does outside its own recursive calls, and its children are the calls it makes. The total time is the sum over all the nodes. Add it up in three steps:</p>
+  <ol>
+   <li>Draw the first few levels of the tree.</li>
+   <li>Add up the work on each level.</li>
+   <li>Count the levels, and add up the level sums.</li>
+  </ol>
+ </div>
+ <figure>
+  <div id="fig-rtree"></div>
+  <figcaption>The recursion tree of T(n) = 2T(n/2) + n. Level i has 2<sup>i</sup> calls of size n/2<sup>i</sup>, so every level does n work in total. The sizes halve until they reach 1, after log<sub>2</sub> n levels, so T(n) = n log<sub>2</sub> n + n: Θ(n log n).</figcaption>
+ </figure>
+
+ <h3>The level sums decide everything</h3>
+ <div class="text">
+  <p>Once the level sums are known, only their shape matters:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Level sums</th><th>Who does most of the work</th><th>T(n)</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>shrink by a fixed factor</td><td>the root</td><td>Θ(work at the root)</td><td>T(n/2) + n = Θ(n)</td></tr>
+   <tr><td>stay the same</td><td>every level alike</td><td>Θ(level sum × number of levels)</td><td>2T(n/2) + n = Θ(n log n)</td></tr>
+   <tr><td>grow by a fixed factor</td><td>the leaves</td><td>Θ(number of leaves)</td><td>4T(n/2) + n = Θ(n²)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>For T(n) = a · T(n/b) + f(n), the sizes reach 1 after log<sub>b</sub> n levels, and the tree has a<sup>log<sub>b</sub> n</sup> = n<sup>log<sub>b</sub> a</sup> leaves. For 4T(n/2) + n the level sums are n, 2n, 4n, … , and the n<sup>log<sub>2</sub> 4</sup> = n² leaves outweigh everything above them.</p>
+ </div>
+
+ <h3>Uneven splits</h3>
+ <div class="text">
+  <p>When the calls have different sizes, the branches end at different depths, but the same idea works. Look at T(n) = T(n/5) + T(4n/5) + n. The two calls together cover n/5 + 4n/5 = n, so every full level does n work. The shortest branch, which keeps taking n/5, ends after log<sub>5</sub> n levels. The longest, which keeps taking 4n/5, ends after log<sub>5/4</sub> n levels. So T(n) lies between n log<sub>5</sub> n and n log<sub>5/4</sub> n, and both of these are Θ(n log n).</p>
+  <p>That gives a simple rule for T(n) = T(αn) + T(βn) + n: <b>add the fractions.</b> If α + β = 1, every level does the same work and T(n) = Θ(n log n). If α + β &lt; 1, the level sums shrink by the factor α + β, and T(n) = Θ(n).</p>
+ </div>
+ <figure>
+  <div id="fig-uneven"></div>
+  <figcaption>The first three levels of T(n) = T(n/2) + T(2n/5) + 7n. Each node shows the size of its call, and does 7 times that much work. The sizes on a level add up to n, then 0.9n, then 0.81n, so the level sums 7n, 6.3n, 5.67n, … shrink by 9/10 each time and add up to less than 70n.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2021</b><p>T(n) = T(n/2) + T(2n/5) + 7n for n > 0, and T(0) = 1. Is T(n) Θ(n<sup>5/2</sup>), Θ(n log n), Θ(n) or Θ((log n)<sup>5/2</sup>)?</p></div>
+ <div class="text">
+  <p>1/2 + 2/5 = 9/10, less than 1. The level sums are 7n, 7n · 9/10, 7n · (9/10)², … , which add up to less than 7n · 10 = 70n. The root alone does 7n, so T(n) = Θ(n): option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>Solving the quicksort recurrence above, T(n) ≤ T(n/5) + T(4n/5) + n: how fast does this quicksort run?</p></div>
+ <div class="text">
+  <p>The fractions add up to exactly 1, so every level does about n work, over at most log<sub>5/4</sub> n levels: Θ(n log n). A split of one-fifth against four-fifths is lopsided, but it costs only a constant factor more than a perfect split.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>Quicksort uses the (n/4)th smallest element as its pivot, found by an O(n) algorithm. What is its worst-case time: Θ(n), Θ(n log n), Θ(n²) or Θ(n² log n)?</p></div>
+ <div class="text">
+  <p>Finding the pivot and partitioning cost O(n), and the parts have n/4 and 3n/4 elements: T(n) = T(n/4) + T(3n/4) + cn. The fractions add up to 1, so T(n) = Θ(n log n), option <b>(B)</b>.</p>
+ </div>
+
+ <h3>When each step of the work costs more than 1</h3>
+ <div class="box key"><b>GATE 2012</b><p>A list of n strings, each of length n, is sorted into dictionary order with merge sort. What is the worst-case time: O(n log n), O(n² log n), O(n² + log n) or O(n²)?</p></div>
+ <div class="text">
+  <p>Merge sort’s recursion tree has log<sub>2</sub> n levels, and the merges on one level handle all n strings, with fewer than n comparisons of two strings in all. Comparing two strings of length n may have to look at all n characters, so a level costs O(n · n) = O(n²), and the whole sort costs O(n² log n): option <b>(B)</b>. The usual Θ(n log n) counts comparisons; here one comparison is not one step.</p>
+ </div>
+</div></section>
+
+<!-- ============ 9 MASTER THEOREM ============ -->
+<section id="master" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>The master theorem</h2>
+ <div class="text">
+  <p>The master theorem is the recursion tree of Chapter 8 turned into a rule. It solves every recurrence of the form</p>
+ </div>
+ <p class="eq">T(n) = a · T(n/b) + f(n), with constants a ≥ 1 and b > 1</p>
+ <div class="text">
+  <p>The tree has n<sup>log<sub>b</sub> a</sup> leaves, so compare f(n), the work at the root, with n<sup>log<sub>b</sub> a</sup>, the work at the leaves. Whichever is larger by a power of n wins:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Case</th><th>When</th><th>T(n)</th></tr></thead>
+  <tbody>
+   <tr><td>1. The leaves win</td><td>f(n) = O(n<sup>log<sub>b</sub> a − ε</sup>) for some ε > 0</td><td>Θ(n<sup>log<sub>b</sub> a</sup>)</td></tr>
+   <tr><td>2. A tie</td><td>f(n) = Θ(n<sup>log<sub>b</sub> a</sup> · log<sup>k</sup> n) for some k ≥ 0</td><td>Θ(n<sup>log<sub>b</sub> a</sup> · log<sup>k+1</sup> n)</td></tr>
+   <tr><td>3. The root wins</td><td>f(n) = Ω(n<sup>log<sub>b</sub> a + ε</sup>) for some ε > 0, and a · f(n/b) ≤ c · f(n) for some c &lt; 1</td><td>Θ(f(n))</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The condition a · f(n/b) ≤ c · f(n) in case 3 says that the level sums really shrink. It holds for every polynomial f, so in GATE you can take it as given. The basic theorem has case 2 with k = 0 only; the version with log<sup>k</sup> n is an extension worth knowing. For a negative power of the log, two more rules fill the gap: f(n) = n<sup>log<sub>b</sub> a</sup>/log n gives Θ(n<sup>log<sub>b</sub> a</sup> log log n), and f(n) = n<sup>log<sub>b</sub> a</sup>/log<sup>k</sup> n with k > 1 gives Θ(n<sup>log<sub>b</sub> a</sup>).</p>
+ </div>
+ <figure>
+  <div id="fig-master"></div>
+  <figcaption>The level sums of three recurrences, from the root (left) down to the leaves, for n = 16. 4T(n/2) + n doubles at every level, so the leaves win: Θ(n²). 2T(n/2) + n stays at n, a tie: Θ(n log n). 2T(n/2) + n² halves at every level, so the root wins: Θ(n²).</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Recurrence</th><th>n<sup>log<sub>b</sub> a</sup></th><th>f(n)</th><th>Case</th><th>T(n)</th></tr></thead>
+  <tbody>
+   <tr><td>2T(n/2) + n</td><td>n</td><td>n</td><td>2, k = 0</td><td>Θ(n log n)</td></tr>
+   <tr><td>T(n/2) + 1</td><td>1</td><td>1</td><td>2, k = 0</td><td>Θ(log n)</td></tr>
+   <tr><td>4T(n/2) + n</td><td>n²</td><td>n</td><td>1</td><td>Θ(n²)</td></tr>
+   <tr><td>3T(n/2) + n</td><td>n<sup>1.585</sup></td><td>n</td><td>1</td><td>Θ(n<sup>1.585</sup>)</td></tr>
+   <tr><td>7T(n/2) + n²</td><td>n<sup>2.807</sup></td><td>n²</td><td>1</td><td>Θ(n<sup>2.807</sup>)</td></tr>
+   <tr><td>2T(n/2) + n²</td><td>n</td><td>n²</td><td>3</td><td>Θ(n²)</td></tr>
+   <tr><td>2T(n/2) + n log n</td><td>n</td><td>n log n</td><td>2, k = 1</td><td>Θ(n log² n)</td></tr>
+   <tr><td>2T(n/2) + n/log n</td><td>n</td><td>n/log n</td><td>the gap</td><td>Θ(n log log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>When f(n) = n<sup>k</sup>, just compare k with log<sub>b</sub> a. If k is smaller, T(n) = Θ(n<sup>log<sub>b</sub> a</sup>). If they are equal (a = b<sup>k</sup>), T(n) = Θ(n<sup>k</sup> log n). If k is larger, T(n) = Θ(n<sup>k</sup>).</p></div>
+ <div class="box trap"><b>Trap</b><p>The master theorem does not cover T(n − 1) recurrences (use Chapter 7), uneven splits such as T(n/3) + T(2n/3) + n (use Chapter 8), or recurrences where a is not a constant, such as √n · T(√n) + n (use Chapter 10).</p></div>
+ <div class="box key"><b>GATE 2021</b><p>For constants a ≥ 1 and b > 1, T(n) = a · T(n/b) + f(n). Which is correct? (A) If f(n) is n log<sub>2</sub> n, T(n) is Θ(n log<sub>2</sub> n). (B) If f(n) is n/log<sub>2</sub> n, T(n) is Θ(log<sub>2</sub> n). (C) If f(n) is O(n<sup>log<sub>b</sub> a − ε</sup>) for some ε > 0, T(n) is Θ(n<sup>log<sub>b</sub> a</sup>). (D) If f(n) is Θ(n<sup>log<sub>b</sub> a</sup>), T(n) is Θ(n<sup>log<sub>b</sub> a</sup>).</p></div>
+ <div class="text">
+  <p>(C) is case 1 word for word: option <b>(C)</b>. (A) fails for a = b = 2, where T(n) = Θ(n log² n). (B) can never hold: the root alone does n/log n work, far more than log n. (D) is case 2, which gives an extra log: Θ(n<sup>log<sub>b</sub> a</sup> log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>T(1) = 1 and T(n) = 2T(n/2) + log n. Is T(n) Θ(n), Θ(n log n), Θ(n²) or Θ(log n)?</p></div>
+ <div class="text">
+  <p>n<sup>log<sub>2</sub> 2</sup> = n, and log n = O(n<sup>1 − ε</sup>), for instance with ε = 1/2. Case 1: T(n) = Θ(n), option <b>(A)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>T<sub>1</sub>(n) = 4T<sub>1</sub>(n/2) + T<sub>2</sub>(n) and T<sub>2</sub>(n) = 5T<sub>2</sub>(n/4) + Θ(log<sub>2</sub> n), with T<sub>1</sub>(n) = T<sub>2</sub>(n) = 1 for n ≤ 1. Is T<sub>1</sub>(n) Θ(n²), Θ(n² log n), Θ(n<sup>log<sub>4</sub> 5</sup>) or Θ(n<sup>log<sub>4</sub> 5</sup> log n)?</p></div>
+ <div class="text">
+  <p>Solve T<sub>2</sub> first. n<sup>log<sub>4</sub> 5</sup> is about n<sup>1.16</sup>, and log n is smaller by a power of n, so case 1 gives T<sub>2</sub>(n) = Θ(n<sup>1.16</sup>). Now T<sub>1</sub>: n<sup>log<sub>2</sub> 4</sup> = n², and f(n) = T<sub>2</sub>(n) = Θ(n<sup>1.16</sup>) is smaller by a power of n. Case 1 again: T<sub>1</sub>(n) = Θ(n²), option <b>(A)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>A flowchart shows a recursive function A(n). All its statements except the recursive calls take O(1) time. If its worst-case time is O(n<sup>α</sup>), what is the least possible value of α, to two decimal places?</p></div>
+ <div class="text">
+  <p>The flowchart first calls A(n/2), then a decision sends it one of two ways. One way calls A(n/2) once more and returns. The other calls A(n/2) twice and reaches a second decision, which either returns or calls A(n/2) and reaches a third decision. The third decision either returns, or calls A(n/2) once more and returns. Count the calls on each path:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Path through the flowchart</th><th>Calls of A(n/2)</th></tr></thead>
+  <tbody>
+   <tr><td>first decision: the first way</td><td>2</td></tr>
+   <tr><td>first decision: the second way; second decision: return</td><td>3</td></tr>
+   <tr><td>second way; second decision: call; third decision: return</td><td>4</td></tr>
+   <tr><td>second way; second decision: call; third decision: call</td><td>5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>In the worst case, A(n) makes 5 calls on n/2: T(n) = 5T(n/2) + O(1). Case 1 gives Θ(n<sup>log<sub>2</sub> 5</sup>), and log<sub>2</sub> 5 = 2.32, so α = <b>2.32</b>; any answer from 2.2 to 2.4 was accepted.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>Which can be the recurrence of an algorithm with time Θ(n)? (A) T(n) = T(n − 1) + 1; (B) T(n) = 2T(n/2) + 1; (C) T(n) = 2T(n/2) + n; (D) T(n) = T(n − 1) + n; each with T(1) = 1.</p></div>
+ <div class="text">
+  <p>(A) unrolls to n. (B) is case 1, with f(n) = 1 against n<sup>log<sub>2</sub> 2</sup> = n: Θ(n). (C) is the merge sort recurrence, Θ(n log n). (D) unrolls to n(n + 1)/2, Θ(n²). The answer is <b>(A) and (B)</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 SQUARE ROOTS ============ -->
+<section id="sqrt" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Recurrences with a square root</h2>
+ <div class="text">
+  <p>Some recurrences shrink n to √n instead of n/2. A square root halves the exponent of a number: √(2<sup>16</sup>) = 2<sup>8</sup>, so 65 536 becomes 256 in one step. So n falls very fast, and the master theorem does not apply. The way in is a <b>change of variable</b>. Put n = 2<sup>m</sup>, so that m = log<sub>2</sub> n, and √n = 2<sup>m/2</sup>. Then write S(m) for T(2<sup>m</sup>). The recurrence for S is one of the familiar kinds.</p>
+ </div>
+<pre class="calc">T(n) = T(√n) + 1
+n = 2^m,  S(m) = T(2^m)
+S(m) = S(m/2) + 1
+S(m) = Θ(log m)
+T(n) = Θ(log log n)</pre>
+ <figure>
+  <div id="fig-sqrt"></div>
+  <figcaption>Taking square roots from 65 536 = 2<sup>16</sup> down to 2. The number itself falls very fast, but its exponent just halves: 16, 8, 4, 2, 1. Four steps, which is log<sub>2</sub> 16 = log<sub>2</sub> log<sub>2</sub> 65 536.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>T(n)</th><th>S(m) = T(2<sup>m</sup>)</th><th>S(m) is</th><th>so T(n) is</th></tr></thead>
+  <tbody>
+   <tr><td>T(√n) + 1</td><td>S(m/2) + 1</td><td>Θ(log m)</td><td>Θ(log log n)</td></tr>
+   <tr><td>2T(√n) + 1</td><td>2S(m/2) + 1</td><td>Θ(m)</td><td>Θ(log n)</td></tr>
+   <tr><td>2T(√n) + log n</td><td>2S(m/2) + m</td><td>Θ(m log m)</td><td>Θ(log n · log log n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Taking n = 2<sup>m</sup> only keeps the algebra clean. A real program takes ⌊√n⌋, and the floors do not change the Θ answer.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>What is the time complexity of this function: Θ(n²), Θ(n log n), Θ(log n) or Θ(log log n)?</p></div>
+<pre class="calc">int DoSomething(int n) {
+  if (n &lt;= 2) return 1;
+  return DoSomething(floor(sqrt(n)))
+         + n;
+}</pre>
+ <div class="text">
+  <p>The function makes one call, on √n, and the <code>+ n</code> adds n to the value it returns, which takes constant time. So T(n) = T(√n) + c, which is Θ(log log n): option <b>(D)</b>. Do not read <code>+ n</code> as n steps of work.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>T(n) = 2T(√n) + 1 for n > 2, and T(n) = 2 for 0 &lt; n ≤ 2. What is T(n) in Θ notation?</p></div>
+ <div class="text">
+  <p>With n = 2<sup>m</sup>, S(m) = 2S(m/2) + 1, which is Θ(m) by case 1 of the master theorem. So T(n) = Θ(log n), option <b>(B)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>a and b are both ω(1). T(n) = T(n<sup>1/a</sup>) + 1 and T(b) = 1. What is T(n)?</p></div>
+ <div class="text">
+  <p>Each step takes the a-th root, so after k steps the argument is n<sup>1/a<sup>k</sup></sup>. The steps stop when that reaches b, that is when a<sup>k</sup> = log<sub>b</sub> n, or k = log<sub>a</sub> log<sub>b</sub> n. So T(n) = Θ(log<sub>a</sub> log<sub>b</sub> n), option <b>(A)</b>. Because a and b grow (that is what ω(1) means), their bases are not constants and cannot be dropped, so log<sub>2</sub> log<sub>2</sub> n would be wrong.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>T(n) = √n · T(√n) + n for n ≥ 1, and T(1) = 1. Is T(n) Θ(n log log n), Θ(n log n), Θ(n² log n) or Θ(n² log log n)?</p></div>
+<pre class="calc">divide by n:
+T(n)/n = T(√n)/√n + 1
+U(n)   = U(√n) + 1
+U(n)   = Θ(log log n)
+T(n)   = n·U(n) = Θ(n log log n)</pre>
+ <div class="text">
+  <p>So T(n) = Θ(n log log n), option <b>(A)</b>. Seen as a recursion tree, every level does n work, as √n calls of size √n do √n · √n = n, and there are log log n levels.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When the number of calls is √n, divide the whole recurrence by n first. It turns into the plain T(√n) + 1 kind.</p></div>
+</div></section>
+
+<!-- ============ 11 AMORTIZED COST ============ -->
+<section id="amort" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Amortized cost: expensive steps that cannot happen often</h2>
+ <div class="text">
+  <p>Sometimes a single operation can be very expensive, but it cannot be expensive often. Then the worst cost of one operation, multiplied by n, overstates the total. <b>Amortized analysis</b> bounds the total cost of a whole sequence of n operations instead, and divides it by n. The simplest way, the <b>aggregate method</b>, adds up the total directly, usually by counting how many times each item can be touched.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Amortized cost is not average-case cost. An average case averages over random inputs, and a bad input can still be slow. An amortized bound holds for every sequence of operations, the worst one included; no probability is involved.</p></div>
+
+ <h3>A stack with multipop</h3>
+ <div class="text">
+  <p>Take a stack with three operations: push (cost 1), pop (cost 1), and multipop(k), which pops k elements, or all of them if fewer are left. One multipop can cost n. But every element is pushed once and popped at most once, so all the pops of all the multipops together cost at most the number of pushes. Any n operations cost at most 2n: O(1) each, amortized.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>A queue has Enqueue, Dequeue and MultiDequeue(Q), which dequeues up to k elements (k is a global parameter). What is the worst-case time of a sequence of n operations on an empty queue: Θ(n), Θ(n + k), Θ(nk) or Θ(n²)?</p></div>
+<pre class="calc">MultiDequeue(Q) {
+  m = k
+  while (Q not empty and m > 0) {
+    Dequeue(Q)
+    m = m - 1
+  }
+}</pre>
+ <div class="text">
+  <p>Each element is enqueued once and dequeued at most once. So all the Dequeue calls inside all the MultiDequeues together number at most the Enqueue operations, fewer than n, and the rest of each operation costs a constant. The whole sequence costs Θ(n), however large k is: option <b>(A)</b>.</p>
+ </div>
+
+ <h3>A growing array</h3>
+ <div class="text">
+  <p>A growing array, like vector in C++ or ArrayList in Java, starts with room for one item. When it is full and a new item comes, it takes twice the room and copies every item across. That one append costs as many copies as there are items. But the copies happen only when the array holds 1, 2, 4, 8, … items. Appending n items costs n writes plus fewer than 1 + 2 + 4 + … + n &lt; 2n copies: less than 3n in all, O(1) per append, amortized.</p>
+ </div>
+ <figure>
+  <div id="fig-amort"></div>
+  <figcaption>Top: the cost of each of 33 appends to an array that starts with room for one item and doubles when full. Most appends cost 1; an append that finds the array full also copies every item, so appends 2, 3, 5, 9, 17 and 33 cost 2, 3, 5, 9, 17 and 33. Bottom: the average cost so far climbs in a sawtooth but never reaches 3.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>The array must grow by a factor, such as doubling. If it grows by a fixed number of places each time, say 10, the copies come every 10 appends and add up to about n²/20: Θ(n) per append, amortized.</p></div>
+
+ <h3>A binary counter</h3>
+ <div class="text">
+  <p>Adding 1 to a binary counter flips its trailing 1s to 0 and the 0 before them to 1. Going from 0111 1111 to 1000 0000 flips eight bits. But bit 0 flips at every increment, bit 1 at every second one, bit 2 at every fourth one, and so on. n increments flip fewer than n + n/2 + n/4 + … &lt; 2n bits: O(1) per increment, amortized.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When one step of a loop or one operation can be expensive, ask how many times each item can be touched over the whole run. If each item is touched a constant number of times, the total is Θ(number of items), whatever the worst single step costs. The two-pointer loop of Chapter 4 is the same argument.</p></div>
+</div></section>
+
+<!-- ============ 12 READING CODE ============ -->
+<section id="identify" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Reading code: what does this function compute?</h2>
+ <div class="text">
+  <p>GATE often gives a short function and asks what it returns, or which statement holds at every step. Two tools answer almost all of these:</p>
+  <ol>
+   <li><b>Trace it on a small input.</b> Make a table of the variables before each pass of the loop. After three or four rows, most functions show what they compute.</li>
+   <li><b>Find a loop invariant</b>: a statement about the variables that is true before every pass. Check that it holds at the start, and that one pass keeps it true. When the loop ends, the invariant together with the exit condition says what was computed.</li>
+  </ol>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>This function computes X<sup>Y</sup> for positive integers X and Y. Which is true before every pass of the loop: X<sup>Y</sup> = a<sup>b</sup>; (res · a)<sup>Y</sup> = (res · X)<sup>b</sup>; X<sup>Y</sup> = res · a<sup>b</sup>; or X<sup>Y</sup> = (res · a)<sup>b</sup>?</p></div>
+<pre class="calc">int exp(int X, int Y) {
+  int res = 1, a = X, b = Y;
+  while (b != 0) {
+    if (b % 2 == 0) {
+      a = a * a; b = b / 2;
+    } else {
+      res = res * a; b = b - 1;
+    }
+  }
+  return res;
+}</pre>
+ <div class="text">
+  <p>Trace it for X = 3 and Y = 5, and watch res · a<sup>b</sup>:</p>
+ </div>
+<pre class="calc">before   res   a    b   res·aᵇ
+pass 1   1     3    5   243
+pass 2   3     3    4   243
+pass 3   3     9    2   243
+pass 4   3     81   1   243
+end      243   81   0   243</pre>
+ <div class="text">
+  <p>res · a<sup>b</sup> stays at 3<sup>5</sup> = 243 throughout. It holds at the start, since res = 1, a = X and b = Y. An even b turns a into a² and b into b/2, and (a²)<sup>b/2</sup> = a<sup>b</sup>. An odd b moves one factor a into res, and res · a · a<sup>b−1</sup> = res · a<sup>b</sup>. So X<sup>Y</sup> = res · a<sup>b</sup> before every pass: option <b>(C)</b>. When the loop ends, b = 0 and a<sup>0</sup> = 1, so res = X<sup>Y</sup>. Each halving of b takes at most two passes, so the loop runs Θ(log Y) times.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>What does <code>pp(3, 4)</code> return?</p></div>
+<pre class="calc">int tob(int b, int* arr) {
+  int i;
+  for (i = 0; b > 0; i++) {
+    if (b % 2) arr[i] = 1;
+    else       arr[i] = 0;
+    b = b / 2;
+  }
+  return i;
+}
+
+int pp(int a, int b) {
+  int arr[20];
+  int i, tot = 1, ex, len;
+  ex = a;
+  len = tob(b, arr);
+  for (i = 0; i &lt; len; i++) {
+    if (arr[i] == 1)
+      tot = tot * ex;
+    ex = ex * ex;
+  }
+  return tot;
+}</pre>
+ <div class="text">
+  <p>tob writes the binary digits of b into arr, lowest first, and returns how many there are. 4 is 100 in binary, so arr holds 0, 0, 1 and len = 3. pp squares ex at every step, so ex is 3, 9 and 81 at the three digits, and it multiplies tot by ex where the digit is 1. Only the third digit is 1, so tot = <b>81</b>. pp(a, b) computes a<sup>b</sup> by repeated squaring, and 3<sup>4</sup> = 81.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>c = ⟨1, 0, 1, 1⟩, a = 2 and n = 8. What does DOSOMETHING(c, a, n) return?</p></div>
+<pre class="calc">z ← 1
+for i ← 0 to k − 1
+  z ← z² mod n
+  if c[i] = 1
+    then z ← (z × a) mod n
+return z</pre>
+<pre class="calc">i   c[i]   z² mod 8   z after
+0   1      1          2
+1   0      4          4
+2   1      0          0
+3   1      0          0</pre>
+ <div class="text">
+  <p>The function returns <b>0</b>. It computes a<sup>c</sup> mod n, reading c as a binary number with c[0] as its leading digit, the same repeated squaring as pp but from the top digit down. 1011 in binary is 11, and 2<sup>11</sup> = 2048 is a multiple of 8.</p>
+ </div>
+
+ <h3>Horner’s rule</h3>
+ <div class="text">
+  <p>A polynomial a<sub>0</sub>x<sup>n−1</sup> + a<sub>1</sub>x<sup>n−2</sup> + … + a<sub>n−1</sub> can be evaluated without computing any power: start with a<sub>0</sub>, then multiply by x and add the next coefficient, n − 1 times. That is <b>Horner’s rule</b>: n − 1 multiplications and n − 1 additions.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>Z is an array of 10 elements, all equal to 1. What does <code>SimpleFunction(Z, 10, 2)</code> return?</p></div>
+<pre class="calc">int total = Y[0], loopIndex;
+for (loopIndex = 1;
+     loopIndex &lt;= n - 1; loopIndex++)
+  total = x * total + Y[loopIndex];
+return total;</pre>
+ <div class="text">
+  <p>This is Horner’s rule for 1 · 2<sup>9</sup> + 1 · 2<sup>8</sup> + … + 1. total goes 1, 3, 7, 15, … , doubling and adding 1 at each of the 9 passes, and ends at 2<sup>10</sup> − 1 = <b>1023</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>What is the least number of arithmetic operations needed to evaluate P(X) = X<sup>5</sup> + 4X<sup>3</sup> + 6X + 5, using only one temporary variable?</p></div>
+<pre class="calc">t = X * X     X²
+t = t + 4     X² + 4
+t = t * X     X³ + 4X
+t = t * X     X⁴ + 4X²
+t = t + 6     X⁴ + 4X² + 6
+t = t * X     X⁵ + 4X³ + 6X
+t = t + 5     P(X)</pre>
+ <div class="text">
+  <p>Write P(X) = X(X²(X² + 4) + 6) + 5, Horner’s rule with the missing powers skipped. It takes 4 multiplications and 3 additions: <b>7</b> operations.</p>
+ </div>
+
+ <h3>Functions on arrays</h3>
+ <div class="box key"><b>GATE 2014</b><p>size is the number of elements in E. What does <code>MyX</code> return?</p></div>
+<pre class="calc">int Y = 0, Z, i, j, k;
+for (i = 0; i &lt; size; i++)
+  Y = Y + E[i];
+for (i = 0; i &lt; size; i++)
+  for (j = i; j &lt; size; j++) {
+    Z = 0;
+    for (k = i; k &lt;= j; k++)
+      Z = Z + E[k];
+    if (Z > Y) Y = Z;
+  }
+return Y;</pre>
+ <div class="text">
+  <p>The first loop sets Y to the sum of the whole array. Then, for every pair i ≤ j, the k loop adds up the sub-array E[i..j], and Y keeps the largest sum seen. The whole array is one of these sub-arrays, so the first loop makes no difference: MyX returns the largest sum of any sub-array, option <b>(A)</b>. It takes Θ(n³) time, by the counting rule of Chapter 4.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>partition(a, n) uses a[0] as the pivot and moves the elements up to the pivot to its left and the larger ones to its right. kth_smallest finds the k-th smallest element with it. What are the two missing argument lists?</p></div>
+<pre class="calc">int kth_smallest(int a[], int n,
+                 int k) {
+  int left_end = partition(a, n);
+  if (left_end + 1 == k)
+    return a[left_end];
+  if (left_end + 1 > k)
+    return kth_smallest(____);
+  else
+    return kth_smallest(____);
+}</pre>
+ <div class="text">
+  <p>The code treats a[left_end] as the pivot, so left_end elements lie before it, none larger, and the pivot is the (left_end + 1)-th smallest. If that is more than k, the k-th smallest is among the left_end elements before it: <code>(a, left_end, k)</code>. Otherwise it is in the right part, which starts at a + left_end + 1 and holds n − left_end − 1 elements. The left_end + 1 elements skipped are all smaller, so look for the (k − left_end − 1)-th smallest there: <code>(a+left_end+1, n-left_end-1, k-left_end-1)</code>. That is option <b>(A)</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 13 WHAT THINGS COST ============ -->
+<section id="costs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>What standard algorithms cost</h2>
+ <div class="text">
+  <p>Many GATE questions simply ask what a well-known algorithm or data structure costs. These tables hold the answers. Learn the reason behind each cost as well as the cost itself: GATE often changes one detail, such as the input or the data structure, and then only the reason gives the new answer.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Sort</th><th>Best</th><th>Average</th><th>Worst</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td>Bubble sort</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>the best case needs the check “no swaps in a pass: stop”</td></tr>
+   <tr><td>Selection sort</td><td>Θ(n²)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>at most n − 1 swaps</td></tr>
+   <tr><td>Insertion sort</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>fast on nearly sorted input</td></tr>
+   <tr><td>Merge sort</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>needs Θ(n) extra space</td></tr>
+   <tr><td>Heap sort</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>sorts in place</td></tr>
+   <tr><td>Quicksort</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n²)</td><td>the worst case comes from bad pivots</td></tr>
+   <tr><td>Counting sort</td><td>Θ(n + k)</td><td>Θ(n + k)</td><td>Θ(n + k)</td><td>integer keys from 0 to k, no comparisons</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>No sort that works by comparing elements can beat n log n in the worst case. The n elements can come in n! orders, each comparison has only two outcomes, and telling n! orders apart takes at least log<sub>2</sub>(n!) comparisons, which is Θ(n log n).</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Task</th><th>Cost</th></tr></thead>
+  <tbody>
+   <tr><td>Linear search</td><td>Θ(n)</td></tr>
+   <tr><td>Binary search in a sorted array</td><td>Θ(log n)</td></tr>
+   <tr><td>Minimum, or maximum</td><td>n − 1 comparisons</td></tr>
+   <tr><td>Minimum and maximum together</td><td>about 3n/2 comparisons</td></tr>
+   <tr><td>k-th smallest element</td><td>Θ(n) in the worst case, by the median-of-medians method</td></tr>
+   <tr><td>Building a binary heap of n elements</td><td>Θ(n)</td></tr>
+   <tr><td>Heap insert, delete-min</td><td>Θ(log n)</td></tr>
+   <tr><td>BST search, insert, delete</td><td>Θ(height): Θ(log n) when balanced, Θ(n) in the worst case</td></tr>
+   <tr><td>Hash table search, insert</td><td>Θ(1) on average, Θ(n) in the worst case</td></tr>
+   <tr><td>BFS, DFS, topological sort, connected components</td><td>Θ(V + E) with adjacency lists, Θ(V²) with a matrix</td></tr>
+   <tr><td>Dijkstra with a binary heap</td><td>Θ((V + E) log V)</td></tr>
+   <tr><td>Bellman–Ford</td><td>Θ(VE)</td></tr>
+   <tr><td>Floyd–Warshall</td><td>Θ(V³)</td></tr>
+   <tr><td>Prim with a binary heap, Kruskal</td><td>Θ(E log V)</td></tr>
+   <tr><td>Adding two n × n matrices</td><td>Θ(n²)</td></tr>
+   <tr><td>Multiplying two n × n matrices</td><td>Θ(n³), or Θ(n<sup>2.81</sup>) with Strassen’s method</td></tr>
+   <tr><td>Towers of Hanoi with n discs</td><td>2ⁿ − 1 moves</td></tr>
+   <tr><td>xⁿ by repeated squaring</td><td>Θ(log n) multiplications</td></tr>
+   <tr><td>gcd by Euclid’s method</td><td>Θ(log n) steps</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2007</b><p>Which has the lowest worst-case complexity: merge sort, bubble sort, quicksort or selection sort?</p></div>
+ <div class="text">
+  <p>Merge sort, Θ(n log n): option <b>(A)</b>. The other three are Θ(n²) in the worst case.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>What are the worst-case times of insertion sort, merge sort and quicksort?</p></div>
+ <div class="text">
+  <p>Θ(n²), Θ(n log n) and Θ(n²): option <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>Match (P) Towers of Hanoi with n discs, (Q) binary search in n sorted numbers, (R) heap sort of n numbers in the worst case and (S) adding two n × n matrices with (i) Θ(n²), (ii) Θ(n log n), (iii) Θ(2ⁿ) and (iv) Θ(log n).</p></div>
+ <div class="text">
+  <p>P → (iii), Q → (iv), R → (ii), S → (i): option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>How many elements can heap sort sort in Θ(log n) time: Θ(1), Θ(√log n), Θ(log n / log log n) or Θ(log n)?</p></div>
+ <div class="text">
+  <p>Heap sort takes Θ(k log k) for k elements, so we need k log k = Θ(log n). Try k = log n / log log n: then log k is about log log n, and k log k is about log n. So k = Θ(log n / log log n), option <b>(C)</b>. The tempting Θ(log n) gives k log k = log n · log log n, which is too much.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Merge sort takes 30 seconds in the worst case on an input of size 64. What is the largest input it can sort in 6 minutes: 256, 512, 1024 or 2048?</p></div>
+<pre class="calc">c · 64 · log₂ 64 = 30 s
+c · 384          = 30 s
+6 min = 360 s = 12 × 30 s
+n log₂ n = 12 × 384 = 4608
+n = 512: 512 × 9 = 4608</pre>
+ <div class="text">
+  <p>So n = 512, option <b>(B)</b>. Twelve times the time gives only eight times the input, because of the log factor.</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p>There are n unsorted arrays, n odd, each of n distinct elements, with no element in two arrays. What is the worst-case time to find the median of their medians: O(n), O(n log n), O(n²) or Ω(n² log n)?</p></div>
+ <div class="text">
+  <p>The median of one array of n elements takes O(n) by the worst-case linear selection method, so all n medians take O(n²). The median of those n medians takes O(n) more. The total is O(n²), option <b>(C)</b>. Sorting each array instead would cost O(n² log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>What is the time of the Bellman–Ford single-source shortest path algorithm on a complete graph of n vertices?</p></div>
+ <div class="text">
+  <p>Bellman–Ford takes Θ(VE), and a complete graph has E = n(n − 1)/2 edges. Θ(n · n²) = Θ(n³), option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>T is a minimum spanning tree of a weighted undirected graph G = (V, E), stored as adjacency lists. A new weighted edge (u, v) is added to G. What is the worst-case time to decide whether T is still a minimum spanning tree?</p></div>
+ <div class="text">
+  <p>T stays a minimum spanning tree unless the new edge is lighter than the heaviest edge on the path from u to v in T, because then swapping the two makes a lighter tree. Find that path with one DFS of T, which has |V| − 1 edges: Θ(|V|), option <b>(D)</b>. Nothing outside T needs to be looked at.</p>
+ </div>
+
+ <h3>Past questions on data structures</h3>
+ <div class="text">
+  <p>These past questions are about data structures, and the books on Programming &amp; Data Structures cover each of them. Here are the answers, each with the reason in brief.</p>
+ </div>
+ <div class="text"><p>Covered in “Graphs, BFS and DFS, made simple”:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2008</td><td>The fastest way to count the connected components of a graph with n vertices and m edges</td><td>Θ(m + n), option (C): one DFS or BFS from each vertex not yet seen visits every vertex and edge once</td></tr>
+   <tr><td>2014</td><td>The tightest bound for DFS on an adjacency matrix</td><td>Θ(n²), option (C): finding the neighbours of a vertex scans its whole row</td></tr>
+   <tr><td>2016</td><td>Setting the twin pointer of every entry in an adjacency list</td><td>Θ(n + m), option (B): a linear-time sort on the pair of ends brings the two entries of each edge together, and each pair is linked</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Covered in “Trees, search trees and heaps, made simple”:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2008</td><td>Inserting n more elements into a binary heap of n elements</td><td>Θ(n), option (B): add them all at the end, then build a heap of the 2n elements</td></tr>
+   <tr><td>2012</td><td>Searching a balanced BST of n2ⁿ elements</td><td>Θ(n), option (C): its height is log<sub>2</sub>(n2ⁿ) = n + log<sub>2</sub> n</td></tr>
+   <tr><td>2013</td><td>The tightest upper bound for inserting into a BST of n nodes</td><td>O(n), option (C): the tree can be one long chain</td></tr>
+   <tr><td>2014</td><td>Counting the subtrees with exactly 4 nodes in O(n<sup>a</sup> log<sup>b</sup> n): a + 10b</td><td>1: one postorder pass finds every subtree’s size, so a = 1, b = 0</td></tr>
+   <tr><td>2014</td><td>Summing the m numbers between L and H in a balanced BST in O(n<sup>a</sup> log<sup>b</sup> n + m<sup>c</sup> log<sup>d</sup> n): a + 10b + 100c + 1000d</td><td>110: O(log n) to find the ends, O(m) to add, so b = c = 1</td></tr>
+   <tr><td>2015</td><td>Worst-case insertion and deletion in a BST</td><td>Θ(n) for both, option (B)</td></tr>
+   <tr><td>2015</td><td>A lower bound to turn a tree whose two subtrees are max-heaps into a heap</td><td>Ω(log n), option (A): one sift-down of the root</td></tr>
+   <tr><td>2020</td><td>Inserting n² elements into an AVL tree of n elements</td><td>Θ(n² log n), option (C): each insert costs Θ(log(n + n²)) = Θ(log n)</td></tr>
+   <tr><td>2020</td><td>Reporting the k elements in a range [a, b] of a balanced BST</td><td>Θ(log n + k), option (B)</td></tr>
+   <tr><td>2021</td><td>Picking an element smaller than the maximum of a BST</td><td>Θ(1), option (D): the root’s left child, or else the root</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Covered in “Stacks, queues and linked lists, made simple”:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2016</td><td>Θ(N) delete, O(log N) insert, O(log N) find and Θ(N) decrease-key on a sorted doubly linked list, with a pointer given for delete and decrease-key</td><td>O(N²), option (C): each decrease-key may have to move its record Θ(N) places</td></tr>
+   <tr><td>2020</td><td>Inserting n elements into a linked list kept in sorted order</td><td>Θ(n²), option (C): each insert walks to its place</td></tr>
+   <tr><td>2022</td><td>Reversing a singly linked list in O(1) space</td><td>Θ(n), option (A): one pass that turns every next pointer round</td></tr>
+   <tr><td>2023</td><td>Deleting a node, given a pointer to it, from a singly and from a doubly linked list</td><td>SLLdel O(n), DLLdel O(1), option (D): only the doubly linked node knows its predecessor</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Covered in “Programming in C, made simple”:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2015</td><td>The best structure for (log N)<sup>1/2</sup> finds, N inserts, and (log N)<sup>1/2</sup> deletes and decrease-keys, with a pointer given for delete and decrease-key</td><td>An unsorted array, option (A): the N inserts cost O(1) each, and the few finds O(N) each, O(N √log N) in all</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>What is counted</td><td>The worst case, unless the question says otherwise. Check whether it asks for the running time, the number of times one line runs, or the value returned.</td></tr>
+   <tr><td>Best, average, worst</td><td>B(n) ≤ A(n) ≤ W(n), so A(n) = O(W(n)) for every algorithm.</td></tr>
+   <tr><td>The fastest possible</td><td>An algorithm must read every element that can change the answer: Ω(n). If a fixed number of looks always settles it: Θ(1).</td></tr>
+   <tr><td>The growth ladder</td><td>1 &lt; log log n &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ &lt; n! &lt; nⁿ.</td></tr>
+   <tr><td>Logs, powers, exponentials</td><td>Any power of log n loses to any power of n; any power of n loses to cⁿ for c > 1; a bigger base wins: 2ⁿ = o(3ⁿ).</td></tr>
+   <tr><td>The log trick</td><td>Compare log f with log g. f = o(g) when log g − log f grows without limit, not when their ratio does.</td></tr>
+   <tr><td>Identities</td><td>2<sup>log<sub>2</sub> n</sup> = n. a<sup>log<sub>b</sub> n</sup> = n<sup>log<sub>b</sub> a</sup>. log(n!) = Θ(n log n). The base of a log does not matter; the base of a power does.</td></tr>
+   <tr><td>O, Ω, Θ, o, ω</td><td>Like ≤, ≥, =, &lt;, > for growth. Ratio f/g tends to 0: o; to a positive constant: Θ; to ∞: ω.</td></tr>
+   <tr><td>Not comparable</td><td>A function that swings above and below g for ever, such as n<sup>1+sin n</sup> against n, is neither O(g) nor Ω(g).</td></tr>
+   <tr><td>Testing a claim</td><td>Try n, n², log n, 2ⁿ and a constant. One counterexample rules a claim out.</td></tr>
+   <tr><td>Loops</td><td>One after another: add. Nested and independent: multiply. Inner range depends on the outer variable: write the sum.</td></tr>
+   <tr><td>Sums</td><td>1 + … + n = n(n + 1)/2. Σi² = n(n + 1)(2n + 1)/6. Σi³ = (n(n + 1)/2)². Σi<sup>k</sup> = Θ(n<sup>k+1</sup>). Geometric: Θ(largest term). Harmonic: about ln n.</td></tr>
+   <tr><td>Loops that choose</td><td>i &lt; j &lt; k from n values: C(n, 3) passes. Each “≤” in the chain adds 1 to the top number.</td></tr>
+   <tr><td>Early exit</td><td>A loop with return or break has different best and worst cases: give O of the worst, Ω of the best.</td></tr>
+   <tr><td>Inner variable not reset</td><td>Add up how far it travels over the whole run: a two-pointer loop is Θ(m + n), not Θ(mn).</td></tr>
+   <tr><td>Doubling, halving</td><td>i = 1; i &lt; n; i *= 2: ⌈log<sub>2</sub> n⌉ passes. Halving n down to 1: ⌊log<sub>2</sub> n⌋ + 1 values, one per binary digit. Squaring: log log n.</td></tr>
+   <tr><td>Nested loops with a log</td><td>Outer doubles, inner up to i: Θ(n). Outer to n, inner in steps of i: Θ(n log n). Outer to n, inner doubles: Θ(n log n). Both double: Θ(log² n).</td></tr>
+   <tr><td>Value or time</td><td>A line that adds n/2 at each pass makes the value grow faster than the time. Read which one the question asks for.</td></tr>
+   <tr><td>Code to recurrence</td><td>T(n) = (number of calls) × T(their size) + (work outside them). f(n/2) + f(n/2) is two calls; 2 * f(n/2) is one.</td></tr>
+   <tr><td>Counting calls</td><td>C(n) = 1 + the C of each call it makes; a base-case call counts 1.</td></tr>
+   <tr><td>Quicksort</td><td>Worst: T(n − 1) + cn = Θ(n²), for any fixed pivot rule. A split by any fixed fraction: Θ(n log n).</td></tr>
+   <tr><td>Unrolling</td><td>T(n − 1) + c: n. T(n − 1) + n: n². 2T(n − 1) + c: 2ⁿ. T(n/2) + c: log n. T(n/2) + n: n. 2T(n/2) + c: n. 2T(n/2) + n: n log n.</td></tr>
+   <tr><td>Dividing out</td><td>For a · T(n − 1) + f(n), divide by aⁿ and unroll the sum.</td></tr>
+   <tr><td>Characteristic equation</td><td>T(n) = aT(n − 1) + bT(n − 2): solve r² = ar + b. The largest root sets the growth, unless the starting values make its coefficient zero.</td></tr>
+   <tr><td>Recursion trees</td><td>Level sums shrink: the root wins. Stay equal: level sum × number of levels. Grow: the n<sup>log<sub>b</sub> a</sup> leaves win.</td></tr>
+   <tr><td>Uneven splits</td><td>T(αn) + T(βn) + n: if α + β = 1, Θ(n log n); if α + β &lt; 1, Θ(n).</td></tr>
+   <tr><td>Master theorem</td><td>Compare f(n) with n<sup>log<sub>b</sub> a</sup>. Smaller by a power of n: Θ(n<sup>log<sub>b</sub> a</sup>). Equal times log<sup>k</sup> n: one more log. Larger by a power of n: Θ(f(n)).</td></tr>
+   <tr><td>Master theorem gaps</td><td>f = n<sup>log<sub>b</sub> a</sup>/log n gives Θ(n<sup>log<sub>b</sub> a</sup> log log n). Not for T(n − 1), uneven splits or a that is not constant.</td></tr>
+   <tr><td>Square roots</td><td>Put n = 2<sup>m</sup>. T(√n) + 1: log log n. 2T(√n) + 1: log n. √n · T(√n) + n: divide by n first, Θ(n log log n).</td></tr>
+   <tr><td>Amortized cost</td><td>Count how often each item can be touched. Multipop, a doubling array and a binary counter all cost O(1) per operation over any sequence.</td></tr>
+   <tr><td>Loop invariants</td><td>True before the first pass and kept by every pass. At the end, the invariant and the exit condition give the result.</td></tr>
+   <tr><td>Horner and squaring</td><td>Horner’s rule evaluates a polynomial of degree n − 1 with n − 1 multiplications. xⁿ by repeated squaring takes Θ(log n) multiplications.</td></tr>
+   <tr><td>Standard costs</td><td>Merge sort and heap sort: n log n always. Quicksort: n² worst. Insertion sort: n best. Building a heap: n. BFS, DFS: V + E with lists, V² with a matrix. Bellman–Ford: VE. Floyd–Warshall: V³.</td></tr>
+   <tr><td>Sorting lower bound</td><td>A comparison sort needs log<sub>2</sub>(n!) = Θ(n log n) comparisons in the worst case.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. Logs are to base 2 unless a question says otherwise, and code fragments are C.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Linear search on average <span class="meta">NAT · 1 mark</span></h3>
+  <p>Linear search compares x with A[0], A[1], … in turn and stops when it finds x. The array holds 9 distinct elements, x is one of them, and each of the 9 positions is equally likely. What is the average number of comparisons?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>If x is at position i, counting from 1, the search makes i comparisons. The average is (1 + 2 + … + 9)/9 = 45/9 = 5, which is (n + 1)/2 for n = 9.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Insertion sort in three cases <span class="meta">MSQ · 2 marks</span></h3>
+  <p>B(n), A(n) and W(n) are the best-case, average-case and worst-case numbers of comparisons that insertion sort makes on n distinct keys. Which are true?</p>
+  <ol class="op"><li>(A) B(n) = Θ(n)</li><li>(B) A(n) = Θ(n²)</li><li>(C) A(n) = o(W(n))</li><li>(D) W(n) = O(n²)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>On a sorted array each new element is compared once, with the one before it: n − 1 comparisons. On a reversed array the i-th element is compared with all i − 1 before it: n(n − 1)/2. On average an element moves past about half of the elements before it, about n²/4 comparisons in all. So A(n) and W(n) are both Θ(n²), and (C) is false.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Ordering four functions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which lists (log n)³, √n, n/log n and 2<sup>√(log n)</sup> in increasing order of growth?</p>
+  <ol class="op"><li>(A) (log n)³, 2<sup>√(log n)</sup>, √n, n/log n</li><li>(B) 2<sup>√(log n)</sup>, (log n)³, √n, n/log n</li><li>(C) (log n)³, √n, 2<sup>√(log n)</sup>, n/log n</li><li>(D) (log n)³, 2<sup>√(log n)</sup>, n/log n, √n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">f           log₂ f
+(log n)³    3 log log n
+2^√(log n)  √(log n)
+√n          (log n)/2
+n/log n     log n − log log n</pre>
+  <p>Write L = log n. √L grows faster than 3 log L but slower than L/2, and L/2 is below L − log L. So the order is (A): 2<sup>√(log n)</sup> sits above every power of log n and below every power of n.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Same growth or not <span class="meta">MSQ · 1 mark</span></h3>
+  <p>For which pairs is f(n) = Θ(g(n))?</p>
+  <ol class="op"><li>(A) 2<sup>n+1</sup> and 2ⁿ</li><li>(B) 2<sup>2n</sup> and 2ⁿ</li><li>(C) log(n²) and log n</li><li>(D) ln n and log<sub>10</sub> n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>2<sup>n+1</sup> = 2 · 2ⁿ and log(n²) = 2 log n differ by a factor of 2, and ln n = 2.30 · log<sub>10</sub> n by a constant factor too. But 2<sup>2n</sup> = 4ⁿ, and 4ⁿ/2ⁿ = 2ⁿ grows without limit.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · When n log n overtakes n² <span class="meta">NAT · 2 marks</span></h3>
+  <p>Algorithm A takes 1000 n log₂ n steps and algorithm B takes n² steps. What is the smallest n, a power of 2, for which A takes fewer steps than B?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16384</p>
+<pre class="calc">n = 2^k: A &lt; B when 1000k &lt; 2^k
+k = 13: 13000 > 8192
+k = 14: 14000 &lt; 16384</pre>
+  <p>So n = 2<sup>14</sup> = 16 384. After that A stays ahead: 2<sup>k</sup> doubles with each step of k, while 1000k grows by only 1000.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Bounds on one function <span class="meta">MSQ · 1 mark</span></h3>
+  <p>f(n) = 3n² + 5n log n. Which are true?</p>
+  <ol class="op"><li>(A) f(n) = O(n²)</li><li>(B) f(n) = Ω(n log n)</li><li>(C) f(n) = o(n²)</li><li>(D) f(n) = ω(n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>n log n grows slower than n², so f(n) = Θ(n²). That makes it O(n²), and it grows faster than n log n and than n. It is not o(n²): f(n)/n² tends to 3, not to 0.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Finding n<sub>0</sub> <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the smallest integer n<sub>0</sub> such that 3n² + 10n + 50 ≤ 4n² for every n ≥ n<sub>0</sub>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">4n² − (3n² + 10n + 50)
+  = n² − 10n − 50
+n = 13: 169 − 130 − 50 = −11
+n = 14: 196 − 140 − 50 = 6</pre>
+  <p>n² − 10n − 50 is zero at n = 5 + √75, about 13.7, and grows after that, so n<sub>0</sub> = 14.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · A function that jumps <span class="meta">MSQ · 2 marks</span></h3>
+  <p>f(n) = n when n is even, and f(n) = n³ when n is odd. Which are true?</p>
+  <ol class="op"><li>(A) f(n) = O(n³)</li><li>(B) f(n) = Ω(n)</li><li>(C) f(n) = O(n²)</li><li>(D) f(n) = Ω(n²)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>f(n) always lies between n and n³, so (A) and (B) hold. The odd values, n³, break f(n) ≤ c · n² however large c is. The even values, n, break f(n) ≥ c · n² however small c is. So f is neither O(n²) nor Ω(n²).</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Three loops that depend on each other <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many times does <code>x++</code> run for n = 10?</p>
+<pre class="calc">for (i = 1; i &lt;= n; i++)
+  for (j = 1; j &lt;= i; j++)
+    for (k = 1; k &lt;= j; k++)
+      x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 220</p>
+  <p>The body runs once for each choice of 1 ≤ k ≤ j ≤ i ≤ n. The two “≤” in the chain add 2 to the top number: C(n + 2, 3) = C(12, 3) = 220. Adding directly, Σ i(i + 1)/2 for i = 1 to 10 also gives 220. In general the count is n(n + 1)(n + 2)/6: Θ(n³).</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · An inner loop up to i² <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many times does <code>x++</code> run for n = 10?</p>
+<pre class="calc">for (i = 0; i &lt; n; i++)
+  for (j = 0; j &lt; i * i; j++)
+    x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 285</p>
+  <p>For each i the inner loop runs i² times: 0 + 1 + 4 + … + 81 = 9 · 10 · 19/6 = 285. In general the count is (n − 1)n(2n − 1)/6: Θ(n³), although there are only two loops.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · A variable that never goes back <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A is an array of n integers. What is the worst-case time of this code?</p>
+<pre class="calc">j = 0;
+for (i = 0; i &lt; n; i++)
+  while (j &lt; n &amp;&amp; A[j] &lt; A[i])
+    j++;</pre>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n²)</li><li>(D) Θ(log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>j is set to 0 once, before the for loop, and only ever goes up, to n at most. So all the passes of the while loop together number at most n, and the for loop adds n steps of its own. The total is Θ(n), whatever values A holds.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · A loop that steps by 2 <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many times does <code>x++</code> run for n = 10?</p>
+<pre class="calc">for (i = 0; i &lt; n; i += 2)
+  for (j = i; j &lt; n; j++)
+    x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 30</p>
+  <p>i takes the values 0, 2, 4, 6 and 8, and the inner loop runs n − i times: 10 + 8 + 6 + 4 + 2 = 30. That is about n²/4: Θ(n²).</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · An outer loop that triples <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many times does <code>x++</code> run for n = 100?</p>
+<pre class="calc">for (i = 1; i &lt; n; i *= 3)
+  for (j = 0; j &lt; i; j++)
+    x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 121</p>
+  <p>i takes the values 1, 3, 9, 27 and 81, and the inner loop runs i times: 1 + 3 + 9 + 27 + 81 = 121. A growing geometric series with ratio 3 is less than 1.5 times its last term, and the last term is below n, so the count is Θ(n).</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Halving outside, doubling inside <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many times does <code>x++</code> run for n = 64?</p>
+<pre class="calc">for (i = n; i > 0; i /= 2)
+  for (j = 1; j &lt;= n; j *= 2)
+    x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 49</p>
+  <p>The outer loop takes i = 64, 32, 16, 8, 4, 2 and 1: 7 passes. The inner loop takes j = 1, 2, 4, … , 64: 7 passes. The two do not depend on each other, so the count is 7 × 7 = 49: Θ(log² n).</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Running through the multiples <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many times does <code>x++</code> run for n = 12?</p>
+<pre class="calc">for (i = 1; i &lt;= n; i++)
+  for (j = i; j &lt;= n; j += i)
+    x++;</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 35</p>
+  <p>For each i, j runs through the multiples of i up to n: ⌊n/i⌋ passes. For n = 12 that is 12 + 6 + 4 + 3 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 = 35. In general the count is about n(1 + 1/2 + … + 1/n): Θ(n log n).</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · A loop that squares <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is <code>count</code> at the end?</p>
+<pre class="calc">long long i = 2;
+int count = 0;
+while (i &lt; 1000000) {
+  i = i * i;
+  count++;
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>i goes 2, 4, 16, 256, 65 536 and then 4 294 967 296, the first value that is not below a million. That is 5 passes: ⌈log<sub>2</sub> log<sub>2</sub> 10<sup>6</sup>⌉ = ⌈log<sub>2</sub> 19.9⌉ = 5.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Counting calls <span class="meta">NAT · 1 mark</span></h3>
+  <p>main calls f(5). How many calls of f happen in all, that first call included?</p>
+<pre class="calc">void f(int n) {
+  if (n &lt;= 1) return;
+  f(n - 1);
+  f(n - 2);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15</p>
+<pre class="calc">C(0) = C(1) = 1
+C(n) = 1 + C(n−1) + C(n−2)
+C(2) = 3,  C(3) = 5
+C(4) = 9,  C(5) = 15</pre>
+  <p>C(n) + 1 follows the Fibonacci rule, so the number of calls grows like 1.618ⁿ.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · The recurrence of an odd sort <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A function sorts n elements by sorting the first two-thirds of them recursively, then the last two-thirds, then the first two-thirds again. Apart from the calls it does a constant amount of work. Which recurrence gives its time?</p>
+  <ol class="op"><li>(A) T(n) = 3T(2n/3) + c</li><li>(B) T(n) = 2T(2n/3) + c</li><li>(C) T(n) = 3T(n/3) + c</li><li>(D) T(n) = T(2n/3) + c</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>There are three calls, each on 2n/3 elements. By case 1 of the master theorem, T(n) = Θ(n<sup>log<sub>3/2</sub> 3</sup>) = Θ(n<sup>2.71</sup>): slower even than insertion sort.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Counting stars <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many stars does p(5) print?</p>
+<pre class="calc">void p(int n) {
+  if (n == 0) return;
+  p(n - 1);
+  printf("*");
+  p(n - 1);
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+  <p>The number of stars obeys S(n) = 2S(n − 1) + 1 with S(0) = 0, the Towers of Hanoi recurrence. So S(n) = 2ⁿ − 1, and S(5) = 31.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · The value and the time of one function <span class="meta">MSQ · 2 marks</span></h3>
+<pre class="calc">int f(int n) {
+  if (n &lt;= 1) return 1;
+  return f(n/2) + f(n/2) + n;
+}</pre>
+  <p>Which are true?</p>
+  <ol class="op"><li>(A) f(16) returns 80</li><li>(B) the running time of f(n) is Θ(n log n)</li><li>(C) the running time of f(n) is Θ(n)</li><li>(D) the value of f(n) is Θ(n log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+<pre class="calc">value: V(n) = 2V(n/2) + n
+V(1) = 1,  V(2) = 4,  V(4) = 12
+V(8) = 32, V(16) = 80
+time:  T(n) = 2T(n/2) + c</pre>
+  <p>The value follows the merge sort recurrence, n log<sub>2</sub> n + n for a power of 2: Θ(n log n). But adding n takes one step, so the time is 2T(n/2) + c = Θ(n).</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Unrolling a sum of odd numbers <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T(0) = 0 and T(n) = T(n − 1) + 2n − 1 for n ≥ 1. What is T(n)?</p>
+  <ol class="op"><li>(A) n²</li><li>(B) n² − 1</li><li>(C) n(n + 1)</li><li>(D) 2n² − n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Unrolling gives 1 + 3 + 5 + … + (2n − 1), the first n odd numbers, which add up to n². Check: T(1) = 1, T(2) = 4, T(3) = 9.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Two roots <span class="meta">NAT · 2 marks</span></h3>
+  <p>T(0) = 2, T(1) = 3 and T(n) = 3T(n − 1) − 2T(n − 2) for n ≥ 2. What is T(10)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1025</p>
+<pre class="calc">r² = 3r − 2  →  r = 1 or r = 2
+T(n) = A + B·2ⁿ
+A + B = 2,  A + 2B = 3
+A = 1,  B = 1
+T(n) = 2ⁿ + 1,  T(10) = 1025</pre>
+  <p>Check: T(2) = 3 · 3 − 2 · 2 = 5 = 2² + 1.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · A repeated root <span class="meta">MCQ · 2 marks</span></h3>
+  <p>T(0) = 0, T(1) = 2 and T(n) = 4T(n − 1) − 4T(n − 2) for n ≥ 2. Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ(2ⁿ)</li><li>(B) T(n) = Θ(n2ⁿ)</li><li>(C) T(n) = Θ(4ⁿ)</li><li>(D) T(n) = Θ(n²2ⁿ)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">r² = 4r − 4  →  r = 2, twice
+T(n) = (A + Bn)·2ⁿ
+T(0): A = 0
+T(1): 2B = 2, so B = 1
+T(n) = n·2ⁿ</pre>
+  <p>Check: T(2) = 4 · 2 − 0 = 8 = 2 · 2², and T(3) = 4 · 8 − 4 · 2 = 24 = 3 · 2³.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The merge sort recurrence exactly <span class="meta">NAT · 1 mark</span></h3>
+  <p>T(1) = 1 and T(n) = 2T(n/2) + n for n a power of 2. What is T(64)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 448</p>
+  <p>Each of the log<sub>2</sub> n levels of the recursion tree adds n, and the n leaves add n more: T(n) = n log<sub>2</sub> n + n. So T(64) = 64 · 6 + 64 = 448.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · One-third and two-thirds <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T(n) = T(n/3) + T(2n/3) + n. Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ(n)</li><li>(B) T(n) = Θ(n log n)</li><li>(C) T(n) = Θ(n²)</li><li>(D) T(n) = Θ(n<sup>1.5</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>1/3 + 2/3 = 1, so every full level of the recursion tree does n work, and there are between log<sub>3</sub> n and log<sub>3/2</sub> n levels: Θ(n log n).</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Which splits are linear <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are Θ(n)?</p>
+  <ol class="op"><li>(A) T(n) = T(n/2) + T(n/4) + n</li><li>(B) T(n) = T(n/2) + T(n/2) + n</li><li>(C) T(n) = T(n/3) + T(n/2) + n</li><li>(D) T(n) = T(n/2) + T(n/4) + T(n/4) + n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Add the fractions. In (A) they come to 3/4 and in (C) to 5/6, both below 1, so the level sums shrink and T(n) = Θ(n). In (B) and (D) they come to exactly 1, which gives Θ(n log n).</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Leaves of a recursion tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the recursion tree of T(n) = 3T(n/2) + n, with the calls on size 1 as the leaves, how many leaves are there for n = 64?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 729</p>
+  <p>Each call makes 3 calls on half its size, and 64 reaches 1 after 6 halvings. So there are 3<sup>6</sup> = 729 leaves, which is n<sup>log<sub>2</sub> 3</sup> = 64<sup>1.585</sup>.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · The leaves win <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T(n) = 8T(n/2) + n². Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ(n²)</li><li>(B) T(n) = Θ(n² log n)</li><li>(C) T(n) = Θ(n³)</li><li>(D) T(n) = Θ(n³ log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>n<sup>log<sub>2</sub> 8</sup> = n³, and n² is smaller by a power of n. Case 1 gives Θ(n³). This is the recurrence for multiplying matrices block by block in the plain way: 8 products of half-size matrices.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A tie with √n <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T(n) = 2T(n/4) + √n. Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ(√n)</li><li>(B) T(n) = Θ(√n log n)</li><li>(C) T(n) = Θ(n)</li><li>(D) T(n) = Θ(log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>n<sup>log<sub>4</sub> 2</sup> = n<sup>1/2</sup> = √n, the same as f(n). Case 2 with k = 0 gives Θ(√n log n).</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Strassen’s exponent <span class="meta">NAT · 2 marks</span></h3>
+  <p>T(n) = 7T(n/2) + n² is Θ(n<sup>α</sup>). What is α, to two decimal places?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.81 (2.80 to 2.81)</p>
+  <p>n<sup>log<sub>2</sub> 7</sup> = n<sup>2.807</sup>, and n² is smaller by a power of n. Case 1 gives α = log<sub>2</sub> 7 ≈ 2.81. This is Strassen’s method: 7 products of half-size matrices instead of 8.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Four recurrences <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which are correct?</p>
+  <ol class="op"><li>(A) T(n) = 3T(n/3) + n log n is Θ(n log² n)</li><li>(B) T(n) = 4T(n/2) + n² log n is Θ(n² log n)</li><li>(C) T(n) = T(n/2) + 2ⁿ is Θ(2ⁿ)</li><li>(D) T(n) = 9T(n/3) + n is Θ(n²)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(A) n<sup>log<sub>3</sub> 3</sup> = n and f(n) = n log n: case 2 with k = 1, Θ(n log² n). (B) n<sup>log<sub>2</sub> 4</sup> = n² and f(n) = n² log n: case 2 with k = 1 gives Θ(n² log² n), not Θ(n² log n). (C) n<sup>log<sub>2</sub> 1</sup> = 1, and 2ⁿ is far larger: case 3, Θ(2ⁿ). (D) n<sup>log<sub>3</sub> 9</sup> = n², and n is smaller by a power of n: case 1, Θ(n²).</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · A square root and a log <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T(2) = 1 and T(n) = T(√n) + log<sub>2</sub> n. Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ(log log n)</li><li>(B) T(n) = Θ(log n)</li><li>(C) T(n) = Θ(log n · log log n)</li><li>(D) T(n) = Θ(√n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>With n = 2<sup>m</sup>, S(m) = S(m/2) + m, which unrolls to m + m/2 + m/4 + … &lt; 2m. So T(n) = Θ(log n). The first step does half of all the work.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Four calls on √n <span class="meta">MCQ · 2 marks</span></h3>
+  <p>T(n) = 4T(√n) + (log<sub>2</sub> n)². Which is true?</p>
+  <ol class="op"><li>(A) T(n) = Θ((log n)²)</li><li>(B) T(n) = Θ((log n)² log log n)</li><li>(C) T(n) = Θ((log n)⁴)</li><li>(D) T(n) = Θ(√n log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>With n = 2<sup>m</sup>, S(m) = 4S(m/2) + m². Now m<sup>log<sub>2</sub> 4</sup> = m², the same as the extra work: case 2 with k = 0, S(m) = Θ(m² log m). So T(n) = Θ((log n)² log log n).</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Steps of square roots <span class="meta">NAT · 1 mark</span></h3>
+  <p>T(2) = 1 and T(n) = T(√n) + 1. What is T(2<sup>64</sup>)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">2^64 → 2^32 → 2^16 → 2^8
+     → 2^4  → 2^2  → 2^1</pre>
+  <p>Six square roots bring 2<sup>64</sup> down to 2, and each adds 1 to T(2) = 1, so T(2<sup>64</sup>) = 7. In general T(n) = log<sub>2</sub> log<sub>2</sub> n + 1 when log<sub>2</sub> n is a power of 2.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Copies in a growing array <span class="meta">NAT · 2 marks</span></h3>
+  <p>An array starts with room for 1 item. When an item arrives and the array is full, it moves to a new block twice as large, copying every item across. How many copies are made while 100 items are appended?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 127</p>
+  <p>The array is full, and copies all its items, when it holds 1, 2, 4, 8, 16, 32 and 64 items: 1 + 2 + 4 + 8 + 16 + 32 + 64 = 127 copies. After that the room is 128, enough for all 100 items. That is fewer than 2 copies per item, as Chapter 11 promised.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Bit flips of a counter <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 4-bit binary counter starts at 0000 and is incremented 15 times, up to 1111. How many bit flips happen in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 26</p>
+  <p>Bit 0 flips at every increment: 15 times. Bit 1 flips at every second increment, 7 times; bit 2 at every fourth, 3 times; bit 3 once. 15 + 7 + 3 + 1 = 26, less than 2 × 15.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A queue made of two stacks <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A queue is built from two stacks, S1 and S2. Enqueue pushes onto S1. Dequeue pops from S2, but if S2 is empty it first pops every element of S1 and pushes it onto S2. Starting from empty, what is the worst-case total time of n queue operations?</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n²)</li><li>(D) Θ(n√n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>One dequeue can move many elements, but each element is pushed onto S1 once, moved to S2 once and popped from S2 once: a constant amount of work per element over the whole run. So n operations cost Θ(n) in total, O(1) each, amortized.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · What does it return? <span class="meta">NAT · 1 mark</span></h3>
+  <p>What does f(1230) return?</p>
+<pre class="calc">int f(int n) {
+  int s = 0;
+  while (n > 0) {
+    s = s * 10 + n % 10;
+    n = n / 10;
+  }
+  return s;
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 321</p>
+<pre class="calc">n      n % 10   s after
+1230   0        0
+123    3        3
+12     2        32
+1      1        321</pre>
+  <p>f reverses the digits of n. The last digit of 1230, a 0, becomes a leading 0, which a number does not show. The loop runs once per decimal digit: Θ(log n).</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · An invariant <span class="meta">MCQ · 2 marks</span></h3>
+  <p>X and Y are non-negative integers. Which is true before every pass of the loop?</p>
+<pre class="calc">int g(int X, int Y) {
+  int r = 0, x = X, y = Y;
+  while (y > 0) {
+    if (y % 2 == 1) r = r + x;
+    x = 2 * x;
+    y = y / 2;
+  }
+  return r;
+}</pre>
+  <ol class="op"><li>(A) r + x · y = X · Y</li><li>(B) r · x = X · Y</li><li>(C) r + x + y = X + Y</li><li>(D) r = x · y</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>At the start r = 0, x = X and y = Y, so r + xy = XY. If y is odd, a pass adds x to r and turns xy into 2x · (y − 1)/2 = xy − x, so the sum stays the same. If y is even, it turns xy into 2x · y/2 = xy. At the end y = 0, so r = X · Y: g multiplies by doubling and halving, in Θ(log Y) passes.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Costs to know <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which are true?</p>
+  <ol class="op"><li>(A) Building a binary heap of n elements takes Θ(n) time.</li><li>(B) Every comparison sort makes Ω(n log n) comparisons in the worst case.</li><li>(C) DFS on a graph stored as an adjacency matrix takes Θ(V + E) time.</li><li>(D) Insertion sort takes Θ(n) time on an array that is already sorted.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(C) is false: with a matrix, finding the neighbours of a vertex means scanning its whole row of V entries, so DFS takes Θ(V²). The others are the standard facts of Chapter 13.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every count in this book was checked by running the code: each loop and recursive function shown was compiled and run, and the counts and values given are the ones it produced. Every recurrence was checked by computing its values, and every answer, to the 40 questions above and to the past GATE questions in the chapters, was worked out again from the question and compared with the answer given.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head,arrow}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const GOLD='var(--gold)';
+const S1='light-dark(#257de0,#338ced)',S2='light-dark(#f47230,#e76624)';
+const grid='stroke:currentColor;stroke-opacity:.12;stroke-width:1',axis='stroke:currentColor;stroke-opacity:.4;stroke-width:1';
+/* numbers with a space between groups of three digits, as in the text */
+const nf=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+/* a vertical bar standing on the baseline, rounded at its top */
+const vbar=(x,base,wd,ht,c)=>{const r=Math.min(4,ht,wd/2),t=base-ht;return `<path d="M${r1(x)} ${r1(base)}V${r1(t+r)}A${r} ${r} 0 0 1 ${r1(x+r)} ${r1(t)}H${r1(x+wd-r)}A${r} ${r} 0 0 1 ${r1(x+wd)} ${r1(t+r)}V${r1(base)}Z" style="fill:${c}"/>`;};
+/* a horizontal bar starting at the axis x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const poly=(pts,c,st='')=>`<path d="${pts.map((p,i)=>(i?'L':'M')+r1(p[0])+' '+r1(p[1])).join('')}" style="fill:none;stroke:${c};stroke-width:2;stroke-linejoin:round${st?';'+st:''}"/>`;
+const dot=(x,y,c,r=4)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a node of a recursion tree: a rounded box with its label */
+const nbox=(x,y,t,wd,o={})=>`<g${o.fade?' style="opacity:.4"':''}>`+rect(x-wd/2,y-14,wd,28,`fill:${o.f||'var(--bg)'};stroke:currentColor;stroke-opacity:.6;stroke-width:1.4`,8)+tx(x,y+5,t,'middle','lab',`${mono};font-size:14px`)+'</g>';
+const nedge=(x1,y1,x2,y2)=>line(x1,y1+14,x2,y2-14,'stroke:currentColor;stroke-opacity:.55;stroke-width:1.4');
+
+/* hero: steps for n = 1024, on a scale of powers of 1000, on the blue band */
+{const g='#ffd166',X0=92,X1=438,px=(X1-X0)/12,X=v=>X0+Math.log10(v)*px,top=40,rh=36,bh=20;
+ const R=[['log₂ n',10,'10'],['n',1024,'1 024'],['n log₂ n',10240,'10 240'],['n²',1048576,'about 10⁶'],['n³',1073741824,'about 10⁹'],['2ⁿ',0,'']];
+ const bot=top+(R.length-1)*rh+bh;
+ let b=tx(X0,20,'steps for n = 1 024','start','sm','fill:#fff;opacity:.9');
+ ['1','10³','10⁶','10⁹','10¹²'].forEach((t,i)=>{const x=X0+i*3*px;b+=line(x,top-8,x,bot+6,`stroke:#fff;stroke-opacity:${i?.22:.55};stroke-width:1`)+tx(x,bot+24,t,'middle','sm','fill:#fff;opacity:.85');});
+ R.forEach(([nm,v,lab],i)=>{const y=top+i*rh;b+=tx(X0-10,y+bh/2+5,nm,'end','lab','fill:#fff');
+  if(v){const L=X(v)-X0;b+=hbar(X0,y,L,bh,'rgba(255,255,255,.88)')+tx(X0+L+8,y+bh/2+5,lab,'start','sm','fill:#fff;opacity:1')+hit(X0,y-6,X1-X0,bh+12,`${nm}: ${nf(v)} steps`);}
+  else b+=hbar(X0,y,X1-X0-14,bh,g)+head(X1,y+bh/2,0,g)+tx(X0+10,y+bh/2+5,'2¹⁰²⁴: a number with 309 digits','start','sm','fill:#2b1d00;opacity:1;font-weight:700')+hit(X0,y-6,X1-X0,bh+12,'2ⁿ: about 1.8 × 10³⁰⁸ steps, far off this scale');});
+ put('hero',svg(`0 0 450 ${bot+34}`,'Bar chart of the number of steps for n = 1024, on a scale where each grid line is 1000 times the one before: log₂ n is 10, n is 1024, n log₂ n is 10 240, n² is about a million, n³ is about a billion, and 2ⁿ is a number with 309 digits, far off the scale.',b));}
+
+/* chapter 2: n³ and 2ⁿ for n from 1 to 12, on a scale of powers of 8 */
+{const X0=58,X=n=>X0+(n-1)*30,Y0=232,Y=v=>Y0-Math.log2(v)/12*200;
+ let b=sm(X0-44,18,'steps, each grid line 8 times the one below','start','opacity:1');
+ [1,8,64,512,4096].forEach(v=>{b+=line(X0-6,Y(v),X(12)+4,Y(v),v>1?grid:axis)+sm(X0-12,Y(v)+4,nf(v),'end');});
+ for(let n=1;n<=12;n++)b+=sm(X(n),Y0+18,String(n),'middle');
+ b+=sm(X(6.5),Y0+38,'n','middle','opacity:1');
+ b+=line(X(10),Y(4096)+4,X(10),Y0,'stroke:currentColor;stroke-opacity:.45;stroke-width:1;stroke-dasharray:4 4')+sm(X(10)-8,52,'n = 10: 1024 &gt; 1000','end','opacity:1');
+ const P3=[],P2=[];for(let n=1;n<=12;n++){P3.push([X(n),Y(n**3)]);P2.push([X(n),Y(2**n)]);}
+ b+=poly(P3,S1)+poly(P2,S2);
+ for(let n=1;n<=12;n++)b+=dot(X(n),Y(n**3),S1,3.5)+dot(X(n),Y(2**n),S2,3.5);
+ b+=tx(X(12)+10,Y(4096)+5,'2ⁿ','start','lab')+tx(X(12)+10,Y(1728)+5,'n³','start','lab');
+ for(let n=1;n<=12;n++)b+=hit(X(n)-15,Y(4096)-4,30,Y0-Y(4096)+8,`n = ${n}: n³ = ${nf(n**3)}, 2ⁿ = ${nf(2**n)}`);
+ put('fig-cross',svg('0 0 440 282','Line chart of n³ and 2ⁿ for n from 1 to 12, on a scale where each grid line is 8 times the one below. At n = 1, 2ⁿ is 2 and n³ is 1. From n = 2 to n = 9, n³ is larger: 729 against 512 at n = 9. At n = 10, 2ⁿ is 1024 and n³ is 1000, and from there on 2ⁿ stays above, reaching 4096 against 1728 at n = 12.',b,440));
+ centre('fig-cross');}
+
+/* chapter 3: f(n) = 3n² + 10n + 50 between 3n² and 5n² */
+{const X0=56,X=n=>X0+n*20,Y0=236,Y=v=>Y0-v*0.16,f=n=>3*n*n+10*n+50;
+ let b=sm(X0-40,18,'steps','start','opacity:1');
+ [0,400,800,1200].forEach(v=>{b+=line(X0,Y(v),X(16),Y(v),v?grid:axis)+sm(X0-8,Y(v)+4,nf(v),'end');});
+ [0,4,8,12,16].forEach(n=>{b+=sm(X(n),Y0+18,String(n),'middle');});
+ b+=sm(X(8),Y0+38,'n','middle','opacity:1');
+ b+=line(X(10),Y(1240),X(10),Y0,'stroke:currentColor;stroke-opacity:.45;stroke-width:1;stroke-dasharray:4 4')+sm(X(10)+6,Y0-8,'n₀ = 10','start','opacity:1');
+ const pts=g=>{const p=[];for(let i=0;i<=64;i++){const n=i/4;p.push([X(n),Y(g(n))]);}return p;};
+ const bound='stroke-opacity:.55;stroke-dasharray:6 4';
+ b+=poly(pts(n=>5*n*n),'currentColor',bound)+poly(pts(n=>3*n*n),'currentColor',bound)+poly(pts(f),S1);
+ b+=tx(X(16)+8,Y(1280)+5,'5n²','start','lab')+tx(X(16)+8,Y(f(16))+5,'f(n)','start','lab')+tx(X(16)+8,Y(768)+5,'3n²','start','lab');
+ for(let n=0;n<=16;n++)b+=hit(X(n)-10,Y(1280)-4,20,Y0-Y(1280)+8,`n = ${n}: 3n² = ${nf(3*n*n)}, f(n) = ${nf(f(n))}, 5n² = ${nf(5*n*n)}`);
+ put('fig-bounds',svg('0 0 430 282','Line chart for n from 0 to 16 of f(n) = 3n² + 10n + 50, drawn solid, and the curves 3n² and 5n², drawn dashed. For small n, f(n) lies above 5n²: at n = 4 it is 138 against 80. From n = 10 on, marked n₀, f(n) stays between 3n² and 5n²: at n = 16 it is 978, between 768 and 1280.',b,430));
+ centre('fig-bounds');}
+
+/* chapter 3: the exponent 1 + sin n of g(n), for n = 1 to 40 */
+{const X0=44,X=n=>X0+(n-1)*9.6,Y0=206,Y=v=>Y0-v*80;
+ let b=`<circle cx="${X0+4}" cy="14" r="4" style="fill:${S1}"/>`+sm(X0+14,18,'1 + sin n, the exponent of g(n)','start','opacity:1');
+ b+=line(X0+226,14,X0+246,14,'stroke:currentColor;stroke-opacity:.6;stroke-width:1.4;stroke-dasharray:5 4')+sm(X0+252,18,'1, the exponent of n','start','opacity:1');
+ [0,1,2].forEach(v=>{b+=line(X0-6,Y(v),X(40)+6,Y(v),v===1?'stroke:currentColor;stroke-opacity:.6;stroke-width:1.4;stroke-dasharray:5 4':v?grid:axis)+sm(X0-12,Y(v)+4,String(v),'end');});
+ [1,10,20,30,40].forEach(n=>{b+=sm(X(n),Y0+18,String(n),'middle');});
+ b+=sm(X(20.5),Y0+38,'n','middle','opacity:1');
+ for(let n=1;n<=40;n++){const v=1+Math.sin(n);b+=dot(X(n),Y(v),S1,3.5)+hit(X(n)-4.8,Y(2)-6,9.6,Y(0)-Y(2)+12,`n = ${n}: 1 + sin n = ${v.toFixed(3)}`);}
+ put('fig-sin',svg('0 0 440 254','Dot chart of 1 + sin n, the exponent of g(n), for n = 1 to 40, against a dashed line at 1, the exponent of f(n) = n. The dots keep swinging between almost 0 and almost 2, above and below the line, with no end: 1.84 at n = 1, 0.24 at n = 4, 1.99 at n = 14, 0.00 at n = 11 and 2.00 at n = 33.',b,440));
+ centre('fig-sin');}
+
+/* chapter 4: the pairs (i, j) with j ≤ i, for n = 8 */
+{const N=8,cw=24,x0=60,y0=48;
+ let b=sm(x0+N*cw/2,16,'j','middle','opacity:1')+sm(28,y0+N*cw/2+4,'i','middle','opacity:1')+sm(x0+N*cw+30,y0-10,'passes','middle','opacity:1');
+ for(let i=1;i<=N;i++){const y=y0+(i-1)*cw;
+  b+=sm(x0-10,y+cw/2+4,String(i),'end')+sm(x0+(i-1)*cw+cw/2,y0-10,String(i),'middle');
+  for(let j=1;j<=N;j++){const on=j<=i;b+=rect(x0+(j-1)*cw,y,cw,cw,`fill:${on?'var(--be)':'var(--bg)'};stroke:currentColor;stroke-opacity:${on?.5:.2};stroke-width:1`);}
+  b+=sm(x0+N*cw+30,y+cw/2+4,String(i),'middle','opacity:1')+hit(x0,y,N*cw,cw,`i = ${i}: the inner loop runs ${i} time${i>1?'s':''}`);}
+ b+=sm(x0+N*cw+30,y0+N*cw+22,'36 in all','middle',strong(GOLD));
+ put('fig-tri',svg(`0 0 330 ${y0+N*cw+32}`,'An 8 by 8 grid of the pairs (i, j). The cells with j at most i are shaded, forming a triangle: 1 cell in row 1, 2 in row 2 and so on up to 8 in row 8, 36 cells in all out of 64.',b,330));
+ centre('fig-tri');}
+
+/* chapter 5: halving 100 down to 1 */
+{const V=[100,50,25,12,6,3,1],x0=64,sc=3,top=34,rh=28,bh=18;
+ let b=sm(x0,18,'the values of i, with i /= 2','start','opacity:1');
+ V.forEach((v,k)=>{const y=top+k*rh;b+=tx(x0-10,y+bh/2+5,String(v),'end','lab',`${mono};font-size:14px`)+hbar(x0,y,v*sc,bh,S1)+hit(x0,y-4,300,bh+8,`value ${k+1}: i = ${v}`);});
+ b+=line(x0,top-6,x0,top+V.length*rh-4,axis);
+ b+=sm(x0,top+V.length*rh+14,'7 values: 100 is 1100100 in binary, 7 digits','start','opacity:1');
+ b+=sm(x0,top+V.length*rh+34,'100 + 50 + 25 + 12 + 6 + 3 + 1 = 197','start','opacity:1');
+ put('fig-halve',svg(`0 0 400 ${top+V.length*rh+44}`,'Horizontal bars of the values of i as 100 is halved with integer division: 100, 50, 25, 12, 6, 3 and 1. Seven values, one for each binary digit of 100, which is 1100100. They add up to 197.',b,400));
+ centre('fig-halve');}
+
+/* chapter 5: passes of the inner loop of GATE 2017, for n = 16 */
+{const n=16,x0=46,bw=18,gap=4,base=180,sc=9;
+ let b=sm(x0-34,18,'passes of the inner loop','start','opacity:1');
+ [0,5,10,15].forEach(v=>{b+=line(x0-6,base-v*sc,x0+n*(bw+gap),base-v*sc,v?grid:axis)+sm(x0-12,base-v*sc+4,String(v),'end');});
+ for(let i=1;i<=n;i++){const v=Math.ceil((n-1)/i),x=x0+(i-1)*(bw+gap)+gap/2;
+  b+=vbar(x,base,bw,v*sc,S1)+hit(x-gap/2,base-15*sc-6,bw+gap,15*sc+6,`i = ${i}: ${v} pass${v>1?'es':''}`);
+  if(i<=4)b+=tx(x+bw/2,base-v*sc-6,String(v),'middle','sm','opacity:1');
+  if([1,4,8,12,16].includes(i))b+=sm(x+bw/2,base+18,String(i),'middle');}
+ b+=sm(x0+n*(bw+gap)/2,base+38,'i','middle','opacity:1')+sm(x0+n*(bw+gap),70,'total: 57 passes','end','opacity:1;font-weight:700');
+ put('fig-harm',svg(`0 0 420 ${base+46}`,'Bar chart of the number of passes of the inner loop for each i from 1 to 16, when n = 16: 15, 8, 5, 4, 3, 3, 3, then 2 for i = 8 to 14, and 1 for i = 15 and 16. The bars fall off like 16 divided by i, and add up to 57.',b,420));
+ centre('fig-harm');}
+
+/* chapter 6: the calls that get(4) makes */
+{const mk=n=>n<1?{n,kids:[]}:{n,kids:[mk(n-1),mk(n-3)]},t=mk(4),all=[];let leaf=0,turn=0;
+ const lay=(v,d,right=false)=>{v.d=d;v.right=right;v.turn=++turn;v.kids.forEach((c,i)=>lay(c,d+1,i===1));v.x=v.kids.length?(v.kids[0].x+v.kids[1].x)/2:60+64*leaf++;v.y=52+54*d;all.push(v);};
+ lay(t,0);
+ let b=sm(10,18,'each circle is one call get(n); the small number is its turn','start','opacity:1');
+ const go=v=>{for(const c of v.kids){const a=Math.atan2(c.y-v.y,c.x-v.x);b+=line(v.x+Math.cos(a)*17,v.y+Math.sin(a)*17,c.x-Math.cos(a)*17,c.y-Math.sin(a)*17,'stroke:currentColor;stroke-opacity:.55;stroke-width:1.4');go(c);}};go(t);
+ for(const v of all){const lab=v.n<0?'−'+(-v.n):String(v.n),f=v.n<1;
+  b+=`<g${f?' style="opacity:.4"':''}><circle cx="${v.x}" cy="${v.y}" r="17" class="bl" style="${f?'':'fill:var(--be);'}stroke-width:1.6"/>`+tx(v.x,v.y+5,lab,'middle','lab',`${mono};font-size:14px`)+'</g>'+tx(v.right?v.x+19:v.x-19,v.y-15,String(v.turn),v.right?'start':'end','ix','opacity:.85');}
+ put('fig-calls',svg('0 0 440 290','The tree of calls made by get(4), 11 in all. get(4) calls get(3) and get(1). get(3) calls get(2) and get(0). get(2) calls get(1) and get(−1). Each get(1) calls get(0) and get(−2). The calls with n below 1, drawn faint, return at once. A small number by each call gives its turn, from 1 for get(4) to 11.',b,440));
+ centre('fig-calls');}
+
+/* chapter 8: the recursion tree of T(n) = 2T(n/2) + n */
+{const L=['n','n/2','n/4','n/8'],W=336,x0=10,y=k=>46+50*k,cx=(k,j)=>x0+(j+.5)*W/2**k,sx=394;
+ let b=sm(x0+W/2,18,'the work of each call, outside its own calls','middle','opacity:1')+sm(sx,18,'level sum','middle','opacity:1');
+ for(let k=0;k<L.length;k++)for(let j=0;j<2**k;j++){if(k+1<L.length){b+=nedge(cx(k,j),y(k),cx(k+1,2*j),y(k+1))+nedge(cx(k,j),y(k),cx(k+1,2*j+1),y(k+1));}}
+ L.forEach((t,k)=>{for(let j=0;j<2**k;j++)b+=nbox(cx(k,j),y(k),t,k?38:46);b+=tx(sx,y(k)+5,'n','middle','lab',strong(GOLD))+hit(x0,y(k)-16,W+80,32,`level ${k}: ${2**k} call${k?'s':''} of size ${t}, ${2**k} × ${t} = n`);});
+ const yd=y(3)+40,yl=yd+30;
+ b+=tx(x0+W/2,yd+5,'⋮','middle','lab')+tx(sx,yd+5,'⋮','middle','lab');
+ for(let j=0;j<16;j++)b+=rect(x0+j*21+3,yl-8,15,16,'fill:var(--bg);stroke:currentColor;stroke-opacity:.55;stroke-width:1.2',4);
+ b+=tx(sx,yl+5,'n','middle','lab',strong(GOLD))+sm(x0+W/2,yl+28,'n calls of size 1 at the bottom, after log₂ n levels','middle','opacity:1');
+ put('fig-rtree',svg(`0 0 440 ${yl+38}`,'The recursion tree of T(n) = 2T(n/2) + n. The root does n work. Below it are 2 calls of size n/2, then 4 of size n/4, then 8 of size n/8, and so on down to n calls of size 1 after log₂ n levels. Every level adds up to n.',b,440));
+ centre('fig-rtree');}
+
+/* chapter 8: three levels of T(n) = T(n/2) + T(2n/5) + 7n */
+{const lv=[[['n',170]],[['n/2',90],['2n/5',250]],[['n/4',50],['n/5',130],['n/5',210],['4n/25',290]]],y=k=>58+56*k;
+ const S=[['n','7n'],['0.9n','6.3n'],['0.81n','5.67n']],c1=362,c2=416;
+ let b=sm(170,18,'the size of each call','middle','opacity:1')+sm(c1,18,'sizes','middle','opacity:1')+sm(c2,18,'work','middle','opacity:1');
+ b+=nedge(170,y(0),90,y(1))+nedge(170,y(0),250,y(1))+nedge(90,y(1),50,y(2))+nedge(90,y(1),130,y(2))+nedge(250,y(1),210,y(2))+nedge(250,y(1),290,y(2));
+ lv.forEach((r,k)=>{r.forEach(([t,x])=>{b+=nbox(x,y(k),t,t.length>3?60:48);});
+  b+=tx(c1,y(k)+5,S[k][0],'middle','lab')+tx(c2,y(k)+5,S[k][1],'middle','lab',strong(GOLD))+hit(10,y(k)-16,430,32,`level ${k}: sizes add up to ${S[k][0]}, work ${S[k][1]}`);});
+ b+=tx(170,y(2)+44,'⋮','middle','lab')+tx(c2,y(2)+44,'⋮','middle','lab');
+ b+=sm(170,y(2)+74,'each level is 9/10 of the one above','middle','opacity:1')+sm(c2,y(2)+74,'&lt; 70n','middle',strong(GOLD));
+ put('fig-uneven',svg(`0 0 450 ${y(2)+84}`,'The first three levels of the recursion tree of T(n) = T(n/2) + T(2n/5) + 7n, with each call labelled by its size. The root has size n. Its calls have sizes n/2 and 2n/5, which add up to 0.9n. Theirs have sizes n/4, n/5, n/5 and 4n/25, which add up to 0.81n. The work, 7 times the sizes, is 7n, 6.3n and 5.67n on the three levels, shrinking by 9/10 each time, so the total is less than 70n.',b,450));
+ centre('fig-uneven');}
+
+/* chapter 9: level sums of three recurrences, for n = 16 */
+{const P=[['4T(n/2) + n',[16,32,64,128,256],'leaves win: Θ(n²)'],['2T(n/2) + n',[16,16,16,16,16],'a tie: Θ(n log n)'],['2T(n/2) + n²',[256,128,64,32,16],'the root wins: Θ(n²)']];
+ const pw=146,bw=20,gap=6,base=176,sc=0.5,inner=5*(bw+gap)-gap;
+ let b='';
+ P.forEach(([t,v,res],p)=>{const x0=18+p*pw;
+  b+=tx(x0+inner/2,18,t,'middle','sm','opacity:1;font-weight:700');
+  v.forEach((h,k)=>{const x=x0+k*(bw+gap);b+=vbar(x,base,bw,h*sc,S1)+hit(x,base-128-6,bw,134,`${t}, level ${k}: level sum ${h}`);if(k===0||k===4)b+=sm(x+bw/2,base-h*sc-6,String(h),'middle','opacity:1');});
+  b+=line(x0-4,base,x0+inner+4,base,axis)+sm(x0,base+16,'root','start')+sm(x0+inner,base+16,'leaves','end')+sm(x0+inner/2,base+36,res,'middle','opacity:1');});
+ put('fig-master',svg('0 0 450 222','Three small bar charts of the level sums, from the root to the leaves, for n = 16. For 4T(n/2) + n they double: 16, 32, 64, 128, 256, so the leaves win and T(n) is Θ(n²). For 2T(n/2) + n they stay at 16 on every level, a tie, so T(n) is Θ(n log n). For 2T(n/2) + n² they halve: 256, 128, 64, 32, 16, so the root wins and T(n) is Θ(n²).',b,450));
+ centre('fig-master');}
+
+/* chapter 10: square roots from 2^16 down to 2 */
+{const V=[['65 536','16'],['256','8'],['16','4'],['4','2'],['2','1']],x=k=>48+k*88,y=82;
+ const curve=(x1,y1,cx,cy,x2,y2)=>{const a=Math.atan2(y2-cy,x2-cx);return `<path d="M${r1(x1)} ${r1(y1)}Q${r1(cx)} ${r1(cy)} ${r1(x2-Math.cos(a)*6)} ${r1(y2-Math.sin(a)*6)}" class="w"/>`+head(x2,y2,a);};
+ let b=sm(225,18,'take the square root four times','middle','opacity:1');
+ V.forEach(([v,e],k)=>{const wd=k?52:74;
+  b+=rect(x(k)-wd/2,y-18,wd,36,'fill:var(--be);stroke:currentColor;stroke-opacity:.5;stroke-width:1.2',8)+tx(x(k),y+6,v,'middle','lab',`${mono};font-size:15px`);
+  b+=tx(x(k),y+50,`2<tspan dy="-7" style="font-size:11px">${e}</tspan>`,'middle','lab',`fill:${GOLD}`)+hit(x(k)-40,y-20,80,76,`${v} = 2 to the power ${e}`);
+  if(k<4){const m=(x(k)+x(k+1))/2;b+=curve(x(k)+8,y-20,m,y-52,x(k+1)-8,y-20)+sm(m,y-42,'√','middle','opacity:1');}});
+ b+=sm(225,y+86,'the number shrinks fast, but its exponent just halves:','middle','opacity:1')+sm(225,y+106,'16, 8, 4, 2, 1, so log₂ 16 = 4 steps','middle','opacity:1');
+ put('fig-sqrt',svg(`0 0 450 ${y+116}`,'A chain of five numbers, each the square root of the one before: 65 536, 256, 16, 4 and 2. Below them, the same numbers as powers of 2: 2 to the 16, 8, 4, 2 and 1. The exponent halves at each step, so four steps take 65 536 down to 2.',b,450));
+ centre('fig-sqrt');}
+
+/* chapter 11: the cost of each append to a doubling array (top), and the average so far (bottom) */
+{const N=33,x0=44,st=11,bw=8,b1=186,s1=4.4,b2=306,s2=22,cost=i=>i>1&&((i-1)&(i-2))===0?i:1;
+ let b=sm(x0-30,18,'cost of each append','start','opacity:1')+sm(x0-30,b2-3.5*s2-12,'average cost so far','start','opacity:1');
+ [0,10,20,30].forEach(v=>{b+=line(x0-6,b1-v*s1,x0+N*st,b1-v*s1,v?grid:axis)+sm(x0-12,b1-v*s1+4,String(v),'end');});
+ [0,1,2,3].forEach(v=>{b+=line(x0-6,b2-v*s2,x0+N*st,b2-v*s2,v===3?'stroke:currentColor;stroke-opacity:.55;stroke-width:1;stroke-dasharray:5 4':v?grid:axis)+sm(x0-12,b2-v*s2+4,String(v),'end');});
+ let tot=0;const avg=[];
+ for(let i=1;i<=N;i++){const c=cost(i),x=x0+(i-1)*st+(st-bw)/2;tot+=c;avg.push([x0+(i-1)*st+st/2,b2-tot/i*s2]);
+  b+=vbar(x,b1,bw,c*s1,S1)+hit(x0+(i-1)*st,b1-N*s1-6,st,b2-b1+N*s1+6,`append ${i}: cost ${c}${c>1?` (${c-1} cop${c>2?'ies':'y'} and 1 write)`:''}; average so far ${(tot/i).toFixed(2)}`);
+  if(c>1)b+=tx(x+bw/2,b1-c*s1-6,String(c),'middle','sm','opacity:1');
+  if([1,8,16,24,32].includes(i))b+=sm(x+bw/2,b2+18,String(i),'middle');}
+ b+=poly(avg,S2)+dot(avg[N-1][0],avg[N-1][1],S2,4)+sm(avg[N-1][0]+4,avg[N-1][1]-10,'2.91','end','opacity:1');
+ b+=sm(x0+N*st/2,b2+38,'append number','middle','opacity:1');
+ put('fig-amort',svg(`0 0 420 ${b2+46}`,'Two charts over the same 33 appends to an array that starts with room for one item and doubles when full. Top, a bar chart of the cost of each append: most cost 1, and appends 2, 3, 5, 9, 17 and 33 find the array full and cost 2, 3, 5, 9, 17 and 33. Bottom, a line of the average cost so far, which rises in a sawtooth to 2.91 after 33 appends and stays below a dashed line at 3.',b,420));
+ centre('fig-amort');}
+}
+</script>
+</body>
+</html>
