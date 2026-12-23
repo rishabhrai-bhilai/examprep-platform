@@ -163,5 +163,15 @@ export const BOOKS = [
     chapters: { 'Algorithm Analysis & Asymptotic Notations': '' },
     summary: 'Counting the steps of an algorithm and its best, average and worst case, how fast functions grow and how to order them by taking logs, O, Ω, Θ, o and ω with c and n₀, counting the passes of nested loops with sums, loops that double, halve or take square roots, turning recursive code into a recurrence, solving recurrences by unrolling, by recursion trees and with the master theorem, square-root recurrences by a change of variable, amortized cost (doubling arrays, multipop stacks and binary counters), reading what a piece of code computes from a trace and an invariant, and the costs of the standard algorithms, with each of the 83 past GATE questions on the chapter answered, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-algorithms-divide-conquer',
+    branch: 'CS',
+    subject: 'Algorithms',
+    title: 'Divide and conquer, made simple',
+    file: '/book-content/cs/algorithms/divide-conquer.html',
+    chapters: { 'Divide & Conquer': '' },
+    summary: 'The three steps of divide and conquer and the recurrences they lead to, binary search with its probe counts, decision tree and lower bound, the bugs GATE plants in it and how to write it safely, boundaries, peaks of bitonic arrays, rotated arrays and square roots, merging two lists and the best order to merge many, merge sort with its exact comparison counts and void merges, counting inversions, quicksort with its partition, best, worst and average cases and random pivots, quickselect and the median of medians, the maximum and minimum in ⌈3n/2⌉ − 2 comparisons and the second largest by a tournament, Karatsuba’s and Strassen’s methods and fast powers, the maximum subarray, and when divide and conquer goes wrong, with each of the 21 past GATE questions on the chapter answered and 9 more on the same algorithms, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

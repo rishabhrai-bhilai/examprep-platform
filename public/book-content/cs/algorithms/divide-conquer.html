@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Divide and conquer for GATE</title>
+<meta name="description" content="A study book on divide and conquer for GATE CS, in plain language: the three steps and their recurrences, binary search and its bugs, binary search on bitonic arrays, boundaries and answers, merging and the optimal merge order, merge sort, counting inversions, quicksort and partitioning, its best, worst and average cases, selection and the median of medians, maximum and minimum, tournaments, Karatsuba and Strassen multiplication, fast powers and the maximum subarray, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Algorithms</p>
+   <h1>Divide and conquer, made simple</h1>
+   <p class="lead">Divide and conquer solves a big problem by cutting it into smaller copies of itself, solving those the same way, and putting their answers together. This book covers binary search and its traps, merge sort, quicksort, selection, maximum and minimum, and fast multiplication, counting every comparison the way GATE does, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 21 past questions on this chapter, in 12 of the 20 years from 2007 to 2026. They ask you to trace a binary search and find its bug, count the comparisons of merging and of quicksort, and pick the recurrence of a sort. This book works through all 21, and 9 more on the same algorithms that GATE filed under other chapters of Algorithms. Of the 21, 9 are also filed under Algorithm Analysis &amp; Asymptotic Notations, and “Time complexity and recurrences, made simple” works through them too.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Worst-case comparisons for a million items. Halving turns a million comparisons into 20, and merge sort needs about 26 000 times fewer than insertion sort.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">The idea</a><a href="#bsearch">Binary search</a><a href="#bugs">Getting it right</a><a href="#bsearch2">Beyond arrays</a><a href="#merge">Merging</a><a href="#msort">Merge sort</a><a href="#inversions">Inversions</a><a href="#quick">Quicksort</a><a href="#qcases">Quicksort cases</a><a href="#select">Selection</a><a href="#maxmin">Max and min</a><a href="#multiply">Multiplying</a><a href="#classic">More classics</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IDEA ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Divide, conquer, combine</h2>
+ <div class="text">
+  <p>Many problems are easy when they are small. Sorting one number takes no work at all, and searching a list of one element takes one look. <b>Divide and conquer</b> makes use of this. It breaks a big problem into smaller problems of the same kind, solves those in the same way, and builds the answer to the big problem from their answers. It has three steps:</p>
+  <ol>
+   <li><b>Divide</b> the problem into smaller subproblems of the same kind.</li>
+   <li><b>Conquer</b> each subproblem by solving it recursively, with the same method. A subproblem that is small enough, the <b>base case</b>, is solved directly.</li>
+   <li><b>Combine</b> the answers to the subproblems into the answer to the whole problem.</li>
+  </ol>
+  <p>Merge sort is the standard example. To sort 8 numbers, it splits them into two halves of 4, sorts each half in the same way, and then merges the two sorted halves into one sorted list. Each half of 4 is split into two lists of 2, and those into single numbers. A list of one number is already sorted, so that is the base case. The figure shows the whole run: the lists are cut in its top half and merged in its bottom half.</p>
+ </div>
+ <figure>
+  <div id="fig-steps"></div>
+  <figcaption>Merge sort on 10, 7, 8, 19, 41, 35, 25, 31. In the top half every list is split into two halves, until each list holds one number. In the bottom half each pair of sorted lists is merged into one sorted list, until all 8 numbers are in order. Point at a list to see where it comes from.</figcaption>
+ </figure>
+
+ <h3>The cost as a recurrence</h3>
+ <div class="text">
+  <p>Let T(n) be the time the algorithm takes on a problem of size n. Suppose it makes <b>a</b> subproblems, each of size <b>n/b</b>, and spends <b>f(n)</b> on dividing and combining. Then</p>
+ </div>
+<pre class="calc">T(n) = a · T(n/b) + f(n)
+T(n) = a constant, for the base case</pre>
+ <div class="text">
+  <p>Every algorithm in this book fits this pattern, or a close cousin of it. Here are the main ones:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Subproblems</th><th>Divide and combine</th><th>Recurrence</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Binary search</td><td>1 of size n/2</td><td>one comparison</td><td>T(n) = T(n/2) + c</td><td>Θ(log n)</td></tr>
+   <tr><td>Merge sort</td><td>2 of size n/2</td><td>merging, cn</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td></tr>
+   <tr><td>Quicksort, even splits</td><td>2 of size n/2</td><td>partitioning, cn</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td></tr>
+   <tr><td>Maximum and minimum</td><td>2 of size n/2</td><td>two comparisons</td><td>T(n) = 2T(n/2) + 2</td><td>Θ(n)</td></tr>
+   <tr><td>Karatsuba multiplication</td><td>3 of size n/2</td><td>additions, cn</td><td>T(n) = 3T(n/2) + cn</td><td>Θ(n<sup>1.585</sup>)</td></tr>
+   <tr><td>Strassen’s matrix product</td><td>7 of size n/2</td><td>matrix additions, cn²</td><td>T(n) = 7T(n/2) + cn²</td><td>Θ(n<sup>2.81</sup>)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The <b>master theorem</b> solves T(n) = aT(n/b) + f(n) by comparing f(n) with n<sup>log<sub>b</sub> a</sup>, the total cost of the smallest subproblems, the leaves of the recursion tree:</p>
+  <ul>
+   <li>If f(n) is smaller by a power of n, the leaves decide: T(n) = Θ(n<sup>log<sub>b</sub> a</sup>). For maximum and minimum, n<sup>log<sub>2</sub> 2</sup> = n beats f(n) = 2, so T(n) = Θ(n).</li>
+   <li>If f(n) is the same as n<sup>log<sub>b</sub> a</sup>, every level of the recursion costs the same: T(n) = Θ(n<sup>log<sub>b</sub> a</sup> log n). For merge sort, n<sup>log<sub>2</sub> 2</sup> = n is the same as f(n) = cn, so T(n) = Θ(n log n).</li>
+   <li>If f(n) is bigger by a power of n (and behaves regularly), the top level decides: T(n) = Θ(f(n)). For T(n) = 2T(n/2) + n², the answer is Θ(n²).</li>
+  </ul>
+  <p>“Time complexity and recurrences, made simple” explains these rules, and the other ways of solving recurrences, step by step. This book uses them.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To guess a divide and conquer cost, look at one level of the recursion tree. If every level costs about the same, multiply by the number of levels: log<sub>2</sub> n when the size halves. If the levels get cheaper fast as you go down, the top level decides the cost. If they get dearer fast, the bottom level does.</p></div>
+
+ <h3>Where the work happens</h3>
+ <div class="text">
+  <p>A divide and conquer algorithm does its real work in the divide step, in the combine step, or in both. Comparing the famous ones shows the difference:</p>
+  <ul>
+   <li><b>Merge sort</b> divides for free: it just cuts the list in the middle. All its comparisons happen when it merges.</li>
+   <li><b>Quicksort</b> does all its work when it divides: it moves the small elements to the left of a pivot and the large ones to the right. After the two sides are sorted there is nothing left to combine.</li>
+   <li><b>Binary search</b> divides with one comparison and throws one side away. It has one subproblem and nothing to combine.</li>
+  </ul>
+  <p>Divide and conquer works best when the subproblems are of the same kind as the problem, are <b>independent</b> of each other, are about the <b>same size</b>, and when the combine step is cheap. Uneven splits make the recursion deeper (Chapter 9). When the subproblems <b>overlap</b>, so that the same small problem comes up again and again, plain divide and conquer solves it again every time and can become exponentially slow. Chapter 13 shows this with the Fibonacci numbers: there, remembering each answer once it is known, which is called dynamic programming, is the fix.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 BINARY SEARCH ============ -->
+<section id="bsearch" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Binary search: halve the search every time</h2>
+ <div class="text">
+  <p>To find a word in a dictionary, you do not read it from the first page. You open it near the middle, see whether your word comes before or after that page, and keep only that half. Every look throws away half of what is left. That is <b>binary search</b>. It needs two things: the array must be <b>sorted</b>, and the algorithm must be able to jump straight to the middle element, which an array allows and a linked list does not.</p>
+ </div>
+<pre class="calc">int bsearch(int A[], int n, int x) {
+  int lo = 0, hi = n - 1;
+  while (lo &lt;= hi) {
+    int mid = (lo + hi) / 2;
+    if (A[mid] == x) return mid;
+    if (A[mid] &lt; x) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}</pre>
+ <div class="text">
+  <p>The rule that keeps this correct is its <b>invariant</b>: if x is anywhere in the array, it is in the window A[lo..hi]. At the start the window is the whole array. Each pass looks at the middle element A[mid]. If it equals x, the search is over. If A[mid] &lt; x, then x is larger than A[mid] and, the array being sorted, also larger than everything to the left of mid, so the window becomes A[mid + 1..hi]. Otherwise x is smaller than A[mid] and the window becomes A[lo..mid − 1]. When the window is empty, lo &gt; hi, x is not in the array.</p>
+  <p>Here is a sorted array of 15 elements, at indices 0 to 14:</p>
+ </div>
+<pre class="calc">index  0  1  2  3  4  5  6  7
+A      2  5  8 12 16 23 38 56
+
+index   8   9  10  11  12  13  14
+A      72  91  99 104 120 133 150</pre>
+ <div class="text"><p>A search for 23 finds it in three looks:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Look</th><th>lo</th><th>hi</th><th>mid</th><th>A[mid]</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0</td><td>14</td><td>7</td><td>56</td><td>23 &lt; 56, so hi = 6</td></tr>
+   <tr><td>2</td><td>0</td><td>6</td><td>3</td><td>12</td><td>23 &gt; 12, so lo = 4</td></tr>
+   <tr><td>3</td><td>4</td><td>6</td><td>5</td><td>23</td><td>found at index 5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>A search for 60, which is not there, needs four looks before the window becomes empty:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Look</th><th>lo</th><th>hi</th><th>mid</th><th>A[mid]</th><th>What happens</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0</td><td>14</td><td>7</td><td>56</td><td>60 &gt; 56, so lo = 8</td></tr>
+   <tr><td>2</td><td>8</td><td>14</td><td>11</td><td>104</td><td>60 &lt; 104, so hi = 10</td></tr>
+   <tr><td>3</td><td>8</td><td>10</td><td>9</td><td>91</td><td>60 &lt; 91, so hi = 8</td></tr>
+   <tr><td>4</td><td>8</td><td>8</td><td>8</td><td>72</td><td>60 &lt; 72, so hi = 7: now lo &gt; hi, not found</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>How many looks?</h3>
+ <div class="text">
+  <p>Call one visit to A[mid] a <b>probe</b>. After a probe on a window of m elements, the part that is left has at most ⌊m/2⌋ elements: mid − lo elements on the left and hi − mid on the right, and the larger of the two is ⌊m/2⌋. So the window shrinks from n to at most ⌊n/2⌋, ⌊n/4⌋, … and is empty after at most ⌊log<sub>2</sub> n⌋ + 1 probes. A search for an x larger than every element really does take that many, so this is the worst case:</p>
+ </div>
+<pre class="calc">worst-case probes = ⌊log₂ n⌋ + 1
+                  = ⌈log₂ (n + 1)⌉</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n</th><th>Worst-case probes</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>1</td></tr>
+   <tr><td>2 to 3</td><td>2</td></tr>
+   <tr><td>4 to 7</td><td>3</td></tr>
+   <tr><td>8 to 15</td><td>4</td></tr>
+   <tr><td>16 to 31</td><td>5</td></tr>
+   <tr><td>100</td><td>7</td></tr>
+   <tr><td>1000</td><td>10</td></tr>
+   <tr><td>1 000 000</td><td>20</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The worst case grows by one probe only when n doubles: a million elements need just 20 probes. The <b>best case</b> is one probe, when x sits in the middle.</p>
+  <p>The probes form a tree, called the <b>decision tree</b> of the search. For 15 elements the first probe is A[7]; the second is A[3] or A[11]; the third is one of A[1], A[5], A[9] or A[13]; and the fourth is one of the 8 elements left. An element on level d of the tree is found after d probes. The levels hold 1, 2, 4 and 8 elements, so a successful search that is equally likely to look for any of the 15 elements makes, on average,</p>
+ </div>
+<pre class="calc">(1·1 + 2·2 + 4·3 + 8·4) / 15
+  = 49 / 15 ≈ 3.27 probes</pre>
+ <div class="text"><p>An unsuccessful search always falls off the bottom of this tree, after 4 probes. The average, 3.27, is less than one probe below the worst case, 4, because 8 of the 15 elements sit on the bottom level.</p></div>
+ <figure>
+  <div id="fig-bst15"></div>
+  <figcaption>The decision tree of binary search on the 15 elements above. Each node is a probe; going left means x is smaller, going right means it is larger. The search for 60 follows the marked path 56, 104, 91, 72 and then falls off the tree: 4 probes, not found.</figcaption>
+ </figure>
+ <div class="box trick"><b>Trick</b><p>Questions say “comparisons” and mean probes: one look at A[mid] that decides between equal, smaller and larger. The code above may use two key comparisons for one probe (== and then &lt;), but the count is still Θ(log n). If a question counts exactly, check which it means.</p></div>
+
+ <h3>The recursive version</h3>
+ <div class="text"><p>Binary search is divide and conquer with one subproblem. Written recursively it reads like the definition:</p></div>
+<pre class="calc">int rbs(int A[], int lo, int hi,
+        int x) {
+  if (lo &gt; hi) return -1;
+  int mid = (lo + hi) / 2;
+  if (A[mid] == x) return mid;
+  if (A[mid] &lt; x)
+    return rbs(A, mid + 1, hi, x);
+  return rbs(A, lo, mid - 1, x);
+}</pre>
+ <div class="text">
+  <p>Each call does a fixed amount of work and makes at most one call on a window of half the size, so T(n) = T(n/2) + c, which is Θ(log n). The recursive version also needs Θ(log n) space for its stack of calls, while the loop version needs Θ(1).</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>What is the worst-case number of arithmetic operations performed by recursive binary search on a sorted array of size n: Θ(√n), Θ(log<sub>2</sub> n), Θ(n²) or Θ(n)?</p></div>
+ <div class="text">
+  <p>Each call does a fixed number of arithmetic operations: lo + hi, the division by 2, and mid + 1 or mid − 1. In the worst case there are ⌊log<sub>2</sub> n⌋ + 1 calls that probe, and one last call that finds lo &gt; hi. So the count is Θ(log<sub>2</sub> n), option <b>(B)</b>.</p>
+ </div>
+
+ <h3>Nothing does better</h3>
+ <div class="text">
+  <p>Binary search is not just fast, it is the best possible for searching a sorted array by comparisons. Think of each comparison as a yes-or-no question. With k such questions you can tell apart at most 2<sup>k</sup> different cases. When x is not in an array of n elements, there are n + 1 places where it could belong: before A[0], between two neighbours, or after A[n − 1]. Telling these apart needs 2<sup>k</sup> ≥ n + 1, that is, at least ⌈log<sub>2</sub>(n + 1)⌉ questions. Binary search uses exactly that many in the worst case.</p>
+  <p>Two limits are worth remembering. Binary search needs <b>random access</b>: on a sorted linked list, just walking to the middle takes n/2 steps, so the search costs Θ(n), no better than reading the list from the front. And it needs the array to be <b>sorted</b>: sorting first costs Θ(n log n), which pays off only if you search many times.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>A new element is inserted into a max-heap stored in an array. Instead of moving it up one level at a time, a binary search is done on the path from the new leaf to the root to find its place. How many comparisons does that take: Θ(log<sub>2</sub> n), Θ(log<sub>2</sub> log<sub>2</sub> n), Θ(n) or Θ(n log<sub>2</sub> n)?</p></div>
+ <div class="text">
+  <p>In a max-heap every parent is at least as large as its child, so the keys on the path from the new leaf up to the root are sorted. The path is a list of only about log<sub>2</sub> n keys, and since the parent of index i is index ⌊(i − 1)/2⌋, any of them can be reached directly. A binary search on a sorted list of log<sub>2</sub> n items takes Θ(log<sub>2</sub> log<sub>2</sub> n) comparisons: option <b>(B)</b>. The elements on the path still have to shift down one level each to make room, so the insertion as a whole still takes Θ(log n) moves. Only the comparisons are saved.</p>
+ </div>
+</div></section>
+
+<!-- ============ 3 GETTING IT RIGHT ============ -->
+<section id="bugs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Getting binary search right</h2>
+ <div class="text">
+  <p>Binary search is short, but small slips in it are common, and GATE likes to ask about them. Three choices in the code of Chapter 2 have to fit together:</p>
+  <ul>
+   <li><b>The window</b> is A[lo..hi], with both ends included.</li>
+   <li><b>The loop test</b> is lo &lt;= hi, so a window of one element is still searched.</li>
+   <li><b>The moves</b> are lo = mid + 1 and hi = mid − 1. The element at mid has been checked, so it leaves the window, and the window shrinks on every pass.</li>
+  </ul>
+  <p>Change one of these without the others and the search breaks. Two slips are common:</p>
+  <ul>
+   <li><b>Moving to mid instead of past it</b>, as in lo = mid. When hi = lo + 1, mid = (lo + hi)/2 rounds down to lo, so lo = mid changes nothing and the loop runs for ever.</li>
+   <li><b>Stopping too early</b> with the test lo &lt; hi on a window that includes both ends. When the window shrinks to one element, lo = hi, the loop stops before looking at it, and an x that is there is reported missing.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>This program is meant to find x in an array Y[] of 10 elements by binary search, but it has a bug. On which input does it fail: (A) Y is [1 2 3 4 5 6 7 8 9 10] and x &lt; 10; (B) Y is [1 3 5 7 9 11 13 15 17 19] and x &lt; 1; (C) Y is [2 2 2 2 2 2 2 2 2 2] and x &gt; 2; or (D) Y is [2 4 6 8 10 12 14 16 18 20] and 2 &lt; x &lt; 20 with x even?</p></div>
+<pre class="calc">1.  f(int Y[10], int x){
+2.    int i, j, k;
+3.    i = 0; j = 9;
+4.    do {
+5.      k = (i+j)/2;
+6.      if (Y[k] &lt; x) i = k;
+        else j = k;
+7.    } while ((Y[k] != x)
+               &amp;&amp; (i &lt; j));
+8.    if (Y[k] == x) printf(
+        "x is in the array");
+9.    else printf(
+        "x is not in the array");
+10. }</pre>
+ <div class="text">
+  <p>Line 6 moves i or j to k itself, not past it: the first slip above. Try (C) with x = 3. Every element is 2, which is less than 3, so only i moves:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Pass</th><th>i</th><th>j</th><th>k</th><th>Y[k]</th><th>Then</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0</td><td>9</td><td>4</td><td>2</td><td>2 &lt; 3, so i = 4</td></tr>
+   <tr><td>2</td><td>4</td><td>9</td><td>6</td><td>2</td><td>i = 6</td></tr>
+   <tr><td>3</td><td>6</td><td>9</td><td>7</td><td>2</td><td>i = 7</td></tr>
+   <tr><td>4</td><td>7</td><td>9</td><td>8</td><td>2</td><td>i = 8</td></tr>
+   <tr><td>5</td><td>8</td><td>9</td><td>8</td><td>2</td><td>i = 8 again</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>From pass 5 on, k = (8 + 9)/2 = 8 every time, i stays 8 and the test Y[k] != x &amp;&amp; i &lt; j stays true: the program never stops. It fails on (C). On every x that (A), (B) and (D) allow, the program stops with the right message.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>Which correction makes the program work: (A) change line 6 to if (Y[k] &lt; x) i = k+1; else j = k-1; (B) change line 6 to if (Y[k] &lt; x) i = k-1; else j = k+1; (C) change line 6 to if (Y[k] &lt;= x) i = k; else j = k; or (D) change line 7 to } while ((Y[k] == x) &amp;&amp; (i &lt; j));?</p></div>
+ <div class="text">
+  <p>With k + 1 and k − 1 the probed element leaves the window, so the window shrinks on every pass and the loop always ends: option <b>(A)</b>. (B) moves i to k − 1, behind the probe, so the window can stop shrinking: on Y = [1 2 … 10] with x = 10 it gets stuck with i = 6 and j = 9. (C) still sets i = k and gets stuck just as before. (D) stops the loop as soon as Y[k] differs from x, after one probe.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>(A) is the answer GATE accepts, and it cures the endless loop, but it leaves the second slip. The loop test is still i &lt; j, so when the window shrinks to one element the loop stops before probing it. On Y = [1 2 … 10] the corrected program reports 1, 4, 7 and 10 as missing. Changing the test to i &lt;= j as well makes it right for every input.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>listA holds n &gt; 0 elements in ascending order. Which is true of ProcessArray: it loops for ever when x is not in listA; it is an implementation of binary search; it always finds the maximum element of listA; or it returns −1 even when x is in listA?</p></div>
+<pre class="calc">int ProcessArray(int *listA,
+                 int x, int n)
+{
+  int i, j, k;
+  i = 0;
+  j = n-1;
+  do {
+    k = (i+j)/2;
+    if (x &lt;= listA[k])
+      j = k-1;
+    if (listA[k] &lt;= x)
+      i = k+1;
+  } while (i &lt;= j);
+  if (listA[k] == x)
+    return(k);
+  else
+    return -1;
+}</pre>
+ <div class="text">
+  <p>The two ifs are the usual three-way test written in an unusual way. If x &lt; listA[k], only the first runs: j = k − 1. If x &gt; listA[k], only the second runs: i = k + 1. If x equals listA[k], both run, so j = k − 1 and i = k + 1. That makes i &gt; j, the loop ends, and k still points at x. Each pass shrinks the window, so the loop always ends, and the window always keeps x if it is there. It is binary search: option <b>(B)</b>. Running it on sorted arrays of every size up to 8 and every x confirms it: it returns the position of x when x is there and −1 when it is not.</p>
+ </div>
+
+ <h3>The first copy, the last copy and the count</h3>
+ <div class="text">
+  <p>When a sorted array holds repeated values, plain binary search finds <i>some</i> copy of x, not a particular one. To find the <b>first</b> copy, do not stop at a hit: note it, and keep searching to the left.</p>
+ </div>
+<pre class="calc">int first(int A[], int n, int x) {
+  int lo = 0, hi = n - 1, ans = -1;
+  while (lo &lt;= hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (A[mid] &lt; x) lo = mid + 1;
+    else {
+      if (A[mid] == x) ans = mid;
+      hi = mid - 1;
+    }
+  }
+  return ans;
+}</pre>
+ <div class="text">
+  <p>The <b>last</b> copy is the mirror image: on a hit, note it and move lo = mid + 1. The number of copies of x is last − first + 1, found with two binary searches: Θ(log n), however many copies there are. In A = [1, 3, 3, 3, 5, 8, 8, 9], the 3s run from index 1 to 3, three copies, and the 8s from index 5 to 6, two copies. For 4, both searches return −1.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>What is the least number of comparisons needed to decide whether an integer appears more than n/2 times in a sorted array of n integers: Θ(n), Θ(log n), Θ(log* n) or Θ(1)?</p></div>
+ <div class="text">
+  <p>The copies of an integer x sit side by side in a sorted array. Find the first copy, at index i, with first(): Θ(log n) comparisons. x appears more than n/2 times exactly when its block reaches ⌊n/2⌋ places further on, so one more comparison, of A[i + ⌊n/2⌋] with x, settles it. That is Θ(log n), option <b>(B)</b>. If no integer is named, only the middle element A[⌊n/2⌋] can be the answer, because a block of more than n/2 equal values must cover the middle; check that one.</p>
+ </div>
+
+ <h3>A safe middle</h3>
+ <div class="text">
+  <p>first() computes the middle as lo + (hi − lo)/2. For lo and hi from 0 up, this is the same number as (lo + hi)/2, but it never forms the sum lo + hi, which can pass the largest int, about 2.1 × 10<sup>9</sup> for a 32-bit int, when the array has more than a billion elements. On small arrays the two are interchangeable.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Two templates are safe. To find an element: window [lo, hi], test lo &lt;= hi, moves mid + 1 and mid − 1, as in Chapter 2. To find a boundary: test lo &lt; hi, moves hi = mid and lo = mid + 1, with mid rounded down, as in Chapter 4; it ends with lo = hi on the answer. Mixing parts of the two is where the bugs come from.</p></div>
+</div></section>
+
+<!-- ============ 4 BEYOND SORTED ARRAYS ============ -->
+<section id="bsearch2" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Binary search beyond sorted arrays</h2>
+ <div class="text">
+  <p>Binary search does not really need a sorted array of numbers. It needs a yes-or-no question whose answers, along the array, are “no” up to some point and “yes” from there on: no, no, …, no, yes, yes, …, yes. One probe in the middle tells you on which side of the switch the middle lies, and half of the candidates go. Many problems that do not look like searching have this shape.</p>
+ </div>
+
+ <h3>Finding where the 0s end</h3>
+ <div class="box key"><b>GATE 2017</b><p>A is an array of 31 numbers: a run of 0s followed by a run of 1s. The smallest index i with A[i] = 1 is to be found by probing as few places of A as possible. How many probes does an optimal algorithm make in the worst case?</p></div>
+ <div class="text">
+  <p>With indices 0 to 30, the first 1 can be at any of the 31 indices, or there may be no 1 at all: 32 possible answers. A probe of A[mid] halves them. If A[mid] = 1, the answer is mid or to its left; if A[mid] = 0, it is to its right. This is the boundary template:</p>
+ </div>
+<pre class="calc">int lo = 0, hi = 31;  /* 31: no 1 */
+while (lo &lt; hi) {
+  int mid = (lo + hi) / 2;
+  if (A[mid] == 1) hi = mid;
+  else lo = mid + 1;
+}
+/* lo is the first 1, or 31 */</pre>
+ <div class="text">
+  <p>The candidates go 32, 16, 8, 4, 2, 1: <b>5</b> probes for every array. Fewer cannot work, because 4 yes-or-no answers can tell apart at most 2<sup>4</sup> = 16 cases, fewer than 32. If both runs must hold at least one element there are 30 possible answers, still more than 16, so the answer is 5 either way. Since mid is at most 30, the code never reads past the array.</p>
+ </div>
+
+ <h3>Searching when the size is unknown</h3>
+ <div class="text">
+  <p>Sometimes the sorted list is huge, or its end is not known, and x is probably near the front. <b>Exponential search</b> first finds a window that holds x by doubling: probe A[1], A[2], A[4], A[8], … until A[2<sup>k</sup>] ≥ x. Then x lies between positions 2<sup>k−1</sup> and 2<sup>k</sup>, and an ordinary binary search finishes the job. If x is at position p, the doubling takes about log<sub>2</sub> p probes and the binary search about log<sub>2</sub> p more: about 2 log<sub>2</sub> p probes in all, Θ(log p), which beats Θ(log n) when x is near the front.</p>
+ </div>
+
+ <h3>Bitonic arrays</h3>
+ <div class="box key"><b>GATE 2025</b><p>An array of n distinct elements is bitonic: it rises up to some index and falls after it. Which is the best possible bound for the worst-case number of comparisons needed to search such an array for an element: Θ(n), Θ(1), Θ(log² n) or Θ(log n)?</p></div>
+ <div class="text">
+  <p>Use three binary searches. First find the <b>peak</b>, the largest element. Compare A[mid] with its right neighbour: if A[mid] &lt; A[mid + 1], mid is on the rising part, so the peak is to its right; otherwise the peak is at mid or to its left.</p>
+ </div>
+<pre class="calc">int lo = 0, hi = n - 1;
+while (lo &lt; hi) {
+  int mid = (lo + hi) / 2;
+  if (A[mid] &lt; A[mid + 1])
+    lo = mid + 1;
+  else hi = mid;
+}
+/* A[lo] is the peak */</pre>
+ <div class="text">
+  <p>Then search the rising part with ordinary binary search and the falling part with binary search turned round, going right when x is smaller. Three searches of Θ(log n) each take Θ(log n) together. Nothing faster is possible: a sorted array is also bitonic, and Chapter 2 showed that searching it needs about log<sub>2</sub> n comparisons. The answer is Θ(log n), option <b>(D)</b>.</p>
+  <p>Take A = [2, 5, 9, 14, 20, 17, 11, 6, 3]. The peak search probes index 4 (20 &gt; 17, so hi = 4), index 2 (9 &lt; 14, so lo = 3) and index 3 (14 &lt; 20, so lo = 4), and stops with the peak 20 at index 4. A search for 11 then fails on the rising part A[0..4] and finds 11 at index 6 on the falling part.</p>
+ </div>
+ <figure>
+  <div id="fig-bitonic"></div>
+  <figcaption>The bitonic array 2, 5, 9, 14, 20, 17, 11, 6, 3. The peak search compares each probed element with its right neighbour: index 4, then 2, then 3, and ends at the peak, index 4. The rising part on its left and the falling part on its right are then searched one after the other.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>Θ(log² n) is the tempting wrong option. It would come from running a full binary search at each of log n steps. Here the three searches run one after another, so their costs add up; they do not multiply. And the elements must be distinct: if A[mid] = A[mid + 1], that comparison does not tell you which side the peak is on.</p></div>
+
+ <h3>Rotated sorted arrays</h3>
+ <div class="text">
+  <p>[15, 18, 22, 3, 6, 9, 11] is a sorted array that has been rotated: its front part moved to the back. The smallest element sits where the values drop. Compare A[mid] with the last element of the window, A[hi]. If A[mid] &gt; A[hi], the drop is to the right of mid, so lo = mid + 1; otherwise the smallest element is at mid or to its left, so hi = mid. Here the search probes index 3 (3 ≤ 11, so hi = 3), index 1 (18 &gt; 3, so lo = 2) and index 2 (22 &gt; 3, so lo = 3), and stops at index 3, where the smallest element, 3, is. Each half on either side of the drop is sorted, so a second binary search in the right half finds any x. Both steps are Θ(log n).</p>
+ </div>
+
+ <h3>Searching for the answer itself</h3>
+ <div class="text">
+  <p>Binary search can also run over possible <b>answers</b> instead of positions. The integer square root of N is the largest m with m² ≤ N. The test m² ≤ N is “yes” for small m and “no” for large m, so binary search over m from 0 to N finds the switch:</p>
+ </div>
+<pre class="calc">long lo = 0, hi = N;
+while (lo &lt; hi) {
+  long mid = (lo + hi + 1) / 2;
+  if (mid * mid &lt;= N) lo = mid;
+  else hi = mid - 1;
+}
+/* lo = ⌊√N⌋ */</pre>
+ <div class="text">
+  <p>For N = 1000 it finds 31 after 9 halvings, since 31² = 961 and 32² = 1024. Here the window keeps mid on a “yes” (lo = mid), so mid must round <b>up</b>, with (lo + hi + 1)/2. Rounding down would leave lo = mid unchanged on a window of two: the endless loop of Chapter 3. The same idea finds the smallest speed, size or capacity that is just enough for some task, whenever making the answer bigger can only turn a “no” into a “yes”.</p>
+ </div>
+</div></section>
+
+<!-- ============ 5 MERGING ============ -->
+<section id="merge" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Merging sorted lists</h2>
+ <div class="text">
+  <p>Merging is the combine step of merge sort, and GATE asks about its cost on its own too. Two sorted lists, L with m elements and R with n elements, are to become one sorted list C. Look at the front element of each list, move the smaller one to C, and repeat. When one list runs out, copy the rest of the other list to C with no more comparisons.</p>
+ </div>
+<pre class="calc">/* merge L[0..m-1] and R[0..n-1] */
+int i = 0, j = 0, k = 0;
+while (i &lt; m &amp;&amp; j &lt; n)
+  if (L[i] &lt;= R[j]) C[k++] = L[i++];
+  else C[k++] = R[j++];
+while (i &lt; m) C[k++] = L[i++];
+while (j &lt; n) C[k++] = R[j++];</pre>
+ <div class="text"><p>Here is the merge of L = [3, 8, 12, 20] with R = [5, 6, 15, 30, 31]:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Comparison</th><th>L[i]</th><th>R[j]</th><th>Moved to C</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>3</td><td>5</td><td>3</td></tr>
+   <tr><td>2</td><td>8</td><td>5</td><td>5</td></tr>
+   <tr><td>3</td><td>8</td><td>6</td><td>6</td></tr>
+   <tr><td>4</td><td>8</td><td>15</td><td>8</td></tr>
+   <tr><td>5</td><td>12</td><td>15</td><td>12</td></tr>
+   <tr><td>6</td><td>20</td><td>15</td><td>15</td></tr>
+   <tr><td>7</td><td>20</td><td>30</td><td>20</td></tr>
+   <tr><td>none</td><td>empty</td><td>30</td><td>30 and 31, copied</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>C = [3, 5, 6, 8, 12, 15, 20, 30, 31], after 7 comparisons for 9 elements. The count follows a simple rule. Every comparison moves exactly one element to C, and the loop stops as soon as one list is empty. The elements still waiting in the other list, at least one, are copied without comparisons. So</p>
+ </div>
+<pre class="calc">comparisons = m + n
+  − (elements left over at the end)</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Case</th><th>Comparisons</th><th>When it happens</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>Worst</td><td>m + n − 1</td><td>the lists interleave to the very end, so only one element is left over</td><td>[1, 3, 5, 7] with [2, 4, 6, 8]: 7</td></tr>
+   <tr><td>Best</td><td>min(m, n)</td><td>the whole shorter list comes before the first element of the longer one</td><td>[1, 2, 3] with [10, 20, 30, 40, 50]: 3</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Merging takes Θ(m + n) time and needs Θ(m + n) extra space for C. Merging two halves of one array in place, with no second array, is possible, but far more complicated and slower, so merge sort normally uses a helper array. Taking from L when the front elements are equal, with &lt;=, keeps equal elements in their original order, which makes merge sort stable (Chapter 6).</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Merging lists of m and n elements takes at most m + n − 1 comparisons, not m + n: the last element never needs one. And at least min(m, n).</p></div>
+
+ <h3>Merging many lists: the order matters</h3>
+ <div class="text">
+  <p>When several sorted lists must be merged two at a time, the total cost depends on the order. Merging lists of lengths a and b costs up to a + b − 1 comparisons and makes a list of length a + b, which may be merged again later. An element that takes part in d merges is moved d times, so long lists should take part in as few merges as possible, which means they should be merged late. The best order follows one rule: <b>always merge the two shortest lists you have at that moment</b>. This is the <b>optimal merge pattern</b>, a greedy rule, and the same rule builds Huffman codes.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>P, Q, R, S and T are sorted lists of lengths 20, 24, 30, 35 and 50. They are merged into one list, two lists at a time. How many comparisons does the optimal way of doing this need in the worst case?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Lists before</th><th>Merge</th><th>New list</th><th>Worst-case comparisons</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>20, 24, 30, 35, 50</td><td>20 and 24</td><td>44</td><td>43</td></tr>
+   <tr><td>2</td><td>30, 35, 44, 50</td><td>30 and 35</td><td>65</td><td>64</td></tr>
+   <tr><td>3</td><td>44, 50, 65</td><td>44 and 50</td><td>94</td><td>93</td></tr>
+   <tr><td>4</td><td>65, 94</td><td>65 and 94</td><td>159</td><td>158</td></tr>
+   <tr><td>Total</td><td></td><td></td><td></td><td>358</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The answer is <b>358</b>. A quick check: the total is the sum of the new lists’ lengths minus one per merge, (44 + 65 + 94 + 159) − 4 = 362 − 4 = 358. Merging from left to right instead, ((((P + Q) + R) + S) + T), costs 43 + 73 + 108 + 158 = 382.</p>
+ </div>
+ <figure>
+  <div id="fig-mergetree"></div>
+  <figcaption>The optimal merge order for lists of 20, 24, 30, 35 and 50 elements. Each inner node is a merge and shows the length of the list it makes; the small number beside it is that merge’s worst-case comparisons. The short lists 20 and 24 take part in three merges, the others in two.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>Find the two shortest again after every merge, with the new list put back among the others. After the first merge the lists are 30, 35, 44 and 50, so 30 and 35 come next, not the new list 44 with 30.</p></div>
+
+ <h3>Merging k lists at once</h3>
+ <div class="text">
+  <p>To merge k sorted lists with N elements in all in one go, keep the front element of every list in a min-heap of size k. Take out the smallest, move it to the output, and put the next element of its list into the heap: O(log k) per element, O(N log k) in all. Merging the lists in pairs, round after round, also costs O(N log k): there are about log<sub>2</sub> k rounds, and each round moves every one of the N elements once.</p>
+ </div>
+</div></section>
+
+<!-- ============ 6 MERGE SORT ============ -->
+<section id="msort" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Merge sort</h2>
+ <div class="text"><p>Merge sort splits the array in the middle, sorts both halves, and merges them:</p></div>
+<pre class="calc">void msort(int A[], int lo, int hi) {
+  if (lo &gt;= hi) return;
+  int mid = (lo + hi) / 2;
+  msort(A, lo, mid);
+  msort(A, mid + 1, hi);
+  merge(A, lo, mid, hi);
+}</pre>
+ <div class="text">
+  <p>Here merge(A, lo, mid, hi) merges the sorted parts A[lo..mid] and A[mid + 1..hi] through a helper array, as in Chapter 5, and copies the result back. A part of one element, lo = hi, is already sorted: that is the base case. The figure in Chapter 1 shows merge sort at work on 10, 7, 8, 19, 41, 35, 25, 31.</p>
+ </div>
+
+ <h3>How many merges and calls?</h3>
+ <div class="text">
+  <p>Each merge turns two lists into one. Merge sort starts with n lists of one element and ends with a single list, so it makes exactly <b>n − 1 merges</b>, whatever the input. Its recursion tree has n leaves, the one-element parts, and n − 1 inner nodes, the merges, so msort is called <b>2n − 1</b> times in all.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>Merge sort sorts A = [10, 7, 8, 19, 41, 35, 25, 31] into increasing order, using 7 merges. A merge of a sorted left list L with a sorted right list R is void if its output is the elements of L followed by the elements of R. How many of the 7 merges are void?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Merge</th><th>L</th><th>R</th><th>Output</th><th>Void?</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>10</td><td>7</td><td>7 10</td><td>no</td></tr>
+   <tr><td>2</td><td>8</td><td>19</td><td>8 19</td><td>yes</td></tr>
+   <tr><td>3</td><td>7 10</td><td>8 19</td><td>7 8 10 19</td><td>no</td></tr>
+   <tr><td>4</td><td>41</td><td>35</td><td>35 41</td><td>no</td></tr>
+   <tr><td>5</td><td>25</td><td>31</td><td>25 31</td><td>yes</td></tr>
+   <tr><td>6</td><td>35 41</td><td>25 31</td><td>25 31 35 41</td><td>no</td></tr>
+   <tr><td>7</td><td>7 8 10 19</td><td>25 31 35 41</td><td>7 8 10 19 25 31 35 41</td><td>yes</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Three merges are void, so the answer is <b>3</b>. A merge is void exactly when the last element of L is at most the first element of R; then nothing from R needs to pass anything from L.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Many merge sorts check A[mid] ≤ A[mid + 1] before merging and skip the merge when it holds, since that merge would be void. With this check an array that is already sorted costs only n − 1 comparisons, one per merge.</p></div>
+
+ <h3>The running time</h3>
+ <div class="text">
+  <p>Sorting two halves and merging them gives T(n) = 2T(n/2) + cn, which is <b>Θ(n log n)</b>. In the recursion tree there are log<sub>2</sub> n levels, and the merges on one level handle all n elements once, which costs Θ(n) per level. This holds in the best, the average and the worst case alike: merge sort always splits in the middle, whatever the input. The input changes only how many comparisons each merge needs, somewhere between about half and nearly all of its elements.</p>
+  <p>The exact worst case is W(n) = W(⌈n/2⌉) + W(⌊n/2⌋) + n − 1 with W(1) = 0, which comes to n⌈log<sub>2</sub> n⌉ − 2<sup>⌈log<sub>2</sub> n⌉</sup> + 1. On an array that is already sorted, each merge compares every element of L with the first element of R and then copies R, which is |L| comparisons; for n a power of 2 that adds up to (n/2) log<sub>2</sub> n, the fewest any input can need, since a merge of two halves needs at least half of its elements’ worth of comparisons.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n</th><th>Worst-case comparisons</th><th>On sorted input</th></tr></thead>
+  <tbody>
+   <tr><td>2</td><td>1</td><td>1</td></tr>
+   <tr><td>4</td><td>5</td><td>4</td></tr>
+   <tr><td>8</td><td>17</td><td>12</td></tr>
+   <tr><td>16</td><td>49</td><td>32</td></tr>
+   <tr><td>1024</td><td>9217</td><td>5120</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-msortcount"></div>
+  <figcaption>Comparisons made by merge sort for n from 1 to 32: in the worst case, and on an array that is already sorted. Both grow like n log n; on sorted input merge sort still needs more than half of its worst-case count. Point at a value of n to read both counts.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>Merge sort takes 30 seconds in the worst case on an input of size 64. Which is closest to the largest input it can sort in 6 minutes: 256, 512, 1024 or 2048?</p></div>
+<pre class="calc">time = c · n log₂ n
+30  = c · 64 · 6, so c = 30/384
+360 = c · n log₂ n
+n log₂ n = 360 · 384 / 30 = 4608
+n = 512: 512 · 9 = 4608</pre>
+ <div class="text">
+  <p>So n = 512, option <b>(B)</b>. The time grew 12 times, but the size only 8 times, because the log factor grows too: from 6 to 9.</p>
+ </div>
+ <div class="box key"><b>GATE 2012</b><p>A list of n strings, each of length n, is sorted into dictionary order with merge sort. What is the worst-case running time: O(n log n), O(n² log n), O(n² + log n) or O(n²)?</p></div>
+ <div class="text">
+  <p>Merge sort makes Θ(n log n) comparisons, but here each one compares two strings. Two strings of length n that agree on a long front part need up to n character comparisons to tell apart. So the sort costs O(n · n log n) = O(n² log n), option <b>(B)</b>. If the strings themselves are copied while merging, each move costs n as well, which adds the same O(n² log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>Which of these sorting algorithms has the lowest worst-case complexity: merge sort, bubble sort, quicksort or selection sort?</p></div>
+ <div class="text">
+  <p>Merge sort, Θ(n log n), option <b>(A)</b>. Bubble sort, quicksort and selection sort are all Θ(n²) in the worst case.</p>
+ </div>
+
+ <h3>Space, stability and variants</h3>
+ <div class="text">
+  <ul>
+   <li><b>Space</b>: Θ(n) extra for the helper array, plus Θ(log n) for the stack of calls. Merge sort is not an in-place sort.</li>
+   <li><b>Stable</b>: when the front elements are equal, the merge takes the one from L first, so equal elements keep their original order. Writing &lt; instead of &lt;= in the merge would break this.</li>
+   <li><b>Bottom-up merge sort</b> uses no recursion. It merges neighbouring runs of length 1 into runs of 2, then runs of 2 into runs of 4, and so on: ⌈log<sub>2</sub> n⌉ passes over the array.</li>
+   <li><b>Linked lists</b>: merging two sorted linked lists just relinks the nodes, with no helper array, so merge sort is the usual way to sort a linked list, in Θ(n log n).</li>
+   <li><b>Data on disk</b>: merging reads each list from front to back, so it suits files too big for memory. Sorted runs are made in memory and then merged.</li>
+  </ul>
+ </div>
+</div></section>
+
+<!-- ============ 7 INVERSIONS ============ -->
+<section id="inversions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Counting inversions with merge sort</h2>
+ <div class="text">
+  <p>An <b>inversion</b> in an array is a pair of positions i &lt; j whose elements are in the wrong order: A[i] &gt; A[j]. A sorted array has none. A reversed array of n distinct elements has every pair inverted, n(n − 1)/2 inversions. A random order has n(n − 1)/4 on average, because each pair is equally likely to be in either order. So the number of inversions measures how far an array is from sorted.</p>
+  <p>It also measures the work of the simple sorts. Swapping two neighbours that are out of order removes exactly one inversion. So bubble sort makes exactly as many swaps as there are inversions, and insertion sort makes exactly as many shifts. That is why insertion sort takes Θ(n + I) time on an array with I inversions: fast on an array that is nearly sorted, Θ(n²) on a reversed one.</p>
+  <p>The array of Chapter 1, [10, 7, 8, 19, 41, 35, 25, 31], has 7 inversions: (10, 7), (10, 8), (41, 35), (41, 25), (41, 31), (35, 25) and (35, 31).</p>
+ </div>
+ <figure>
+  <div id="fig-inv"></div>
+  <figcaption>The 7 inversions of 10, 7, 8, 19, 41, 35, 25, 31, each drawn as an arc from the larger element to the smaller one after it. 19 has no arc: everything before it is smaller and everything after it is larger.</figcaption>
+ </figure>
+
+ <h3>Counting them in Θ(n log n)</h3>
+ <div class="text">
+  <p>Checking every pair takes Θ(n²). Divide and conquer does better. Split the array in half. Every inversion lies inside the left half, inside the right half, or <b>across</b> the middle, with its larger element in the left half. Count the first two kinds recursively. Count the crossing ones while merging the two sorted halves: when an element of R moves to the output while elements of L are still waiting, it is smaller than all of them, and each of them stood before it in the array. So each such move adds the number of elements still waiting in L. Sorting the halves first does not change how many crossing pairs there are, because it only reorders elements within each half.</p>
+ </div>
+<pre class="calc">long inv(int A[], int T[],
+         int lo, int hi) {
+  if (lo &gt;= hi) return 0;
+  int mid = (lo + hi) / 2;
+  long c = inv(A, T, lo, mid)
+         + inv(A, T, mid + 1, hi);
+  int i = lo, j = mid + 1, k = lo;
+  while (i &lt;= mid &amp;&amp; j &lt;= hi)
+    if (A[i] &lt;= A[j])
+      T[k++] = A[i++];
+    else {
+      c += mid - i + 1;
+      T[k++] = A[j++];
+    }
+  while (i &lt;= mid) T[k++] = A[i++];
+  while (j &lt;= hi) T[k++] = A[j++];
+  for (k = lo; k &lt;= hi; k++)
+    A[k] = T[k];
+  return c;
+}</pre>
+ <div class="text"><p>This is merge sort with one extra line, so it runs in Θ(n log n). On the array of Chapter 1 the seven merges find these crossing inversions:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Merge</th><th>L</th><th>R</th><th>Crossing inversions</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>10</td><td>7</td><td>1</td></tr>
+   <tr><td>2</td><td>8</td><td>19</td><td>0</td></tr>
+   <tr><td>3</td><td>7 10</td><td>8 19</td><td>1: 8 passes 10</td></tr>
+   <tr><td>4</td><td>41</td><td>35</td><td>1</td></tr>
+   <tr><td>5</td><td>25</td><td>31</td><td>0</td></tr>
+   <tr><td>6</td><td>35 41</td><td>25 31</td><td>4: 25 and 31 each pass 35 and 41</td></tr>
+   <tr><td>7</td><td>7 8 10 19</td><td>25 31 35 41</td><td>0</td></tr>
+   <tr><td>Total</td><td></td><td></td><td>7</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The merges with no crossing inversions are exactly the void merges of Chapter 6: a merge is void when nothing in R has to pass anything in L.</p></div>
+ <div class="box trap"><b>Trap</b><p>Keep &lt;= in the merge. With &lt;, an element of R equal to one in L would be moved first and counted as an inversion, but equal elements are not out of order.</p></div>
+</div></section>
+
+<!-- ============ 8 QUICKSORT ============ -->
+<section id="quick" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Quicksort and partitioning</h2>
+ <div class="text">
+  <p>Quicksort turns merge sort around. Instead of splitting blindly and doing its work while combining, it does its work while splitting. It picks one element, the <b>pivot</b>, and rearranges the array so that the elements no larger than the pivot come before it and the larger ones after it. The pivot is then in its final sorted place. Quicksort sorts the two sides in the same way, and after that there is nothing to combine.</p>
+ </div>
+
+ <h3>Partitioning around the first element</h3>
+ <div class="text"><p>GATE questions usually take the first element as the pivot. This partition scans the array once from left to right and keeps the elements no larger than the pivot p in a block just after it, which ends at index m:</p></div>
+<pre class="calc">int part(int A[], int lo, int hi) {
+  int p = A[lo], m = lo;
+  for (int i = lo + 1; i &lt;= hi; i++)
+    if (A[i] &lt;= p) {
+      m++;
+      swap(&amp;A[m], &amp;A[i]);
+    }
+  swap(&amp;A[lo], &amp;A[m]);
+  return m;
+}
+void qsort1(int A[], int lo,
+            int hi) {
+  if (lo &gt;= hi) return;
+  int m = part(A, lo, hi);
+  qsort1(A, lo, m - 1);
+  qsort1(A, m + 1, hi);
+}</pre>
+ <div class="text">
+  <p>While the scan runs, the array has four parts: the pivot at lo; A[lo + 1..m], all ≤ p; A[m + 1..i − 1], all &gt; p; and A[i..hi], not looked at yet. When A[i] ≤ p, it is swapped to the end of the small block, which grows by one. At the end the pivot is swapped with A[m], the last small element, so it lands between the two blocks.</p>
+ </div>
+ <figure>
+  <div id="fig-part"></div>
+  <figcaption>The four parts of the array while the partition scans it, shown for the example below just before A[6] = 3 is tested. The pivot stays at the front until the end; the block of elements ≤ p grows behind it, followed by the block of elements &gt; p, and the scan index i moves right through the part not yet looked at.</figcaption>
+ </figure>
+ <div class="text"><p>Here is the partition of A = [5, 8, 2, 9, 1, 7, 3, 6], with pivot 5:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>i</th><th>A[i]</th><th>≤ 5?</th><th>m</th><th>Array after the step</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>8</td><td>no</td><td>0</td><td>5 8 2 9 1 7 3 6</td></tr>
+   <tr><td>2</td><td>2</td><td>yes</td><td>1</td><td>5 2 8 9 1 7 3 6</td></tr>
+   <tr><td>3</td><td>9</td><td>no</td><td>1</td><td>5 2 8 9 1 7 3 6</td></tr>
+   <tr><td>4</td><td>1</td><td>yes</td><td>2</td><td>5 2 1 9 8 7 3 6</td></tr>
+   <tr><td>5</td><td>7</td><td>no</td><td>2</td><td>5 2 1 9 8 7 3 6</td></tr>
+   <tr><td>6</td><td>3</td><td>yes</td><td>3</td><td>5 2 1 3 8 7 9 6</td></tr>
+   <tr><td>7</td><td>6</td><td>no</td><td>3</td><td>5 2 1 3 8 7 9 6</td></tr>
+   <tr><td>end</td><td></td><td></td><td>3</td><td>swap A[0] and A[3]: 3 2 1 5 8 7 9 6</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The pivot 5 is now at index 3, its sorted place, with 3, 2, 1 on its left and 8, 7, 9, 6 on its right. The partition compared each of the other 7 elements with the pivot once. In general a partition of n elements makes exactly <b>n − 1 comparisons</b>. Sorting [3, 2, 1] then takes 2 more, [1, 2] takes 1, [8, 7, 9, 6] takes 3 and [6, 7] takes 1: 14 comparisons for the whole sort.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>P is a quicksort program that sorts numbers in ascending order using the first element as the pivot. t<sub>1</sub> and t<sub>2</sub> are the numbers of comparisons it makes on the inputs [1 2 3 4 5] and [4 1 5 3 2]. Which holds: t<sub>1</sub> = 5, t<sub>1</sub> &lt; t<sub>2</sub>, t<sub>1</sub> &gt; t<sub>2</sub> or t<sub>1</sub> = t<sub>2</sub>?</p></div>
+ <div class="text">
+  <p>On [1 2 3 4 5] every pivot is the smallest element left, so each partition puts everything on its right: t<sub>1</sub> = 4 + 3 + 2 + 1 = 10. On [4 1 5 3 2] the pivot 4 makes [2 1 3 4 5] with 4 comparisons; then [2 1 3] takes 2 comparisons and becomes [1 2 3], and the parts [1], [3] and [5] need none: t<sub>2</sub> = 4 + 2 = 6. So t<sub>1</sub> &gt; t<sub>2</sub>, option <b>(C)</b>. Sorted input is the worst case for this pivot rule, as Chapter 9 explains.</p>
+ </div>
+
+ <h3>Other ways to partition</h3>
+ <div class="text">
+  <ul>
+   <li><b>Last element as pivot</b> (Lomuto’s scheme, found in many textbooks): the mirror image of the code above.</li>
+   <li><b>Hoare’s scheme</b> moves two indices towards each other from both ends and swaps each pair that sits on the wrong sides. It makes fewer swaps, but it does not leave the pivot in its final place.</li>
+  </ul>
+  <p>All of these compare each element with the pivot about once, Θ(n) per partition. What decides the running time is where the pivot lands, which is the subject of Chapter 9.</p>
+ </div>
+
+ <h3>In place, but not stable</h3>
+ <div class="text">
+  <ul>
+   <li><b>In place</b>: apart from the stack of calls, quicksort needs only a few variables.</li>
+   <li><b>Not stable</b>: swaps jump over equal elements. Sorting [2<sub>a</sub>, 2<sub>b</sub>, 1], where 2<sub>a</sub> and 2<sub>b</sub> are equal keys, gives [1, 2<sub>b</sub>, 2<sub>a</sub>]: the two 2s have changed places.</li>
+   <li><b>Stack depth</b>: as deep as the recursion, which is n levels in the worst case. Recursing on the smaller side first and looping on the larger one keeps the stack at O(log n).</li>
+  </ul>
+ </div>
+</div></section>
+
+<!-- ============ 9 QUICKSORT CASES ============ -->
+<section id="qcases" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Quicksort: best, worst and average</h2>
+ <div class="text"><p>If the pivot of a part of n elements lands with k elements on its left and n − 1 − k on its right, the comparisons follow</p></div>
+<pre class="calc">T(n) = T(k) + T(n − 1 − k) + (n − 1)</pre>
+ <div class="text"><p>Everything depends on k, that is, on how evenly the pivot splits the part.</p></div>
+
+ <h3>The worst case: Θ(n²)</h3>
+ <div class="text"><p>The worst split puts the pivot at one end, k = 0 or k = n − 1. One side is empty and the other holds n − 1 elements, so the parts shrink by only one element each time:</p></div>
+<pre class="calc">(n − 1) + (n − 2) + … + 1
+  = n(n − 1)/2 = Θ(n²)</pre>
+ <div class="text">
+  <p>With the first element as pivot this happens on an array that is already sorted, as in GATE 2014 above, and on one sorted in reverse. It also happens when all the keys are equal: with the test A[i] ≤ p, every element joins the left side. On 10 equal keys the code of Chapter 8 makes 10 · 9/2 = 45 comparisons.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Which recurrence gives the worst-case time of quicksort on n ≥ 2 numbers, with c a constant: T(n) = 2T(n/2) + cn, T(n) = T(n − 1) + T(1) + cn, T(n) = 2T(n − 1) + cn or T(n) = T(n/2) + cn?</p></div>
+ <div class="text">
+  <p>In the worst case every partition, which costs cn, leaves one side with all but one element and the other with at most one: T(n) = T(n − 1) + T(1) + cn, option <b>(B)</b>. Whether the small side is written T(1) or T(0) changes only a constant. This solves to Θ(n²).</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>Quicksort always takes the central element of the array as its pivot. What is the tightest upper bound for its worst case: O(n²), O(n log n), Θ(n log n) or O(n³)?</p></div>
+ <div class="text">
+  <p>A fixed pivot position does not help. Whatever position a rule picks, some input puts the smallest element there every time. Swap the middle element to the front and partition as in Chapter 8: then the 8 elements [1, 2, 3, 8, 5, 4, 6, 7] cost 28 = 8 · 7/2 comparisons, the most possible. The worst case stays Θ(n²), so the tightest upper bound is O(n²), option <b>(A)</b>. O(n³) is an upper bound too, but not the tightest.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>What are the worst-case running times of insertion sort, merge sort and quicksort, in that order?</p></div>
+ <div class="text">
+  <p>Θ(n²), Θ(n log n) and Θ(n²): option <b>(D)</b>. Merge sort is the only one of the three whose worst case is Θ(n log n).</p>
+ </div>
+
+ <h3>The best case: Θ(n log n)</h3>
+ <div class="text">
+  <p>The best split puts the pivot in the middle every time: T(n) = 2T(n/2) + (n − 1), the merge sort recurrence, which is Θ(n log n). For 8 elements the fewest comparisons any order can need is 13: 7 for the first partition, which leaves parts of 3 and 4 elements, then 2 for the 3 and 4 for the 4.</p>
+ </div>
+
+ <h3>Any fixed fraction is enough</h3>
+ <div class="text">
+  <p>The split does not need to be even. Suppose every pivot leaves at least a fraction α of the elements on each side, say α = 1/5. Then each part is at most 1 − α = 4/5 of the part above it, so the recursion is at most log<sub>5/4</sub> n levels deep, and each level still costs at most n comparisons. The total is O(n log n). Only the constant grows as the split gets more uneven:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Smaller side at least</th><th>Levels at most</th><th>That is about</th></tr></thead>
+  <tbody>
+   <tr><td>1/2</td><td>log<sub>2</sub> n</td><td>1.00 log<sub>2</sub> n</td></tr>
+   <tr><td>1/4</td><td>log<sub>4/3</sub> n</td><td>2.41 log<sub>2</sub> n</td></tr>
+   <tr><td>1/5</td><td>log<sub>5/4</sub> n</td><td>3.11 log<sub>2</sub> n</td></tr>
+   <tr><td>1/10</td><td>log<sub>10/9</sub> n</td><td>6.58 log<sub>2</sub> n</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2008</b><p>A procedure finds a pivot that splits the list into two parts, each with at least one fifth of the elements. T(n) is the number of comparisons needed to sort n elements. Which holds: T(n) ≤ 2T(n/5) + n, T(n) ≤ T(n/5) + T(4n/5) + n, T(n) ≤ 2T(4n/5) + n or T(n) ≤ 2T(n/2) + n?</p></div>
+ <div class="text">
+  <p>The most uneven split allowed is one fifth against four fifths, and the partition costs about n comparisons: T(n) ≤ T(n/5) + T(4n/5) + n, option <b>(B)</b>. The other options do not add up to one list: 2T(n/5) sorts only 2n/5 elements, 2T(4n/5) sorts 8n/5, and 2T(n/2) assumes an even split that the procedure does not promise. By the table above, the sort takes Θ(n log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>Quicksort uses the (n/4)th smallest element as its pivot, found by an O(n) algorithm. What is its worst-case time: Θ(n), Θ(n log n), Θ(n²) or Θ(n² log n)?</p></div>
+ <div class="text">
+  <p>The pivot always splits the elements into about n/4 and 3n/4, so T(n) = T(n/4) + T(3n/4) + O(n), where the O(n) covers both finding the pivot and partitioning. That is Θ(n log n), option <b>(B)</b>.</p>
+ </div>
+
+ <h3>The average case</h3>
+ <div class="text">
+  <p>If every order of the input is equally likely, the pivot is equally likely to land in each of the n places. Averaging the recurrence over them gives exactly 2(n + 1)H<sub>n</sub> − 4n comparisons, where H<sub>n</sub> = 1 + 1/2 + … + 1/n. This grows like 2n ln n ≈ 1.39 n log<sub>2</sub> n, so the average is Θ(n log n), the same order as the best case:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n</th><th>Average comparisons</th><th>Worst case, n(n − 1)/2</th></tr></thead>
+  <tbody>
+   <tr><td>10</td><td>24.4</td><td>45</td></tr>
+   <tr><td>100</td><td>647.9</td><td>4950</td></tr>
+   <tr><td>1000</td><td>10 985.9</td><td>499 500</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The figure counts the comparisons for every one of the 8! = 40 320 orders of 8 distinct elements. They range from 13 to 28, with an average of 16.92. 88% of the orders need at most 20 comparisons, and only 128 orders, 0.3%, need the worst case of 28.</p>
+ </div>
+ <figure>
+  <div id="fig-qhist"></div>
+  <figcaption>How many of the 40 320 orders of 8 distinct elements need each number of comparisons, with the first element as pivot. Most orders need between 13 and 20; the worst case, 28, is very rare. Point at a bar to read its count.</figcaption>
+ </figure>
+
+ <h3>Randomized quicksort</h3>
+ <div class="text">
+  <p>The worst case of a fixed pivot rule comes from particular inputs, such as sorted ones, and those are common in practice. Choosing the pivot <b>uniformly at random</b>, or shuffling the array first, takes the bad inputs away: for every input, the expected number of comparisons is the average above, Θ(n log n). The worst case, Θ(n²), can still happen, but only if the random choices are unlucky again and again, which for large n is very unlikely.</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p>An array of 25 distinct elements is sorted with quicksort, the pivot chosen uniformly at random. What is the probability that the pivot lands in the worst possible place in the first partition, to 2 decimal places?</p></div>
+ <div class="text">
+  <p>The worst places are the two ends: the pivot is the smallest or the largest of the 25 elements. Each of the 25 is equally likely to be the pivot, so the probability is 2/25 = <b>0.08</b>.</p>
+ </div>
+
+ <h3>Sorted input</h3>
+ <div class="box key"><b>GATE 2016</b><p>The input is already in ascending order. Which are true: I. quicksort runs in Θ(n²) time; II. bubble sort runs in Θ(n²) time; III. merge sort runs in Θ(n) time; IV. insertion sort runs in Θ(n) time?</p></div>
+ <div class="text">
+  <p>I is true for the usual first- or last-element pivot: every pivot lands at an end. II is false: bubble sort with the usual early stop makes one pass, finds no swap and stops, Θ(n). III is false: merge sort takes Θ(n log n) on every input. IV is true: each element is compared once with the one before it. I and IV, option <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>Which uses the fewest comparisons of array elements to sort [23, 32, 45, 69, 72, 73, 89, 97] into ascending order: selection sort, merge sort, insertion sort, or quicksort with the last element as pivot?</p></div>
+ <div class="text">
+  <p>The array is already sorted. Insertion sort compares each element once with the one before it: 7 comparisons. Merge sort makes |L| comparisons per merge on sorted input: 4 · 1 + 2 · 2 + 1 · 4 = 12. Selection sort always makes 7 + 6 + … + 1 = 28. Quicksort with the last element as pivot finds every pivot at the end: 7 + 6 + … + 1 = 28. Insertion sort wins, option <b>(C)</b>.</p>
+ </div>
+
+ <h3>Practical fixes</h3>
+ <div class="text">
+  <ul>
+   <li><b>Median of three</b>: take as pivot the median of the first, middle and last elements. Sorted input then becomes a best case, though some inputs still force Θ(n²).</li>
+   <li><b>Many equal keys</b>: partition three ways, into &lt; p, = p and &gt; p. The block equal to the pivot is never touched again, so an array of equal keys takes Θ(n).</li>
+   <li><b>Small parts</b>: below about 10 elements, insertion sort is faster than more partitioning.</li>
+  </ul>
+  <p>Quicksort’s inner loop is simple and it sorts in place, so in practice it is usually the fastest of the Θ(n log n) sorts. Merge sort guarantees Θ(n log n) in the worst case and is stable.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The Θ(n²) worst case needs the pivot at an end at nearly every step, not just at a few. A bad split now and then only adds to the constant; a split that always leaves some fixed fraction on each side gives Θ(n log n).</p></div>
+</div></section>
+
+<!-- ============ 10 SELECTION ============ -->
+<section id="select" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Finding the k-th smallest element</h2>
+ <div class="text">
+  <p>The <b>selection</b> problem asks for the k-th smallest of n elements: k = 1 is the minimum, k = n the maximum and k = ⌈n/2⌉ the median. Sorting and then reading the k-th element costs Θ(n log n). Divide and conquer does it in Θ(n).</p>
+ </div>
+
+ <h3>Quickselect</h3>
+ <div class="text">
+  <p>Partition the array as quicksort does. If the pivot lands at position k, counting from 1, it is the answer. If k is smaller, the answer is on the left of the pivot. If k is larger, the answer is on the right of the pivot, where it is the (k − j)-th smallest, j being the number of elements up to and including the pivot. Unlike quicksort, quickselect goes on with <b>one</b> side only.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>partition(a, n) uses a[0] as the pivot, moves the elements ≤ pivot to the left part and the larger ones to the right part, and puts the pivot last in the left part. kth_smallest below finds the k-th smallest element of a[0..n − 1], for k ≤ n. What are the two missing argument lists, in order: (A) (a, left_end, k) and (a+left_end+1, n−left_end−1, k−left_end−1); (B) (a, left_end, k) and (a, n−left_end−1, k−left_end−1); (C) (a+left_end+1, n−left_end−1, k−left_end−1) and (a, left_end, k); or (D) (a, n−left_end−1, k−left_end−1) and (a, left_end, k)?</p></div>
+<pre class="calc">int partition(int a[], int n);
+
+int kth_smallest(int a[], int n,
+                 int k)
+{
+   int left_end = partition(a,n);
+   if ( left_end+1 == k ){
+       return a[left_end];
+   }
+   if ( left_end+1 &gt; k ){
+       return kth_smallest(___);
+   } else {
+       return kth_smallest(___);
+   }
+}</pre>
+ <div class="text">
+  <p>The code returns a[left_end] when left_end + 1 = k, so left_end is the pivot’s index: left_end elements lie before the pivot, all ≤ it, and n − left_end − 1 lie after it. (The question also calls the return value the number of elements in the left part; the code makes sense only with the pivot’s index, the number of elements before the pivot.) If left_end + 1 &gt; k, the answer is among the left_end elements before the pivot and is still the k-th smallest there: (a, left_end, k). Otherwise it is in the part after the pivot, which starts at a + left_end + 1 and holds n − left_end − 1 elements. The left_end + 1 elements up to the pivot are all smaller, so the answer is the (k − left_end − 1)-th smallest of that part: (a+left_end+1, n−left_end−1, k−left_end−1). That is option <b>(A)</b>. Option (B) keeps the right length but starts the part at a, the wrong end.</p>
+ </div>
+ <div class="text">
+  <p>Each call partitions its part, n − 1 comparisons, and goes on with one side. With good pivots the parts halve: n + n/2 + n/4 + … ≤ 2n, Θ(n). With the worst pivots, as on a sorted array with k = n, the parts shrink by one: Θ(n²). With a random pivot the expected cost is Θ(n): for n = 100 the median takes about 307 comparisons on average, against about 648 for quicksort to sort the whole array.</p>
+ </div>
+
+ <h3>A guaranteed Θ(n): the median of medians</h3>
+ <div class="text">
+  <p>To make the worst case linear, choose the pivot carefully:</p>
+  <ol>
+   <li>Split the n elements into groups of 5, and find the median of each group. Each group takes a fixed number of comparisons.</li>
+   <li>Find the median M of these ⌈n/5⌉ group medians, recursively, with this same algorithm.</li>
+   <li>Partition around M.</li>
+   <li>Go on with the one side that holds the answer, as quickselect does.</li>
+  </ol>
+  <p>Why is M a good pivot? Half of the group medians are ≤ M, and in each of those groups 3 elements, the median and the two below it, are ≤ M. That makes about 3 · (n/5)/2 = 3n/10 elements ≤ M, and in the same way about 3n/10 elements ≥ M. So each side has at most about 7n/10 elements, and</p>
+ </div>
+<pre class="calc">T(n) ≤ T(n/5) + T(7n/10) + cn</pre>
+ <div class="text">
+  <p>Since 1/5 + 7/10 = 9/10 is less than 1, each level of the recursion costs at most 9/10 of the level above it. The levels add up to at most cn(1 + 9/10 + (9/10)² + …) = 10cn, so T(n) = Θ(n).</p>
+ </div>
+ <figure>
+  <div id="fig-mom"></div>
+  <figcaption>25 elements in 5 groups of 5. Each column is one group, sorted from small at the bottom to large at the top, and the columns are ordered by their medians, the middle row. M is the median of the medians. Everything in the lower-left block is ≤ M and everything in the upper-right block is ≥ M: 9 elements each, M included, out of 25.</figcaption>
+ </figure>
+ <div class="text"><p>The group size matters. With groups of 3 the two parts add up to the whole, and the time is no longer linear:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Group size</th><th>Recurrence</th><th>Fractions add up to</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>3</td><td>T(n/3) + T(2n/3) + cn</td><td>1</td><td>Θ(n log n)</td></tr>
+   <tr><td>5</td><td>T(n/5) + T(7n/10) + cn</td><td>9/10</td><td>Θ(n)</td></tr>
+   <tr><td>7</td><td>T(n/7) + T(5n/7) + cn</td><td>6/7</td><td>Θ(n)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>For T(n) = T(an) + T(bn) + cn with fixed a and b: if a + b &lt; 1, T(n) = Θ(n); if a + b = 1, T(n) = Θ(n log n). Quicksort with any fixed-fraction split is the second case; the median of medians is the first.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>There are n unsorted arrays, n odd, each of n distinct elements, with no element in two arrays. What is the worst-case time to find the median of their medians: O(n), O(n log n), O(n²) or Ω(n² log n)?</p></div>
+ <div class="text">
+  <p>The median of one array of n elements takes O(n) by the median of medians method, so all n medians take O(n²). The median of those n medians takes O(n) more. The total is O(n²), option <b>(C)</b>. Sorting each array first would cost O(n² log n).</p>
+ </div>
+ <div class="text">
+  <p>Selection has other uses. The k smallest elements, in any order, are the k-th smallest and everything that partitioning puts on its left: Θ(n). And using the true median as quicksort’s pivot gives a quicksort that is Θ(n log n) even in the worst case, though its large constant makes it slower in practice than a random pivot.</p>
+ </div>
+</div></section>
+
+<!-- ============ 11 MAX AND MIN ============ -->
+<section id="maxmin" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Maximum, minimum and tournaments</h2>
+ <h3>The maximum: n − 1 comparisons</h3>
+ <div class="text">
+  <p>Scanning the array and keeping the largest element seen so far finds the maximum with n − 1 comparisons. No method can use fewer. Every element except the maximum must lose at least one comparison, or it could still be the maximum, and each comparison has only one loser. So n − 1 comparisons are needed, and n − 1 are enough.</p>
+ </div>
+
+ <h3>The maximum and the minimum together</h3>
+ <div class="text">
+  <p>Finding the maximum and then the minimum separately costs (n − 1) + (n − 1) = 2n − 2 comparisons. Taking the elements in <b>pairs</b> does better. Compare the two elements of a pair with each other, then compare only the larger one with the maximum so far and only the smaller one with the minimum so far: three comparisons for two elements, instead of four.</p>
+ </div>
+<pre class="calc">int i, mx, mn;
+if (n % 2) { mx = mn = A[0]; i = 1; }
+else {
+  if (A[0] &gt; A[1]) {
+    mx = A[0]; mn = A[1];
+  } else {
+    mx = A[1]; mn = A[0];
+  }
+  i = 2;
+}
+for (; i + 1 &lt; n; i += 2) {
+  int big = A[i], small = A[i + 1];
+  if (small &gt; big) {
+    big = A[i + 1]; small = A[i];
+  }
+  if (big &gt; mx) mx = big;
+  if (small &lt; mn) mn = small;
+}</pre>
+ <div class="text"><p>With n even, the first pair costs 1 comparison and each of the other (n − 2)/2 pairs costs 3. With n odd, the first element starts both, and each of the (n − 1)/2 pairs costs 3:</p></div>
+<pre class="calc">n even: 1 + 3(n − 2)/2 = 3n/2 − 2
+n odd:  3(n − 1)/2
+both:   ⌈3n/2⌉ − 2</pre>
+ <div class="text">
+  <p>No method can do better than ⌈3n/2⌉ − 2. At the start no element has lost or won anything. To be sure of the maximum, every element but one must have lost at least once: n − 1 losses. To be sure of the minimum, every element but one must have won at least once: n − 1 wins. That is 2n − 2 pieces of news. A comparison between two elements that have never been compared gives two pieces at once, a loser and a winner, but it uses up two fresh elements, so at most ⌊n/2⌋ such comparisons can happen. In the worst case every other comparison gives at most one new piece. So at least ⌊n/2⌋ + (2n − 2 − 2⌊n/2⌋) = ⌈3n/2⌉ − 2 comparisons are needed.</p>
+ </div>
+
+ <h3>The same by divide and conquer</h3>
+ <div class="text">
+  <p>Split the array in half, find the maximum and minimum of each half, then compare the two maxima and the two minima:</p>
+ </div>
+<pre class="calc">T(n) = T(⌈n/2⌉) + T(⌊n/2⌋) + 2
+T(2) = 1,  T(1) = 0</pre>
+ <div class="text">
+  <p>For n a power of 2 this comes to exactly 3n/2 − 2, the best possible. For other n, halving can waste comparisons: each time a part of even size is cut into two halves of odd size, one comparison more than needed is made. T(6) = 8 against ⌈18/2⌉ − 2 = 7, and for 100 numbers halving makes 162 comparisons against 148. Splitting so that both parts have even size, for example by always cutting off a power of 2 (100 = 64 + 36, then 36 = 32 + 4), avoids the waste and gives 148.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>The 3n/2 − 2 of the halving method is for n a power of 2. When a question asks for the least number of comparisons, use ⌈3n/2⌉ − 2, which the pairs method always reaches.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>An array holds n numbers, n even, and both the maximum and the minimum are needed. Which is true about the number of comparisons needed: at least 2n − c for some constant c; at most 1.5n − 2; at least n log<sub>2</sub> n; or none of these?</p></div>
+ <div class="text">
+  <p>The pairs method uses 3n/2 − 2 = 1.5n − 2 comparisons for even n, so at most 1.5n − 2 are needed: option <b>(B)</b>. (A) is false because 1.5n − 2 comparisons are enough.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>What is the least number of comparisons needed to find the minimum and the maximum of 100 numbers?</p></div>
+ <div class="text"><p>⌈3 · 100/2⌉ − 2 = 150 − 2 = <b>148</b>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>t is the lowest upper bound on the number of comparisons of array elements needed to find the minimum and the maximum of an arbitrary array of n elements. Which is correct: t &gt; 2n − 2; t &gt; 3⌈n/2⌉ and t ≤ 2n − 2; t &gt; n and t ≤ 3⌈n/2⌉; or t &gt; ⌈log<sub>2</sub> n⌉ and t ≤ n?</p></div>
+ <div class="text">
+  <p>t = ⌈3n/2⌉ − 2. That is at most 3⌈n/2⌉, and for every n ≥ 5 it is more than n: option <b>(C)</b>.</p>
+ </div>
+
+ <h3>Elements that are not the maximum</h3>
+ <div class="box key"><b>GATE 2025</b><p>An unordered list holds N distinct integers. What is the least number of comparisons needed to find one that is not the largest: 1, N − 1, N or 2N − 1?</p></div>
+ <div class="text">
+  <p>Compare any two elements: the smaller one is certainly not the largest. One comparison, option <b>(A)</b>. None is not enough, because without a comparison any element might be the largest.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>An unordered list holds n distinct elements. How many comparisons does it take to find one that is neither the maximum nor the minimum: Θ(n log n), Θ(n), Θ(log n) or Θ(1)?</p></div>
+ <div class="text">
+  <p>Take any three elements and find the middle one of the three: at most three comparisons. It is larger than one element and smaller than another, so it can be neither the maximum nor the minimum of the whole list. Θ(1), option <b>(D)</b>, whatever n is.</p>
+ </div>
+
+ <h3>The second largest: a tournament</h3>
+ <div class="text">
+  <p>Scanning twice costs (n − 1) + (n − 2) = 2n − 3 comparisons. A knock-out tournament does better. Pair the elements up, compare each pair, and let the winners play on, round after round, until one champion is left. That takes n − 1 comparisons, because every comparison knocks out exactly one element. The second largest lost only to the champion, since it beats everyone else, so it is one of the elements the champion beat directly, one in each round: ⌈log<sub>2</sub> n⌉ of them. Finding the largest of those takes ⌈log<sub>2</sub> n⌉ − 1 more comparisons:</p>
+ </div>
+<pre class="calc">(n − 1) + (⌈log₂ n⌉ − 1)
+  = n + ⌈log₂ n⌉ − 2</pre>
+ <div class="text">
+  <p>Take the 8 elements 5, 12, 3, 9, 14, 7, 11, 2. In round 1, 12, 9, 14 and 11 win; in round 2, 12 and 14; the final makes 14 the champion. 14 beat 7, 11 and 12, and the largest of those, 12, is the second largest. That is 7 + 2 = 9 comparisons, which is 8 + 3 − 2. For 100 elements the tournament needs 100 + 7 − 2 = 105 comparisons, against 197 for two scans.</p>
+ </div>
+ <figure>
+  <div id="fig-tourn"></div>
+  <figcaption>A knock-out tournament on 5, 12, 3, 9, 14, 7, 11, 2. The champion 14 played three games and beat 7, 11 and 12, marked. Only these can be the second largest, and the largest of them is 12.</figcaption>
+ </figure>
+ <div class="box trick"><b>Trick</b><p>Count losers. The maximum takes n − 1 comparisons because n − 1 elements must lose once, and a knock-out tournament of n players has n − 1 games for the same reason: 64 players play 63 games.</p></div>
+</div></section>
+
+<!-- ============ 12 MULTIPLYING ============ -->
+<section id="multiply" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Multiplying numbers and matrices faster</h2>
+ <h3>Splitting numbers into halves</h3>
+ <div class="text">
+  <p>Long multiplication of two n-digit numbers multiplies every digit of one by every digit of the other: n² digit products. Divide and conquer splits each number into a high half and a low half of n/2 digits:</p>
+ </div>
+<pre class="calc">x = a · 10<sup>n/2</sup> + b
+y = c · 10<sup>n/2</sup> + d
+xy = ac · 10<sup>n</sup>
+     + (ad + bc) · 10<sup>n/2</sup>
+     + bd</pre>
+ <div class="text">
+  <p>That is 4 products of half size, plus additions and shifts that cost cn: T(n) = 4T(n/2) + cn, which is still Θ(n²). Nothing is gained yet.</p>
+ </div>
+
+ <h3>Karatsuba’s trick: three products</h3>
+ <div class="text"><p>The middle term needs only the sum ad + bc, not ad and bc separately, and</p></div>
+<pre class="calc">(a + b)(c + d) = ac + (ad + bc) + bd</pre>
+ <div class="text">
+  <p>So compute only ac, bd and (a + b)(c + d), and get ad + bc = (a + b)(c + d) − ac − bd. Three products of half size instead of four: T(n) = 3T(n/2) + cn, which is Θ(n<sup>log<sub>2</sub> 3</sup>) = Θ(n<sup>1.585</sup>). Here is 1234 × 5678:</p>
+ </div>
+<pre class="calc">x = 1234: a = 12, b = 34
+y = 5678: c = 56, d = 78
+ac = 12 × 56 = 672
+bd = 34 × 78 = 2652
+(a + b)(c + d) = 46 × 134 = 6164
+ad + bc = 6164 − 672 − 2652 = 2840
+xy = 672·10⁴ + 2840·10² + 2652
+   = 7 006 652</pre>
+ <div class="text"><p>Used all the way down to single digits, the saving grows with n:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Digits n</th><th>Long multiplication, n²</th><th>Karatsuba, 3<sup>log<sub>2</sub> n</sup></th></tr></thead>
+  <tbody>
+   <tr><td>2</td><td>4</td><td>3</td></tr>
+   <tr><td>4</td><td>16</td><td>9</td></tr>
+   <tr><td>8</td><td>64</td><td>27</td></tr>
+   <tr><td>16</td><td>256</td><td>81</td></tr>
+   <tr><td>1024</td><td>1 048 576</td><td>59 049</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-karat"></div>
+  <figcaption>Digit products for multiplying two n-digit numbers, for n = 1, 2, 4, …, 1024, on scales where each step is a factor of 2 across and 10 up. Long multiplication needs n², Karatsuba’s method n<sup>1.585</sup>; the gap widens as n grows, to almost 18 times at n = 1024.</figcaption>
+ </figure>
+
+ <h3>Strassen’s matrix product: seven products</h3>
+ <div class="text">
+  <p>Multiplying two n × n matrices the usual way takes n multiplications for each of the n² entries: n³ multiplications. Split each matrix into four blocks of size n/2 × n/2:</p>
+ </div>
+<pre class="calc">[C11 C12]   [A11 A12] [B11 B12]
+[C21 C22] = [A21 A22] [B21 B22]
+
+C11 = A11·B11 + A12·B21, and so on</pre>
+ <div class="text">
+  <p>Block by block this is 8 products of half size and 4 additions of blocks: T(n) = 8T(n/2) + cn², which is still Θ(n³). Strassen found a way with 7 products, paid for with more additions:</p>
+ </div>
+<pre class="calc">M1 = (A11 + A22)(B11 + B22)
+M2 = (A21 + A22) B11
+M3 = A11 (B12 − B22)
+M4 = A22 (B21 − B11)
+M5 = (A11 + A12) B22
+M6 = (A21 − A11)(B11 + B12)
+M7 = (A12 − A22)(B21 + B22)
+
+C11 = M1 + M4 − M5 + M7
+C12 = M3 + M5
+C21 = M2 + M4
+C22 = M1 − M2 + M3 + M6</pre>
+ <div class="text">
+  <p>Seven products and 18 additions or subtractions of blocks: T(n) = 7T(n/2) + cn², which is Θ(n<sup>log<sub>2</sub> 7</sup>) = Θ(n<sup>2.81</sup>). For n = 1024, used all the way down to single numbers, that is 7<sup>10</sup> = 282 475 249 multiplications against 1024³ = 1 073 741 824. Because of the extra additions, Strassen’s method pays off in practice only for large matrices.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For a products of half size and a combine step of cn<sup>k</sup>, compare a with 2<sup>k</sup>. If a &gt; 2<sup>k</sup>, T(n) = Θ(n<sup>log<sub>2</sub> a</sup>), so saving one product lowers the exponent: 4 → 3 products takes Karatsuba from n² to n<sup>1.585</sup>, and 8 → 7 takes Strassen from n³ to n<sup>2.81</sup>.</p></div>
+
+ <h3>Fast powers</h3>
+ <div class="text">
+  <p>Computing x<sup>n</sup> by multiplying by x again and again takes n − 1 multiplications. Divide and conquer squares instead: x<sup>n</sup> = (x<sup>n/2</sup>)² when n is even, and x · (x<sup>(n−1)/2</sup>)² when n is odd.</p>
+ </div>
+<pre class="calc">long power(long x, int n) {
+  if (n == 0) return 1;
+  if (n == 1) return x;
+  long h = power(x, n / 2);
+  if (n % 2 == 0) return h * h;
+  return h * h * x;
+}</pre>
+ <div class="text">
+  <p>Each call halves n and makes one or two multiplications: T(n) = T(n/2) + c, Θ(log n). Exactly, it makes ⌊log<sub>2</sub> n⌋ squarings, plus one more multiplication for each 1 bit of n after the leading one: ⌊log<sub>2</sub> n⌋ + (the number of 1 bits in n) − 1 multiplications in all. For x<sup>13</sup>, with 13 = 1101 in binary, that is 3 + 3 − 1 = 5 multiplications, making x², x³, x⁶, x¹² and x¹³, against 12 the slow way.</p>
+  <p>The same trick works for anything that can be multiplied. Raising the matrix [[1, 1], [1, 0]] to the power n gives [[F(n + 1), F(n)], [F(n), F(n − 1)]], so the n-th Fibonacci number takes Θ(log n) matrix products. And computing x<sup>n</sup> mod m this way, reducing mod m after each product, is how cryptography handles exponents that are hundreds of digits long.</p>
+ </div>
+</div></section>
+
+<!-- ============ 13 MORE CLASSICS ============ -->
+<section id="classic" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>More classics, and when divide and conquer fails</h2>
+ <h3>The maximum subarray</h3>
+ <div class="text">
+  <p>Given an array of positive and negative numbers, find the stretch of neighbouring elements with the largest sum. Trying every stretch takes Θ(n²) time. Divide and conquer splits the array in the middle. The best stretch lies wholly in the left half, wholly in the right half, or <b>across</b> the middle. The first two are found recursively. A stretch across the middle is a piece of the left half that ends at mid followed by a piece of the right half that starts at mid + 1, so the best one joins the best sum ending at mid, found by scanning left from mid, to the best sum starting at mid + 1, found by scanning right. The scans take Θ(n), so T(n) = 2T(n/2) + cn = Θ(n log n).</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p>A = [−5, −10, 6, 3, −1, −2, 13, 4, −9, −1, 4, 12, −3, 0], at indices 0 to 13, and S(i, j) is the sum of A[i..j]. What is the largest S(i, j) over 0 ≤ i ≤ j &lt; 14? (Divide and conquer may be used.)</p></div>
+ <div class="text">
+  <p>Split into A[0..6] and A[7..13]. The best stretch inside the left half is 6 + 3 − 1 − 2 + 13 = 19, A[2..6]. The best inside the right half is 4 + 12 = 16, A[10..11]. Across the middle: the best sum ending at index 6 is that same 19, starting at index 2, and the best sum starting at index 7 is 4 − 9 − 1 + 4 + 12 = 10, ending at index 11. So the best stretch across the middle has 19 + 10 = 29. The answer is the largest of 19, 16 and 29: <b>29</b>, the sum of A[2..11].</p>
+ </div>
+ <figure>
+  <div id="fig-cross"></div>
+  <figcaption>The array of GATE 2019 as bars, positive up and negative down, split between indices 6 and 7. The best sum ending at index 6 is 19, from index 2, and the best sum starting at index 7 is 10, to index 11. Joined across the split they make the answer, 29.</figcaption>
+ </figure>
+ <div class="text">
+  <p>A single pass does even better. Keep the best sum of a stretch that ends at the current element: either the element alone, or the element added to the best stretch ending just before it, whichever is larger. The answer is the largest of these values, in Θ(n) time. For the array above they are −5, −10, 6, 9, 8, 6, 19, 23, 14, 13, 17, 29, 26, 26, and the largest is 29. This pass reuses the answer for the previous position, which is the idea of dynamic programming.</p>
+ </div>
+
+ <h3>The closest pair of points</h3>
+ <div class="text">
+  <p>Given n points in the plane, which two are closest? Checking every pair takes Θ(n²). Divide and conquer sorts the points by x and splits them with a vertical line into two halves of n/2 points, then finds the closest distance δ in each half recursively. A closer pair would have to cross the line, with both points less than δ from it. Taken in order of y, each point in this strip needs comparing only with the next few points after it, at most 7, because points on the same side are at least δ apart and only a few of them fit near each other. The strip check is Θ(n), so with the points kept sorted by y throughout, T(n) = 2T(n/2) + cn = Θ(n log n).</p>
+ </div>
+
+ <h3>When divide and conquer goes wrong</h3>
+ <div class="text"><p>Divide and conquer is fast when the subproblems are independent, shrink by a constant factor, and are cheap to combine. When one of these fails, the cost jumps:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>What goes wrong</th><th>Example</th><th>Recurrence</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>The subproblems overlap</td><td>fib(n) = fib(n − 1) + fib(n − 2)</td><td>T(n) = T(n − 1) + T(n − 2) + c</td><td>Θ(1.618ⁿ)</td></tr>
+   <tr><td>The size drops by one, not by a factor</td><td>quicksort’s worst case</td><td>T(n) = T(n − 1) + cn</td><td>Θ(n²)</td></tr>
+   <tr><td>The combine step is too dear</td><td>a quadratic combine</td><td>T(n) = 2T(n/2) + cn²</td><td>Θ(n²)</td></tr>
+   <tr><td>Two subproblems of size n − 1</td><td>Towers of Hanoi</td><td>T(n) = 2T(n − 1) + 1</td><td>Θ(2ⁿ)</td></tr>
+  </tbody>
+ </table></div>
+<pre class="calc">int fib(int n) {
+  if (n &lt; 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}</pre>
+ <div class="text">
+  <p>fib(30) makes 2 692 537 calls to compute 832 040, and 514 229 of them are fib(2). In general fib(n) makes 2F(n + 1) − 1 calls, where F(n) is the n-th Fibonacci number. The same small cases are solved again and again. Storing each fib(k) once it is known cuts the work to n − 1 additions: that is dynamic programming, the answer to overlapping subproblems. The Towers of Hanoi are different: the 2ⁿ − 1 moves are really needed, but they show what two subproblems of size n − 1 cost.</p>
+ </div>
+
+ <h3>Summary</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Recurrence</th><th>Time</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td>Binary search</td><td>T(n) = T(n/2) + c</td><td>Θ(log n) worst, Θ(1) best</td><td>needs a sorted array with random access</td></tr>
+   <tr><td>Merge sort</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n) on every input</td><td>stable, Θ(n) extra space</td></tr>
+   <tr><td>Quicksort</td><td>T(n) = T(k) + T(n − 1 − k) + cn</td><td>Θ(n log n) best and average, Θ(n²) worst</td><td>in place, not stable</td></tr>
+   <tr><td>Quickselect</td><td>T(n) = T(k) + cn, one side</td><td>Θ(n) average, Θ(n²) worst</td><td>the k-th smallest</td></tr>
+   <tr><td>Median of medians</td><td>T(n) = T(n/5) + T(7n/10) + cn</td><td>Θ(n) worst</td><td>groups of 5 or more</td></tr>
+   <tr><td>Maximum and minimum</td><td>T(n) = 2T(n/2) + 2</td><td>⌈3n/2⌉ − 2 comparisons</td><td>the pairs method reaches it for every n</td></tr>
+   <tr><td>Second largest</td><td>a tournament</td><td>n + ⌈log<sub>2</sub> n⌉ − 2 comparisons</td><td>look only at those the champion beat</td></tr>
+   <tr><td>Counting inversions</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td><td>merge sort plus one line</td></tr>
+   <tr><td>Karatsuba</td><td>T(n) = 3T(n/2) + cn</td><td>Θ(n<sup>1.585</sup>)</td><td>3 products instead of 4</td></tr>
+   <tr><td>Strassen</td><td>T(n) = 7T(n/2) + cn²</td><td>Θ(n<sup>2.81</sup>)</td><td>7 products instead of 8</td></tr>
+   <tr><td>Fast power</td><td>T(n) = T(n/2) + c</td><td>Θ(log n) multiplications</td><td>square, and multiply once more for odd n</td></tr>
+   <tr><td>Maximum subarray</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td><td>one pass does it in Θ(n)</td></tr>
+   <tr><td>Closest pair of points</td><td>T(n) = 2T(n/2) + cn</td><td>Θ(n log n)</td><td>check a strip of width 2δ</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>The three steps</td><td>Divide into smaller copies, conquer them recursively, combine their answers. Small cases, the base case, are solved directly.</td></tr>
+   <tr><td>The recurrence</td><td>T(n) = aT(n/b) + f(n): a subproblems of size n/b, and f(n) to divide and combine.</td></tr>
+   <tr><td>Master theorem</td><td>Compare f(n) with n<sup>log<sub>b</sub> a</sup>. Smaller: n<sup>log<sub>b</sub> a</sup>. The same: n<sup>log<sub>b</sub> a</sup> log n. Bigger: f(n).</td></tr>
+   <tr><td>Where the work is</td><td>Merge sort works while combining, quicksort while dividing. Binary search makes one comparison and throws half away.</td></tr>
+   <tr><td>Binary search needs</td><td>A sorted array with random access. On a linked list it costs Θ(n).</td></tr>
+   <tr><td>Binary search probes</td><td>Worst ⌊log<sub>2</sub> n⌋ + 1 = ⌈log<sub>2</sub>(n + 1)⌉: 7 for 100, 10 for 1000, 20 for a million. Best 1.</td></tr>
+   <tr><td>Average probes</td><td>Add level × elements on that level of the decision tree and divide by n: 49/15 ≈ 3.27 for 15 elements.</td></tr>
+   <tr><td>Binary search is optimal</td><td>k yes-or-no answers tell apart 2<sup>k</sup> cases, so ⌈log<sub>2</sub>(n + 1)⌉ comparisons are needed.</td></tr>
+   <tr><td>Recursive binary search</td><td>T(n) = T(n/2) + c: Θ(log n) time and Θ(log n) stack. The loop needs Θ(1) space.</td></tr>
+   <tr><td>The safe template</td><td>lo &lt;= hi, lo = mid + 1, hi = mid − 1. The window must shrink on every pass.</td></tr>
+   <tr><td>Bug: lo = mid</td><td>With mid rounded down, a window of two never shrinks: an endless loop. GATE 2008: Y all 2s and x &gt; 2.</td></tr>
+   <tr><td>Bug: lo &lt; hi</td><td>On a window that includes both ends it stops before probing the last element and misses x. GATE 2008’s fix (A) still has it.</td></tr>
+   <tr><td>Two ifs (GATE 2014)</td><td>if (x &lt;= A[k]) j = k − 1; if (A[k] &lt;= x) i = k + 1; is a correct binary search: on a hit both run and the loop ends.</td></tr>
+   <tr><td>Copies of x</td><td>last − first + 1, from two binary searches: Θ(log n).</td></tr>
+   <tr><td>More than n/2 copies</td><td>First copy at i, then check A[i + ⌊n/2⌋]: Θ(log n). Only A[⌊n/2⌋] can appear more than n/2 times.</td></tr>
+   <tr><td>A safe middle</td><td>lo + (hi − lo)/2 equals (lo + hi)/2 and cannot overflow.</td></tr>
+   <tr><td>Boundary search</td><td>0s then 1s: with a possible answers, ⌈log<sub>2</sub> a⌉ probes are needed and enough. 31 cells give 32 answers: 5 probes.</td></tr>
+   <tr><td>Exponential search</td><td>Probe 1, 2, 4, 8, … then binary search: about 2 log<sub>2</sub> p probes for x at position p.</td></tr>
+   <tr><td>Bitonic search</td><td>Find the peak with A[mid] &lt; A[mid + 1], then search both sides: Θ(log n), not Θ(log² n).</td></tr>
+   <tr><td>Rotated array</td><td>Compare A[mid] with A[hi] to find the drop: Θ(log n).</td></tr>
+   <tr><td>Searching for the answer</td><td>Works when the yes-or-no test changes once. With lo = mid, round mid up.</td></tr>
+   <tr><td>Heap path (GATE 2007)</td><td>Binary search on a leaf-to-root path: Θ(log log n) comparisons, but still Θ(log n) moves.</td></tr>
+   <tr><td>Merging m and n</td><td>Comparisons = m + n − leftovers. Worst m + n − 1, best min(m, n).</td></tr>
+   <tr><td>Optimal merge order</td><td>Always merge the two shortest lists you have. Total = sum of new lengths − number of merges: 20, 24, 30, 35, 50 give 358.</td></tr>
+   <tr><td>k-way merge</td><td>A min-heap of the k front elements: O(N log k).</td></tr>
+   <tr><td>Merge sort</td><td>Θ(n log n) on every input, stable, Θ(n) extra space, not in place.</td></tr>
+   <tr><td>Merges and calls</td><td>n − 1 merges and 2n − 1 calls, on every input.</td></tr>
+   <tr><td>Void merge</td><td>L’s last ≤ R’s first. Skipping void merges makes sorted input cost n − 1 comparisons.</td></tr>
+   <tr><td>Merge sort comparisons</td><td>Worst n⌈log<sub>2</sub> n⌉ − 2<sup>⌈log<sub>2</sub> n⌉</sup> + 1: 17 for 8, 49 for 16. Sorted input: (n/2) log<sub>2</sub> n for a power of 2.</td></tr>
+   <tr><td>Scaling n log n</td><td>30 s for 64 means c · 384 = 30; 6 minutes then sorts 512, since 512 · 9 = 4608.</td></tr>
+   <tr><td>Sorting long strings</td><td>Θ(n log n) comparisons, each up to n characters: O(n² log n).</td></tr>
+   <tr><td>Inversions</td><td>Pairs i &lt; j with A[i] &gt; A[j]: 0 when sorted, n(n − 1)/2 when reversed, n(n − 1)/4 on average.</td></tr>
+   <tr><td>Counting inversions</td><td>When an element of R moves first, add the number still waiting in L: Θ(n log n).</td></tr>
+   <tr><td>Inversions and simple sorts</td><td>Insertion sort’s shifts = bubble sort’s swaps = the number of inversions.</td></tr>
+   <tr><td>Partition</td><td>n − 1 comparisons, and the pivot ends in its final place. In place, not stable.</td></tr>
+   <tr><td>Quicksort recurrence</td><td>T(n) = T(k) + T(n − 1 − k) + (n − 1), with k elements left of the pivot.</td></tr>
+   <tr><td>Quicksort’s worst case</td><td>A pivot at an end every time: n(n − 1)/2. Sorted or reversed input with a first or last pivot, all keys equal, any fixed position, the middle too.</td></tr>
+   <tr><td>Worst-case recurrence</td><td>T(n) = T(n − 1) + T(1) + cn, or with T(0): Θ(n²).</td></tr>
+   <tr><td>Fixed-fraction splits</td><td>At least α on each side: Θ(n log n), with depth log<sub>1/(1−α)</sub> n. One fifth: T(n/5) + T(4n/5) + n.</td></tr>
+   <tr><td>Quicksort’s average</td><td>2(n + 1)H<sub>n</sub> − 4n, growing like 1.39 n log<sub>2</sub> n: Θ(n log n).</td></tr>
+   <tr><td>Random pivot</td><td>Expected Θ(n log n) on every input. The chance of an end pivot is 2/n: 0.08 for 25.</td></tr>
+   <tr><td>Sorted input</td><td>Insertion sort Θ(n); bubble sort with early stop Θ(n); merge sort Θ(n log n); quicksort with an end pivot and selection sort Θ(n²).</td></tr>
+   <tr><td>Quickselect</td><td>Partition and keep one side: Θ(n) on average, Θ(n²) in the worst case.</td></tr>
+   <tr><td>Median of medians</td><td>Groups of 5: T(n/5) + T(7n/10) + cn = Θ(n). Groups of 3: Θ(n log n). Groups of 7: Θ(n).</td></tr>
+   <tr><td>The a + b rule</td><td>T(an) + T(bn) + cn: Θ(n) if a + b &lt; 1, Θ(n log n) if a + b = 1.</td></tr>
+   <tr><td>Maximum</td><td>n − 1 comparisons: needed, since every other element must lose once, and enough.</td></tr>
+   <tr><td>Maximum and minimum</td><td>⌈3n/2⌉ − 2, by pairs: 148 for 100. Halving wastes one comparison each time an even part is cut into two odd halves: 162 for 100.</td></tr>
+   <tr><td>Not the largest</td><td>1 comparison. Neither largest nor smallest: the middle of any three, Θ(1).</td></tr>
+   <tr><td>Second largest</td><td>Tournament: n + ⌈log<sub>2</sub> n⌉ − 2. A knock-out of n players has n − 1 games.</td></tr>
+   <tr><td>Karatsuba</td><td>ad + bc = (a + b)(c + d) − ac − bd: 3 products, Θ(n<sup>1.585</sup>).</td></tr>
+   <tr><td>Strassen</td><td>7 products and 18 additions: Θ(n<sup>2.81</sup>). With 8 products it stays Θ(n³).</td></tr>
+   <tr><td>Fast power</td><td>⌊log<sub>2</sub> n⌋ + (1 bits of n) − 1 multiplications: 5 for x<sup>13</sup>.</td></tr>
+   <tr><td>Maximum subarray</td><td>Best of left, right and across the middle: Θ(n log n). One pass: Θ(n).</td></tr>
+   <tr><td>Overlapping subproblems</td><td>Plain recursive fib(n) makes 2F(n + 1) − 1 calls. Remember the answers: dynamic programming.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. Logs are to base 2, code fragments are C, and arrays are indexed from 0 unless a question says otherwise.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Four subproblems of half size <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A divide and conquer algorithm splits a problem of size n into 4 subproblems of size n/2 and combines their answers in Θ(n) time. What is its running time?</p>
+  <ol class="op"><li>(A) Θ(n log n)</li><li>(B) Θ(n²)</li><li>(C) Θ(n² log n)</li><li>(D) Θ(n<sup>1.5</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>T(n) = 4T(n/2) + cn. Here n<sup>log<sub>2</sub> 4</sup> = n², which beats f(n) = n by a power of n, so the leaves decide: Θ(n²). Each level of the recursion tree costs twice as much as the level above it.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Spotting divide and conquer <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these algorithms split a problem into smaller problems of the same kind and build the answer from theirs?</p>
+  <ol class="op"><li>(A) Merge sort</li><li>(B) Binary search</li><li>(C) Bubble sort</li><li>(D) Strassen’s matrix multiplication</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Merge sort splits the array into two halves and merges them. Binary search keeps one half, a single subproblem. Strassen’s method makes 7 products of half-size matrices and adds them up. Bubble sort swaps neighbours pass after pass and never splits the problem.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Nothing to combine <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In which algorithm is there no work left to do once the subproblems are solved?</p>
+  <ol class="op"><li>(A) Merge sort</li><li>(B) Quicksort</li><li>(C) Karatsuba multiplication</li><li>(D) Counting inversions</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Quicksort does its work when it partitions: once both sides of the pivot are sorted, the whole array is sorted. Merge sort and the inversion counter still have to merge, and Karatsuba still has to add and shift its three products.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Probes for 100 elements <span class="meta">NAT · 1 mark</span></h3>
+  <p>Binary search runs on a sorted array of 100 elements. What is the largest number of probes it can make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>⌊log<sub>2</sub> 100⌋ + 1 = 6 + 1 = 7, since 2<sup>6</sup> = 64 ≤ 100 &lt; 128. In the worst case the window holds 100, 50, 25, 12, 6, 3 and 1 elements, and the seventh probe empties it.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Average probes for 7 elements <span class="meta">NAT · 2 marks</span></h3>
+  <p>Binary search runs on a sorted array of 7 distinct elements, and x is equally likely to be any one of the 7. What is the average number of probes, to 2 decimal places?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.43</p>
+<pre class="calc">(1·1 + 2·2 + 4·3) / 7
+  = 17/7 ≈ 2.43</pre>
+  <p>The decision tree of 7 elements is full: 1 element is found with 1 probe, 2 with 2 probes and 4 with 3 probes.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Which elements are probed <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The binary search of Chapter 2 looks for 40 in [5, 12, 18, 23, 31, 40, 52, 67, 75, 88], at indices 0 to 9. Which elements does it probe, in order?</p>
+  <ol class="op"><li>(A) 31, 67, 40</li><li>(B) 31, 52, 40</li><li>(C) 23, 52, 40</li><li>(D) 31, 67, 52, 40</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">lo hi mid A[mid]
+0  9  4   31   40 &gt; 31: lo = 5
+5  9  7   67   40 &lt; 67: hi = 6
+5  6  5   40   found</pre>
+  <p>mid is rounded down: (5 + 9)/2 = 7 and (5 + 6)/2 = 5.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · A loop that never ends <span class="meta">MCQ · 2 marks</span></h3>
+<pre class="calc">int lo = 0, hi = n - 1;
+while (lo &lt; hi) {
+  int mid = (lo + hi) / 2;
+  if (A[mid] &lt; x) lo = mid;
+  else hi = mid;
+}</pre>
+  <p>On which input does this loop never end?</p>
+  <ol class="op"><li>(A) A = [1, 3], x = 3</li><li>(B) A = [1, 3], x = 1</li><li>(C) A = [5], x = 5</li><li>(D) A = [1, 3], x = 0</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>In (A), lo = 0 and hi = 1, so mid = 0, and A[0] = 1 &lt; 3 sets lo = mid = 0 again: nothing changes, for ever. In (B) and (D), A[0] = 1 is not less than x, so hi = 0 and the loop ends. In (C), lo = hi = 0 from the start. The fix is lo = mid + 1, as in the boundary template.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · What a sorted array allows <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A sorted array holds n integers, with repeats allowed. Which of these can always be done with O(log n) comparisons?</p>
+  <ol class="op"><li>(A) Count the copies of a given x</li><li>(B) Decide whether some value appears more than n/2 times</li><li>(C) Count the different values in the array</li><li>(D) Find the first element greater than a given x</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(A) takes two binary searches, for the first and the last copy. For (B), only the middle element A[⌊n/2⌋] can appear more than n/2 times, so count its copies the same way. (D) is a boundary search: the elements ≤ x come first, then those &gt; x. (C) cannot be done so fast: if an algorithm never compares some pair of neighbours, they could be equal or different, which changes the count, so it must look at about n pairs.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · A safe middle <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Why do careful programs compute the middle as lo + (hi − lo)/2 instead of (lo + hi)/2?</p>
+  <ol class="op"><li>(A) It rounds up instead of down</li><li>(B) It cannot overflow when lo + hi is larger than the largest int</li><li>(C) It makes fewer probes</li><li>(D) It splits the window more evenly</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>For lo and hi from 0 up, the two give the same mid, so the rounding, the split and the probes are all the same. But lo + hi can pass the largest int on an array of over a billion elements, and hi − lo cannot.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Where the 0s end <span class="meta">NAT · 1 mark</span></h3>
+  <p>An array of 1000 cells holds a run of 0s followed by a run of 1s, and either run may be empty. What is the least number of probes that always finds the first 1, or shows that there is none?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>The first 1 can be in any of the 1000 cells, or there may be none: 1001 possible answers. k probes can tell apart at most 2<sup>k</sup> cases, and 2<sup>9</sup> = 512 &lt; 1001 ≤ 1024 = 2<sup>10</sup>. So 10 probes are needed, and the boundary search of Chapter 4 never uses more.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · The peak of a bitonic array <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An array of n distinct numbers first increases and then decreases. What is the worst-case time of the fastest algorithm that finds its largest element?</p>
+  <ol class="op"><li>(A) Θ(1)</li><li>(B) Θ(log n)</li><li>(C) Θ(√n)</li><li>(D) Θ(n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Comparing A[mid] with A[mid + 1] tells on which side of mid the peak lies, so a binary search finds it in Θ(log n). Nothing is faster: the peak could be in any of n places, and each comparison has only two outcomes, so about log<sub>2</sub> n comparisons are needed.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Comparisons to find the peak <span class="meta">NAT · 2 marks</span></h3>
+  <p>The peak search of Chapter 4 runs on A = [1, 4, 8, 15, 23, 42, 37, 30, 12, 9, 5], at indices 0 to 10. How many times does it compare A[mid] with A[mid + 1]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">lo hi mid A[mid] A[mid+1]
+0  10 5   42     37    hi = 5
+0  5  2   8      15    lo = 3
+3  5  4   23     42    lo = 5</pre>
+  <p>Now lo = hi = 5, the index of the peak, 42, after 3 comparisons.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Merging two lists <span class="meta">NAT · 1 mark</span></h3>
+  <p>The merge of Chapter 5 merges L = [2, 9, 14, 21] with R = [4, 5, 30, 31, 40]. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>The moves are 2, 4, 5, 9, 14 and 21, one per comparison. Then L is empty, and 30, 31 and 40 are copied without comparisons: 9 − 3 = 6.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Five lists in the best order <span class="meta">NAT · 2 marks</span></h3>
+  <p>Sorted lists of lengths 10, 15, 25, 30 and 40 are merged into one list, two at a time, in the best order. How many comparisons does that need in the worst case?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 261</p>
+<pre class="calc">10 + 15 = 25      24
+25 + 25 = 50      49
+30 + 40 = 70      69
+50 + 70 = 120    119
+total            261</pre>
+  <p>Always merge the two shortest lists you have. After the first merge the lists are 25, 25, 30 and 40, so the two 25s go next; then 30, 40 and 50, so 30 and 40. Check: (25 + 50 + 70 + 120) − 4 = 261.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Merging k lists <span class="meta">MCQ · 1 mark</span></h3>
+  <p>k sorted lists hold N elements in all. What is the tightest bound on the time to merge them into one list with a min-heap of their front elements?</p>
+  <ol class="op"><li>(A) O(Nk)</li><li>(B) O(N log k)</li><li>(C) O(N log N)</li><li>(D) O(k log N)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Each of the N output elements costs one removal from the heap and one insertion, each O(log k), because the heap never holds more than k elements. O(N log N) is an upper bound too, since k ≤ N, but not the tightest. O(k log N) is too small, since every one of the N elements must be moved.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Calls of merge sort <span class="meta">NAT · 1 mark</span></h3>
+  <p>msort of Chapter 6 sorts 100 elements. How many times is msort called, the first call included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 199</p>
+  <p>The recursion tree has a leaf for each of the 100 one-element parts and an inner node for each of the 99 merges: 100 + 99 = 199 calls, which is 2n − 1.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Merge sort’s worst case for 12 <span class="meta">NAT · 2 marks</span></h3>
+  <p>What is the largest number of comparisons merge sort can make on 12 elements?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 33</p>
+<pre class="calc">W(1) = 0, W(2) = 1, W(3) = 3
+W(6)  = 2·W(3) + 5  = 11
+W(12) = 2·W(6) + 11 = 33</pre>
+  <p>A merge of m elements makes at most m − 1 comparisons. The formula agrees: 12 · ⌈log<sub>2</sub> 12⌉ − 2<sup>4</sup> + 1 = 48 − 16 + 1 = 33.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Scaling the time <span class="meta">NAT · 2 marks</span></h3>
+  <p>Merge sort takes 2 seconds on 1024 elements, and its time is c · n log<sub>2</sub> n. How many seconds does it take on 4096 elements?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9.6</p>
+<pre class="calc">1024 · 10 = 10 240
+4096 · 12 = 49 152
+2 · 49 152 / 10 240 = 9.6</pre>
+  <p>The input grew 4 times and the log factor from 10 to 12, so the time grows 4 × 1.2 = 4.8 times.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Merge sort’s properties <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which are true of the merge sort of Chapter 6?</p>
+  <ol class="op"><li>(A) It is stable</li><li>(B) It sorts in place</li><li>(C) It makes Θ(n log n) comparisons on every input</li><li>(D) It makes the same number of comparisons on every input of size n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Ties go to the left list, so it is stable, and every input costs Θ(n log n). It needs a helper array of n elements, so it does not sort in place. The count does vary: 8 sorted elements take 12 comparisons, while the worst order takes 17.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Void merges <span class="meta">NAT · 1 mark</span></h3>
+  <p>The merge sort of Chapter 6 sorts [3, 1, 4, 2, 6, 5, 8, 7]. How many of its 7 merges are void, with output L followed by R?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>The merges are [3]+[1], [4]+[2], [1 3]+[2 4], [6]+[5], [8]+[7], [5 6]+[7 8] and [1 2 3 4]+[5 6 7 8]. A merge is void when L’s last element is at most R’s first: only the last two, since 6 ≤ 7 and 4 ≤ 5.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Counting inversions <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many inversions does [6, 2, 5, 1, 4, 3] have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">6 &gt; 2, 5, 1, 4, 3     5
+2 &gt; 1                 1
+5 &gt; 1, 4, 3           3
+4 &gt; 3                 1
+total                10</pre>
+  <p>Each line counts the smaller elements after one element; 1 and 3 have none. Insertion sort on this array makes exactly 10 shifts, and bubble sort exactly 10 swaps.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Inversions on average <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The n distinct elements of an array are in random order, every order equally likely. What is the expected number of inversions?</p>
+  <ol class="op"><li>(A) n(n − 1)/2</li><li>(B) n(n − 1)/4</li><li>(C) n log<sub>2</sub> n</li><li>(D) n/2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>There are n(n − 1)/2 pairs, and each is in the wrong order with probability 1/2: swapping the two elements turns every order with that pair inverted into one without it. Adding up, the expected count is n(n − 1)/4. So insertion sort is Θ(n²) on average too.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Comparisons of qsort1 <span class="meta">NAT · 1 mark</span></h3>
+  <p>qsort1 of Chapter 8 sorts [4, 2, 6, 1, 5, 3]. How many comparisons does it make in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">[4 2 6 1 5 3] → [3 2 1 4 5 6]   5
+[3 2 1] → [1 2 3]               2
+[1 2] → [1 2]                   1
+[5 6] → [5 6]                   1
+total                           9</pre>
+  <p>A partition of m elements costs m − 1 comparisons, and parts of one element cost nothing.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · After one partition <span class="meta">MCQ · 2 marks</span></h3>
+  <p>part() of Chapter 8 runs once on [7, 3, 9, 1, 8, 2, 6]. What is the array afterwards?</p>
+  <ol class="op"><li>(A) [6, 3, 1, 2, 7, 9, 8]</li><li>(B) [3, 1, 2, 6, 7, 9, 8]</li><li>(C) [6, 3, 1, 2, 7, 8, 9]</li><li>(D) [1, 2, 3, 6, 7, 8, 9]</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">i=1: 3 ≤ 7, m=1  7 3 9 1 8 2 6
+i=3: 1 ≤ 7, m=2  7 3 1 9 8 2 6
+i=5: 2 ≤ 7, m=3  7 3 1 2 8 9 6
+i=6: 6 ≤ 7, m=4  7 3 1 2 6 9 8
+swap A[0], A[4]  6 3 1 2 7 9 8</pre>
+  <p>9 and 8 are passed over. The pivot 7 lands at index 4, and each side keeps the order the swaps left it in: neither side is sorted yet.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Facts about quicksort <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which are true of quicksort with the first element as pivot, as in Chapter 8?</p>
+  <ol class="op"><li>(A) It needs no helper array, only the stack of calls</li><li>(B) It is stable</li><li>(C) A partition of n elements makes n − 1 comparisons</li><li>(D) Without special care, its stack of calls can grow to about n levels</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) is false: [2<sub>a</sub>, 2<sub>b</sub>, 1] comes out as [1, 2<sub>b</sub>, 2<sub>a</sub>]. (D) is true: on a sorted array each call leaves n − 1 elements to the next one, so the calls pile up n deep.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Equal keys <span class="meta">NAT · 1 mark</span></h3>
+  <p>qsort1 of Chapter 8 sorts 50 equal keys. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1225</p>
+  <p>With the test A[i] ≤ p every key joins the left side, so each pivot ends at the right end of its part and the parts shrink by one: 49 + 48 + … + 1 = 50 · 49/2 = 1225.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A pivot that is not too bad <span class="meta">NAT · 2 marks</span></h3>
+  <p>Quicksort sorts 20 distinct elements, with the pivot chosen uniformly at random. What is the probability that the first partition leaves at most 14 elements on each side, to 2 decimal places?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.5</p>
+  <p>If the pivot is the r-th smallest element, r − 1 elements go left and 20 − r go right. Both are at most 14 when 6 ≤ r ≤ 15: 10 of the 20 ranks, so the probability is 10/20 = 0.50.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A one-tenth split <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A pivot rule always leaves at least n/10 elements on each side, and choosing the pivot takes O(n) time. What is the worst-case running time of quicksort with this rule?</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n²)</li><li>(D) Θ(n<sup>1.1</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>T(n) ≤ T(n/10) + T(9n/10) + cn. The fractions add up to 1, so every level of the recursion costs at most cn, and there are at most log<sub>10/9</sub> n ≈ 6.58 log<sub>2</sub> n levels: O(n log n). And no sort by comparisons can beat n log n in the worst case, so it is Θ(n log n).</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Randomized quicksort on sorted input <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Quicksort with a uniformly random pivot runs on an array that is already sorted. What is its expected running time?</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n²)</li><li>(D) Θ(n² log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>With a random pivot the order of the input no longer matters: every input, sorted or not, has the expected cost of the average case, Θ(n log n).</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Quickselect’s worst case <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Quickselect with the first element as pivot looks for the largest element, k = n, of a sorted array of n elements. How many comparisons does it make?</p>
+  <ol class="op"><li>(A) n − 1</li><li>(B) n(n − 1)/2</li><li>(C) n log<sub>2</sub> n</li><li>(D) 2n</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Each pivot is the smallest element of its part, so the answer is always on the right, in a part one element shorter: (n − 1) + (n − 2) + … + 1 = n(n − 1)/2. A plain scan for the maximum would take only n − 1.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Groups of 3 <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The median of medians method is changed to use groups of 3 instead of 5. What are its worst-case recurrence and time?</p>
+  <ol class="op"><li>(A) T(n/3) + T(2n/3) + cn, Θ(n log n)</li><li>(B) T(n/3) + T(2n/3) + cn, Θ(n)</li><li>(C) T(n/3) + T(n/2) + cn, Θ(n)</li><li>(D) 2T(n/3) + cn, Θ(n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Finding the median of the n/3 group medians takes T(n/3). Half of the groups have their median ≤ M, and each gives 2 elements ≤ M, about n/3 in all, and the same holds for ≥ M. So each side has at most about 2n/3 elements: T(2n/3). Since 1/3 + 2/3 = 1, every level costs about cn, over about log<sub>3/2</sub> n levels: Θ(n log n).</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Elements surely below M <span class="meta">NAT · 2 marks</span></h3>
+  <p>The median of medians method splits 45 elements into 9 full groups of 5 and takes M, the median of the 9 group medians. At least how many of the 45 elements are certainly ≤ M, M included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15</p>
+  <p>M is the 5th smallest of the 9 medians, so 5 groups, M’s own included, have a median ≤ M. In each of them the median and the two elements below it are ≤ M: 5 × 3 = 15.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Maximum and minimum of 75 <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the least number of comparisons that finds both the maximum and the minimum of 75 numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 111</p>
+  <p>⌈3 · 75/2⌉ − 2 = ⌈112.5⌉ − 2 = 111. With n odd, the first number starts both the maximum and the minimum, and the other 74 make 37 pairs of 3 comparisons each: 111.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · The second largest of 100 <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many comparisons does the tournament method need in the worst case to find the second largest of 100 distinct numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 105</p>
+  <p>99 comparisons find the champion, and the champion plays at most ⌈log<sub>2</sub> 100⌉ = 7 games. The second largest is the largest of the elements the champion beat: at most 6 more comparisons. 99 + 6 = 105 = n + ⌈log<sub>2</sub> n⌉ − 2.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Halving 12 numbers <span class="meta">NAT · 2 marks</span></h3>
+  <p>The halving method for maximum and minimum of Chapter 11, T(n) = T(⌈n/2⌉) + T(⌊n/2⌋) + 2 with T(2) = 1 and T(1) = 0, runs on 12 numbers. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+<pre class="calc">T(3)  = T(2) + T(1) + 2 = 3
+T(6)  = 2·T(3) + 2      = 8
+T(12) = 2·T(6) + 2      = 18</pre>
+  <p>The pairs method needs only 3 · 12/2 − 2 = 16. Each 6 is split into two parts of odd size, 3 and 3, which wastes a comparison: T(6) = 8 instead of 7.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Karatsuba on 16 digits <span class="meta">NAT · 1 mark</span></h3>
+  <p>Karatsuba’s method multiplies two 16-digit numbers, splitting all the way down to single digits. How many single-digit multiplications does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 81</p>
+  <p>Each level makes 3 products of half the size: 16 → 8 → 4 → 2 → 1 is 4 levels, so 3<sup>4</sup> = 81, against 16² = 256 for long multiplication.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Multiplications for x<sup>45</sup> <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many multiplications does power(x, 45) of Chapter 12 make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">power(x, 1)  = x         0
+power(x, 2)  = h·h       1
+power(x, 5)  = h·h·x     2
+power(x, 11) = h·h·x     2
+power(x, 22) = h·h       1
+power(x, 45) = h·h·x     2
+total                    8</pre>
+  <p>The formula agrees: 45 = 101101 in binary, so ⌊log<sub>2</sub> 45⌋ + 4 ones − 1 = 5 + 4 − 1 = 8.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Beating Strassen <span class="meta">NAT · 2 marks</span></h3>
+  <p>A method multiplies two n × n matrices by cutting each into 3 × 3 blocks of size n/3 and computing q products of blocks, plus Θ(n²) work for additions. What is the largest q for which it is asymptotically faster than Strassen’s method?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 21</p>
+  <p>T(n) = qT(n/3) + cn² is Θ(n<sup>log<sub>3</sub> q</sup>) when q &gt; 9. It beats Strassen when log<sub>3</sub> q &lt; log<sub>2</sub> 7 ≈ 2.807, that is when q &lt; 3<sup>2.807</sup> ≈ 21.85. So q = 21 works (log<sub>3</sub> 21 ≈ 2.771) and q = 22 does not (log<sub>3</sub> 22 ≈ 2.814). The ordinary block method needs 27.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · The largest stretch <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the largest sum of a stretch of neighbouring elements in [2, −5, 6, −2, 7, −9, 4, 3, −1, 5]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+<pre class="calc">best sum ending at each element:
+2 −3 6 4 11 2 6 9 8 13</pre>
+  <p>The best stretch is 6, −2, 7, −9, 4, 3, −1, 5. The −9 is worth crossing, because the 11 before it (6 − 2 + 7) and the 11 after it (4 + 3 − 1 + 5) both outweigh it: 11 − 9 + 11 = 13.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Calls of a plain Fibonacci <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many calls does fib of Chapter 13 make to compute fib(10), the first call included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 177</p>
+  <p>calls(n) = calls(n − 1) + calls(n − 2) + 1, with calls(0) = calls(1) = 1, which comes to 2F(n + 1) − 1. F(11) = 89, so fib(10) makes 2 · 89 − 1 = 177 calls to compute 55.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every count in this book was checked by running the code: each search, merge, partition and recursive function shown was compiled and run, and the probes, comparisons, calls and values given are the ones it produced. Every recurrence was checked by computing its values, and every answer, to the 40 questions above and to the past GATE questions in the chapters, was worked out again from the question and compared with the answer given.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const GOLD='var(--gold)';
+const S1='light-dark(#257de0,#338ced)',S2='light-dark(#f47230,#e76624)';
+const grid='stroke:currentColor;stroke-opacity:.12;stroke-width:1',axis='stroke:currentColor;stroke-opacity:.4;stroke-width:1';
+const edge='stroke:currentColor;stroke-opacity:.55;stroke-width:1.4';
+/* numbers with a space between groups of three digits, and a true minus sign, as in the text */
+const nf=v=>(v<0?'−':'')+(Math.abs(v)<1e4?String(Math.abs(v)):String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' '));
+const num=(x,y,t,st='')=>tx(x,y,t,'middle','lab',`${mono};font-size:14px${st?';'+st:''}`);
+/* a vertical bar standing on the baseline, rounded at its top */
+const vbar=(x,base,wd,ht,c)=>{const r=Math.min(4,ht,wd/2),t=base-ht;return `<path d="M${r1(x)} ${r1(base)}V${r1(t+r)}A${r} ${r} 0 0 1 ${r1(x+r)} ${r1(t)}H${r1(x+wd-r)}A${r} ${r} 0 0 1 ${r1(x+wd)} ${r1(t+r)}V${r1(base)}Z" style="fill:${c}"/>`;};
+/* a vertical bar hanging below the baseline, rounded at its bottom */
+const nbar=(x,base,wd,ht,c)=>{const r=Math.min(4,ht,wd/2),b=base+ht;return `<path d="M${r1(x)} ${r1(base)}V${r1(b-r)}A${r} ${r} 0 0 0 ${r1(x+r)} ${r1(b)}H${r1(x+wd-r)}A${r} ${r} 0 0 0 ${r1(x+wd)} ${r1(b-r)}V${r1(base)}Z" style="fill:${c}"/>`;};
+/* a horizontal bar starting at the axis x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const poly=(pts,c,st='')=>`<path d="${pts.map((p,i)=>(i?'L':'M')+r1(p[0])+' '+r1(p[1])).join('')}" style="fill:none;stroke:${c};stroke-width:2;stroke-linejoin:round${st?';'+st:''}"/>`;
+const dot=(x,y,c,r=4)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+const swatch=(x,y,c)=>rect(x,y-10,12,12,`fill:${c}`,3);
+const lineKey=(x,y,c)=>line(x,y-4,x+22,y-4,`stroke:${c};stroke-width:2`)+`<circle cx="${x+11}" cy="${y-4}" r="3.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a line from the edge of one circle to the edge of another */
+const link=(x1,y1,x2,y2,r1_,r2_,st=edge)=>{const a=Math.atan2(y2-y1,x2-x1);return line(x1+Math.cos(a)*r1_,y1+Math.sin(a)*r1_,x2-Math.cos(a)*r2_,y2-Math.sin(a)*r2_,st);};
+
+/* hero: worst-case comparisons for a million items, on a scale of powers of 1000, on the blue band */
+{const g='#ffd166',X0=118,X1=438,px=(X1-X0)/12,X=v=>X0+Math.log10(v)*px,bh=20;
+ const R=[['linear search',1e6,'1 000 000',0,40],['binary search',20,'20',1,72],['insertion sort',499999500000,'about 5 × 10¹¹',0,118],['merge sort',18951425,'about 1.9 × 10⁷',1,150]];
+ const top=40,bot=150+bh;
+ let b=tx(X0,18,'comparisons, n = 1 000 000','start','sm','fill:#fff;opacity:.9')+swatch(X1-134,18,g)+tx(X1,18,'divide and conquer','end','sm','fill:#fff;opacity:.9');
+ ['1','10³','10⁶','10⁹','10¹²'].forEach((t,i)=>{const x=X0+i*3*px;b+=line(x,top-8,x,bot+6,`stroke:#fff;stroke-opacity:${i?.22:.55};stroke-width:1`)+tx(x,bot+24,t,'middle','sm','fill:#fff;opacity:.85');});
+ R.forEach(([nm,v,lab,dc,y])=>{const L=X(v)-X0;
+  b+=tx(X0-10,y+bh/2+5,nm,'end','lab','fill:#fff')+hbar(X0,y,L,bh,dc?g:'rgba(255,255,255,.88)');
+  b+=L>120?tx(X0+10,y+bh/2+5,lab,'start','sm','fill:#0b2a49;opacity:1;font-weight:700'):tx(X0+L+8,y+bh/2+5,lab,'start','sm','fill:#fff;opacity:1');
+  b+=hit(X0-112,y-6,X1-X0+112,bh+12,`${nm}: ${nf(v)} comparisons in the worst case`);});
+ put('hero',svg(`0 0 450 ${bot+34}`,'Bar chart of the worst-case comparisons for a million items, on a scale where each grid line is 1000 times the one before. Linear search needs 1 000 000 and binary search 20. Insertion sort needs 499 999 500 000, about 5 × 10¹¹, and merge sort 18 951 425, about 1.9 × 10⁷. The two divide and conquer algorithms, binary search and merge sort, are drawn in gold.',b));}
+
+/* chapter 1: merge sort on 8 numbers, split in the top half and merged in the bottom half */
+{const A=[10,7,8,19,41,35,25,31],cw=24,ch=26,SP=44,X0=40,sx=i=>X0+i*SP,y=r=>34+r*46;
+ const so=v=>[...v].sort((p,q)=>p-q);
+ const cmp=(L,R)=>{let i=0,j=0,c=0;while(i<L.length&&j<R.length){c++;if(L[i]<=R[j])i++;else j++;}return c;};
+ const rows=[];
+ for(let r=0;r<4;r++){const g=8>>r,row=[];
+  for(let k=0;k<8/g;k++){const v=A.slice(k*g,k*g+g),P=A.slice((k>>1)*2*g,(k>>1)*2*g+2*g);
+   row.push({a:k*g,b:k*g+g-1,v,s:r===3,t:r===0?`${v.join(' ')}: the input`:r<3?`${v.join(' ')}: the ${k%2?'right':'left'} half of ${P.join(' ')}`:`${v[0]}: a list of one number, already sorted`});}
+  rows.push(row);}
+ for(let r=4;r<7;r++){const g=2<<(r-4),h=g/2,row=[];
+  for(let k=0;k<8/g;k++){const L=so(A.slice(k*g,k*g+h)),R=so(A.slice(k*g+h,k*g+g)),v=so(A.slice(k*g,k*g+g)),c=cmp(L,R);
+   row.push({a:k*g,b:k*g+g-1,v,s:true,t:`${v.join(' ')}: the merge of ${L.join(' ')} and ${R.join(' ')}, ${c} comparison${c>1?'s':''}`});}
+  rows.push(row);}
+ const cx=l=>(sx(l.a)+sx(l.b))/2;
+ let b='';
+ for(let r=0;r<6;r++)for(const l of rows[r])for(const m of rows[r+1])if(m.a>=l.a&&m.b<=l.b||l.a>=m.a&&l.b<=m.b)b+=line(cx(l),y(r)+ch/2,cx(m),y(r+1)-ch/2,edge);
+ rows.forEach((row,r)=>row.forEach(l=>{const n=l.v.length,x0=cx(l)-n*cw/2;
+  b+=rect(x0,y(r)-ch/2,n*cw,ch,`fill:${l.s?'var(--be)':'var(--bg)'};stroke:currentColor;stroke-opacity:.6;stroke-width:1.3`,6);
+  for(let j=1;j<n;j++)b+=line(x0+j*cw,y(r)-ch/2+4,x0+j*cw,y(r)+ch/2-4,'stroke:currentColor;stroke-opacity:.25;stroke-width:1');
+  l.v.forEach((v,j)=>{b+=num(x0+j*cw+cw/2,y(r)+5,String(v));});
+  b+=hit(x0-2,y(r)-ch/2-2,n*cw+4,ch+4,l.t);}));
+ const bx=376,br=(t,y1,y2)=>line(bx,y1,bx,y2,axis)+line(bx-4,y1,bx,y1,axis)+line(bx-4,y2,bx,y2,axis)+tx(bx+8,(y1+y2)/2+5,t,'start','lab');
+ b+=br('divide',y(0)-ch/2,y(2)+ch/2)+sm(bx+8,y(3)+4,'base case','start','opacity:1')+br('combine',y(4)-ch/2,y(6)+ch/2);
+ put('fig-steps',svg(`0 0 450 ${y(6)+ch/2+12}`,'Merge sort on 10, 7, 8, 19, 41, 35, 25, 31, drawn in seven rows. In the top half the list is split into halves: 10 7 8 19 and 41 35 25 31, then 10 7, 8 19, 41 35 and 25 31, then eight single numbers, the base case. In the bottom half the sorted lists are merged in pairs: 7 10, 8 19, 35 41 and 25 31, then 7 8 10 19 and 25 31 35 41, and finally 7 8 10 19 25 31 35 41.',b,450));
+ centre('fig-steps');}
+
+/* chapter 2: the decision tree of binary search on 15 elements, with the path of the search for 60 */
+{const A=[2,5,8,12,16,23,38,56,72,91,99,104,120,133,150],X0=72,dx=26,R=13,x=i=>X0+i*dx,y=d=>44+d*58;
+ const path=[7,11,9,8],on=(p,c)=>path.indexOf(p)>=0&&path.indexOf(c)===path.indexOf(p)+1;
+ const N=[];const build=(lo,hi,d,p)=>{if(lo>hi)return;const m=(lo+hi)>>1;N.push({i:m,d,p});build(lo,m-1,d+1,m);build(m+1,hi,d+1,m);};build(0,14,0,-1);
+ const D={};N.forEach(n=>{D[n.i]=n.d;});
+ let b=sm(8,20,'probes','start','opacity:1');
+ for(let d=0;d<4;d++)b+=tx(30,y(d)+5,String(d+1),'middle','lab');
+ for(const n of N)if(n.p>=0)b+=link(x(n.p),y(D[n.p]),x(n.i),y(n.d),R,R,on(n.p,n.i)?`stroke:${S2};stroke-width:2.6`:edge);
+ const fx=x(8)-24,fy=y(3)+42;
+ b+=link(x(8),y(3),fx,fy,R,0,`stroke:${S2};stroke-width:2.6;stroke-dasharray:5 4`)+sm(fx-6,fy+14,'60 &lt; 72: not found','end','opacity:1');
+ for(const n of N){const hot=path.includes(n.i);
+  b+=`<circle cx="${x(n.i)}" cy="${y(n.d)}" r="${R}" style="fill:var(--bg);stroke:${hot?S2:'currentColor'};stroke-width:${hot?2.6:1.4};stroke-opacity:${hot?1:.6}"/>`+tx(x(n.i),y(n.d)+4,String(A[n.i]),'middle','lab',`${mono};font-size:12px`);
+  b+=hit(x(n.i)-R,y(n.d)-R,2*R,2*R,`${A[n.i]}, index ${n.i}: found with ${n.d+1} probe${n.d?'s':''}`);}
+ b+=sm(8,fy+44,'all 15: 1·1 + 2·2 + 4·3 + 8·4 = 49 probes, 49/15 ≈ 3.27 on average','start','opacity:1');
+ put('fig-bst15',svg(`0 0 450 ${fy+54}`,'The decision tree of binary search on 2, 5, 8, 12, 16, 23, 38, 56, 72, 91, 99, 104, 120, 133 and 150. The root, 56, is probed first. Below it are 12 and 104, then 5, 23, 91 and 133, and the 8 leaves 2, 8, 16, 38, 72, 99, 120 and 150. One element is found with 1 probe, 2 with 2 probes, 4 with 3 and 8 with 4: 49 probes in all, 3.27 on average. The search for 60 follows 56, 104, 91 and 72, then falls off the tree to the left of 72: 4 probes, not found.',b,450));
+ centre('fig-bst15');}
+
+/* chapter 4: the peak search on a bitonic array */
+{const A=[2,5,9,14,20,17,11,6,3],bw=30,sl=42,X0=52,base=196,sc=6.5,x=i=>X0+i*sl;
+ const P={4:1,2:2,3:3},T=['A[4] = 20 &gt; A[5] = 17, so hi = 4','A[2] = 9 &lt; A[3] = 14, so lo = 3','A[3] = 14 &lt; A[4] = 20, so lo = 4 = hi: the peak'];
+ let b=swatch(X0,18,S1)+sm(X0+18,18,'rising part','start','opacity:1')+swatch(X0+120,18,S2)+sm(X0+138,18,'falling part','start','opacity:1');
+ b+=line(X0-8,base,x(8)+bw+8,base,axis);
+ A.forEach((v,i)=>{const t=base-v*sc;
+  b+=vbar(x(i),base,bw,v*sc,i<=4?S1:S2)+sm(x(i)+bw/2,t-6,String(v),'middle','opacity:1')+sm(x(i)+bw/2,base+18,String(i),'middle');
+  if(P[i])b+=`<circle cx="${x(i)+bw/2}" cy="${t-30}" r="10" style="fill:var(--bg);stroke:currentColor;stroke-width:1.4"/>`+tx(x(i)+bw/2,t-25.5,String(P[i]),'middle','lab','font-size:13px');
+  b+=hit(x(i)-(sl-bw)/2,40,sl,base-40+24,`index ${i}: ${v}${P[i]?`, probe ${P[i]}: ${T[P[i]-1]}`:''}`);});
+ b+=sm(X0+(x(8)+bw-X0)/2,base+38,'index','middle','opacity:1');
+ T.forEach((t,k)=>{b+=tx(X0,base+62+k*20,`${k+1}.`,'start','sm','opacity:1;font-weight:700')+sm(X0+18,base+62+k*20,t,'start','opacity:1');});
+ put('fig-bitonic',svg(`0 0 440 ${base+112}`,'Bar chart of the bitonic array 2, 5, 9, 14, 20, 17, 11, 6, 3 at indices 0 to 8. Bars 0 to 4 rise to the peak, 20; bars 5 to 8 fall. Numbered circles mark the three probes of the peak search: 1 at index 4, where 20 > 17, so hi = 4; 2 at index 2, where 9 < 14, so lo = 3; 3 at index 3, where 14 < 20, so lo = 4 = hi, the peak.',b,440));
+ centre('fig-bitonic');}
+
+/* chapter 5: the optimal merge order for lists of 20, 24, 30, 35 and 50 */
+{const M=[{k:4,x:225,y:84,a:65,b:94},{k:2,x:110,y:156,a:30,b:35},{k:3,x:340,y:156,a:44,b:50},{k:1,x:280,y:228,a:20,b:24}];
+ const L=[{v:30,x:60,y:228,m:2},{v:35,x:160,y:228,m:2},{v:50,x:400,y:228,m:2},{v:20,x:235,y:300,m:3},{v:24,x:325,y:300,m:3}];
+ const E=[[0,1],[0,2],[1,'30'],[1,'35'],[2,3],[2,'50'],[3,'20'],[3,'24']];
+ let b=`<circle cx="18" cy="14" r="7" style="fill:var(--be);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2"/>`+sm(32,18,'a merge, with the length of the list it makes','start','opacity:1');
+ b+=tx(18,40,'43','middle','sm',strong(GOLD))+sm(32,40,'the worst-case comparisons of that merge','start','opacity:1');
+ for(const [p,c] of E){const P=M[p],C=typeof c==='number'?M[c]:L.find(l=>String(l.v)===c);b+=link(P.x,P.y,C.x,C.y,20,typeof c==='number'?20:15);}
+ for(const n of M){const s=n.a+n.b;
+  b+=`<circle cx="${n.x}" cy="${n.y}" r="20" style="fill:var(--be);stroke:currentColor;stroke-opacity:.6;stroke-width:1.3"/>`+num(n.x,n.y+5,String(s))+tx(n.x+26,n.y+5,String(s-1),'start','sm',strong(GOLD));
+  b+=hit(n.x-22,n.y-22,44,44,`merge ${n.k}: ${n.a} + ${n.b} = ${s} elements, at most ${s-1} comparisons`);}
+ for(const l of L){b+=rect(l.x-20,l.y-13,40,26,'fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.3',6)+num(l.x,l.y+5,String(l.v))+sm(l.x,l.y+30,`${l.m} merges`,'middle');
+  b+=hit(l.x-22,l.y-15,44,30,`a list of ${l.v} elements, part of ${l.m} merges`);}
+ b+=tx(225,358,'total: 43 + 64 + 93 + 158 = 358 comparisons','middle','sm',strong(GOLD));
+ put('fig-mergetree',svg('0 0 450 368','The tree of the optimal merge order for sorted lists of 20, 24, 30, 35 and 50 elements. First 20 and 24 are merged into 44, with at most 43 comparisons. Then 30 and 35 into 65, with at most 64. Then 44 and 50 into 94, with at most 93. Last 65 and 94 into 159, with at most 158. The total is 358 comparisons. 20 and 24 take part in three merges, the other lists in two.',b,450));
+ centre('fig-mergetree');}
+
+/* chapter 6: merge sort comparisons for n = 1 to 32, worst case and sorted input */
+{const W=[0,0],S=[0,0];for(let n=2;n<=32;n++){const a=Math.ceil(n/2),c=Math.floor(n/2);W[n]=W[a]+W[c]+n-1;S[n]=S[a]+S[c]+a;}
+ const X0=46,X=n=>X0+(n-1)*9.4,base=214,Y=v=>base-v*1.3,top=Y(130);
+ let b=sm(X0-36,20,'comparisons','start','opacity:1');
+ [0,40,80,120].forEach(v=>{b+=line(X0-6,Y(v),X(32)+4,Y(v),v?grid:axis)+sm(X0-12,Y(v)+4,String(v),'end');});
+ [1,8,16,24,32].forEach(n=>{b+=sm(X(n),base+18,String(n),'middle');});
+ b+=sm(X(16.5),base+38,'n','middle','opacity:1');
+ const pw=[],ps=[];for(let n=1;n<=32;n++){pw.push([X(n),Y(W[n])]);ps.push([X(n),Y(S[n])]);}
+ b+=poly(pw,S2)+poly(ps,S1);
+ [2,4,8,16,32].forEach(n=>{b+=dot(X(n),Y(W[n]),S2,3.5)+dot(X(n),Y(S[n]),S1,3.5);});
+ b+=tx(X(32)+10,Y(W[32])+5,'worst case','start','lab')+tx(X(32)+10,Y(S[32])+5,'sorted input','start','lab');
+ for(let n=1;n<=32;n++)b+=hit(X(n)-5,top-4,10,base-top+8,`n = ${n}: worst case ${W[n]}, sorted input ${S[n]}`);
+ put('fig-msortcount',svg(`0 0 450 ${base+46}`,'Line chart of the comparisons made by merge sort for n from 1 to 32. In the worst case the count rises from 0 at n = 1 to 5 at n = 4, 17 at n = 8, 49 at n = 16 and 129 at n = 32. On an already sorted array it rises to 4 at n = 4, 12 at n = 8, 32 at n = 16 and 80 at n = 32, always more than half of the worst case.',b,450));
+ centre('fig-msortcount');}
+
+/* chapter 7: the inversions of 10, 7, 8, 19, 41, 35, 25, 31 as arcs */
+{const A=[10,7,8,19,41,35,25,31],X0=40,bw=36,sl=50,yb=130,x=i=>X0+i*sl+bw/2;
+ const P=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)if(A[i]>A[j])P.push([i,j]);
+ let b=sm(X0,22,`${P.length} inversions, one arc each`,'start','opacity:1');
+ for(const [i,j] of P){const s=j-i,x1=x(i)+4*s,x2=x(j)-4*s,h=2*(14+18*s),d=`M${x1} ${yb}Q${(x1+x2)/2} ${yb-h} ${x2} ${yb}`;
+  b+=`<path d="${d}" style="fill:none;stroke:${S1};stroke-width:2"/><path d="${d}" style="fill:none;stroke:transparent;stroke-width:10"><title>${A[i]} &gt; ${A[j]}: indices ${i} and ${j}</title></path>`;}
+ A.forEach((v,i)=>{b+=rect(x(i)-bw/2,yb,bw,30,'fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.3',6)+num(x(i),yb+20,String(v))+sm(x(i),yb+48,String(i),'middle');});
+ put('fig-inv',svg(`0 0 440 ${yb+58}`,'The array 10, 7, 8, 19, 41, 35, 25, 31 with an arc for each of its 7 inversions: 10 with 7 and with 8; 41 with 35, 25 and 31; and 35 with 25 and 31. 19 has no arc.',b,440));
+ centre('fig-inv');}
+
+/* chapter 8: the four parts of the array during the partition */
+{const V=[5,2,1,9,8,7,3,6],cw=46,X0=48,y=84,h=36,x=i=>X0+i*cw;
+ const G=[[0,0,'var(--bm)','pivot p','the pivot p = 5, at lo = 0'],[1,2,'var(--be)','≤ p','A[1..2] = 2 1: all ≤ p'],[3,5,'var(--bs)','&gt; p','A[3..5] = 9 8 7: all &gt; p'],[6,7,'var(--bg)','not looked at yet','A[6..7] = 3 6: not looked at yet']];
+ let b=sm(X0,20,'the example below with i = 6, before A[6] = 3 is tested','start','opacity:1');
+ for(const [a,e,f,t,tt] of G){const l=x(a)+3,r=x(e)+cw-3;
+  for(let i=a;i<=e;i++)b+=rect(x(i),y,cw,h,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2`);
+  b+=line(l,62,r,62,axis)+line(l,62,l,68,axis)+line(r,62,r,68,axis)+tx((l+r)/2,54,t,'middle','lab');
+  b+=hit(x(a),46,(e-a+1)*cw,h+38,tt);}
+ V.forEach((v,i)=>{b+=num(x(i)+cw/2,y+h/2+5,String(v))+sm(x(i)+cw/2,y+h+16,String(i),'middle');});
+ [[0,'lo'],[2,'m'],[6,'i →'],[7,'hi']].forEach(([i,t])=>{const cx=x(i)+cw/2;b+=head(cx,y+h+24,-Math.PI/2)+line(cx,y+h+30,cx,y+h+36,'stroke:currentColor;stroke-width:2')+tx(cx,y+h+54,t,'middle','lab');});
+ put('fig-part',svg(`0 0 440 ${y+h+64}`,'The array 5, 2, 1, 9, 8, 7, 3, 6 in the middle of the partition of the example below, with i = 6 and m = 2. Index 0, lo, holds the pivot p = 5. Indices 1 to 2 hold 2 and 1, the elements ≤ p, and m points at the last of them. Indices 3 to 5 hold 9, 8 and 7, the elements > p. Indices 6 and 7, from i to hi, hold 3 and 6, not looked at yet.',b,440));
+ centre('fig-part');}
+
+/* chapter 9: comparisons of quicksort over all 40 320 orders of 8 elements */
+{const H={13:1680,14:7280,15:6048,16:8176,17:1392,18:5664,19:2976,20:2400,21:1120,22:1760,23:544,24:640,25:256,26:192,27:64,28:128};
+ const X0=58,bw=18,sl=24,X=k=>X0+(k-13)*sl,base=196,sc=0.019,mean=16.921;
+ let b=sm(12,18,'orders of 8 elements','start','opacity:1');
+ [0,2000,4000,6000,8000].forEach(v=>{b+=line(X0-6,base-v*sc,X(28)+bw+4,base-v*sc,v?grid:axis)+sm(X0-10,base-v*sc+4,nf(v),'end');});
+ for(let k=13;k<=28;k++){const v=H[k];b+=vbar(X(k),base,bw,v*sc,S1)+hit(X(k)-3,30,sl,base-30,`${k} comparisons: ${nf(v)} of the 40 320 orders (${(v/403.2).toFixed(1)}%)`);
+  if([13,16,20,24,28].includes(k))b+=sm(X(k)+bw/2,base+18,String(k),'middle');}
+ b+=sm(X(13)+bw/2,base-H[13]*sc-6,nf(H[13]),'middle','opacity:1')+sm(X(28)+bw/2,base-H[28]*sc-6,'128','middle','opacity:1');
+ const mx=X(mean)+bw/2;b+=line(mx,30,mx,base,'stroke:currentColor;stroke-opacity:.6;stroke-width:1.2;stroke-dasharray:4 4')+sm(mx+6,34,'average 16.92','start','opacity:1');
+ b+=sm(X(20.5)+bw/2,base+38,'comparisons','middle','opacity:1');
+ put('fig-qhist',svg(`0 0 450 ${base+46}`,'Bar chart of how many of the 40 320 orders of 8 distinct elements make quicksort, with the first element as pivot, use each number of comparisons from 13 to 28: 1680 orders need 13, 7280 need 14, 6048 need 15, 8176 need 16, 1392 need 17, 5664 need 18, 2976 need 19, 2400 need 20, 1120 need 21, 1760 need 22, 544 need 23, 640 need 24, 256 need 25, 192 need 26, 64 need 27 and 128 need 28. The average, marked by a dashed line, is 16.92.',b,450));
+ centre('fig-qhist');}
+
+/* chapter 10: why the median of medians is a good pivot */
+{const C=[[2,3,5,17,24],[1,6,8,10,21],[4,9,12,15,19],[7,11,14,22,23],[13,16,18,20,25]],cw=44,ch=30,X0=110,x=c=>X0+c*48,y=r=>40+(4-r)*34;
+ let b='';
+ C.forEach((col,c)=>col.forEach((v,r)=>{const lo=c<=2&&r<=2,hi=c>=2&&r>=2,m=c===2&&r===2;
+  const f=m?'var(--bm)':lo?'var(--be)':hi?'var(--bs)':'var(--bg)';
+  b+=rect(x(c),y(r),cw,ch,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2`,5)+num(x(c)+cw/2,y(r)+20,String(v),m?'font-weight:700':'');
+  b+=hit(x(c),y(r),cw,ch,`${v}, in group ${c+1}: ${m?'M, the median of the medians':lo?'≤ M':hi?'≥ M':'could be on either side of M'}`);}));
+ b+=sm(x(0)-14,y(4)+20,'large','end','opacity:1')+sm(x(0)-14,y(0)+20,'small','end','opacity:1');
+ b+=line(x(0)-34,y(0)-2,x(0)-34,y(4)+40,axis)+head(x(0)-34,y(4)+30,-Math.PI/2,'currentColor');
+ b+=sm(x(4)+cw+10,y(2)+20,'medians','start','opacity:1');
+ const ly=y(0)+ch+28;
+ b+=swatch(x(0),ly,'var(--be)')+sm(x(0)+18,ly,'≤ M: 9 elements','start','opacity:1')+swatch(x(0)+150,ly,'var(--bs)')+sm(x(0)+168,ly,'≥ M: 9 elements','start','opacity:1');
+ b+=swatch(x(0),ly+22,'var(--bm)')+sm(x(0)+18,ly+22,'M = 12, the median of the 5 medians','start','opacity:1');
+ put('fig-mom',svg(`0 0 440 ${ly+32}`,'A 5 by 5 grid of the numbers 1 to 25 in 5 groups of 5, one group per column, each sorted from small at the bottom to large at the top. The columns are in order of their medians, the middle row: 5, 8, 12, 14 and 18. M = 12 is the median of the medians. The 9 numbers in the lower-left block, 1, 2, 3, 4, 5, 6, 8, 9 and 12, are all ≤ M. The 9 in the upper-right block, 12, 14, 15, 18, 19, 20, 22, 23 and 25, are all ≥ M. The other numbers could be on either side of M.',b,440));
+ centre('fig-mom');}
+
+/* chapter 11: a knock-out tournament on 8 players */
+{const P=[5,12,3,9,14,7,11,2],x0=84,dx=46,Y=[206,148,90,32],bw=34,bh=24;
+ const lv=[P.map((v,i)=>({v,x:x0+i*dx}))];
+ for(let k=1;k<4;k++){const prev=lv[k-1],cur=[];for(let j=0;j<prev.length;j+=2){const a=prev[j],c=prev[j+1];cur.push({v:Math.max(a.v,c.v),x:(a.x+c.x)/2,a:a.v,b:c.v});}lv.push(cur);}
+ const champ=lv[3][0].v,beat=[];lv.forEach((row,k)=>row.forEach(n=>{if(k&&n.v===champ)beat.push(n.a===champ?n.b:n.a);}));
+ let b='';
+ ['players','round 1','round 2','final'].forEach((t,k)=>{b+=sm(10,Y[k]+4,t,'start','opacity:1');});
+ for(let k=1;k<4;k++)lv[k].forEach((n,j)=>{for(const c of [lv[k-1][2*j],lv[k-1][2*j+1]])b+=line(c.x,Y[k-1]-bh/2,n.x,Y[k]+bh/2,edge);});
+ lv.forEach((row,k)=>row.forEach((n,j)=>{const ch=n.v===champ;
+  const lost=k<3&&lv[k+1][j>>1].v===champ&&n.v!==champ;
+  b+=rect(n.x-bw/2,Y[k]-bh/2,bw,bh,`fill:${ch?'var(--bm)':lost?'var(--be)':'var(--bg)'};stroke:currentColor;stroke-opacity:.6;stroke-width:1.3`,6)+num(n.x,Y[k]+5,String(n.v));
+  b+=hit(n.x-bw/2,Y[k]-bh/2,bw,bh,k?`${n.a} against ${n.b}: ${n.v} wins`:`player ${n.v}`);}));
+ const ly=Y[0]+44;
+ b+=swatch(x0-6,ly,'var(--bm)')+sm(x0+12,ly,`the champion, ${champ}`,'start','opacity:1')+swatch(x0+150,ly,'var(--be)')+sm(x0+168,ly,`beaten by ${champ}: ${[...beat].sort((p,q)=>p-q).join(', ')}`,'start','opacity:1');
+ b+=sm(x0-6,ly+24,`7 games find ${champ}; 2 more find the largest of ${beat.length}: 9 in all`,'start','opacity:1');
+ put('fig-tourn',svg(`0 0 440 ${ly+34}`,'A knock-out tournament on 5, 12, 3, 9, 14, 7, 11 and 2. In round 1, 12 beats 5, 9 beats 3, 14 beats 7 and 11 beats 2. In round 2, 12 beats 9 and 14 beats 11. In the final, 14 beats 12. The champion 14 beat 7, 11 and 12, so the second largest is the largest of these three, 12: 7 games and 2 more comparisons, 9 in all.',b,440));
+ centre('fig-tourn');}
+
+/* chapter 12: digit products of long multiplication and of Karatsuba, n = 1 to 1024 */
+{const X0=64,X=k=>X0+k*30,base=222,Y=v=>base-Math.log10(v)*30;
+ let b=lineKey(X0-40,20,S2)+sm(X0-12,20,'long multiplication, n²','start','opacity:1')+lineKey(X0+170,20,S1)+sm(X0+198,20,'Karatsuba, n<tspan dy="-5" style="font-size:10px">1.585</tspan>','start','opacity:1');
+ ['1','10','100','10³','10⁴','10⁵','10⁶'].forEach((t,i)=>{b+=line(X0-6,Y(10**i),X(10)+4,Y(10**i),i?grid:axis)+sm(X0-10,Y(10**i)+4,t,'end');});
+ for(let k=0;k<=10;k+=2)b+=sm(X(k),base+18,nf(2**k),'middle');
+ b+=sm(X(5),base+38,'n, the number of digits','middle','opacity:1');
+ const pl=[],pk=[];for(let k=0;k<=10;k++){pl.push([X(k),Y(4**k)]);pk.push([X(k),Y(3**k)]);}
+ b+=poly(pl,S2)+poly(pk,S1);
+ for(let k=0;k<=10;k++)b+=dot(X(k),Y(4**k),S2,3.5)+dot(X(k),Y(3**k),S1,3.5)+hit(X(k)-15,Y(4**10)-6,30,base-Y(4**10)+12,`n = ${nf(2**k)}: long multiplication ${nf(4**k)}, Karatsuba ${nf(3**k)}`);
+ b+=sm(X(10)+8,Y(4**10)+4,nf(4**10),'start','opacity:1')+sm(X(10)+8,Y(3**10)+4,nf(3**10),'start','opacity:1');
+ b+=sm(X(5),base+60,'at n = 1024: almost 18 times fewer products','middle','opacity:1');
+ put('fig-karat',svg(`0 0 440 ${base+70}`,'Line chart, on scales where each step is a factor of 2 across and 10 up, of the digit products needed to multiply two n-digit numbers for n = 1, 2, 4 and so on up to 1024. Long multiplication needs n²: 1, 4, 16 and so on up to 1 048 576. Karatsuba’s method needs 1, 3, 9 and so on up to 59 049. At n = 1024 it needs almost 18 times fewer.',b,440));
+ centre('fig-karat');}
+
+/* chapter 13: the maximum subarray of GATE 2019, across the middle */
+{const A=[-5,-10,6,3,-1,-2,13,4,-9,-1,4,12,-3,0],X0=40,bw=20,sl=28,x=i=>X0+i*sl,y0=170,sc=6;
+ const col=i=>i>=2&&i<=6?S1:i>=7&&i<=11?S2:'currentColor;fill-opacity:.3';
+ let b=line(X0-8,y0,x(13)+bw+8,y0,axis);
+ A.forEach((v,i)=>{if(v>0)b+=vbar(x(i),y0,bw,v*sc,col(i))+sm(x(i)+bw/2,y0-v*sc-6,nf(v),'middle','opacity:1');
+  else if(v<0)b+=nbar(x(i),y0,bw,-v*sc,col(i))+sm(x(i)+bw/2,y0-v*sc+15,nf(v),'middle','opacity:1');
+  else b+=sm(x(i)+bw/2,y0-6,'0','middle','opacity:1');
+  b+=sm(x(i)+bw/2,y0+92,String(i),'middle')+hit(x(i)-(sl-bw)/2,40,sl,y0+100-40,`A[${i}] = ${nf(v)}${i>=2&&i<=6?', in the best stretch ending at index 6':i>=7&&i<=11?', in the best stretch starting at index 7':''}`);});
+ const sx=x(7)-(sl-bw)/2;
+ b+=line(sx,44,sx,y0+76,'stroke:currentColor;stroke-opacity:.6;stroke-width:1.2;stroke-dasharray:5 4')+sm(sx,y0+112,'split','middle','opacity:1');
+ const br=(a,e,yy,t)=>{const l=x(a),r=x(e)+bw;return line(l,yy,r,yy,axis)+line(l,yy,l,yy+6,axis)+line(r,yy,r,yy+6,axis)+tx((l+r)/2,yy-6,t,'middle','sm','opacity:1;font-weight:700');};
+ b+=br(2,6,64,'A[2..6]: 19')+br(7,11,64,'A[7..11]: 10')+br(2,11,30,'A[2..11]: 19 + 10 = 29');
+ put('fig-cross',svg(`0 0 440 ${y0+122}`,'Bar chart of the 14 values −5, −10, 6, 3, −1, −2, 13, 4, −9, −1, 4, 12, −3 and 0 at indices 0 to 13, positive up and negative down, split between indices 6 and 7. The best stretch ending at index 6 is A[2..6], with sum 19. The best stretch starting at index 7 is A[7..11], with sum 10. Joined, A[2..11] has the largest sum, 29.',b,440));
+ centre('fig-cross');}
+}
+</script>
+</body>
+</html>
