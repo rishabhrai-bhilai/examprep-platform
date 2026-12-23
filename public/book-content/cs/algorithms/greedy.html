@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Greedy algorithms for GATE</title>
+<meta name="description" content="A study book on greedy algorithms for GATE CS, in plain language: the greedy choice and how to test it, activity selection, scheduling with deadlines, fractional and 0/1 knapsack, Huffman codes and optimal merge patterns, minimum spanning trees with the cut and cycle rules, Kruskal’s and Prim’s algorithms, counting minimum spanning trees, Dijkstra’s algorithm, negative edges and Bellman–Ford, shortest paths in DAGs and which algorithm to use, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Algorithms</p>
+   <h1>Greedy algorithms, made simple</h1>
+   <p class="lead">A greedy algorithm builds its answer one step at a time. At every step it takes whatever looks best right now, and it never goes back to change that choice. This book shows when that simple habit gives the best possible answer and when it fails, through scheduling, knapsacks, Huffman codes, minimum spanning trees and shortest paths, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 48 past questions on this chapter, in 18 of the 20 years from 2007 to 2026. Most of them are about minimum spanning trees and shortest paths: which edges must be in a minimum spanning tree, how many such trees a graph has, what Kruskal’s and Dijkstra’s algorithms do step by step, and Huffman codes. This book works through all 48, and 4 more on the same algorithms that GATE filed under other chapters. Other books work through a few of the 48 as well: 3 in “Graphs, BFS and DFS, made simple”, 1 in “Divide and conquer, made simple” and 1 in “Time complexity and recurrences, made simple”.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">One graph, two greedy trees. The minimum spanning tree joins the five vertices with the least total weight, 9. The shortest-path tree gives every vertex its shortest route from A, and weighs 16. Both are built greedily, by different rules.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">The idea</a><a href="#activity">Activities</a><a href="#jobs">Scheduling</a><a href="#knapsack">Knapsack</a><a href="#huffman">Huffman codes</a><a href="#merges">Merging files</a><a href="#mst">Spanning trees</a><a href="#kruskal">Kruskal</a><a href="#prim">Prim</a><a href="#mstq">MST puzzles</a><a href="#dijkstra">Dijkstra</a><a href="#bellman">Negative edges</a><a href="#paths">Which algorithm</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IDEA ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Greedy: take the best step now</h2>
+ <div class="text">
+  <p>A shopkeeper has to give you ₹ 289 in change, using as few notes and coins as possible. Without thinking about it, they take the largest note that is not more than what is still owed, again and again:</p>
+ </div>
+<pre class="calc">owed 289: give 200, owed  89
+owed  89: give  50, owed  39
+owed  39: give  20, owed  19
+owed  19: give  10, owed   9
+owed   9: give   5, owed   4
+owed   4: give   2, owed   2
+owed   2: give   2, owed   0
+7 pieces: 200 50 20 10 5 2 2</pre>
+ <div class="text">
+  <p>That is a <b>greedy algorithm</b>. It builds the answer one piece at a time. At each step it uses a simple rule to pick the piece that looks best <b>right now</b> (here, the largest note that fits), and it <b>never takes a choice back</b>. It does not look ahead, and it does not try other choices to compare.</p>
+  <p>For Indian notes and coins this always gives the fewest pieces. But the same rule can go wrong. Suppose the only coins are worth 1, 3 and 4, and you need to pay 6. The greedy rule takes 4 first, and then it can only add 1 and 1: three coins. Two coins, 3 + 3, would have done it. Taking the biggest coin first looked best, but it led to a worse answer overall.</p>
+ </div>
+ <figure>
+  <div id="fig-coins"></div>
+  <figcaption>Paying 6 with coins of 1, 3 and 4. The greedy rule takes the 4 first and then needs two 1s: three coins. The best answer, 3 + 3, uses two. With coins of 1, 2, 5 and 10 the greedy rule is always right; with 1, 3 and 4 it is not.</figcaption>
+ </figure>
+
+ <h3>When is greedy right?</h3>
+ <div class="text">
+  <p>A greedy algorithm gives the best answer when the problem has two properties:</p>
+  <ol>
+   <li><b>The greedy choice is safe.</b> Some best answer contains the piece the greedy rule picks first. Taking it can never shut you out of a best answer.</li>
+   <li><b>What is left is the same problem, only smaller.</b> After the first choice, the rest of a best answer is a best answer to the smaller problem that remains. Computer scientists call this <b>optimal substructure</b>.</li>
+  </ol>
+  <p>Together they mean: take the safe piece, solve what is left in the same way, and the pieces add up to a best answer.</p>
+  <p>The usual way to show that a greedy choice is safe is an <b>exchange argument</b>. Take any best answer that does not contain the greedy piece. Swap one of its pieces for the greedy piece, and show that the answer is still allowed and no worse. Then there is a best answer that contains the greedy piece. Every proof in this book has this shape.</p>
+  <p>Showing that a greedy rule is <b>wrong</b> is easier: one input where it does worse than the best is enough. The coins 1, 3, 4 and the amount 6 are such an input.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To test a greedy rule in the exam, try it on tiny inputs with two or three items, and pick the numbers so that the greedy choice blocks something better. If you cannot break it after a few tries, it is probably one of the safe rules in this book.</p></div>
+ <div class="box trap"><b>Trap</b><p>A greedy rule that works on the example in the question has not been shown to work on every input. Questions often ask about a rule that looks right on a sample but fails on another input. Look for the failing input before you trust the rule.</p></div>
+
+ <h3>Greedy, divide and conquer, dynamic programming</h3>
+ <div class="text">
+  <p>Three design methods turn up again and again, and GATE often asks which one an algorithm uses. They differ in how they treat the smaller problems:</p>
+  <ul>
+   <li><b>Greedy</b> makes <b>one</b> choice, by a fixed rule, and is left with <b>one</b> smaller problem. It never compares choices, so it is usually fast: often just a sort and one pass.</li>
+   <li><b>Divide and conquer</b> splits the problem into smaller problems that do not overlap, solves each, and combines their answers. Merge sort is the standard example.</li>
+   <li><b>Dynamic programming</b> tries <b>every</b> choice at each step and keeps the best, remembering the answer to each smaller problem so that it is solved only once. It is slower than greedy but works when no single choice is safe.</li>
+  </ul>
+  <p>A fourth method, <b>backtracking</b>, builds a solution one piece at a time like greedy, but when it gets stuck it undoes its last choice and tries the next one. It is a depth first search through all partial solutions.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Method</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>Kruskal’s and Prim’s algorithms</td><td>Greedy</td><td>Minimum spanning tree (Chapters 8 and 9)</td></tr>
+   <tr><td>Dijkstra’s algorithm</td><td>Greedy</td><td>Shortest paths, no negative edges (Chapter 11)</td></tr>
+   <tr><td>Huffman coding</td><td>Greedy</td><td>Shortest prefix code (Chapter 5)</td></tr>
+   <tr><td>Activity selection, fractional knapsack</td><td>Greedy</td><td>Chapters 2 and 4</td></tr>
+   <tr><td>Bellman–Ford algorithm</td><td>Dynamic programming</td><td>Shortest paths with negative edges (Chapter 12)</td></tr>
+   <tr><td>Floyd–Warshall algorithm</td><td>Dynamic programming</td><td>Shortest paths between all pairs</td></tr>
+   <tr><td>0/1 knapsack, longest common subsequence</td><td>Dynamic programming</td><td>Chapter 4 shows why greedy fails on the knapsack</td></tr>
+   <tr><td>Merge sort, quicksort, binary search</td><td>Divide and conquer</td><td>Sorting and searching</td></tr>
+   <tr><td>Hamiltonian circuit, N-queens</td><td>Backtracking</td><td>Search all arrangements</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2017</b><p>Match the algorithms Kruskal, Quicksort and Floyd–Warshall with the design methods (i) divide and conquer, (ii) greedy and (iii) dynamic programming.</p></div>
+ <div class="text">
+  <p>Kruskal’s algorithm adds the lightest safe edge each time: greedy, (ii). Quicksort partitions around a pivot and sorts the two sides: divide and conquer, (i). Floyd–Warshall builds shortest paths through more and more allowed middle vertices, reusing the answers for fewer: dynamic programming, (iii). The answer is P–(ii), Q–(i), R–(iii), option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>The Floyd–Warshall algorithm for all-pairs shortest paths is based on the greedy method, divide and conquer, dynamic programming, or none of these?</p></div>
+ <div class="text">
+  <p>Floyd–Warshall works out d<sub>k</sub>(i, j), the shortest path from i to j that uses only vertices 1 to k in the middle, from the table for k − 1: d<sub>k</sub>(i, j) = min(d<sub>k−1</sub>(i, j), d<sub>k−1</sub>(i, k) + d<sub>k−1</sub>(k, j)). Each table entry is reused many times. That is dynamic programming, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match (P) Prim’s algorithm, (Q) Floyd–Warshall, (R) merge sort and (S) Hamiltonian circuit with (i) backtracking, (ii) greedy, (iii) dynamic programming and (iv) divide and conquer.</p></div>
+ <div class="text">
+  <p>Prim grows a tree by the lightest edge leaving it: (ii). Floyd–Warshall: (iii). Merge sort: (iv). Finding a Hamiltonian circuit tries vertex after vertex and backs up when it is stuck: (i). That is P–ii, Q–iii, R–iv, S–i, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match 1. Dijkstra’s shortest path, 2. Floyd–Warshall, 3. binary search on a sorted array and 4. backtracking search on a graph with i. divide and conquer, ii. dynamic programming, iii. greedy design, iv. depth first search and v. breadth first search.</p></div>
+ <div class="text">
+  <p>Dijkstra always finishes the nearest vertex next: greedy, iii. Floyd–Warshall: ii. Binary search: i. Backtracking goes as deep as it can and backs up when stuck, which is exactly depth first search: iv. That is 1–iii, 2–ii, 3–i, 4–iv, option <b>(C)</b>. Option (D) differs only in the last pair; breadth first search never backs up.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 ACTIVITY SELECTION ============ -->
+<section id="activity" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Activity selection: finish early, fit more</h2>
+ <div class="text">
+  <p>A college has one seminar hall and eight requests for it. Each activity has a start time s and a finish time f, and it uses the hall from s up to f. Two activities clash if their times overlap; one that starts exactly when another finishes does not clash with it. Which activities should get the hall, so that as <b>many</b> as possible take place?</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Activity</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th></tr></thead>
+  <tbody>
+   <tr><td>Start s</td><td>1</td><td>2</td><td>4</td><td>0</td><td>5</td><td>8</td><td>9</td><td>11</td></tr>
+   <tr><td>Finish f</td><td>3</td><td>5</td><td>7</td><td>13</td><td>9</td><td>10</td><td>12</td><td>14</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Three greedy rules come to mind. Two of them fail:</p>
+  <ul>
+   <li><b>Earliest start first</b> picks D, which starts at 0. But D runs until 13 and clashes with every other activity, so only 1 activity takes place.</li>
+   <li><b>Shortest first</b> works on this table, but not in general. With [1, 5), [4, 7) and [6, 10), the shortest one, [4, 7), clashes with both others; taking it gives 1 activity, while [1, 5) and [6, 10) give 2.</li>
+   <li><b>Earliest finish first</b> is always right. Take the activity that finishes first. Throw away everything that clashes with it. Repeat with what is left.</li>
+  </ul>
+  <p>Sorted by finish time, the activities are A (3), B (5), C (7), E (9), F (10), G (12), D (13) and H (14). The greedy run remembers when the hall becomes free, which is the finish time of the last activity it took, and takes the next activity that starts at or after that time:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Activity</th><th>Start, finish</th><th>Hall free from</th><th>Decision</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>1, 3</td><td>start</td><td>take A; hall free from 3</td></tr>
+   <tr><td>B</td><td>2, 5</td><td>3</td><td>starts at 2 &lt; 3: skip</td></tr>
+   <tr><td>C</td><td>4, 7</td><td>3</td><td>take C; free from 7</td></tr>
+   <tr><td>E</td><td>5, 9</td><td>7</td><td>starts at 5 &lt; 7: skip</td></tr>
+   <tr><td>F</td><td>8, 10</td><td>7</td><td>take F; free from 10</td></tr>
+   <tr><td>G</td><td>9, 12</td><td>10</td><td>starts at 9 &lt; 10: skip</td></tr>
+   <tr><td>D</td><td>0, 13</td><td>10</td><td>starts at 0 &lt; 10: skip</td></tr>
+   <tr><td>H</td><td>11, 14</td><td>10</td><td>take H; free from 14</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-act"></div>
+  <figcaption>The eight activities sorted by finish time. Earliest finish first takes A, C, F and H (gold): each one is the first to finish among those that start after the last one taken. No choice of 5 activities avoids a clash, so 4 is the best possible.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Why earliest finish is safe.</b> Let a be the activity that finishes first. Take any best schedule, and let x be its first activity. Since a finishes no later than x, replacing x by a cannot create a clash: everything else in the schedule starts after x finishes, so it also starts after a finishes. The schedule still has the same number of activities. So some best schedule starts with a, and what remains is the same problem on the activities that start at or after a finishes. This is the exchange argument of Chapter 1.</p>
+  <p>The algorithm sorts once and then makes one pass, so it takes <b>Θ(n log n)</b> time, and only Θ(n) if the activities already come sorted by finish time. In C, with the activities sorted by finish time:</p>
+ </div>
+<pre class="calc">int pick(int s[], int f[], int n) {
+  int count = 0, last = -1;
+  for (int i = 0; i &lt; n; i++)
+    if (s[i] &gt;= last) {
+      count++;          /* take i */
+      last = f[i];
+    }
+  return count;
+}</pre>
+ <div class="text">
+  <p>By the same argument run backwards in time, <b>latest start first</b> is also safe: take the activity that starts last, throw away what clashes with it, and repeat. On the table above it takes H, F, C and A.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Fewest clashes first sounds clever but fails too, and so does shortest first. Only the finish time (or, in mirror image, the start time taken from the end) gives a safe choice. If activities have different values and you want the most value rather than the most activities, no greedy rule works: that needs dynamic programming.</p></div>
+
+ <h3>How many halls for all of them?</h3>
+ <div class="text">
+  <p>A different question: every activity must take place, so how many halls are needed? At any moment, the activities going on at that moment all need different halls. So you need at least as many halls as the largest number of activities that overlap at one moment, called the <b>depth</b> of the set. A greedy method always manages with exactly that many: go through the activities in order of start time, and put each one in any hall that is already free, opening a new hall only when none is.</p>
+  <p>In the table, at time 2 the activities A, B and D are all going on, and at time 6 C, D and E are. No moment has 4, so the depth is 3, and three halls are enough: one for A, C, F and H, one for B, E and G, and one for D.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For the number of halls, sort all the start and finish times on one line, count +1 at each start and −1 at each finish (a finish before a start at the same time), and the highest running total is the answer.</p></div>
+</div></section>
+
+<!-- ============ 3 SCHEDULING ============ -->
+<section id="jobs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Scheduling: the order of the jobs</h2>
+ <div class="text">
+  <p>One machine has to run a set of jobs, one at a time. In what order? The right greedy rule depends on what you want to make small. This chapter shows the three rules that come up in exams, each with its reason.</p>
+ </div>
+
+ <h3>Least waiting time: shortest job first</h3>
+ <div class="text">
+  <p>Four jobs need 6, 2, 8 and 3 minutes. A job’s <b>completion time</b> is the moment it finishes, and its <b>waiting time</b> is the time before it starts. In the order given, and with the shortest job first:</p>
+ </div>
+<pre class="calc">order 6 2 8 3:
+  finish  6  8 16 19   total 49
+  wait    0  6  8 16   total 30
+shortest first, 2 3 6 8:
+  finish  2  5 11 19   total 37
+  wait    0  2  5 11   total 18</pre>
+ <div class="text">
+  <p>The shortest-first order gives an average completion time of 37/4 = 9.25 minutes and an average wait of 18/4 = 4.5 minutes, the least possible. The reason is a simple count. The first job delays every job, itself included, so its time is counted n times in the total; the second job’s time is counted n − 1 times, and so on:</p>
+ </div>
+<pre class="calc">total = n·t<sub>1</sub> + (n − 1)·t<sub>2</sub> + … + 1·t<sub>n</sub>
+      = 4·2 + 3·3 + 2·6 + 1·8 = 37</pre>
+ <div class="text">
+  <p>The largest multiplier should go with the smallest time, so the jobs should run from shortest to longest. As an exchange argument: if a long job runs just before a shorter one, swapping the two makes the shorter one finish earlier by the long job’s time and the long one finish later by the short job’s time. The total drops by the difference. This is why shortest job first gives the least average waiting time in CPU scheduling.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>If the jobs also have weights (how much each one matters) and you want the least total weighted completion time, sort them by time divided by weight, smallest first. With equal weights this is shortest job first.</p></div>
+
+ <h3>Most profit: jobs with deadlines</h3>
+ <div class="text">
+  <p>Now every job takes exactly one unit of time, has a <b>deadline</b> d, and earns a <b>profit</b> p only if it finishes by its deadline. Not every job can make it. Which jobs should run, and when, to earn the most?</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+  <tbody>
+   <tr><td>Deadline d</td><td>2</td><td>1</td><td>2</td><td>3</td><td>1</td><td>4</td><td>3</td></tr>
+   <tr><td>Profit p</td><td>35</td><td>30</td><td>25</td><td>20</td><td>15</td><td>10</td><td>5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Time is cut into slots: slot 1 runs from 0 to 1, slot 2 from 1 to 2, and so on. A job with deadline d can use any slot from 1 to d. The greedy rule: go through the jobs from the <b>highest profit</b> down, and put each one in the <b>latest free slot</b> at or before its deadline. If every such slot is taken, drop the job.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Profit</th><th>Deadline</th><th>Decision</th><th>Slots 1 2 3 4</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>35</td><td>2</td><td>slot 2</td><td>· A · ·</td></tr>
+   <tr><td>B</td><td>30</td><td>1</td><td>slot 1</td><td>B A · ·</td></tr>
+   <tr><td>C</td><td>25</td><td>2</td><td>slots 2 and 1 taken: drop</td><td>B A · ·</td></tr>
+   <tr><td>D</td><td>20</td><td>3</td><td>slot 3</td><td>B A D ·</td></tr>
+   <tr><td>E</td><td>15</td><td>1</td><td>slot 1 taken: drop</td><td>B A D ·</td></tr>
+   <tr><td>F</td><td>10</td><td>4</td><td>slot 4</td><td>B A D F</td></tr>
+   <tr><td>G</td><td>5</td><td>3</td><td>slots 3, 2, 1 taken: drop</td><td>B A D F</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The profit is 30 + 35 + 20 + 10 = <b>95</b>, and no choice of jobs does better. The three most profitable jobs, A, B and C, cannot all run, because all three have deadlines of 2 or less and there are only two slots before time 2. That is the test for any set of jobs: it can be scheduled exactly when, for every t, at most t of its jobs have a deadline of t or less.</p>
+  <p>Why the <b>latest</b> free slot? A job placed as late as possible leaves the early slots open for jobs whose deadlines are earlier. Had A gone into slot 1, B (deadline 1) would have been dropped and the profit would fall.</p>
+ </div>
+ <figure>
+  <div id="fig-jobs"></div>
+  <figcaption>The four slots after the greedy run. Each kept job sits in the latest free slot at or before its deadline. C, E and G are dropped: the red brackets below show the slots each of them could use, and every one was already taken by a more profitable job.</figcaption>
+ </figure>
+<pre class="calc">#define T 50    /* latest deadline */
+/* sorted by profit, highest first */
+int jobs(int d[], int p[], int n) {
+  int slot[T + 1] = {0}, sum = 0;
+  for (int i = 0; i &lt; n; i++)
+    for (int t = d[i]; t &gt;= 1; t--)
+      if (!slot[t]) {   /* free */
+        slot[t] = 1;
+        sum += p[i];
+        break;
+      }
+  return sum;
+}</pre>
+ <div class="text">
+  <p>Sorting takes Θ(n log n). The search for a free slot can walk back over up to n slots for each job, so this simple version takes <b>O(n²)</b> in the worst case. Keeping, for each slot, a link to the latest free slot at or before it (a disjoint-set structure, as in Chapter 8) brings the search down to almost constant time per job.</p>
+ </div>
+
+ <h3>Least lateness: earliest deadline first</h3>
+ <div class="text">
+  <p>A third goal: all the jobs must run, each has a running time and a deadline, and a job that finishes after its deadline is <b>late</b> by the difference. Make the largest lateness as small as possible. Here the rule is <b>earliest deadline first</b>, and the running times do not matter at all. For four jobs P (time 3, deadline 3), Q (2, 4), R (4, 6) and S (1, 8):</p>
+ </div>
+<pre class="calc">earliest deadline: P Q R S
+  finish     3  5  9 10
+  late by    0  1  3  2    max 3
+shortest first:    S Q P R
+  finish     1  3  6 10
+  late by    0  0  3  4    max 4</pre>
+ <div class="text">
+  <p>If a job with a later deadline runs just before one with an earlier deadline, swapping them never makes the worst lateness larger: the job that moves earlier can only get less late, and the job that moves later now finishes when the other one used to, but its deadline is later, so it is less late than the other job was. Swap until the jobs are in deadline order.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Read the goal before choosing the rule. Least total or average waiting: shortest job first. Least maximum lateness: earliest deadline first. Most profit from one-unit jobs with deadlines: highest profit first, each in its latest free slot. Using one goal’s rule for another gives a wrong answer that looks reasonable.</p></div>
+</div></section>
+
+<!-- ============ 4 KNAPSACK ============ -->
+<section id="knapsack" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>The knapsack: fractions yes, whole items no</h2>
+ <div class="text">
+  <p>A bag can carry 15 kg. There are five items, each with a weight and a value. Which should go in the bag to carry the most value?</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Item</th><th>Weight (kg)</th><th>Value (₹)</th><th>Value per kg</th></tr></thead>
+  <tbody>
+   <tr><td>I1</td><td>5</td><td>30</td><td>6</td></tr>
+   <tr><td>I2</td><td>10</td><td>40</td><td>4</td></tr>
+   <tr><td>I3</td><td>4</td><td>28</td><td>7</td></tr>
+   <tr><td>I4</td><td>6</td><td>18</td><td>3</td></tr>
+   <tr><td>I5</td><td>3</td><td>15</td><td>5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The answer depends on one question: can an item be cut? Sugar or rice can be carried in any amount; a laptop cannot.</p>
+ </div>
+
+ <h3>Fractional knapsack: greedy by value per kg</h3>
+ <div class="text">
+  <p>If any fraction of an item may be taken, the greedy rule is: sort the items by <b>value per kg</b>, highest first, and take each one whole while it fits. When the next item does not fit, take the fraction of it that fills the bag, and stop.</p>
+ </div>
+<pre class="calc">order by value per kg:
+  I3 7, I1 6, I5 5, I2 4, I4 3
+take I3:  4 kg, room 11, value 28
+take I1:  5 kg, room  6, value 58
+take I5:  3 kg, room  3, value 73
+I2 is 10 kg: take 3/10 of it
+  0.3 × 40 = 12,  value 85</pre>
+ <figure>
+  <div id="fig-knap"></div>
+  <figcaption>The 15 kg bag filled greedily, item by item in order of value per kg. The first three items go in whole; the last 3 kg are 3/10 of I2. Total value ₹ 85. Point at a part to see its weight and value.</figcaption>
+ </figure>
+ <div class="text">
+  <p>This is the best possible. Think of the bag as 15 separate kilograms. Each kilogram can be filled with something worth at most the best value per kg still available, and the greedy fill gives every kilogram exactly that. In exchange form: if some best answer leaves part of a higher-ratio item out while carrying some of a lower-ratio item, swapping a little of the lower item for the same weight of the higher one raises the value, which is impossible. Only the last item taken is ever cut, so at most <b>one</b> item is split. The work is a sort and one pass: <b>Θ(n log n)</b>.</p>
+ </div>
+
+ <h3>0/1 knapsack: greedy fails</h3>
+ <div class="text">
+  <p>If each item must be taken whole or left behind, the same greedy rule takes I3, I1 and I5 (12 kg, ₹ 73), and then neither I2 (10 kg) nor I4 (6 kg) fits in the 3 kg that are left. Other greedy rules do no better:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Rule</th><th>Items taken</th><th>Weight</th><th>Value</th></tr></thead>
+  <tbody>
+   <tr><td>Highest value per kg</td><td>I3, I1, I5</td><td>12</td><td>73</td></tr>
+   <tr><td>Highest value</td><td>I2, I1</td><td>15</td><td>70</td></tr>
+   <tr><td>Lightest first</td><td>I5, I3, I1</td><td>12</td><td>73</td></tr>
+   <tr><td>Best possible</td><td>I1, I3, I4</td><td>15</td><td>76</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The best choice, I1 + I3 + I4, uses an item with the worst value per kg, I4, because it fills the bag exactly. Greedy cannot see that: once the space left is too small for whole items, it is wasted. The 0/1 knapsack has no safe greedy choice; it is solved by <b>dynamic programming</b> in O(nW) time, where W is the capacity.</p>
+  <p>Two facts link the two versions. The fractional answer is never below the 0/1 answer, because every 0/1 choice is also allowed when cutting is allowed: here 85 ≥ 76. And the better of two simple answers, the greedy value and the most valuable single item that fits, is always at least half of the best 0/1 value.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>Items of weight 10, 7, 4 and 2 kg have values ₹ 60, 28, 20 and 24, one unit of each, and no item may be split. The bag holds 11 kg. V<sub>opt</sub> is the best total value; V<sub>greedy</sub> is the value packed by a greedy algorithm that sorts the items by value per kg, highest first, and packs them in that order. What is V<sub>opt</sub> − V<sub>greedy</sub>?</p></div>
+ <div class="text">
+  <p>The values per kg are 6, 4, 5 and 12, so the greedy order is item 4, item 1, item 3, item 2. Greedy packs item 4 (2 kg, ₹ 24). Item 1 (10 kg) would make 12 kg: it does not fit, so it is passed over. Item 3 (4 kg) fits: 6 kg, ₹ 44. Item 2 (7 kg) would make 13 kg: passed over. So V<sub>greedy</sub> = 44.</p>
+  <p>The best choice is item 1 alone: 10 kg, ₹ 60. Adding any other item would pass 11 kg, and without item 1 the best that fits is items 2 and 4, 9 kg and ₹ 52. So V<sub>opt</sub> = 60 and the answer is 60 − 44 = <b>16</b>.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>In this question greedy does not stop when item 1 fails to fit; it moves on and packs item 3. Read how the question’s greedy treats an item that does not fit. Had it stopped, V<sub>greedy</sub> would be 24.</p></div>
+</div></section>
+
+<!-- ============ 5 HUFFMAN CODES ============ -->
+<section id="huffman" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Huffman codes: short codes for common letters</h2>
+ <div class="text">
+  <p>A computer stores text as bits. With six letters P, Q, R, S, T and U, a <b>fixed-length code</b> gives each letter 3 bits, since 2 bits make only 4 patterns and 3 bits make 8. A message of 100 letters then takes 300 bits. But in most messages some letters are far more common than others. Giving the common letters short codes and the rare ones long codes saves bits, just as Morse code gives E a single dot.</p>
+  <p>Suppose a 100-letter message has these letter counts, called <b>frequencies</b>:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Letter</th><th>P</th><th>Q</th><th>R</th><th>S</th><th>T</th><th>U</th></tr></thead>
+  <tbody><tr><td>Frequency</td><td>32</td><td>24</td><td>18</td><td>12</td><td>9</td><td>5</td></tr></tbody>
+ </table></div>
+
+ <h3>Prefix codes are trees</h3>
+ <div class="text">
+  <p>Codes of different lengths bring a danger. If a = 0, b = 01 and c = 1, the bits 01 could mean b, or a followed by c. To avoid this, a code must be <b>prefix-free</b>: no letter’s code is the beginning (prefix) of another letter’s code. Then decoding is easy and has only one result: read bits until they spell a code, write that letter, and start again.</p>
+  <p>A prefix-free code is the same thing as a binary tree with the letters at its leaves. Going to a left child writes 0 and going to a right child writes 1, so a letter’s code is the path from the root to its leaf, and its <b>code length is its depth</b>. Because letters sit only at leaves, no path to one letter passes through another, which is exactly the prefix rule. The cost of a code is the total number of bits:</p>
+ </div>
+ <p class="eq">total bits = Σ frequency(x) × length(x)</p>
+ <div class="text">
+  <p>Dividing by the number of letters in the message (or using probabilities instead of counts) gives the <b>average code length</b> in bits per letter. In a best tree, every node that is not a leaf has two children. A node with only one child could be replaced by that child, making every code below it one bit shorter.</p>
+ </div>
+
+ <h3>Huffman’s algorithm</h3>
+ <div class="text">
+  <p>Huffman’s greedy rule builds the best tree from the bottom up:</p>
+  <ol>
+   <li>Make each letter a tree with one node, weighted by its frequency.</li>
+   <li>Take the two trees with the <b>smallest weights</b> and join them under a new root, whose weight is the sum of theirs.</li>
+   <li>Repeat step 2 until one tree is left. With n letters this takes n − 1 joins.</li>
+  </ol>
+ </div>
+<pre class="calc">weights 32 24 18 12 9 5
+join  5 +  9 =  14
+join 12 + 14 =  26
+join 18 + 24 =  42
+join 26 + 32 =  58
+join 42 + 58 = 100   (the root)</pre>
+ <figure>
+  <div id="fig-huff"></div>
+  <figcaption>The Huffman tree for the six frequencies. The numbers in circles are the joined weights, in the order they were made (badges 1 to 5). Left branches write 0 and right branches write 1, so P = 11, Q = 01, R = 00, S = 100, T = 1011 and U = 1010.</figcaption>
+ </figure>
+ <div class="text">
+  <p>P, Q and R get 2-bit codes, S gets 3 bits, and the two rarest letters, T and U, get 4 bits each. The message now takes</p>
+ </div>
+<pre class="calc">32·2 + 24·2 + 18·2 + 12·3 + 9·4 + 5·4
+  = 64 + 48 + 36 + 36 + 36 + 20
+  = 240 bits</pre>
+ <div class="text">
+  <p>That is 2.4 bits per letter instead of 3, a saving of 20%. To decode 1011001000111, read from the left: 1011 is T, 00 is R, 100 is S, 01 is Q and 11 is P, so the message is TRSQP.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The total number of bits is the <b>sum of all the joined weights</b>: 14 + 26 + 42 + 58 + 100 = 240. Each letter’s frequency is part of every joined weight above it, once per level, so it is counted exactly (depth) times. This skips the code lengths entirely. With probabilities instead of counts, the same sum gives the average length per letter.</p></div>
+
+ <h3>Why the two smallest?</h3>
+ <div class="text">
+  <p>Two facts make the greedy join safe. First, the two rarest letters can always sit together as a pair of brothers at the deepest level of some best tree: if a rarer letter sat higher than a more common one, swapping them would move the rare letter down and the common one up, which cannot add bits. Second, once the two rarest letters x and y are joined into one node of weight f(x) + f(y), every tree for the smaller set of letters costs exactly f(x) + f(y) less than the same tree with the node split back into x and y. So a best tree for the smaller problem gives a best tree for the whole. Huffman’s codes are the best possible among <b>all</b> prefix codes.</p>
+  <p>With a min-heap of weights, each of the n − 1 joins takes two deletions and one insertion, so the algorithm runs in <b>Θ(n log n)</b> time.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>When weights tie, different choices give different trees, and even different code lengths, but always the same total. For weights 1, 1, 2, 2: after joining 1 + 1 = 2, there are three trees of weight 2. Joining the two old ones gives lengths 2, 2, 2, 2; joining the new one with an old one gives lengths 3, 3, 2, 1. Both cost 12 bits. If a question asks for “the” code length of a letter, check whether a tie could change it.</p></div>
+ <div class="text">
+  <p>Two more facts help with quick answers. If every probability is a power of 1/2, a letter with probability 1/2<sup>k</sup> gets a code of exactly k bits. And codes can be very unequal: with frequencies like 1, 1, 2, 4, 8, …, where each is at least the sum of all the smaller ones, every join takes the tree built so far and one new letter, so the tree is a single long chain and the two rarest of n letters get codes n − 1 bits long.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>A message is made of the characters P, Q, R, S and T with probabilities 0.22, 0.34, 0.17, 0.19 and 0.08. If a message of 100 characters is encoded with Huffman coding, what is the expected length of the encoded message in bits?</p></div>
+ <div class="text">
+  <p>Join the two smallest each time: 0.08 + 0.17 = 0.25 (T and R), then 0.19 + 0.22 = 0.41 (S and P), then 0.25 + 0.34 = 0.59, then 0.41 + 0.59 = 1.00. The sum of the joined weights is the average length:</p>
+ </div>
+<pre class="calc">0.25 + 0.41 + 0.59 + 1.00
+  = 2.25 bits per character
+100 characters: 225 bits</pre>
+ <div class="text"><p>As a check, Q, P and S get 2 bits and R and T get 3: 2 × (0.34 + 0.22 + 0.19) + 3 × (0.17 + 0.08) = 1.5 + 0.75 = 2.25. The answer is <b>225</b>.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>The letters a, b, c, d, e, f have probabilities 1/2, 1/4, 1/8, 1/16, 1/32, 1/32. Which is the Huffman code: (A) 0, 10, 110, 1110, 11110, 11111; (B) 11, 10, 011, 010, 001, 000; (C) 11, 10, 01, 001, 0001, 0000; or (D) 110, 100, 010, 000, 001, 111? And what is the average length of the correct code?</p></div>
+ <div class="text">
+  <p>Every probability is a power of 1/2, so the lengths are 1, 2, 3, 4, 5 and 5: join e + f = 1/16, then that with d, then with c, then with b, then with a. Only option <b>(A)</b> has these lengths. Its average length is the sum of the joined weights:</p>
+ </div>
+<pre class="calc">1/16 + 1/8 + 1/4 + 1/2 + 1
+  = 1.9375 bits</pre>
+ <div class="text">
+  <p>That is option <b>(D)</b> of the second question. The other options there are the averages of the wrong codes: code (B) averages 2.25 bits, code (C) 2.1875 and code (D) 3.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>Each letter of the string abbccddeee gets a binary code such that (1) no letter’s code is a prefix of another’s, and (2) of two letters with the same frequency, the one earlier in dictionary order gets a code no longer than the other’s. What is the least possible length of the encoded string: 21, 23, 25 or 30?</p></div>
+ <div class="text">
+  <p>The frequencies are a 1, b 2, c 2, d 2 and e 3. Huffman’s joins give the least total for any prefix code, so the only question is whether rule (2) can be kept. The first join takes a (1) and one of the three letters of frequency 2, which is a tie. Choose d, the last of them in dictionary order:</p>
+ </div>
+<pre class="calc">join a 1 + d 2 = 3
+join b 2 + c 2 = 4
+join (ad) 3 + e 3 = 6
+join 4 + 6 = 10
+total = 3 + 4 + 6 + 10 = 23</pre>
+ <div class="text">
+  <p>The lengths are b 2, c 2, e 2, a 3 and d 3. Rule (2) holds, since b and c are no longer than d. So the answer is <b>23</b>, option <b>(B)</b>. Joining a with b instead would also give 23 bits, but b would then be longer than c and d, which rule (2) forbids. A fixed 3-bit code would give 30.</p>
+ </div>
+</div></section>
+
+<!-- ============ 6 MERGING FILES ============ -->
+<section id="merges" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Merging files: Huffman again</h2>
+ <div class="text">
+  <p>Two sorted files with m and n records can be merged into one sorted file by walking through both and moving each record once: <b>m + n moves</b>. The merge compares the two front records before each move, until one file runs out, so it makes at most <b>m + n − 1 comparisons</b>.</p>
+  <p>Now five sorted files hold 12, 7, 25, 18 and 4 records, and they must become one file by merging two files at a time. The order matters. Merging from left to right, each new file joining the growing result, costs</p>
+ </div>
+<pre class="calc">12 +  7 = 19
+19 + 25 = 44
+44 + 18 = 62
+62 +  4 = 66
+moves: 19 + 44 + 62 + 66 = 191</pre>
+ <div class="text">
+  <p>Picture the merges as a tree with the files at the leaves. A record is moved once in every merge it takes part in, so a record in a file at depth d is moved d times. The total number of moves is the sum of size × depth over the files: the same sum that Huffman’s algorithm makes as small as possible. So the best order is to <b>merge the two smallest files every time</b>, putting each merged file back among the others:</p>
+ </div>
+<pre class="calc">files 4 7 12 18 25
+ 4 +  7 = 11   files 11 12 18 25
+11 + 12 = 23   files 18 23 25
+18 + 23 = 41   files 25 41
+25 + 41 = 66
+moves: 11 + 23 + 41 + 66 = 141</pre>
+ <figure>
+  <div id="fig-merge"></div>
+  <figcaption>The best merge order as a tree. The files of 4 and 7 records sit 4 merges deep, 12 sits 3 deep, 18 sits 2 deep and 25 only 1 deep, so the moves add up to 4·4 + 7·4 + 12·3 + 18·2 + 25·1 = 141, against 191 for merging from left to right.</figcaption>
+ </figure>
+ <div class="text">
+  <p>For <b>comparisons</b> in the worst case, each merge makes at most one comparison fewer than it makes moves, and k files need k − 1 merges. So the worst-case comparisons are the moves minus (k − 1): here 141 − 4 = 137.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>Sorted sequences P, Q, R, S and T have lengths 20, 24, 30, 35 and 50. They are merged into one sequence by merging two sequences at a time. How many comparisons does the best order need in the worst case?</p></div>
+ <div class="text">
+  <p>Merge the two shortest each time, putting each result back in the list:</p>
+ </div>
+<pre class="calc">20 + 24 =  44   compare 43
+30 + 35 =  65   compare 64
+44 + 50 =  94   compare 93
+65 + 94 = 159   compare 158
+total comparisons = 358</pre>
+ <div class="text">
+  <p>The answer is <b>358</b>: the 362 moves less one for each of the 4 merges. “Divide and conquer, made simple” works this question too, as part of merging.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>After a merge, put the new file back in its place among the others. In GATE 2014 the second merge is 30 + 35, not 44 + 30, because 44 is no longer one of the two smallest. Merging the newest file with the next one each time is the left-to-right order, and it costs more.</p></div>
+ <div class="text">
+  <p><b>Three files at a time.</b> If each merge may combine three files, the same greedy works with three smallest files at a time, but there is a catch. Each merge turns 3 files into 1, removing 2, so the count of files must be odd for the merges to come out even. If it is not, first add an empty file of size 0. For files of 2, 3, 5, 7, 9 and 10 records, add one empty file: merge 0 + 2 + 3 = 5, then 5 + 5 + 7 = 17, then 9 + 10 + 17 = 36, for 5 + 17 + 36 = 58 moves. In general, with merges of k files, add empty files until k − 1 divides the number of files minus one.</p>
+ </div>
+</div></section>
+
+<!-- ============ 7 SPANNING TREES ============ -->
+<section id="mst" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Minimum spanning trees: the cut and cycle rules</h2>
+ <div class="text">
+  <p>Seven villages must be joined by cable so that every village can reach every other, maybe through others. Each possible cable has a cost. Which cables should be laid to make the total cost as small as possible?</p>
+  <p>The villages are the vertices of a graph, the possible cables are its edges, and the costs are the edge <b>weights</b>. A set of edges that joins all the vertices must be connected, and the cheapest such set never contains a cycle: one edge of a cycle could be removed and everything would still be joined. So the answer is a tree that reaches every vertex.</p>
+  <ul>
+   <li>A <b>spanning tree</b> of a connected undirected graph with n vertices is a set of edges that connects all n vertices and has no cycle. It always has exactly <b>n − 1</b> edges.</li>
+   <li>A <b>minimum spanning tree</b> (MST) is a spanning tree whose total weight is as small as possible.</li>
+  </ul>
+  <p>Two facts about any spanning tree T are used in almost every proof in this book. <b>Adding</b> any edge of the graph that is not in T creates exactly one cycle, made of that edge and the path in T between its two ends. <b>Removing</b> any edge of T splits it into two pieces.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>How many spanning trees does the complete graph on 4 vertices A, B, C and D have?</p></div>
+ <div class="text">
+  <p>A complete graph on n labelled vertices has n<sup>n−2</sup> spanning trees (this is <b>Cayley’s formula</b>), so K<sub>4</sub> has 4<sup>2</sup> = <b>16</b>. Counting directly: a spanning tree of 4 vertices has 3 of the 6 edges. There are 20 ways to choose 3 edges, and the only choices that fail are the 4 triangles, which leave one vertex out. 20 − 4 = 16.</p>
+ </div>
+
+ <h3>Cuts, and the cut rule</h3>
+ <div class="text">
+  <p>A <b>cut</b> splits the vertices into two groups, S and the rest, neither of them empty. An edge <b>crosses</b> the cut if its two ends are on different sides. Every spanning tree must contain at least one crossing edge, or the two sides would not be joined. The cut rule says which crossing edge is a safe choice:</p>
+ </div>
+ <p class="eq">Cut rule: the lightest edge crossing any cut is in some MST.</p>
+ <div class="text">
+  <p>If it is strictly lighter than every other crossing edge, it is in <b>every</b> MST. The reason is an exchange. Let e be the lightest crossing edge, and let T be an MST without e. Adding e to T makes a cycle. That cycle crosses the cut along e, and a cycle that crosses a cut must cross back, so it contains another crossing edge f of T. Swap them: T − f + e is still a spanning tree, and since w(e) ≤ w(f) it is no heavier, so it is an MST that contains e. If e is strictly the lightest, the swap would make a tree lighter than T, which is impossible; so T could not have left e out.</p>
+ </div>
+ <figure>
+  <div id="fig-rules"></div>
+  <figcaption>The graph used for MSTs in this book: 7 vertices and 11 edges with weights 1 to 11. The cut S = {A, B, C} (shaded) is crossed by four edges: C–D 5, B–D 6, B–E 9 and C–F 11. The lightest of them, C–D (gold), must be in the MST. On the cycle B, D, E the heaviest edge, B–E (red, dashed), can never be in it.</figcaption>
+ </figure>
+ <div class="text">
+  <p>A useful special case takes S to be a single vertex v. The edges crossing that cut are the edges at v, so <b>the lightest edge at each vertex is in some MST</b>, and in every MST if it is strictly the lightest there. In the figure, D–F (weight 1) is the lightest edge at both D and F, and A–C (weight 2) is the lightest at A.</p>
+ </div>
+
+ <h3>Cycles, and the cycle rule</h3>
+ <p class="eq">Cycle rule: an edge that is strictly the heaviest on some cycle is in no MST.</p>
+ <div class="text">
+  <p>Again an exchange shows it. Suppose an MST T contains e, the heaviest edge of a cycle C. Removing e splits T into two pieces. The rest of C still joins the two ends of e, so some other edge f of C runs between the two pieces, and f is lighter than e. Then T − e + f is a spanning tree lighter than T, which is impossible. If the heaviest weight on the cycle is shared by two edges, the rule weakens to: some MST leaves e out.</p>
+  <p>In the figure, B–E (9) is the heaviest edge of the cycle B, D, E, so it is out. So is F–G (10), the heaviest of the cycle D, E, G, F, and C–F (11), the heaviest of the cycle C, D, F. In fact every edge outside the MST is the heaviest edge of the cycle it makes with the tree, and Kruskal’s algorithm in the next chapter turns exactly this into a method.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>To test one edge u–v quickly: it is in every MST if every other route from u to v uses some heavier edge. It is in no MST if some other route from u to v uses only lighter edges. Ties are the in-between case.</p></div>
+
+ <h3>When is the MST unique?</h3>
+ <div class="text">
+  <p>If all edge weights are <b>different</b>, the MST is unique. Suppose there were two, T<sub>1</sub> and T<sub>2</sub>, and let e be the lightest edge that is in one of them but not the other, say in T<sub>1</sub>. Adding e to T<sub>2</sub> makes a cycle, and that cycle has an edge f that is not in T<sub>1</sub> (or T<sub>1</sub> would contain a cycle). That f is in T<sub>2</sub> but not T<sub>1</sub>, so it is heavier than e, and T<sub>2</sub> − f + e is lighter than T<sub>2</sub>: impossible.</p>
+  <p>The converse is false. A graph with equal weights can still have only one MST, for example when the graph is itself a tree, or when the equal edges never compete for a place.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Three statements sound like the rules but are false. (1) The lightest edge of a cycle is in every MST: in the figure, B–D (6) is the lightest edge of the cycle B, D, E, yet it is in no MST, because the route B, C, D costs only 3 and 5. (2) The heaviest edge at a vertex is in no MST: at D, the heaviest edge D–E (7) is in the MST, and a vertex with only one edge must use it whatever it weighs. (3) The heaviest edge of the graph is never in an MST: it must be, if it is the only edge to some vertex.</p></div>
+ <div class="text">
+  <p>Two more facts hold whenever the weights are different. The lightest and second lightest edges are always in the MST, since two edges cannot make a cycle. The third lightest is left out only if it closes a triangle with the first two.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>G is a simple undirected graph with all edge weights different. Which are true? (A) In every cycle, the heaviest edge is in no MST. (B) In every cycle, the lightest edge is in every MST. (C) At every vertex, the heaviest edge on it is in no MST. (D) At every vertex, the lightest edge on it is in every MST.</p></div>
+ <div class="text">
+  <p>(A) is the cycle rule, and (D) is the cut rule for the cut around one vertex: both true. (B) is the first trap above, and (C) is the second: a vertex with a single edge must use it. The answer is <b>(A) and (D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2022</b><p>All edge weights of a simple undirected graph G are different. Which are true? (A) The edge with the second smallest weight is in every MST. (B) One or both of the edges with the third and fourth smallest weights are in every MST. (C) For any cut, the lightest crossing edge is in every MST. (D) G can have more than one MST.</p></div>
+ <div class="text">
+  <p>(A) holds because the two lightest edges cannot form a cycle. For (B): the third edge is left out only if it closes a triangle with the first two, and then all three edges between those three vertices are used up, so the fourth edge must reach a new vertex and cannot close a cycle. (C) is the cut rule with a strict lightest edge. (D) is false: different weights mean one MST. The answer is <b>(A), (B) and (C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>G is a connected undirected weighted graph. S<sub>1</sub>: there is a minimum-weight edge of G that is in every MST of G. S<sub>2</sub>: if all edge weights are different, G has a unique MST. Which are true?</p></div>
+ <div class="text">
+  <p>Take a triangle whose three edges all weigh 1. Each pair of edges is an MST, so each edge is missing from one of the three MSTs, and no edge is in every MST: S<sub>1</sub> is false. S<sub>2</sub> is the uniqueness fact. The answer is <b>(C)</b>: S<sub>1</sub> false, S<sub>2</sub> true.</p>
+ </div>
+ <div class="box key"><b>GATE 2019</b><p>G is any connected, weighted, undirected graph. I: G has a unique MST if no two edges have the same weight. II: G has a unique MST if every cut of G has a unique minimum-weight crossing edge. Which are true?</p></div>
+ <div class="text">
+  <p>I is the uniqueness fact. For II, suppose two MSTs T<sub>1</sub> and T<sub>2</sub> differ, and let e be in T<sub>1</sub> but not in T<sub>2</sub>. Removing e from T<sub>1</sub> gives a cut that only e crosses among T<sub>1</sub>’s edges. That cut’s unique lightest edge is in every MST, so it is in T<sub>1</sub>, so it is e; but then e is in T<sub>2</sub> too, a contradiction. Both are true: option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>In an undirected simple graph G with all edge weights different, e is one edge. I: if e is the lightest edge of some cycle, every MST includes e. II: if e is the heaviest edge of some cycle, every MST excludes e. Which are true?</p></div>
+ <div class="text">
+  <p>II is the cycle rule. I is false: B–D in the figure is the lightest edge of the cycle B, D, E and is in no MST. The answer is <b>(B)</b>, II only.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>w is the smallest edge weight of a connected undirected graph, and e is one edge of weight w. Which is false? (A) Some MST contains e. (B) If an MST T does not contain e, then the cycle formed by adding e to T has all its edges of weight w. (C) Every MST has an edge of weight w. (D) e is in every MST.</p></div>
+ <div class="text">
+  <p>(A): e is a lightest edge across any cut between its two ends, so by the cut rule some MST contains it. (B): every edge on that cycle weighs at most w, or swapping it for e would make a lighter tree, and at least w, since w is the smallest weight; so all weigh exactly w. (C): an MST with no edge of weight w could take in e and drop a heavier edge of the cycle, becoming lighter. (D) is false when another edge also weighs w, as in the triangle with three edges of weight 1. The answer is <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>Every edge of a connected undirected graph G has a positive integer weight, and every spanning tree of G has an even weight. Which are true for every such G? (A) All edges have even weight. (B) All edges are even or all are odd. (C) In each cycle, all edges are even. (D) In each cycle, either all edges are even or all are odd.</p></div>
+ <div class="text">
+  <p>Suppose a cycle had an even edge e and an odd edge f. Take a spanning tree T that contains the whole cycle except e; it contains f. Adding e to T closes exactly that cycle, so T − f + e is also a spanning tree, and its weight differs from T’s by w(e) − w(f), which is odd. One of the two trees would then have odd weight. So (D) is true.</p>
+  <p>The others fail on small graphs. If G is a path with edge weights 1 and 1, its only spanning tree weighs 2, so (A) fails. A path with weights 1, 1 and 2 has one spanning tree of weight 4 and mixed edges, so (B) fails. A triangle with weights 1, 1, 1 has spanning trees of weight 2, but its cycle has odd edges, so (C) fails. The answer is <b>(D)</b> only.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>The Jaccard coefficient of two sets is the size of their intersection divided by the size of their union. Over all pairs of spanning trees of the complete graph K<sub>n</sub> (n &gt; 4), each tree seen as its set of edges, what is the lowest possible Jaccard coefficient: 1/n, 1/(2n − 3), 0 or 1/(n − 1)?</p></div>
+ <div class="text">
+  <p>The coefficient is 0 exactly when two spanning trees share no edge. Two such trees need 2(n − 1) edges, and K<sub>n</sub> has n(n − 1)/2, which is enough once n ≥ 4. One pair that works: the path 1, 2, 3, …, n, and the tree made of the edges from vertex 1 to each of 3, 4, …, n together with the edge 2–4. The second tree has n − 1 edges, reaches every vertex, and uses none of the path’s edges. So the lowest value is <b>0</b>, option <b>(C)</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 8 KRUSKAL ============ -->
+<section id="kruskal" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Kruskal’s algorithm: the lightest edge first</h2>
+ <div class="text">
+  <p>Kruskal’s algorithm applies the two rules of Chapter 7 to the edges in order of weight:</p>
+  <ol>
+   <li>Sort the edges by weight, lightest first.</li>
+   <li>Start with every vertex on its own: a forest of n one-vertex trees.</li>
+   <li>Look at each edge in order. If its two ends are in <b>different</b> trees, add it, which joins the two trees into one. If both ends are already in the <b>same</b> tree, adding it would make a cycle, so skip it.</li>
+   <li>Stop when n − 1 edges have been added.</li>
+  </ol>
+  <p>Each added edge is safe by the cut rule: when edge u–v joins two trees, take S to be the tree containing u. Every lighter edge has already been looked at, and each one was either added (so it lies inside a tree) or skipped (so it also lies inside a tree); none of them crosses this cut. So u–v is the lightest crossing edge. Each skipped edge is the heaviest edge of the cycle it would close, so the cycle rule throws it out.</p>
+  <p>On the graph of Chapter 7:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Edge</th><th>Weight</th><th>Decision</th><th>Trees afterwards</th></tr></thead>
+  <tbody>
+   <tr><td>D–F</td><td>1</td><td>add (1st)</td><td>{D, F}, others alone</td></tr>
+   <tr><td>A–C</td><td>2</td><td>add (2nd)</td><td>{A, C}, {D, F}</td></tr>
+   <tr><td>B–C</td><td>3</td><td>add (3rd)</td><td>{A, B, C}, {D, F}</td></tr>
+   <tr><td>A–B</td><td>4</td><td>skip: A and B are already joined</td><td>no change</td></tr>
+   <tr><td>C–D</td><td>5</td><td>add (4th)</td><td>{A, B, C, D, F}</td></tr>
+   <tr><td>B–D</td><td>6</td><td>skip: B and D are already joined</td><td>no change</td></tr>
+   <tr><td>D–E</td><td>7</td><td>add (5th)</td><td>{A, B, C, D, E, F}</td></tr>
+   <tr><td>E–G</td><td>8</td><td>add (6th): n − 1 edges, stop</td><td>all seven</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The MST weighs 1 + 2 + 3 + 5 + 7 + 8 = <b>26</b>. The last three edges, B–E (9), F–G (10) and C–F (11), are never even looked at; each would have been skipped anyway.</p>
+ </div>
+ <figure>
+  <div id="fig-kruskal"></div>
+  <figcaption>Kruskal’s algorithm on the book graph. Gold edges are added, numbered in the order they are added; red dashed edges are looked at and skipped because they would close a cycle; faint edges are never looked at. Point at an edge to see what happens to it.</figcaption>
+ </figure>
+
+ <h3>Keeping track of the trees</h3>
+ <div class="text">
+  <p>The one question Kruskal’s algorithm asks over and over is “are u and v already in the same tree?” A <b>disjoint-set</b> structure (also called union–find) answers it. Every tree has one vertex that stands for it, its <b>root</b>. Each vertex keeps a link to a parent, and following the links from any vertex leads to its root. Two vertices are in the same tree exactly when they reach the same root, and joining two trees just links one root to the other.</p>
+ </div>
+<pre class="calc">struct edge { int u, v, w; };
+int parent[N];
+
+int find(int x) {
+  while (parent[x] != x)
+    x = parent[x];
+  return x;
+}
+
+/* edges sorted, lightest first */
+int kruskal(struct edge e[], int m,
+            int n) {
+  int total = 0;
+  for (int i = 0; i &lt; n; i++)
+    parent[i] = i;
+  for (int i = 0; i &lt; m; i++) {
+    int a = find(e[i].u);
+    int b = find(e[i].v);
+    if (a != b) {     /* no cycle */
+      parent[a] = b;
+      total += e[i].w;
+    }
+  }
+  return total;
+}</pre>
+ <div class="text">
+  <p>This plain find can walk a long chain of links. Two small changes make it almost instant: <b>union by rank</b> (link the shorter tree under the taller one) and <b>path compression</b> (after a find, point every vertex on the path straight at the root). With both, each operation costs almost constant time.</p>
+  <p>The running time is decided by the sort: <b>O(m log m)</b> for m edges. Since m ≤ n², log m ≤ 2 log n, so this is the same as <b>O(m log n)</b>. If the edges come already sorted, the rest takes almost linear time.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Kruskal always adds edges in order of weight, never a heavier edge before a lighter one that it also adds. Among equal weights the order is free, so several orders can be correct, and with ties different orders can even end in different trees of the same weight.</p></div>
+ <div class="text">
+  <p>Two more properties are worth remembering. Until the end, the edges chosen form a forest of several trees, not one tree. And on a graph that is not connected, Kruskal’s algorithm still works: it gives a minimum spanning tree for each piece, called a <b>minimum spanning forest</b>. Negative weights are no problem either, since only the order of the weights matters.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>An undirected graph has edges a–b 5, a–c 3, b–c 4, b–d 6, b–e 2, c–d 5, c–f 6, d–e 6, d–f 6, e–f 3, e–g 5 and f–g 4. Which is <b>not</b> the sequence in which Kruskal’s algorithm adds edges? (A) be, ef, ac, bc, fg, cd; (B) be, ef, ac, fg, bc, cd; (C) be, ac, ef, bc, fg, cd; (D) be, ef, bc, ac, fg, cd.</p></div>
+ <div class="text">
+  <p>Kruskal takes b–e (2); then a–c and e–f (3) in either order; then b–c and f–g (4) in either order; then it skips a–b (a and b are joined through c), adds c–d (5) and skips e–g (g is joined through f). Options (A), (B) and (C) each follow this. Option (D) adds b–c, weight 4, before a–c, weight 3, which Kruskal never does. The answer is <b>(D)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>A graph has vertices v<sub>1</sub>, …, v<sub>100</sub>, an edge between every pair, and weight |i − j| on the edge v<sub>i</sub>–v<sub>j</sub>. What is the weight of its MST?</p></div>
+ <div class="text">
+  <p>The 99 edges of weight 1 are v<sub>1</sub>–v<sub>2</sub>, v<sub>2</sub>–v<sub>3</sub>, …, v<sub>99</sub>–v<sub>100</sub>. Kruskal looks at them first, and together they form a path through all 100 vertices: a spanning tree already. No spanning tree can weigh less than 99 edges of weight 1, so the answer is <b>99</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2011</b><p>A graph has vertices v<sub>1</sub>, …, v<sub>n</sub> (n &gt; 2). v<sub>i</sub> and v<sub>j</sub> are joined exactly when 0 &lt; |i − j| ≤ 2, and the edge has weight i + j. (Q54) What is the weight of its MST: (A) (11n² − 5n)/12, (B) n² − n + 1, (C) 6n − 11 or (D) 2n + 1? (Q55) For n = 10, what is the length of the path from v<sub>5</sub> to v<sub>6</sub> in the MST: 11, 25, 31 or 41?</p></div>
+ <div class="text">
+  <p>The edges v<sub>i</sub>–v<sub>i+1</sub> have odd weights 2i + 1, and the edges v<sub>i</sub>–v<sub>i+2</sub> have even weights 2i + 2. In order of weight, Kruskal adds v<sub>1</sub>–v<sub>2</sub> (3) and v<sub>1</sub>–v<sub>3</sub> (4), skips v<sub>2</sub>–v<sub>3</sub> (5), adds v<sub>2</sub>–v<sub>4</sub> (6), skips v<sub>3</sub>–v<sub>4</sub> (7), adds v<sub>3</sub>–v<sub>5</sub> (8), and so on. Each odd edge v<sub>i</sub>–v<sub>i+1</sub> after the first is skipped, because v<sub>i</sub> and v<sub>i+1</sub> are already joined through v<sub>1</sub> and v<sub>2</sub>. So the MST is v<sub>1</sub>–v<sub>2</sub> plus every edge v<sub>i</sub>–v<sub>i+2</sub>:</p>
+ </div>
+<pre class="calc">3 + (4 + 6 + … + (2n − 2))
+  = 3 + (n − 2)(n + 1)
+  = n² − n + 1</pre>
+ <div class="text">
+  <p>That is option <b>(B)</b>. Be careful when testing options with a small n: for n = 4 the MST weighs 13, and options (A), (B) and (C) all give 13. For n = 5 it weighs 3 + 4 + 6 + 8 = 21, and only (B) gives 21.</p>
+  <p>For n = 10, the MST has two chains that meet at the edge v<sub>1</sub>–v<sub>2</sub>: the odd vertices v<sub>1</sub>, v<sub>3</sub>, v<sub>5</sub>, … and the even vertices v<sub>2</sub>, v<sub>4</sub>, v<sub>6</sub>, …. So the path from v<sub>5</sub> to v<sub>6</sub> goes v<sub>5</sub>, v<sub>3</sub>, v<sub>1</sub>, v<sub>2</sub>, v<sub>4</sub>, v<sub>6</sub>, with length 8 + 4 + 3 + 6 + 10 = <b>31</b>, option <b>(C)</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 9 PRIM ============ -->
+<section id="prim" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Prim’s algorithm: grow one tree</h2>
+ <div class="text">
+  <p>Prim’s algorithm builds the MST as <b>one tree</b> that grows from a start vertex. At each step it adds the lightest edge that leaves the tree, that is, an edge with one end in the tree and the other outside, and with it one new vertex. After n − 1 steps every vertex is in the tree. Each step is safe by the cut rule, with S being the vertices already in the tree.</p>
+  <p>To find the lightest leaving edge quickly, every vertex v outside the tree keeps a <b>key</b>: the weight of the lightest edge from the tree to v, or ∞ if there is none yet. Each step takes the outside vertex with the smallest key into the tree, and then looks at that vertex’s edges: if an edge to an outside vertex x is lighter than x’s key, it becomes x’s new key.</p>
+  <p>Starting from A on the book graph (a dash means the vertex is already in the tree):</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Adds</th><th>key B</th><th>key C</th><th>key D</th><th>key E</th><th>key F</th><th>key G</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>A (start)</td><td>4</td><td>2</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td></tr>
+   <tr><td>2</td><td>C by A–C, 2</td><td>3</td><td>–</td><td>5</td><td>∞</td><td>11</td><td>∞</td></tr>
+   <tr><td>3</td><td>B by C–B, 3</td><td>–</td><td>–</td><td>5</td><td>9</td><td>11</td><td>∞</td></tr>
+   <tr><td>4</td><td>D by C–D, 5</td><td>–</td><td>–</td><td>–</td><td>7</td><td>1</td><td>∞</td></tr>
+   <tr><td>5</td><td>F by D–F, 1</td><td>–</td><td>–</td><td>–</td><td>7</td><td>–</td><td>10</td></tr>
+   <tr><td>6</td><td>E by D–E, 7</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>8</td></tr>
+   <tr><td>7</td><td>G by E–G, 8</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Prim adds the edges with weights 2, 3, 5, 1, 7 and 8, total <b>26</b>: the same tree as Kruskal, as it must be, since all the weights differ. But the <b>order</b> is different. Prim does not take edges in order of weight: the lightest edge, D–F, comes fourth, because Prim can only take an edge that touches its tree, and D–F does not touch it until D joins. A different start vertex gives the same tree in another order: from D the edges come as 1, 5, 2, 3, 7, 8, and from G as 8, 7, 1, 5, 2, 3.</p>
+ </div>
+ <figure>
+  <div id="fig-prim"></div>
+  <figcaption>Prim’s algorithm from A. The rings show the tree after each step, and the badges give the order in which the vertices join it: A, C, B, D, F, E, G. Each new vertex comes in by the lightest edge leaving the ring before it.</figcaption>
+ </figure>
+<pre class="calc">#define INF 1000000
+int w[N][N];      /* INF: no edge */
+
+int prim(int n) {
+  int key[N], in[N], total = 0;
+  for (int v = 0; v &lt; n; v++) {
+    key[v] = INF;
+    in[v] = 0;
+  }
+  key[0] = 0;
+  for (int k = 0; k &lt; n; k++) {
+    int u = -1;  /* smallest key */
+    for (int v = 0; v &lt; n; v++)
+      if (!in[v] &amp;&amp; (u &lt; 0 ||
+          key[v] &lt; key[u]))
+        u = v;
+    in[u] = 1;
+    total += key[u];
+    for (int v = 0; v &lt; n; v++) {
+      int d = w[u][v];
+      if (!in[v] &amp;&amp; d &lt; key[v])
+        key[v] = d;
+    }
+  }
+  return total;
+}</pre>
+
+ <h3>How fast is Prim?</h3>
+ <div class="text">
+  <p>The version above finds the smallest key by scanning all n vertices and updates keys by scanning a row of the matrix, so each of its n steps costs Θ(n): <b>Θ(n²)</b> in all, whatever the number of edges. With adjacency lists and a binary min-heap of keys, each vertex leaves the heap once and each edge can lower a key once, and both cost O(log n): <b>O((n + m) log n)</b>, which is O(m log n) for a connected graph. A Fibonacci heap lowers a key in constant time on average, giving <b>O(m + n log n)</b>.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Kruskal</th><th>Prim</th></tr></thead>
+  <tbody>
+   <tr><td>What grows</td><td>a forest whose trees merge</td><td>one tree from the start vertex</td></tr>
+   <tr><td>Each step takes</td><td>the lightest edge anywhere that joins two trees</td><td>the lightest edge leaving the tree</td></tr>
+   <tr><td>Order of edges</td><td>by weight</td><td>not by weight</td></tr>
+   <tr><td>Main tool</td><td>sorting and disjoint sets</td><td>a priority queue of keys</td></tr>
+   <tr><td>Time</td><td>O(m log n)</td><td>Θ(n²) with an array; O(m log n) with a heap</td></tr>
+   <tr><td>Best for</td><td>sparse graphs</td><td>dense graphs, with the array</td></tr>
+   <tr><td>Disconnected graph</td><td>a minimum spanning forest</td><td>only the start vertex’s piece</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>On a dense graph, where m is close to n², the simple array version of Prim, Θ(n²), beats the heap version, Θ(n² log n). On a sparse graph, where m is close to n, the heap wins: Θ(n log n) against Θ(n²).</p></div>
+ <div class="box trap"><b>Trap</b><p>Prim’s key is the weight of <b>one</b> edge from the tree, not the length of a path from the start. If you add the parent’s value to it, you have turned Prim into Dijkstra’s algorithm (Chapter 11), which builds a different tree.</p></div>
+</div></section>
+
+<!-- ============ 10 MST PUZZLES ============ -->
+<section id="mstq" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>MST puzzles: counting, missing weights and changes</h2>
+ <div class="text">
+  <p>GATE’s MST questions rarely ask you just to run Kruskal. They ask how many MSTs a graph has, which weights an edge may have, or what happens when the graph changes. Each kind has a short method, built on the cut and cycle rules.</p>
+ </div>
+
+ <h3>Counting MSTs when weights tie</h3>
+ <div class="text">
+  <p>With all weights different there is exactly one MST. With ties there can be many, and they are counted the way Kruskal’s algorithm would build them, one weight at a time:</p>
+  <ol>
+   <li>Group the edges by weight, and go through the groups from the lightest.</li>
+   <li>Before each group, the edges chosen so far split the vertices into <b>pieces</b>. Every MST has the same pieces at this point, whichever lighter edges it chose. Shrink each piece to a single point.</li>
+   <li>Drop the edges of the group that join a piece to itself; they would close a cycle. Count the ways to choose edges of the group that join the pieces as far as the group allows, without a cycle.</li>
+   <li>Multiply the counts of all the groups.</li>
+  </ol>
+  <p>Take six vertices A to F around a hexagon. The edges A–B, C–D and E–F weigh 1; the edges B–C, D–E, F–A and the diagonal A–D weigh 2.</p>
+ </div>
+ <figure>
+  <div id="fig-count"></div>
+  <figcaption>Left: the hexagon. The weight-1 edges (solid) make three pieces, X = {A, B}, Y = {C, D} and Z = {E, F}. Right: shrinking each piece to a point leaves a triangle with two edges between X and Y. A spanning tree of the triangle uses two of its three sides: 2 + 2 + 1 = 5 ways, so the graph has 5 MSTs, each weighing 7.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The three weight-1 edges make no cycle, so every MST contains all three, and they leave the pieces X, Y and Z. In the weight-2 group, B–C and A–D both join X and Y, D–E joins Y and Z, and F–A joins Z and X. Two of these edges must join the three pieces, and they must not both join the same two pieces:</p>
+ </div>
+<pre class="calc">sides X–Y and Y–Z: 2 × 1 = 2
+sides X–Y and Z–X: 2 × 1 = 2
+sides Y–Z and Z–X: 1 × 1 = 1
+MSTs: 1 × (2 + 2 + 1) = 5</pre>
+ <div class="text">
+  <p>Another way to count the same group: choose 2 of its 4 edges, 6 ways, and remove the one choice, B–C with A–D, that joins X and Y twice and leaves Z out.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Most GATE counting questions shrink to a simple shape. If the pieces of a group form a <b>path</b> with k<sub>1</sub>, k<sub>2</sub>, … parallel edges on its links, the count is k<sub>1</sub> × k<sub>2</sub> × …. If they form a <b>cycle</b>, add up the products over the ways of leaving one link out.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>How many minimum spanning trees has the graph with edges a–b 1, a–f 1, c–d 1, d–e 1, a–g 2, b–g 2, f–g 2, c–g 2, d–g 2, e–g 2, b–c 3 and e–f 3?</p></div>
+ <div class="text">
+  <p>The four weight-1 edges make no cycle and leave three pieces: {a, b, f}, {c, d, e} and {g}. In the weight-2 group, a–g, b–g and f–g each join the first piece to g, and c–g, d–g and e–g each join the second piece to g. The pieces form a path with 3 edges on each link, so there are 3 × 3 = <b>9</b> MSTs. The weight-3 edges are never needed.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>A 3 × 3 grid of vertices has rows P Q R (top), S T U and V W X (bottom), and 12 edges. Weight 0.1: P–Q, Q–R, S–T, W–X, S–V, T–W, U–X. Weight 0.9: T–U, V–W, P–S, Q–T, R–U. How many MSTs does it have?</p></div>
+ <div class="text">
+  <p>The seven 0.1 edges make no cycle. They join the top row P, Q, R into one piece and the other six vertices into a second piece (S–T, S–V, T–W, W–X and X–U form a tree). Of the 0.9 edges, T–U and V–W lie inside the second piece and are useless; P–S, Q–T and R–U each join the two pieces. Exactly one of them is needed, so there are <b>3</b> MSTs, each weighing 7 × 0.1 + 0.9 = 1.6.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>How many MSTs has this graph on P, Q, R, S, T, U, V, W, X: weight 1 on P–S, Q–T, R–U, S–U and W–X; weight 2 on P–Q, P–R, Q–S, R–S, S–T, U–V, V–W and V–X?</p></div>
+ <div class="text">
+  <p>The weight-1 edges make no cycle and leave four pieces: {P, S, U, R}, {Q, T}, {W, X} and {V}. In the weight-2 group, P–R and R–S lie inside the first piece and are useless. P–Q, Q–S and S–T join the first piece to {Q, T}: 3 choices. U–V joins it to {V}: 1 choice. V–W and V–X join {V} to {W, X}: 2 choices. The pieces form a path, so there are 3 × 1 × 2 = <b>6</b> MSTs.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>A graph on five vertices has a top vertex T, edges T–L 4, L–M 4, M–N 4, T–M 1, T–N 3, N–R 5, and an edge T–R of weight x. Choose x to make the number of MSTs as large as possible. How many MSTs are there then?</p></div>
+ <div class="text">
+  <p>T–M (1) and T–N (3) are in every MST, making the piece {T, M, N}. M–N (4) closes the cycle M, T, N, where it is the heaviest, so it is never used. L can join by T–L or L–M, both of weight 4: 2 ways. R joins by N–R (5) or T–R (x), and both work only if they tie, at x = 5. Then there are 2 × 2 = <b>4</b> MSTs; any other x gives 2.</p>
+ </div>
+
+ <h3>How heavy can an MST be?</h3>
+ <div class="box key"><b>GATE 2016</b><p>A complete graph on 4 vertices has its 6 edges weighted 1, 2, 3, 4, 5 and 6 in some way. What is the largest possible weight of its MST?</p></div>
+ <div class="text">
+  <p>The edges 1 and 2 are always in the MST. Kruskal takes edge 3 next, unless 3 closes a triangle with 1 and 2. In that case the three edges between those three vertices are all used up, so edge 4 must reach the fourth vertex, and Kruskal takes it. So the MST is either 1 + 2 + 3 = 6 or 1 + 2 + 4 = 7, and placing 1, 2 and 3 on a triangle gives the largest: <b>7</b>.</p>
+ </div>
+
+ <h3>Missing weights</h3>
+ <div class="box key"><b>GATE 2015</b><p>A graph on A to F has 8 edges with different integer weights: A–B, A–C, B–C, B–E, C–D, D–E, E–F and D–F. Its MST weighs 36 and is made of A–C (9), B–C (2), B–E (15), E–F (4) and D–F (6). Only these weights are given. What is the smallest possible total weight of all 8 edges?</p></div>
+ <div class="text">
+  <p>By the cycle rule, an edge outside the MST must be heavier than every tree edge on the tree path between its two ends. So each missing weight has a floor:</p>
+ </div>
+<pre class="calc">A–B: path A C B, max 9    → 10
+C–D: path C B E F D, max 15 → 16
+D–E: path E F D, max 6    → 7
+total = 36 + 10 + 16 + 7 = 69</pre>
+ <div class="text">
+  <p>10, 16 and 7 are different from each other and from the tree’s weights, so all the weights stay different and the MST stays unique. The answer is <b>69</b>.</p>
+ </div>
+
+ <h3>When must one edge be in?</h3>
+ <div class="text">
+  <p>The trick from Chapter 7 decides any single edge u–v. Look at the other routes from u to v, and judge each one by its <b>heaviest</b> edge. Let b be the smallest such heaviest edge over all routes. Then u–v is in every MST if its weight is less than b, in some MST if it equals b, and in none if it is more than b.</p>
+ </div>
+ <div class="box key"><b>GATE 2025</b><p>A graph on A, B, C, D has edges A–B 7, A–D 6, C–D 8, A–C 3, B–D 1 and B–C of weight x. What is the largest integer x for which B–C is in every MST?</p></div>
+ <div class="text">
+  <p>The other routes from B to C are B, D, A, C with heaviest edge 6; B, A, C with 7; B, D, C with 8; and B, A, D, C with 8. The best of these has 6. So B–C is in every MST exactly when x &lt; 6, and the largest integer is <b>5</b>. At x = 6, B–C and A–D tie for the last place, and some MST leaves B–C out.</p>
+ </div>
+
+ <h3>MSTs with an extra condition</h3>
+ <div class="box key"><b>GATE 2010</b><p>A complete graph on vertices 0 to 4 has weights 0–1: 1, 0–2: 8, 0–3: 1, 0–4: 4, 1–2: 12, 1–3: 4, 1–4: 9, 2–3: 7, 2–4: 3 and 3–4: 2. What is the least weight of a spanning tree in which vertex 0 is a leaf: 7, 8, 9 or 10?</p></div>
+ <div class="text">
+  <p>If 0 is a leaf, the rest of the tree is a spanning tree of the vertices 1 to 4, and 0 hangs from it by one edge. Make both parts as light as possible. The MST of 1 to 4 takes 3–4 (2), 2–4 (3) and 1–3 (4): weight 9. The lightest edge from 0 weighs 1. Total <b>10</b>, option <b>(D)</b>. The plain MST, which uses both 0–1 and 0–3, weighs 7: that is option (A), the trap.</p>
+ </div>
+
+ <h3>When the graph changes</h3>
+ <div class="text">
+  <p>If a new edge u–v is added to a graph whose MST T is known, T stays an MST unless the new edge is lighter than the heaviest edge on the path from u to v in T; in that case, swapping the two gives the new MST. Finding that path is a search in T, which has only n − 1 edges.</p>
+ </div>
+ <div class="box key"><b>GATE 2020</b><p>T is an MST of a weighted undirected graph G = (V, E), stored as adjacency lists. A new weighted edge (u, v) is added to G. What is the worst-case time to decide whether T is still an MST: Θ(|E| + |V|), Θ(|E||V|), Θ(|E| log |V|) or Θ(|V|)?</p></div>
+ <div class="text">
+  <p>Search T from u until v is found, say by depth first search. T has |V| − 1 edges, so this takes Θ(|V|), and the heaviest edge on the path is found along the way. Compare it with the new edge. The answer is <b>(D)</b>, Θ(|V|). The rest of G need not be looked at, since any edge left out of T before is still the heaviest on its cycle. “Time complexity and recurrences, made simple” also works through this question.</p>
+ </div>
+
+ <h3>Distances inside an MST</h3>
+ <div class="box key"><b>GATE 2025</b><p>G is any undirected graph with positive edge weights, and T is an MST of G. For vertices u and v, d<sub>1</sub>(u, v) is their shortest distance in G and d<sub>2</sub>(u, v) their shortest distance in T. Which holds for all G, T, u, v: d<sub>1</sub> = d<sub>2</sub>, d<sub>1</sub> ≤ d<sub>2</sub>, d<sub>1</sub> ≥ d<sub>2</sub>, or d<sub>1</sub> ≠ d<sub>2</sub>?</p></div>
+ <div class="text">
+  <p>The path between u and v in T is also a path in G, so the shortest path in G is at most as long: d<sub>1</sub> ≤ d<sub>2</sub>, option <b>(B)</b>. Equality can happen (for two ends of one tree edge that is also a shortest path), so (D) is wrong; and the MST does not keep distances: in the book graph, the shortest route from A to G is 18, but the MST’s path A, C, D, E, G is 2 + 5 + 7 + 8 = 22. An MST makes the <b>total</b> weight small, not the distances. Chapter 11 builds the tree that keeps the distances from one vertex.</p>
+ </div>
+</div></section>
+
+<!-- ============ 11 DIJKSTRA ============ -->
+<section id="dijkstra" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Dijkstra’s algorithm: the nearest vertex is final</h2>
+ <div class="text">
+  <p>Now the goal changes. Given a <b>source</b> vertex s, find the shortest distance from s to every other vertex, where the length of a path is the sum of its edge weights. This is the <b>single-source shortest path</b> problem. Dijkstra’s algorithm solves it for directed or undirected graphs in which <b>no edge weight is negative</b>.</p>
+  <p>Every vertex v keeps dist[v], the length of the shortest path to v found so far: 0 for s and ∞ for the rest at the start. The basic step is to <b>relax</b> an edge u → v of weight w: if going through u is shorter, that is, dist[u] + w &lt; dist[v], then set dist[v] = dist[u] + w and remember u as v’s <b>parent</b>.</p>
+  <p>Dijkstra’s greedy rule decides which edges to relax, and when:</p>
+  <ol>
+   <li>Among the vertices not yet finished, pick the one with the <b>smallest dist</b>. Its distance is now final: mark it finished.</li>
+   <li>Relax every edge out of it.</li>
+   <li>Repeat until every vertex is finished (or the smallest dist left is ∞).</li>
+  </ol>
+  <p><b>Why the smallest is final.</b> When u is picked, any other route from s to u has to leave the finished vertices at some point, through an edge into some unfinished vertex x. Reaching x already costs at least dist[x], which is at least dist[u] because u had the smallest dist. The rest of the route, from x on to u, adds a length that cannot be negative. So no route to u is shorter than dist[u]. This is the one place the rule “no negative edges” is used, and it is why the algorithm breaks without it.</p>
+  <p>From A on the book graph (a dash means the vertex is finished):</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Finishes</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>A at 0</td><td>4</td><td>2</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td></tr>
+   <tr><td>2</td><td>C at 2</td><td>4</td><td>–</td><td>7</td><td>∞</td><td>13</td><td>∞</td></tr>
+   <tr><td>3</td><td>B at 4</td><td>–</td><td>–</td><td>7</td><td>13</td><td>13</td><td>∞</td></tr>
+   <tr><td>4</td><td>D at 7</td><td>–</td><td>–</td><td>–</td><td>13</td><td>8</td><td>∞</td></tr>
+   <tr><td>5</td><td>F at 8</td><td>–</td><td>–</td><td>–</td><td>13</td><td>–</td><td>18</td></tr>
+   <tr><td>6</td><td>E at 13</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>18</td></tr>
+   <tr><td>7</td><td>G at 18</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Some relaxations change nothing. At step 2, the route to B through C costs 2 + 3 = 5, worse than the direct 4. At step 4, D lowers F from 13 to 8, because A, C, D, F costs 2 + 5 + 1 = 8 while A, C, F costs 2 + 11 = 13. The parents make the <b>shortest-path tree</b>: A–C, A–B, C–D, D–F, B–E and F–G.</p>
+ </div>
+ <figure>
+  <div id="fig-dijk"></div>
+  <figcaption>Dijkstra’s algorithm from A on the book graph. Each vertex shows its final distance, and the badges give the order in which the vertices are finished. The gold edges form the shortest-path tree, of total weight 31. It is not the MST of Chapter 8 (weight 26): here B is reached by A–B, E by B–E and G by F–G, and none of these edges is in the MST.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>The shortest-path tree and the MST are different trees with different goals. The MST makes the <b>total</b> weight of the tree small; the shortest-path tree makes each <b>distance from s</b> small. Prim’s key is one edge, Dijkstra’s dist is a whole path.</p></div>
+ <div class="text">
+  <p>In C, Dijkstra’s algorithm is Prim’s code from Chapter 9 with one line changed: a vertex’s value is now a path length, dist[u] + w[u][v], instead of the weight w[u][v] of a single edge. It is the same greedy loop with a different measure of “nearest”.</p>
+ </div>
+<pre class="calc">int dist[N];
+
+void dijkstra(int n, int s) {
+  int in[N];
+  for (int v = 0; v &lt; n; v++) {
+    dist[v] = INF;
+    in[v] = 0;
+  }
+  dist[s] = 0;
+  for (int k = 0; k &lt; n; k++) {
+    int u = -1;  /* smallest dist */
+    for (int v = 0; v &lt; n; v++)
+      if (!in[v] &amp;&amp; (u &lt; 0 ||
+          dist[v] &lt; dist[u]))
+        u = v;
+    in[u] = 1;   /* final */
+    for (int v = 0; v &lt; n; v++) {
+      int d = dist[u] + w[u][v];
+      if (!in[v] &amp;&amp; d &lt; dist[v])
+        dist[v] = d;   /* relax */
+    }
+  }
+}</pre>
+ <div class="text">
+  <p>The running time follows the same pattern as Prim’s. The array version above is <b>Θ(n²)</b>. With adjacency lists and a binary min-heap, every vertex is removed once and every edge can lower a dist once, each for O(log n): <b>O((n + m) log n)</b>. A Fibonacci heap gives <b>O(m + n log n)</b>. On a dense graph the array version is the fastest; on a sparse one the heap is.</p>
+ </div>
+
+ <h3>Which path is reported?</h3>
+ <div class="text">
+  <p>When two paths to v have the same length, the parent of v is the vertex whose relaxation last <b>lowered</b> dist[v]. With the usual test “strictly shorter”, a later path of the same length does not replace the first one found. So the reported path is decided by the order in which vertices are finished.</p>
+ </div>
+ <div class="box key"><b>GATE 2012</b><p>A directed graph has edges S→A 4, S→B 3, S→D 7, B→S 3, A→C 1, B→D 4, C→D 3, C→E 1, D→E 1, D→F 5, D→T 3, E→G 2, G→E 2, E→T 4, G→T 3 and T→F 5. There are several shortest paths from S to T. Which one does Dijkstra’s algorithm report, if dist[v] is updated only when a strictly shorter path is found: SDT, SBDT, SACDT or SACET?</p></div>
+ <div class="text">
+  <p>Trace it. S sets A = 4, B = 3, D = 7. B (3) is finished next; B→D gives 3 + 4 = 7, not strictly less than 7, so D keeps parent S. A (4) sets C = 5. C (5) sets E = 6; C→D gives 8, no change. E (6) sets G = 8 and T = 10. D (7): D→T gives 7 + 3 = 10, not strictly less, so T keeps parent E. Nothing later lowers T. Following parents back from T: T, E, C, A, S. The answer is <b>SACET</b>, option <b>(D)</b>. SDT and SBDT are also shortest (length 10) but are never recorded; SACDT has length 11.</p>
+ </div>
+
+ <h3>Negative edges</h3>
+ <div class="text">
+  <p>With a negative edge, the proof above fails: a route that leaves the finished set can come back cheaper. In the graph A→B 2, A→C 3, C→B −2, Dijkstra finishes B at distance 2, then C at 3. The edge C→B would give B the distance 3 − 2 = 1, but B is already finished, so the algorithm reports 2. The true distance is 1.</p>
+ </div>
+ <figure>
+  <div id="fig-neg"></div>
+  <figcaption>A negative edge breaks Dijkstra’s algorithm. B is finished first at distance 2, because 2 &lt; 3. Only later does the path through C, 3 + (−2) = 1, turn up, too late to change B.</figcaption>
+ </figure>
+ <div class="box trap"><b>Trap</b><p>Adding a constant to every weight to make them all non-negative does <b>not</b> fix this. It charges a path once per edge, so paths with many edges get dearer than paths with few. Add 2 to every edge above: A→B becomes 4 and the path A, C, B becomes 5 + 0 = 5, so the shortest path is now the direct edge, which is not the true answer. Chapter 12 shows what does work.</p></div>
+ <div class="text">
+  <p>A negative edge does not always cause a wrong answer, though. Whether it does depends on the graph and on the order in which vertices are finished, so a question with negative edges has to be traced.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>A directed graph has edges a→b 1, b→c 2, b→e −3, c→d 3, c→h −5, d→a 2, d→g 2, e→f 2, f→g 3, g→e 1, g→h 2 and h→e 1. Dijkstra’s algorithm is run from a. To which vertices does it compute the correct shortest distance: only a; only a, e, f, g, h; only a, b, c, d; or all of them?</p></div>
+ <div class="text">
+  <p>Trace it. a finishes at 0 and sets b = 1. b finishes at 1 and sets c = 3 and e = −2. e (−2) sets f = 0. f (0) sets g = 3. Then c (3) sets d = 6 and h = −2, and h finishes at −2; h→e would give −1, which is not better than e’s −2. g (3) and d (6) change nothing. The result is a 0, b 1, c 3, d 6, e −2, f 0, g 3, h −2.</p>
+  <p>Now check against the true distances. e can be reached as a, b, e (−2) or as a, b, c, h, e (−1): −2 is right. h is best reached through c: 3 − 5 = −2. Every other distance follows from these. All eight are correct, option <b>(D)</b>. The negative edges here never offered a cheaper route to a vertex that was already finished.</p>
+ </div>
+
+ <h3>Shortest paths by hand</h3>
+ <div class="box key"><b>GATE 2020</b><p>Routes run from node 1 to node 2 along one-way roads: 1→a 200, 1→b 300, 1→f 100, a→c 100, a→2 200, c→2 100, b→2 200, b→d 0, d→e 100, f→b 0, f→e 100 and e→2 200 (costs in rupees). The nodes a to f are toll booths: a and e charge ₹ 200, and b, c, d and f charge ₹ 100. Which is the cheapest route: 1-a-c-2, 1-f-b-2, 1-b-2 or 1-f-e-2?</p></div>
+ <div class="text">
+  <p>A toll is paid on entering a booth, so add each booth’s toll to every edge that enters it, and the question becomes an ordinary shortest path. The four options cost:</p>
+ </div>
+<pre class="calc">1-a-c-2: 200+100+100 + 200+100 = 700
+1-f-b-2: 100+0+200   + 100+100 = 500
+1-b-2:   300+200     + 100     = 600
+1-f-e-2: 100+100+200 + 100+200 = 700</pre>
+ <div class="text">
+  <p>The cheapest is <b>1-f-b-2</b>, option <b>(B)</b>, at ₹ 500. Dijkstra’s algorithm on the changed graph agrees: no route at all costs less than 500.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>An undirected graph on vertices 1 to 4 has weights w(1,2) = 2, w(1,3) = 8, w(1,4) = 5, w(2,3) = 5, w(2,4) = 8 and w(3,4) = x. What is the largest integer x for which at least one shortest path, between some pair of vertices, contains the edge 3–4?</p></div>
+ <div class="text">
+  <p>The edge 3–4 can only help a path if it is no longer than the best other way from 3 to 4. Those are 3, 2, 1, 4 = 5 + 2 + 5 = 12; 3, 1, 4 = 13; 3, 2, 4 = 13; and 3, 1, 2, 4 = 18. If x &gt; 12, any path that uses the edge 3–4 gets shorter by taking 3, 2, 1, 4 instead, so no shortest path uses it. At x = 12 the edge itself is a shortest path from 3 to 4. The answer is <b>12</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 12 NEGATIVE EDGES ============ -->
+<section id="bellman" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Negative edges: the Bellman–Ford algorithm</h2>
+ <div class="text">
+  <p>Some problems really do have negative weights: a road that pays a toll back, a trade that makes money. For a directed graph with negative edges, the <b>Bellman–Ford algorithm</b> gives the right distances. It does not try to be clever about which edge to relax next. It simply relaxes <b>every</b> edge, and does that n − 1 times:</p>
+  <ol>
+   <li>Set dist[s] = 0 and every other dist to ∞.</li>
+   <li>Repeat n − 1 times: relax every edge of the graph, in any order.</li>
+   <li>Relax every edge once more. If any dist still goes down, the graph has a negative cycle that can be reached from s.</li>
+  </ol>
+  <p><b>Why n − 1 rounds?</b> A shortest path never needs to visit a vertex twice, so it has at most n − 1 edges. After round k, every vertex has a dist no larger than the shortest path to it that uses <b>at most k edges</b>: the best such path is the best path with at most k − 1 edges to some vertex u, followed by one edge u → v, and round k relaxes that edge after dist[u] is already that good. So after n − 1 rounds every shortest path has been found.</p>
+  <p>Here is a directed graph with two negative edges: S→A 4, S→B 2, B→A −1, A→C 3, B→C 6, C→D −2 and A→D 5. In the table each round uses the values from the end of the round before, so the row for round k shows exactly the shortest paths with at most k edges:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>After round</th><th>A</th><th>B</th><th>C</th><th>D</th><th>What changed</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>∞</td><td>∞</td><td>∞</td><td>∞</td><td>only S = 0</td></tr>
+   <tr><td>1</td><td>4</td><td>2</td><td>∞</td><td>∞</td><td>the edges out of S</td></tr>
+   <tr><td>2</td><td>1</td><td>2</td><td>7</td><td>9</td><td>A by S, B, A: 2 − 1</td></tr>
+   <tr><td>3</td><td>1</td><td>2</td><td>4</td><td>5</td><td>C by S, B, A, C: 1 + 3</td></tr>
+   <tr><td>4</td><td>1</td><td>2</td><td>4</td><td>2</td><td>D by S, B, A, C, D: 4 − 2</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The graph has 5 vertices, so 4 rounds are enough, and this graph needs all 4: the shortest path to D, S, B, A, C, D, has 4 edges. A fifth pass changes nothing, so there is no negative cycle.</p>
+ </div>
+ <figure>
+  <div id="fig-bf"></div>
+  <figcaption>The graph of the table with its final distances. The gold path S, B, A, C, D has length 2 − 1 + 3 − 2 = 2 and uses both negative edges; it has 4 edges, which is why Bellman–Ford needs 4 rounds here.</figcaption>
+ </figure>
+<pre class="calc">int relax(struct edge e) {
+  if (dist[e.u] == INF) return 0;
+  int d = dist[e.u] + e.w;
+  if (d &gt;= dist[e.v]) return 0;
+  dist[e.v] = d;
+  return 1;           /* improved */
+}
+
+/* returns 1 if a negative cycle
+   can be reached from s */
+int bellman(struct edge e[], int m,
+            int n, int s) {
+  for (int v = 0; v &lt; n; v++)
+    dist[v] = INF;
+  dist[s] = 0;
+  for (int r = 1; r &lt;= n - 1; r++)
+    for (int i = 0; i &lt; m; i++)
+      relax(e[i]);
+  for (int i = 0; i &lt; m; i++)
+    if (relax(e[i])) return 1;
+  return 0;
+}</pre>
+ <div class="text">
+  <p>This version updates dist in place, so a round may already use values set earlier in the same round. That only makes it reach the answers sooner; it never needs more than n − 1 rounds. The test dist[e.u] == INF keeps an unreached vertex from passing on “∞ minus something”.</p>
+  <p>The cost is n − 1 rounds of m relaxations: <b>Θ(nm)</b>. That is slower than Dijkstra, the price of allowing negative edges. A common speed-up stops as soon as a whole round changes nothing.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>What is the time of the Bellman–Ford single-source shortest path algorithm on a complete graph of n vertices: Θ(n²), Θ(n² log n), Θ(n³) or Θ(n³ log n)?</p></div>
+ <div class="text">
+  <p>A complete graph has m = n(n − 1)/2 edges, so Θ(nm) = Θ(n · n²) = <b>Θ(n³)</b>, option <b>(C)</b>. “Time complexity and recurrences, made simple” works this one too.</p>
+ </div>
+
+ <h3>Negative cycles</h3>
+ <div class="text">
+  <p>If a cycle has a negative total weight, going round it once more always makes a path shorter, so vertices that can be reached through it have no shortest distance at all. Bellman–Ford finds out, because after n − 1 rounds such a cycle can still lower some dist. But it only ever sees what can be <b>reached from s</b>: a negative cycle in a part of the graph that s cannot reach keeps dist = ∞ on all its vertices and never changes anything.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>Which is correct about the Bellman–Ford shortest path algorithm? P: it always finds a negative weighted cycle, if one exists. Q: it finds whether any negative weighted cycle is reachable from the source.</p></div>
+ <div class="text">
+  <p>Q is exactly what the extra pass tests. P is false, because a negative cycle that cannot be reached from the source is never touched. The answer is <b>(B)</b>, Q only.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>In an <b>undirected</b> graph, one negative edge u–v is already a negative cycle: go from u to v and back. So “shortest paths with negative edges” is a question about directed graphs. For undirected graphs, questions with negative weights usually count edges or limit the number of edges, as in the next two boxes.</p></div>
+
+ <h3>Paths with at most k edges</h3>
+ <div class="text">
+  <p>The rounds of Bellman–Ford answer another question on their own. Let d<sub>k</sub>(v) be the length of the shortest path from s to v with <b>at most k edges</b>, or ∞ if there is none. Then d<sub>0</sub> is 0 for s and ∞ for the rest, and</p>
+ </div>
+<pre class="calc">d<sub>k</sub>(v) = min( d<sub>k−1</sub>(v),
+          d<sub>k−1</sub>(u) + w(u, v)
+          over every edge u → v )</pre>
+ <div class="text">
+  <p>Allowing one more edge can never hurt, so d<sub>k</sub>(v) ≤ d<sub>k−1</sub>(v) for every k. This is dynamic programming, the reason Bellman–Ford counts as a dynamic programming algorithm and not a greedy one.</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>A complete undirected graph on vertices 0 to 4 has the weights 0–1: 1, 0–2: 8, 0–3: 1, 0–4: 4, 1–2: 12, 1–3: 4, 1–4: 9, 2–3: 7, 2–4: 3 and 3–4: 2. What is the least weight of a path from 1 to 2 with at most 3 edges: 7, 8, 9 or 10?</p></div>
+ <div class="text">
+  <p>Work outwards from vertex 1, one edge at a time:</p>
+ </div>
+<pre class="calc">        to: 0  2  3  4
+1 edge:     1 12  4  9
+2 edges:    1  9  2  5
+3 edges:    1  8  2  4</pre>
+ <div class="text">
+  <p>With 2 edges, 3 is reached as 1, 0, 3 (2) and 4 as 1, 0, 4 (5). With 3 edges, 2 is reached as 1, 0, 4, 2 = 1 + 4 + 3 = <b>8</b>, option <b>(B)</b>. Without the limit, 1, 0, 3, 4, 2 = 1 + 1 + 2 + 3 = 7 would win, but it has 4 edges: 7, option (A), is the trap.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>In an undirected graph with integer edge weights, d<sub>k</sub>(u) is the weight of a shortest path from s to u with at most k edges (∞ if none). S1: for every k ≥ 0 and every u, d<sub>k+1</sub>(u) ≤ d<sub>k</sub>(u). S2: for every edge (u, v), if (u, v) is part of a shortest path from s to v, then d<sub>k</sub>(u) ≤ d<sub>k</sub>(v) for every k ≥ 0. Which are true?</p></div>
+ <div class="text">
+  <p>S1 is true: every path with at most k edges also has at most k + 1. S2 is false. Take edges s–x 1, x–u 1, u–v 1 and s–v 5. The shortest path to v is s, x, u, v, of weight 3, and it uses the edge u–v. But with k = 1, u cannot be reached at all, d<sub>1</sub>(u) = ∞, while d<sub>1</sub>(v) = 5. The answer is <b>(A)</b>, only S1.</p>
+ </div>
+
+ <h3>Re-weighting the edges</h3>
+ <div class="box key"><b>GATE 2020</b><p>G is a directed graph with weights w, and f gives a real number for every vertex. Define w′(u, v) = w(u, v) + f(u) − f(v) for every edge. Complete the sentence: “The shortest paths in G under w are shortest paths under w′ too, ____”: (A) for every f; (B) if and only if f(u) is positive for every u; (C) if and only if f(u) is negative for every u; (D) if and only if f(u) is the distance from s to u in the graph made by adding a new vertex s with 0-weight edges to every vertex.</p></div>
+ <div class="text">
+  <p>Add up w′ along any path v<sub>0</sub>, v<sub>1</sub>, …, v<sub>k</sub>. The f-terms cancel in pairs, f(v<sub>1</sub>) − f(v<sub>1</sub>) and so on, leaving only the ends:</p>
+ </div>
+<pre class="calc">w′(path) = w(path)
+           + f(v<sub>0</sub>) − f(v<sub>k</sub>)</pre>
+ <div class="text">
+  <p>Every path between the same two vertices changes by the same amount, so the shortest ones stay the shortest, whatever f is: option <b>(A)</b>. The f of option (D) is a special choice that also makes every w′ non-negative; <b>Johnson’s algorithm</b> uses it, found by one run of Bellman–Ford, and then runs Dijkstra from every vertex to get all-pairs shortest paths in O(nm log n). But it is not the only f that keeps shortest paths, so “if and only if” makes (D) false.</p>
+ </div>
+</div></section>
+
+<!-- ============ 13 WHICH ALGORITHM ============ -->
+<section id="paths" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>DAGs, unweighted graphs, and which algorithm to use</h2>
+
+ <h3>Shortest paths in a DAG</h3>
+ <div class="text">
+  <p>A <b>DAG</b> (directed acyclic graph) has no directed cycle, so its vertices can be put in a <b>topological order</b>, where every edge goes forward. That makes shortest paths easy, even with negative edges. Go through the vertices in topological order and relax the edges out of each one. When a vertex is reached in the order, every edge into it comes from an earlier vertex whose distance is already final, so its own distance is final too. No priority queue is needed: finding the order and relaxing each edge once takes <b>Θ(n + m)</b>.</p>
+  <p>Take the DAG with edges S→A 4, S→B 1, B→A 2, A→C 3, A→D 1, B→D 6, D→C −2, C→T 2 and D→T 5. A topological order is S, B, A, D, C, T. The same pass with max in place of min gives the <b>longest</b> paths, which is a hard problem in general graphs but easy in a DAG:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Vertex</th><th>Shortest from S</th><th>Longest from S</th></tr></thead>
+  <tbody>
+   <tr><td>S</td><td>0</td><td>0</td></tr>
+   <tr><td>B</td><td>1</td><td>1</td></tr>
+   <tr><td>A</td><td>3: S, B, A</td><td>4: S, A</td></tr>
+   <tr><td>D</td><td>4: S, B, A, D</td><td>7: S, B, D</td></tr>
+   <tr><td>C</td><td>2: S, B, A, D, C</td><td>7: S, A, C</td></tr>
+   <tr><td>T</td><td>4: S, B, A, D, C, T</td><td>12: S, B, D, T</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-dag"></div>
+  <figcaption>The DAG drawn in topological order, so every edge points to the right. Each vertex shows its shortest distance from S, and the gold edges form the shortest-path tree. D→C has weight −2, and relaxing in topological order handles it without trouble.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2026</b><p>G is a weighted directed acyclic graph with m edges and n vertices. What is the worst-case time of the fastest algorithm for the lengths of the shortest paths from a source s to every vertex reachable from s: Θ(m + n), Θ(m + n log n), Θ(nm) or Θ(n³)?</p></div>
+ <div class="text">
+  <p>Relaxing in topological order takes <b>Θ(m + n)</b>, option <b>(A)</b>, and it allows negative weights, which Dijkstra’s Θ(m + n log n) does not. “Graphs, BFS and DFS, made simple” shows how to find the topological order itself in Θ(n + m).</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>In a DAG with source s, the quality score of a path is the product of its edge weights, and the quality score of a vertex v ≠ s is the largest score of any path from s to v (s itself scores 1). The edges are s→a 9, a→b 1, s→c 1, a→d 1, b→e 1, c→d 1, d→e 9, c→f 9, d→g 9, e→t 9, f→g 1 and g→t 1. What is the sum of the quality scores of all the vertices?</p></div>
+ <div class="text">
+  <p>The same pass works with “times” in place of “plus” and “max” in place of “min”. In a topological order:</p>
+ </div>
+<pre class="calc">s = 1
+a = 1·9 = 9       c = 1·1 = 1
+b = 9·1 = 9       f = 1·9 = 9
+d = max(9·1, 1·1)       = 9
+e = max(b·1, d·9)       = 81
+g = max(d·9, f·1)       = 81
+t = max(e·9, g·1)       = 729
+sum = 1+9+9+1+9+81+9+81+729
+    = 929</pre>
+ <div class="text"><p>The answer is <b>929</b>.</p></div>
+
+ <h3>Unweighted graphs: breadth first search</h3>
+ <div class="text">
+  <p>If every edge counts the same, the shortest path is the one with the fewest edges, and <b>breadth first search</b> finds them all from s in <b>Θ(n + m)</b>: it visits the vertices ring by ring, all those 1 edge away, then 2, and so on. Dijkstra would give the same answer more slowly. “Graphs, BFS and DFS, made simple” explains BFS step by step.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>In an unweighted, undirected, connected graph, the shortest path from a node S to every other node is computed most efficiently, in time, by Dijkstra’s algorithm from S, Warshall’s algorithm, a DFS from S, or a BFS from S?</p></div>
+ <div class="text">
+  <p>BFS from S, option <b>(D)</b>: Θ(n + m), and it does find shortest paths. Dijkstra is right but slower; DFS does not give shortest paths; Warshall’s algorithm only finds which pairs are connected, in Θ(n³).</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>The tree arcs of a BFS from a source W in an unweighted, connected, undirected graph form a tree T. T is a data structure for computing: the shortest path between every pair of vertices; the shortest path from W to every vertex; the shortest paths from W to only the leaves of T; or the longest path in the graph?</p></div>
+ <div class="text">
+  <p>The BFS tree holds a shortest path from W to <b>every</b> vertex, option <b>(B)</b>. It does not give shortest paths between other pairs: two vertices next to each other in the graph can be far apart in the tree.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>G is an undirected, unweighted, connected graph with adjacency matrix M, and diam(G) is the largest distance between two of its vertices. G<sub>2</sub> has the same vertices and joins i and j when M<sub>ij</sub> &gt; 0 or (M²)<sub>ij</sub> &gt; 0. Which is true: (A) diam(G<sub>2</sub>) ≤ ⌈diam(G)/2⌉; (B) ⌈diam(G)/2⌉ &lt; diam(G<sub>2</sub>) &lt; diam(G); (C) diam(G<sub>2</sub>) = diam(G); (D) diam(G) &lt; diam(G<sub>2</sub>) ≤ 2 diam(G)?</p></div>
+ <div class="text">
+  <p>(M²)<sub>ij</sub> counts the walks of 2 edges from i to j, so G<sub>2</sub> joins the vertices at distance 1 or 2 in G. A shortest path of d edges in G can then be walked two edges at a time, in ⌈d/2⌉ steps; and no G<sub>2</sub> path can do better, because each of its edges covers at most 2 edges of G. So every distance becomes ⌈d/2⌉, and diam(G<sub>2</sub>) = ⌈diam(G)/2⌉. Option <b>(A)</b> holds, with equality.</p>
+ </div>
+
+ <h3>When every weight changes</h3>
+ <div class="text">
+  <p>Many questions change all the weights at once and ask what survives. The key is that every spanning tree has the same number of edges, n − 1, but different paths can have different numbers of edges.</p>
+  <ul>
+   <li><b>Add a constant c to every edge.</b> Every spanning tree gets heavier by (n − 1)c, so the MSTs stay the same. A path with k edges gets heavier by kc, so paths with fewer edges gain less, and a shortest path can change. If A–B weighs 4 and the path A, C, B weighs 1 + 2 = 3, adding 2 to every edge makes them 6 and 7, and the direct edge wins.</li>
+   <li><b>Multiply every weight by a constant greater than 0.</b> Every tree and every path is scaled by the same factor: MSTs and shortest paths both stay.</li>
+   <li><b>Square every weight</b> (with all weights greater than 1). The order of the weights is kept, so Kruskal makes exactly the same choices and the MSTs stay. Paths can change: a direct edge of 5 beats a path of 3 + 3 = 6, but after squaring 25 loses to 9 + 9 = 18.</li>
+  </ul>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The MST depends only on the <b>order</b> of the edge weights. Any change that keeps the order, adding a constant, multiplying by a positive number, squaring positive weights, keeps the MST. Shortest paths depend on the actual sums, so only multiplying is safe for them.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Every edge weight of a connected undirected graph with different positive weights is increased by the same amount. P: the MST does not change. Q: the shortest path between any pair of vertices does not change. Which are true?</p></div>
+ <div class="text"><p>P holds and Q does not, as above. The answer is <b>(A)</b>, P only.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A positive constant α is added to every edge weight of an undirected graph with positive weights. What happens to its MSTs and its shortest paths?</p></div>
+ <div class="text"><p>Every MST stays an MST, but shortest paths need not stay shortest: option <b>(C)</b>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A connected undirected graph has 100 vertices and 300 edges, and its MST weighs 500. Each edge weight is increased by 5. What does the MST weigh now?</p></div>
+ <div class="text"><p>The same tree is still an MST, and it has 99 edges, each 5 heavier: 500 + 99 × 5 = <b>995</b>. The 300 edges are a distraction.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>All edge weights of a graph G are greater than 1, and G′ is G with every weight squared. T and T′ are the MSTs of G and G′, of total weights t and t′. Which is true: (A) T′ = T and t′ = t²; (B) T′ = T and t′ &lt; t²; (C) T′ ≠ T but t′ = t²; (D) none of these?</p></div>
+ <div class="text">
+  <p>Squaring keeps the order of the weights, so T′ = T. Its weight is the sum of the squared weights, and for two or more positive numbers the sum of the squares is less than the square of the sum: (3 + 4)² = 49 but 3² + 4² = 25. So whenever the tree has at least 2 edges, that is, at least 3 vertices, t′ &lt; t² and (B) holds. Read strictly, no option fits every graph: a graph with just 2 vertices has a one-edge tree with t′ = t², and if G has several MSTs the two trees picked need not be the same. So (B) is the answer for every graph with 3 or more vertices and a unique MST, and (D) if those cases are counted.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>G is any connected undirected graph whose edge weights are positive and all different. I: the MST of G is always unique. II: the shortest path between any two vertices of G is always unique. Which must be true?</p></div>
+ <div class="text"><p>I is the uniqueness fact of Chapter 7. II fails even with different weights: in a triangle with weights 1, 2 and 3, the edge of weight 3 and the path 1 + 2 are both shortest between their ends. The answer is <b>(A)</b>, I only.</p></div>
+
+ <h3>Which algorithm?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Problem</th><th>Use</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Shortest paths, unweighted graph</td><td>breadth first search</td><td>Θ(n + m)</td></tr>
+   <tr><td>Shortest or longest paths in a DAG, any weights</td><td>relax in topological order</td><td>Θ(n + m)</td></tr>
+   <tr><td>Shortest paths, no negative edge</td><td>Dijkstra</td><td>Θ(n²) array; O((n + m) log n) heap</td></tr>
+   <tr><td>Shortest paths with negative edges</td><td>Bellman–Ford, which also detects negative cycles</td><td>Θ(nm)</td></tr>
+   <tr><td>Shortest paths with at most k edges</td><td>k rounds of Bellman–Ford</td><td>Θ(km)</td></tr>
+   <tr><td>All pairs</td><td>Floyd–Warshall, or Dijkstra from every vertex when no edge is negative</td><td>Θ(n³), or n runs of Dijkstra</td></tr>
+   <tr><td>Minimum spanning tree</td><td>Kruskal, or Prim</td><td>O(m log n); Prim Θ(n²) with an array</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Greedy</td><td>One choice at a time by a fixed rule, never taken back. Usually just a sort and one pass.</td></tr>
+   <tr><td>When greedy is right</td><td>The greedy choice is safe (some best answer starts with it), and what is left is the same problem, smaller.</td></tr>
+   <tr><td>Proving a greedy rule</td><td>Exchange: swap a piece of any best answer for the greedy piece; it stays allowed and gets no worse.</td></tr>
+   <tr><td>Breaking a greedy rule</td><td>One input where it loses is enough. Coins 1, 3, 4 and amount 6: greedy 4 + 1 + 1, best 3 + 3.</td></tr>
+   <tr><td>Which method</td><td>Greedy: Kruskal, Prim, Dijkstra, Huffman. Dynamic programming: Bellman–Ford, Floyd–Warshall, 0/1 knapsack. Divide and conquer: merge sort, quicksort, binary search. Backtracking: Hamiltonian circuit.</td></tr>
+   <tr><td>Activity selection</td><td>Earliest finish first, then the next one that starts at or after it. Θ(n log n). Latest start first also works.</td></tr>
+   <tr><td>Rules that fail</td><td>Earliest start, shortest first and fewest clashes can all fit fewer activities.</td></tr>
+   <tr><td>Halls for all activities</td><td>The most activities going on at one moment. Sweep the times: +1 at a start, −1 at a finish.</td></tr>
+   <tr><td>Least total waiting</td><td>Shortest job first. Total completion = n·t<sub>1</sub> + (n − 1)·t<sub>2</sub> + … + 1·t<sub>n</sub>.</td></tr>
+   <tr><td>Weighted completion time</td><td>Sort by time ÷ weight, smallest first.</td></tr>
+   <tr><td>Unit jobs with deadlines</td><td>Highest profit first, each in the latest free slot at or before its deadline. A set fits if, for every t, at most t of its jobs have deadline ≤ t.</td></tr>
+   <tr><td>Least maximum lateness</td><td>Earliest deadline first. The running times do not change the order.</td></tr>
+   <tr><td>Fractional knapsack</td><td>Value per kg, highest first; at most one item is cut. Optimal, Θ(n log n).</td></tr>
+   <tr><td>0/1 knapsack</td><td>Every greedy rule can fail. Dynamic programming, O(nW). GATE 2018: greedy 44, best 60.</td></tr>
+   <tr><td>Fractional versus 0/1</td><td>The fractional best is never below the 0/1 best.</td></tr>
+   <tr><td>A greedy that skips</td><td>Check whether the question’s greedy skips an item that does not fit and goes on, or stops.</td></tr>
+   <tr><td>Prefix-free code</td><td>No code is the start of another. Codes are leaves of a binary tree; length = depth.</td></tr>
+   <tr><td>Huffman</td><td>Join the two smallest weights, n − 1 times. Θ(n log n) with a heap. Best among all prefix codes.</td></tr>
+   <tr><td>Huffman total</td><td>Sum of all the joined weights = total bits (or average bits per letter, with probabilities).</td></tr>
+   <tr><td>Huffman ties</td><td>Different trees, even different lengths, but the same total.</td></tr>
+   <tr><td>Powers of 1/2</td><td>A letter with probability 1/2<sup>k</sup> gets exactly k bits.</td></tr>
+   <tr><td>Longest Huffman code</td><td>Up to n − 1 bits, when each frequency is at least the sum of all the smaller ones.</td></tr>
+   <tr><td>Merging two files</td><td>m + n moves; at most m + n − 1 comparisons.</td></tr>
+   <tr><td>Optimal merge order</td><td>Merge the two smallest files every time: Huffman again. Worst-case comparisons = moves − number of merges.</td></tr>
+   <tr><td>GATE 2014 merge</td><td>20, 24, 30, 35, 50 → 44, 65, 94, 159: 362 moves, 358 comparisons.</td></tr>
+   <tr><td>k files per merge</td><td>Add empty files until k − 1 divides (number of files − 1).</td></tr>
+   <tr><td>Spanning tree</td><td>n − 1 edges, connected, no cycle. Adding an edge makes one cycle; removing one splits it in two.</td></tr>
+   <tr><td>Cayley’s formula</td><td>K<sub>n</sub> has n<sup>n−2</sup> spanning trees: 3, 16, 125 for n = 3, 4, 5.</td></tr>
+   <tr><td>Cut rule</td><td>The lightest edge across any cut is in some MST; if it is strictly the lightest, in every MST.</td></tr>
+   <tr><td>Lightest edge at a vertex</td><td>In some MST; in every MST if it is strictly the lightest there.</td></tr>
+   <tr><td>Cycle rule</td><td>An edge that is strictly the heaviest on a cycle is in no MST.</td></tr>
+   <tr><td>Unique MST</td><td>All weights different ⇒ one MST. Also if every cut has a unique lightest edge. Not the other way round.</td></tr>
+   <tr><td>False friends</td><td>The lightest edge of a cycle, the heaviest edge at a vertex, the heaviest edge of the graph: each can be in or out.</td></tr>
+   <tr><td>The lightest edges</td><td>With different weights, the two lightest are always in; of the third and fourth, at least one is.</td></tr>
+   <tr><td>Even spanning trees</td><td>If every spanning tree has even weight, each cycle is all even or all odd (GATE 2024).</td></tr>
+   <tr><td>Disjoint spanning trees</td><td>K<sub>n</sub> with n ≥ 4 has two spanning trees with no common edge, so the lowest Jaccard value is 0.</td></tr>
+   <tr><td>Kruskal</td><td>Sort the edges; add one if its ends are in different trees. O(m log n). A forest until the end.</td></tr>
+   <tr><td>Kruskal’s order</td><td>Edges come in order of weight; equal weights in any order.</td></tr>
+   <tr><td>Union–find</td><td>find follows parents to the root. Union by rank and path compression make it almost O(1).</td></tr>
+   <tr><td>Prim</td><td>Grow one tree; add the lightest edge leaving it. key[v] = lightest edge from the tree to v.</td></tr>
+   <tr><td>Prim’s time</td><td>Θ(n²) with an array (best for dense graphs); O(m log n) with a binary heap; O(m + n log n) with a Fibonacci heap.</td></tr>
+   <tr><td>Prim’s order</td><td>Not in order of weight. Another start vertex changes the order, not the tree.</td></tr>
+   <tr><td>Counting MSTs</td><td>Weight by weight: shrink the pieces made by lighter edges, count the ways to join them, multiply.</td></tr>
+   <tr><td>Missing weights</td><td>A non-tree edge must be heavier than every tree edge on its tree path (GATE 2015: 69).</td></tr>
+   <tr><td>Is edge u–v in the MST?</td><td>b = smallest “heaviest edge” over the other routes from u to v. In every MST if w &lt; b, in some if w = b, in none if w &gt; b.</td></tr>
+   <tr><td>Heaviest MST of K<sub>4</sub></td><td>With weights 1 to 6: 1 + 2 + 4 = 7.</td></tr>
+   <tr><td>Vertex must be a leaf</td><td>MST of the other vertices + the lightest edge from the leaf (GATE 2010: 9 + 1 = 10).</td></tr>
+   <tr><td>A new edge u–v</td><td>Find the tree path from u to v, Θ(n); swap if the new edge is lighter than its heaviest edge.</td></tr>
+   <tr><td>MST distances</td><td>A distance in the MST is never less than the distance in the graph.</td></tr>
+   <tr><td>Relax u → v</td><td>If dist[u] + w &lt; dist[v]: dist[v] = dist[u] + w and parent[v] = u.</td></tr>
+   <tr><td>Dijkstra</td><td>Finish the unfinished vertex with the smallest dist, then relax its edges. Needs no negative edge.</td></tr>
+   <tr><td>Dijkstra versus Prim</td><td>The same loop: dist[u] + w[u][v] in place of w[u][v].</td></tr>
+   <tr><td>Dijkstra’s time</td><td>Θ(n²) with an array; O((n + m) log n) with a binary heap; O(m + n log n) with a Fibonacci heap.</td></tr>
+   <tr><td>Reported path</td><td>A vertex’s parent is set by the last strictly better update, so ties keep the first path found.</td></tr>
+   <tr><td>Negative edges and Dijkstra</td><td>It may fail; trace it (GATE 2008 happens to be right). Adding a constant to every weight does not fix it.</td></tr>
+   <tr><td>Bellman–Ford</td><td>n − 1 rounds of relaxing every edge: Θ(nm), and Θ(n³) on a complete graph.</td></tr>
+   <tr><td>Negative cycle</td><td>Round n still improves ⇔ a negative cycle can be reached from s. Unreachable ones are never seen.</td></tr>
+   <tr><td>At most k edges</td><td>k rounds of Bellman–Ford, each using the last round’s values. d<sub>k</sub> can only fall as k grows.</td></tr>
+   <tr><td>Re-weighting</td><td>w(u, v) + f(u) − f(v) keeps every shortest path, for every f. Johnson’s algorithm picks f to make all weights ≥ 0.</td></tr>
+   <tr><td>DAG</td><td>Relax in topological order: Θ(n + m), negative edges allowed, longest paths too.</td></tr>
+   <tr><td>Unweighted graph</td><td>BFS: Θ(n + m).</td></tr>
+   <tr><td>Graph squared</td><td>Join vertices at distance 1 or 2: every distance d becomes ⌈d/2⌉.</td></tr>
+   <tr><td>All weights change</td><td>Order kept ⇒ MST kept. Adding a constant: MST kept, shortest paths may change. Multiplying by c &gt; 0: both kept.</td></tr>
+   <tr><td>Uniqueness</td><td>Different weights give a unique MST, but not unique shortest paths: 1 + 2 = 3.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. Graphs are undirected unless a question gives directed edges (u→v), and “MST” means minimum spanning tree.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Where greedy change goes wrong <span class="meta">NAT · 1 mark</span></h3>
+  <p>The only coins are worth 1, 7 and 10. The greedy rule pays an amount by taking the largest coin that fits, again and again. What is the smallest amount for which it uses more coins than necessary?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">14 greedy: 10 + 1 + 1 + 1 + 1
+   5 coins
+14 best:   7 + 7
+   2 coins</pre>
+  <p>Below 14, greedy is never beaten: for 8 to 13 it pays 7 or 10 and then 1s, and no mix with a 7 does better. 14 is the first amount where two 7s beat the 10.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Spotting greedy algorithms <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these algorithms use the greedy method?</p>
+  <ol class="op"><li>(A) Huffman coding</li><li>(B) The Bellman–Ford algorithm</li><li>(C) Prim’s algorithm</li><li>(D) The Floyd–Warshall algorithm</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Huffman always joins the two smallest trees, and Prim always adds the lightest edge leaving the tree: one fixed choice each time, never undone. Bellman–Ford and Floyd–Warshall build their answers from tables of smaller answers: dynamic programming.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Talks in one hall <span class="meta">NAT · 2 marks</span></h3>
+  <p>Ten talks have these (start, finish) times: (2, 5), (1, 3), (4, 7), (6, 8), (5, 9), (8, 10), (9, 12), (10, 13), (11, 14), (13, 15). A talk may start when another finishes. What is the largest number of talks one hall can hold?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>Earliest finish first: (1, 3); then (4, 7), the first to finish of those starting at 3 or later; then (8, 10), (10, 13) and (13, 15). Each choice finishes first among the talks still possible, so 5 is the most.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Safe rules for activities <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which rules always choose the largest possible number of non-clashing activities, when repeated on the activities that do not clash with those already chosen?</p>
+  <ol class="op"><li>(A) Earliest finish time first</li><li>(B) Earliest start time first</li><li>(C) Shortest duration first</li><li>(D) Latest start time first</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>Earliest finish leaves the most room after it. Latest start is the same rule with time running backwards: it leaves the most room before it. Earliest start fails when the first activity is very long, and shortest first fails when a short activity clashes with two that fit together.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Halls for every talk <span class="meta">NAT · 2 marks</span></h3>
+  <p>Every one of the ten talks of Q3 must take place. What is the smallest number of halls needed?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The number of halls is the largest number of talks going on at one moment. At time 6.5, (4, 7), (6, 8) and (5, 9) are all on; at 11.5, (9, 12), (10, 13) and (11, 14) are. No moment has four, so 3 halls are enough.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Average completion time <span class="meta">NAT · 1 mark</span></h3>
+  <p>Five jobs need 5, 1, 8, 3 and 2 minutes on one machine. They are run in the order that makes the average completion time as small as possible. What is that average, in minutes?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">order 1 2 3 5 8
+finish 1 3 6 11 19
+total 40, average 40/5 = 8</pre>
+  <p>Shortest job first gives the smallest total, and so the smallest average.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Profit from deadlines <span class="meta">NAT · 2 marks</span></h3>
+  <p>Seven jobs each take one unit of time. Their (deadline, profit) pairs are J1 (4, 50), J2 (1, 40), J3 (2, 35), J4 (1, 30), J5 (3, 25), J6 (2, 20) and J7 (4, 15). A job earns its profit only if it finishes by its deadline. What is the largest total profit?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 150</p>
+<pre class="calc">J1 → slot 4    J2 → slot 1
+J3 → slot 2    J4: slot 1 taken
+J5 → slot 3    J6, J7: all taken
+50 + 40 + 35 + 25 = 150</pre>
+  <p>Highest profit first, each job in the latest free slot at or before its deadline. All four slots are full after J5, so nothing else can be added.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The latest job <span class="meta">NAT · 2 marks</span></h3>
+  <p>Four jobs must all run on one machine. Their (running time, deadline) pairs are a (3, 4), b (2, 5), c (4, 7) and d (1, 6). What is the smallest possible value of the largest lateness, where a job’s lateness is how long after its deadline it finishes (0 if on time)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">deadline order a b d c
+finish  3  5  6 10
+late    0  0  0  3</pre>
+  <p>Earliest deadline first gives 3. Nothing can do better: the last job finishes at 3 + 2 + 4 + 1 = 10, and no deadline is later than 7.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · A fractional knapsack <span class="meta">NAT · 2 marks</span></h3>
+  <p>A bag holds 20 kg. Items have (weight, value): (10, 60), (8, 40), (6, 45), (4, 12) and (5, 35). Any fraction of an item may be taken. What is the largest total value?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 134</p>
+<pre class="calc">per kg: 7.5, 7, 6, 5, 3
+(6, 45): room 14, value 45
+(5, 35): room  9, value 80
+9/10 of (10, 60) = 54
+total 80 + 54 = 134</pre>
+  <p>Take items in order of value per kg; only the last one is cut.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · When greedy loses the knapsack <span class="meta">NAT · 2 marks</span></h3>
+  <p>A bag holds 10 kg. Items have (weight, value): (1, 6), (6, 30), (5, 20) and (5, 20), and must be taken whole or not at all. A greedy algorithm takes items in order of value per kg, skipping any that does not fit. What is the best possible value minus the greedy value?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">per kg: 6, 5, 4, 4
+greedy: (1, 6) + (6, 30)
+  7 kg, value 36; no 5 kg fits
+best: (5, 20) + (5, 20) = 40
+40 − 36 = 4</pre>
+  <p>Greedy fills 7 kg and wastes the other 3; the two 5 kg items fill the bag exactly.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Knapsack facts <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) For the fractional knapsack, taking items by value per kg, highest first, gives the best value.</li><li>(B) For the 0/1 knapsack, taking items by value per kg, highest first, gives the best value.</li><li>(C) The best fractional value is never less than the best 0/1 value.</li><li>(D) The greedy fractional solution cuts at most one item.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) fails, as Q10 shows. (C) holds because every 0/1 choice is also allowed when cutting is allowed. (D) holds because only the last item taken can be cut.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Bits for a message <span class="meta">NAT · 2 marks</span></h3>
+  <p>A message has 64 letters: a appears 20 times, b 15, c 12, d 8, e 5 and f 4. How many bits does its Huffman encoding take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 154</p>
+<pre class="calc">4 + 5 = 9      8 + 9 = 17
+12 + 15 = 27   17 + 20 = 37
+27 + 37 = 64
+9 + 17 + 27 + 37 + 64 = 154</pre>
+  <p>The total is the sum of the joined weights. A fixed 3-bit code would need 192 bits.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · A prefix-free code <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these sets of codes is prefix-free?</p>
+  <ol class="op"><li>(A) 0, 01, 11</li><li>(B) 1, 01, 001, 000</li><li>(C) 10, 101, 11</li><li>(D) 00, 01, 0</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>In (A), 0 starts 01; in (C), 10 starts 101; in (D), 0 starts both 00 and 01. In (B) no code starts another: they are the leaves of a chain-shaped tree.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The longest code <span class="meta">NAT · 2 marks</span></h3>
+  <p>Seven letters have frequencies 1, 1, 2, 3, 5, 8 and 13. How many bits long is the longest Huffman code?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">1 + 1 = 2    2 + 2 = 4
+3 + 4 = 7    5 + 7 = 12
+8 + 12 = 20  13 + 20 = 33</pre>
+  <p>Every join takes the tree built so far and one more letter, so the tree is a single chain and the two letters of frequency 1 sit 6 levels down: n − 1 bits for n = 7.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Decoding <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The code is a = 0, b = 10, c = 110, d = 111. What does 1101001110 decode to?</p>
+  <ol class="op"><li>(A) cbada</li><li>(B) cbdaa</li><li>(C) dbaca</li><li>(D) cabda</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Read until a code is spelled: 110 is c, 10 is b, 0 is a, 111 is d, 0 is a. The code is prefix-free, so there is no other way to split the bits.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Fewest record moves <span class="meta">NAT · 2 marks</span></h3>
+  <p>Sorted files with 10, 15, 20, 30 and 40 records are merged into one, two files at a time. Merging files of m and n records moves m + n records. What is the least total number of moves?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 255</p>
+<pre class="calc">10 + 15 = 25    20 + 25 = 45
+30 + 40 = 70    45 + 70 = 115
+25 + 45 + 70 + 115 = 255</pre>
+  <p>Merge the two smallest each time. After the first merge, 25 goes back among 20, 30 and 40, so the second merge is 20 + 25.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Comparisons for the same files <span class="meta">NAT · 1 mark</span></h3>
+  <p>For the best order of Q16, how many comparisons are needed in the worst case, if merging m and n records takes at most m + n − 1 comparisons?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 251</p>
+  <p>Each of the 4 merges makes one comparison fewer than its moves: 255 − 4 = 251.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Three files at a time <span class="meta">NAT · 2 marks</span></h3>
+  <p>Sorted files with 3, 4, 6, 8, 9 and 12 records are to be merged into one. Each merge combines two or three files and moves all their records. What is the least total number of moves?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 70</p>
+<pre class="calc">6 files: add one empty file
+0 + 3 + 4 = 7
+6 + 7 + 8 = 21
+9 + 12 + 21 = 42
+7 + 21 + 42 = 70</pre>
+  <p>With three files per merge, the count of files must be odd, so an empty file is added first. The first “merge of three” is then really a merge of the two smallest files.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Spanning trees of K<sub>5</sub> <span class="meta">MCQ · 1 mark</span></h3>
+  <p>How many spanning trees does the complete graph on 5 labelled vertices have?</p>
+  <ol class="op"><li>(A) 25</li><li>(B) 60</li><li>(C) 125</li><li>(D) 1024</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Cayley’s formula gives n<sup>n−2</sup> = 5<sup>3</sup> = 125.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · MST facts <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A connected undirected graph has all its edge weights different. Which statements are always true?</p>
+  <ol class="op"><li>(A) The heaviest edge of the graph is in no MST.</li><li>(B) The lightest edge of the graph is in the MST.</li><li>(C) An edge that is the heaviest on some cycle is not in the MST.</li><li>(D) The MST contains the lightest edge at every vertex.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>(B) and (D) are the cut rule; (C) is the cycle rule. (A) fails when the heaviest edge is the only edge to some vertex: then every spanning tree needs it.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · An edge left out <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A connected graph has all its edge weights different, and T is its MST. The edge e = u–v is not in T. Which of these must be true?</p>
+  <ol class="op"><li>(A) e is heavier than every edge of T.</li><li>(B) e is the heaviest edge on every cycle that contains it.</li><li>(C) e is heavier than every edge on the path from u to v in T.</li><li>(D) e is heavier than every other edge at u.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Adding e to T makes exactly one cycle: e and the tree path from u to v. If some edge f on that path were heavier than e, swapping f for e would give a lighter spanning tree. So e is heavier than all of them. (A) fails when a heavy edge of T is the only way to reach some vertex; (B) fails for a cycle through e and a heavier edge somewhere else; (D) fails when u has a heavier edge that T needs.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Kruskal’s order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The graph G1 has vertices 1 to 6 and the edges 1–2: 4, 1–3: 1, 2–3: 3, 2–4: 2, 3–4: 5, 3–5: 7, 4–5: 6, 4–6: 9 and 5–6: 8. In which order does Kruskal’s algorithm add edges to the tree?</p>
+  <ol class="op"><li>(A) 1–3, 2–4, 2–3, 1–2, 4–5</li><li>(B) 1–3, 2–3, 2–4, 4–5, 5–6</li><li>(C) 1–3, 2–4, 2–3, 3–5, 5–6</li><li>(D) 1–3, 2–4, 2–3, 4–5, 5–6</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>In order of weight: 1–3, 2–4 and 2–3 are added. 1–2 would close the cycle 1, 2, 3 and 3–4 the cycle 2, 3, 4, so both are skipped. 4–5 is added, 3–5 skipped and 5–6 added: 5 edges, weight 1 + 2 + 3 + 6 + 8 = 20. (A) contains a cycle; (B) has the right edges but adds 2–3 (weight 3) before 2–4 (weight 2); (C) is a spanning tree of weight 21.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · An MST from a matrix <span class="meta">NAT · 1 mark</span></h3>
+  <p>The graph G2 is given by this matrix of weights, where – means no edge. What is the weight of its MST?</p>
+<pre class="calc">     a  b  c  d  e
+a    –  2  3  –  9
+b    2  –  1  6  –
+c    3  1  –  4  7
+d    –  6  4  –  5
+e    9  –  7  5  –</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>Kruskal: b–c (1) and a–b (2) are added; a–c (3) would close the cycle a, b, c; c–d (4) and d–e (5) are added. That makes 4 edges for 5 vertices, of weight 1 + 2 + 4 + 5 = 12.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Prim’s order <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Prim’s algorithm is run on G1 of Q22, starting at vertex 6. In which order do the vertices join the tree?</p>
+  <ol class="op"><li>(A) 6, 5, 4, 2, 3, 1</li><li>(B) 6, 4, 2, 3, 1, 5</li><li>(C) 6, 5, 4, 3, 2, 1</li><li>(D) 6, 5, 4, 2, 1, 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>From 6 the keys are 5: 8 and 4: 9, so 5 joins. Then 4’s key falls to 6 and 3 gets 7: 4 joins. 2 gets 2 and 3 falls to 5: 2 joins. 3 falls to 3 and 1 gets 4: 3 joins. 1 falls to 1 and joins last. The edges come in the order 8, 6, 2, 3, 1: the same tree as Kruskal’s, of weight 20, built in another order.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · MST of a dense graph <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A graph has n vertices and about n²/4 edges. Which way of finding its MST has the smallest worst-case time as n grows?</p>
+  <ol class="op"><li>(A) Kruskal’s algorithm, sorting the edges first</li><li>(B) Prim’s algorithm with an adjacency matrix and an array of keys</li><li>(C) Prim’s algorithm with adjacency lists and a binary heap</li><li>(D) n − 1 times, scanning all the edges for the lightest one that leaves the tree</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>With m = Θ(n²): the array version of Prim takes Θ(n²). Kruskal’s sort takes Θ(m log m) = Θ(n² log n), and the heap version of Prim O(m log n) = O(n² log n). Scanning every edge n − 1 times takes Θ(nm) = Θ(n³).</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Counting MSTs <span class="meta">NAT · 2 marks</span></h3>
+  <p>A graph has vertices 1 to 6. The edges 1–2, 2–3, 1–3, 4–5, 5–6 and 4–6 weigh 2 each; 3–4 and 1–6 weigh 5 each; 2–5 weighs 6. How many different MSTs does it have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>Weight 2: each triangle needs 2 of its 3 edges, 3 ways each, which leaves two pieces, {1, 2, 3} and {4, 5, 6}. Weight 5: 3–4 and 1–6 both join the two pieces; exactly one is taken, 2 ways. Weight 6: 2–5 would close a cycle. So 3 × 3 × 2 = 18 MSTs, each of weight 13.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · How heavy can the edge be? <span class="meta">NAT · 2 marks</span></h3>
+  <p>A graph has the edges 1–2: x, 1–3: 4, 2–3: 6, 1–4: 3, 3–4: 5, 4–5: 8 and 2–5: 2. What is the largest integer x for which the edge 1–2 is in at least one MST?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">route from 1 to 2, heaviest edge
+1-3-2       max(4, 6)        6
+1-4-3-2     max(3, 5, 6)     6
+1-4-5-2     max(3, 8, 2)     8
+1-3-4-5-2   max(4, 5, 8, 2)  8</pre>
+  <p>Every other route from 1 to 2 has an edge of weight 6 or more, so 1–2 is in some MST when x ≤ 6. At x = 7 the edge is the strict heaviest on the cycle 1, 3, 2 and is in no MST. For “every MST” the answer would be 5.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A vertex that must be a leaf <span class="meta">NAT · 2 marks</span></h3>
+  <p>In G2 of Q23, what is the least weight of a spanning tree in which d is a leaf?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>The MST of Q23 uses c–d and d–e, so d has 2 edges there. Remove d: the MST of a, b, c and e is b–c 1, a–b 2 and c–e 7, weight 10. Then hang d on its lightest edge, c–d 4: 10 + 4 = 14, which is 2 more than the MST.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Changing one weight <span class="meta">MCQ · 1 mark</span></h3>
+  <p>T is an MST of a connected graph G. Which one of these changes can make T stop being an MST?</p>
+  <ol class="op"><li>(A) Lowering the weight of an edge of T</li><li>(B) Raising the weight of an edge not in T</li><li>(C) Lowering the weight of an edge not in T</li><li>(D) Adding the same constant to the weight of every edge</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>(C) is like adding a new edge: if it becomes lighter than the heaviest edge on its tree path, the swap gives a lighter tree. In (A) T gets lighter by the full amount, and no other tree gets lighter by more. In (B) T does not change and no tree gets lighter. In (D) every spanning tree gets heavier by the same amount.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Dijkstra’s order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The directed graph G3 has the edges s→a 5, s→b 2, b→a 1, a→c 4, a→e 12, b→c 7, b→d 9, c→d 1, c→e 6 and d→e 2. In which order does Dijkstra’s algorithm from s finish the vertices?</p>
+  <ol class="op"><li>(A) s, a, b, c, d, e</li><li>(B) s, b, a, c, e, d</li><li>(C) s, b, c, a, d, e</li><li>(D) s, b, a, c, d, e</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+<pre class="calc">finish   a   b   c   d   e
+s 0      5   2   ∞   ∞   ∞
+b 2      3   –   9  11   ∞
+a 3      –   –   7  11  15
+c 7      –   –   –   8  13
+d 8      –   –   –   –  10
+e 10</pre>
+  <p>The final distances are a 3, b 2, c 7, d 8 and e 10.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · A value along the way <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the run of Q30, what is dist[e] at the moment d is chosen as the next vertex to finish?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <p>d is chosen after s, b, a and c are finished. dist[e] became 15 through a (3 + 12) and then 13 through c (7 + 6). Only after d is finished does it fall to 8 + 2 = 10.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Dijkstra on a sparse graph <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Dijkstra’s algorithm uses adjacency lists and a binary min-heap, on a graph with n vertices and at most 3n edges. Which is the smallest of these upper bounds on its worst-case time?</p>
+  <ol class="op"><li>(A) O(n)</li><li>(B) O(n log n)</li><li>(C) O(n²)</li><li>(D) O(n² log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The heap version takes O((n + m) log n), and here m ≤ 3n, so O(n log n). The array version would take Θ(n²), worse on a sparse graph.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Wrong answers from a negative edge <span class="meta">NAT · 2 marks</span></h3>
+  <p>The code of Chapter 11, which never changes the dist of a finished vertex, is run from s on the directed graph s→a 3, s→b 7, b→a −5, a→c 2 and c→d 1. For how many of the vertices a, b, c and d is the distance it reports wrong?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">reported:  a 3   c 5   d 6   b 7
+true:      a 2   c 4   d 5   b 7</pre>
+  <p>a is finished at 3 before b is reached. When b finishes at 7, the edge b→a offers a the distance 2, too late. c and d were set from a’s wrong value, so they are wrong too; only b is right.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Bellman–Ford, round by round <span class="meta">NAT · 2 marks</span></h3>
+  <p>The directed graph has the edges s→a 5, s→b 3, b→a 1, a→c −2, b→c 4, c→d 3, b→d 7 and d→a 1. Bellman–Ford runs from s, and round k uses only the values from the end of round k − 1. What is dist[d] after round 3?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">round   a   b   c   d
+1       5   3   ∞   ∞
+2       4   3   3  10
+3       4   3   2   6
+4       4   3   2   5</pre>
+  <p>After round 3, dist[d] is the shortest path with at most 3 edges: s, a, c, d = 5 − 2 + 3 = 6. The true distance, 5, needs the 4 edges s, b, a, c, d and shows up in round 4.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · At most two edges <span class="meta">NAT · 1 mark</span></h3>
+  <p>An undirected graph has the edges 1–2: 2, 2–3: 2, 3–5: 2, 1–3: 7, 1–4: 5, 4–5: 4, 2–5: 8 and 1–5: 12. What is the least weight of a path from 1 to 5 with at most 2 edges?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">1-5        12
+1-2-5      2 + 8 = 10
+1-3-5      7 + 2 = 9
+1-4-5      5 + 4 = 9</pre>
+  <p>With a third edge allowed, 1-2-3-5 = 6 would win.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · What an extra round shows <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Bellman–Ford is run from s on a directed graph G with n vertices. In an extra n-th round, the dist of some vertex v still goes down. Which must be true?</p>
+  <ol class="op"><li>(A) v lies on a cycle of negative weight.</li><li>(B) No vertex that can be reached from s has a shortest distance.</li><li>(C) Some edge out of s has a negative weight.</li><li>(D) G has a cycle of negative weight that can be reached from s.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Without such a cycle, n − 1 rounds find every distance and nothing can change after them. (A) fails because v may only be reachable from the cycle without lying on it. (B) fails for vertices that cannot be reached from the cycle. (C) fails because the negative edges can be anywhere.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The longest path in a DAG <span class="meta">NAT · 2 marks</span></h3>
+  <p>A DAG has the edges s→a 3, s→b 2, b→a 1, a→c 4, a→d 1, b→d 6, c→d 2, c→t 3 and d→t 4. What is the length of the longest path from s to t?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+<pre class="calc">topological order s b a c d t
+s 0   b 2   a max(3, 3) = 3
+c 3 + 4 = 7
+d max(2+6, 7+2, 3+1) = 9
+t max(7+3, 9+4) = 13</pre>
+  <p>Both s, a, c, d, t and s, b, a, c, d, t have length 13. The same pass with min gives the shortest length, 8.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Weights of 1 and 2 <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Every edge of a directed graph weighs 1 or 2. Which correct method finds the shortest distances from s in the least worst-case time?</p>
+  <ol class="op"><li>(A) Breadth first search from s on the graph as it is</li><li>(B) Dijkstra’s algorithm with a binary heap</li><li>(C) Split every edge of weight 2 into two edges of weight 1 through a new vertex, then breadth first search</li><li>(D) The Bellman–Ford algorithm</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>After the split every edge weighs 1, and the new graph has at most n + m vertices and 2m edges, so BFS takes Θ(n + m). (A) counts edges, not weights, so it is wrong. (B) is right but takes O((n + m) log n), and (D) takes Θ(nm).</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · What survives a change of weights <span class="meta">MSQ · 2 marks</span></h3>
+  <p>G is a connected undirected graph with positive edge weights. Which statements are true?</p>
+  <ol class="op"><li>(A) Adding 10 to every weight keeps every MST an MST.</li><li>(B) Adding 10 to every weight keeps every shortest path a shortest path.</li><li>(C) Squaring every weight keeps every MST an MST.</li><li>(D) Multiplying every weight by 3 keeps every shortest path a shortest path.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(A) and (C) keep the order of the weights, and the MSTs depend only on that order. (D) multiplies every path by 3. (B) fails because the added amount depends on the number of edges: a direct edge of 5 against a path 2 + 2 becomes 15 against 24.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · The new MST weight <span class="meta">NAT · 1 mark</span></h3>
+  <p>A connected graph has 50 vertices and 200 edges, and its MST weighs 300. Every edge weight w is changed to 2w + 3. What is the weight of the MST now?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 747</p>
+  <p>2w + 3 keeps the order of the weights, so the same tree is still an MST. It has 49 edges: 2 × 300 + 3 × 49 = 600 + 147 = 747.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by running the code: each greedy algorithm shown was compiled and run on its example, every trace and table was computed again, and each “best” answer was confirmed by trying all the possibilities.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* the convex hull of some points, clockwise on screen */
+const hull=pts=>{const P=[...pts].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(P.length<3)return P;
+ const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+ for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+ for(const p of [...P].reverse()){while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
+ return lo.slice(0,-1).concat(up.slice(0,-1));};
+/* the outline of a set of points grown by r: a circle, a stadium or a rounded polygon */
+const ring=(pts,r,st)=>{const H=hull(pts),n=H.length;
+ if(n===1)return `<circle cx="${r1(H[0][0])}" cy="${r1(H[0][1])}" r="${r}" style="${st}"/>`;
+ let d='',first='';
+ for(let i=0;i<n;i++){const p=H[i],q=H[(i+1)%n],L=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=(q[1]-p[1])/L,ny=-(q[0]-p[0])/L;
+  const a=`${r1(p[0]+nx*r)} ${r1(p[1]+ny*r)}`,b=`${r1(q[0]+nx*r)} ${r1(q[1]+ny*r)}`;
+  if(!i){first=a;d+=`M${a}`;}else d+=`A${r} ${r} 0 0 1 ${a}`;
+  d+=`L${b}`;}
+ return `<path d="${d}A${r} ${r} 0 0 1 ${first}Z" style="${st}"/>`;};
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+
+/* the graph used for MSTs and Dijkstra’s algorithm */
+const P={A:[45,130],B:[140,50],C:[140,210],D:[240,130],E:[340,50],F:[340,210],G:[435,130]};
+const BE=[['A','B',4],['A','C',2],['B','C',3],['B','D',6],['C','D',5],['B','E',9],['C','F',11],['D','E',7],['D','F',1],['E','G',8],['F','G',10]];
+const nm=e=>e[0]+'–'+e[1];
+const has=(L,e)=>L.includes(e[0]+e[1])||L.includes(e[1]+e[0]);
+/* the graph: edge style st(e), weight colour lc(e), pill colour bg(e), vertex options vo(k) */
+const gdraw=(o={})=>{let b='';
+ for(const e of BE)b+=ed(P[e[0]],P[e[1]],o.st?o.st(e):SOLID);
+ for(const e of BE){const [x,y]=mid(P[e[0]],P[e[1]]);b+=wl(x,y,e[2],o.lc?o.lc(e):'currentColor',o.bg?o.bg(e):'var(--bg)');}
+ for(const k in P)b+=nd(P[k],k,o.vo?o.vo(k):{});
+ return b;};
+
+/* hero: one graph, its MST and its shortest-path tree from A, on the blue band */
+{const g='#ffd166',W='rgba(255,255,255,.42)',bg='var(--band)';
+ const pos=x0=>({A:[x0,132],B:[x0+140,50],C:[x0+140,105],D:[x0+140,160],E:[x0+140,215]});
+ const HE=[['A','B',3],['A','C',4],['A','D',4],['A','E',5],['B','C',2],['C','D',2],['D','E',2]];
+ const hn=(p,t)=>`<circle cx="${p[0]}" cy="${p[1]}" r="16" style="fill:rgba(255,255,255,.1);stroke:#fff;stroke-width:1.6"/>`+tx(p[0],p[1]+6,t,'middle','lab',`${mono};font-size:16px;fill:#fff`);
+ const panel=(x0,T,lx)=>{const L=pos(x0);let b='';
+  for(const e of HE){const on=T.includes(e[0]+e[1]);b+=ed(L[e[0]],L[e[1]],on?`stroke:${g};stroke-width:3.4;stroke-linecap:round`:`stroke:${W};stroke-width:1.5`);}
+  for(const e of HE){const on=T.includes(e[0]+e[1]),p=L[e[0]],q=L[e[1]];
+   const [x,y]=e[0]==='A'?mid(p,q,.6):[p[0]+lx,(p[1]+q[1])/2];
+   b+=wl(x,y,e[2],on?g:'#fff',bg);}
+  for(const k in L)b+=hn(L[k],k);
+  return b;};
+ let b=panel(30,['BC','CD','DE','AB'],20)+panel(262,['AB','AC','AD','AE'],-20);
+ const R=pos(262);
+ [['B',3],['C',4],['D',4],['E',5]].forEach(([k,d])=>{b+=tx(R[k][0]+24,R[k][1]+5,String(d),'start','sm',`${mono};opacity:1;font-weight:700;fill:${g}`);});
+ b+=line(231,36,231,228,'stroke:rgba(255,255,255,.3);stroke-width:1');
+ b+=tx(115,20,'minimum spanning tree','middle','sm','opacity:.95;fill:#fff')+tx(346,20,'shortest paths from A','middle','sm','opacity:.95;fill:#fff');
+ b+=tx(115,254,'weight 2 + 2 + 2 + 3 = 9','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ b+=tx(346,254,'weight 3 + 4 + 4 + 5 = 16','middle','sm',`opacity:1;fill:${g};font-weight:700`);
+ put('hero',svg('0 0 450 264','The same graph drawn twice. Vertex A is joined to B, C, D and E by edges of weight 3, 4, 4 and 5, and B–C, C–D and D–E weigh 2 each. Left, the minimum spanning tree in gold: B–C, C–D, D–E and A–B, weight 9. Right, the shortest-path tree from A in gold: the four edges out of A, weight 16, giving B, C, D and E the distances 3, 4, 4 and 5.',b));
+ centre('hero');}
+
+/* chapter 1: paying 6 with coins of 1, 3 and 4 */
+{const X0=92,U=46,rows=[['greedy',[4,1,1],26,'var(--bs)','var(--red)','3 coins'],['best',[3,3],76,'var(--bm)','var(--gold)','2 coins']];
+ let b='';
+ for(let i=0;i<=6;i++)b+=line(X0+i*U,20,X0+i*U,114,'stroke:currentColor;stroke-opacity:.12;stroke-width:1')+sm(X0+i*U,16,String(i),'middle','opacity:.6');
+ for(const [lab,cs,y,f,c,tot] of rows){let x=X0;
+  b+=tx(X0-12,y+22,lab,'end','lab');
+  for(const v of cs){b+=rect(x+1,y,v*U-2,34,`fill:${f};stroke:${c};stroke-width:1.4`,6)+tx(x+v*U/2,y+22,String(v),'middle','lab',`${mono}`)+hit(x,y,v*U,34,`a coin of ${v}`);x+=v*U;}
+  b+=tx(X0+6*U+12,y+22,tot,'start','sm',strong(c));}
+ put('fig-coins',svg('0 0 450 122','Two bars of length 6. Greedy pays 6 as coins of 4, 1 and 1: three coins. The best way pays it as 3 and 3: two coins.',b,450));
+ centre('fig-coins');}
+
+/* chapter 2: the activities, sorted by finish time */
+{const X0=40,U=28,A=[['A',1,3],['B',2,5],['C',4,7],['E',5,9],['F',8,10],['G',9,12],['D',0,13],['H',11,14]],T='ACFH';
+ let b=swatch(X0,16,GOLD)+sm(X0+18,16,'taken','start','opacity:1')+swatch(X0+80,16,'currentColor','opacity:.28')+sm(X0+98,16,'not taken','start','opacity:1');
+ const bot=30+A.length*24;
+ for(let t=0;t<=14;t+=2)b+=line(X0+t*U,26,X0+t*U,bot,'stroke:currentColor;stroke-opacity:.12;stroke-width:1')+sm(X0+t*U,bot+16,String(t),'middle','opacity:.7');
+ A.forEach(([k,s,f],i)=>{const y=30+i*24,on=T.includes(k),why=on?'taken':`not taken: it clashes with ${k==='B'?'A':k==='E'?'C':k==='G'?'F':'A, C and F'}`;
+  b+=tx(X0-12,y+13,k,'end','lab');
+  b+=rect(X0+s*U+1,y,(f-s)*U-2,16,on?`fill:${GOLD}`:'fill:currentColor;fill-opacity:.28',4);
+  b+=tx(X0+(s+f)/2*U,y+12.5,`${s}–${f}`,'middle','sm',on?'opacity:1;font-weight:700;fill:var(--bg)':'opacity:.9');
+  b+=hit(X0-24,y-4,14*U+24,24,`${k}: from ${s} to ${f}, ${why}`);});
+ put('fig-act',svg(`0 0 450 ${bot+24}`,'Eight activities as bars on a time line from 0 to 14, sorted by finish time: A 1–3, B 2–5, C 4–7, E 5–9, F 8–10, G 9–12, D 0–13 and H 11–14. A, C, F and H are gold: they are taken, and none of them overlap.',b,450));
+ centre('fig-act');}
+
+/* chapter 3: the four slots, and the slots the dropped jobs could have used */
+{const X0=64,U=90,kept=[['B',1,30],['A',2,35],['D',3,20],['F',4,10]],drop=[['C',2,25],['E',1,15],['G',3,5]];
+ let b=sm(X0-10,18,'time','end','opacity:.7');
+ for(let t=0;t<=4;t++)b+=sm(X0+t*U,18,String(t),'middle','opacity:.7');
+ kept.forEach(([k,d,p],i)=>{const x=X0+i*U;
+  b+=rect(x+2,26,U-4,64,'fill:var(--be);stroke:var(--blue);stroke-width:1.4',6);
+  b+=tx(x+U/2,48,k,'middle','lab')+sm(x+U/2,66,`deadline ${d}`,'middle','opacity:.85')+sm(x+U/2,82,`profit ${p}`,'middle','opacity:.85');
+  b+=hit(x,26,U,64,`slot ${i+1}, from ${i} to ${i+1}: job ${k}, deadline ${d}, profit ${p}`);});
+ const and=a=>a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+ drop.forEach(([k,d,p],i)=>{const y=116+i*26,x1=X0+d*U,full=and(kept.slice(0,d).map(j=>j[0]));
+  b+=tx(X0-12,y+5,`${k} (${p})`,'end','sm','opacity:1;font-weight:700');
+  b+=line(X0+2,y,x1-2,y,REDD)+line(X0+2,y-6,X0+2,y+6,'stroke:var(--red);stroke-width:2')+line(x1-2,y-6,x1-2,y+6,'stroke:var(--red);stroke-width:2');
+  b+=hit(X0-56,y-11,d*U+56,22,`${k}, deadline ${d}, profit ${p}: dropped, because ${d===1?'slot 1 already holds':d===2?'slots 1 and 2 already hold':`slots 1 to ${d} already hold`} ${full}`);});
+ put('fig-jobs',svg('0 0 450 186','Four time slots holding B, A, D and F, with deadlines 1, 2, 3 and 4 and profits 30, 35, 20 and 10. Below, red brackets show the slots the dropped jobs could use: C (profit 25) slots 1 and 2, E (profit 15) slot 1, G (profit 5) slots 1 to 3. All of them are full.',b,450));
+ centre('fig-jobs');}
+
+/* chapter 4: the bag filled greedily */
+{const X0=70,U=22,parts=[['I3',4,28,7,4],['I1',5,30,6,5],['I5',3,15,5,3],['I2',3,12,4,10]];
+ let b=sm(X0-10,20,'kg','end','opacity:.7')+tx(X0-10,64,'bag','end','sm','opacity:1')+tx(X0-10,108,'value','end','sm','opacity:1');
+ let x=X0,kg=0,val=0;b+=sm(X0,20,'0','middle','opacity:.7');
+ for(const [k,w,v,r,all] of parts){const cut=w<all;kg+=w;val+=v;
+  b+=rect(x+1,34,w*U-2,50,cut?'fill:var(--bm);stroke:var(--gold);stroke-width:1.4':'fill:var(--be);stroke:var(--blue);stroke-width:1.4',6);
+  b+=tx(x+w*U/2,56,cut?`3/10 ${k}`:k,'middle','lab',cut?'font-size:14px':'')+sm(x+w*U/2,74,`${r} per kg`,'middle','opacity:.85');
+  b+=hit(x,34,w*U,50,cut?`${k}: 3 of its 10 kg, value 3/10 × 40 = ₹ 12 (₹ 4 per kg)`:`${k}: all ${w} kg, value ₹ ${v} (₹ ${r} per kg)`);
+  x+=w*U;b+=sm(x,20,String(kg),'middle','opacity:.7')+sm(x,108,`₹ ${val}`,'middle','opacity:1;font-weight:700');}
+ put('fig-knap',svg('0 0 450 120','A bag of 15 kg drawn as a bar, filled in order of value per kg: I3, 4 kg (₹ 7 per kg); I1, 5 kg (₹ 6); I5, 3 kg (₹ 5); and 3 kg of I2 (₹ 4), which is 3/10 of it. The running value is ₹ 28, 58, 73 and 85.',b,450));
+ centre('fig-knap');}
+
+/* chapter 5: the Huffman tree */
+{const N={r:[204,30,100],n42:[80,90,42],n58:[328,90,58],R:[40,150,18],Q:[120,150,24],n26:[245,150,26],P:[410,150,32],S:[200,210,12],n14:[290,210,14],U:[250,270,5],T:[330,270,9]};
+ const kids={r:['n42','n58'],n42:['R','Q'],n58:['n26','P'],n26:['S','n14'],n14:['U','T']};
+ const code={P:'11',Q:'01',R:'00',S:'100',T:'1011',U:'1010'};
+ const join={n14:[1,'U 5 + T 9'],n26:[2,'S 12 + 14'],n42:[3,'R 18 + Q 24'],n58:[4,'26 + P 32'],r:[5,'42 + 58']};
+ const bpos={r:[228,18],n42:[58,76],n58:[350,76],n26:[223,136],n14:[312,196]};
+ let b='';
+ for(const p in kids)kids[p].forEach((c,i)=>{const a=N[p],z=N[c],leaf=!kids[c];
+  const [x1,y1,x2,y2]=trim(a,z,18),y2b=leaf?z[1]-12:y2,x2b=leaf?a[0]+(z[0]-a[0])*((z[1]-12-a[1])/(z[1]-a[1])):x2;
+  b+=line(x1,y1,x2b,y2b,SOLID);
+  const m=mid(a,z);b+=num(m[0]+(i?11:-11),m[1]-2,String(i),'middle','var(--blue)');});
+ for(const k in N){const [x,y,v]=N[k];
+  if(kids[k]){b+=`<circle cx="${x}" cy="${y}" r="18" class="bl" style="stroke-width:1.8"/>`+num(x,y+4.5,String(v))+badge(bpos[k][0],bpos[k][1],join[k][0],GOLD)+vhit([x,y],`join ${join[k][0]}: ${join[k][1]} = ${v}`);}
+  else{b+=rect(x-23,y-12,46,24,'fill:var(--be);stroke:var(--blue);stroke-width:1.4',6)+tx(x,y+5,`${k} ${v}`,'middle','sm',`${mono};opacity:1;font-weight:700`);
+   b+=num(x,y+30,code[k],'middle',GOLD)+hit(x-23,y-12,46,48,`${k}: ${v} times, code ${code[k]}, ${code[k].length} bits each, ${v*code[k].length} bits in all`);}}
+ put('fig-huff',svg('0 0 450 312','The Huffman tree. The root 100 splits into 42 (bit 0) and 58 (bit 1). 42 splits into R 18 (00) and Q 24 (01). 58 splits into 26 (10) and P 32 (11). 26 splits into S 12 (100) and 14 (101). 14 splits into U 5 (1010) and T 9 (1011). Gold badges number the joins in the order they were made: 14, 26, 42, 58, 100.',b,450));
+ centre('fig-huff');}
+
+/* chapter 6: the best merge order as a tree, and the two totals */
+{const N={m66:[340,36,66],m41:[270,96,41],m23:[200,156,23],m11:[130,216,11],f25:[410,96,25],f18:[340,156,18],f12:[270,216,12],f7:[200,276,7],f4:[60,276,4]};
+ const kids={m66:['m41','f25'],m41:['m23','f18'],m23:['m11','f12'],m11:['f4','f7']};
+ const depth={f25:1,f18:2,f12:3,f7:4,f4:4},parts={m11:'4 + 7',m23:'11 + 12',m41:'23 + 18',m66:'41 + 25'};
+ let b=sm(16,22,'left to right: 191 moves','start','opacity:1')+hbar(16,30,191*.8,14,'currentColor;fill-opacity:.3');
+ b+=sm(16,66,'two smallest first: 141 moves','start',strong(GOLD))+hbar(16,74,141*.8,14,GOLD);
+ for(const p in kids)for(const c of kids[p]){const a=N[p],z=N[c],leaf=!kids[c];const [x1,y1,x2,y2]=trim(a,z,leaf?14:18);b+=line(x1,y1,x2,y2,SOLID);}
+ for(const k in N){const [x,y,v]=N[k];
+  if(kids[k])b+=`<circle cx="${x}" cy="${y}" r="18" class="bl" style="stroke-width:1.8"/>`+num(x,y+4.5,String(v))+vhit([x,y],`merge ${parts[k]} = ${v}: ${v} moves`);
+  else b+=rect(x-20,y-12,40,24,'fill:var(--be);stroke:var(--blue);stroke-width:1.4',6)+num(x,y+4.5,String(v))+sm(x,y+30,`×${depth[k]}`,'middle',strong('var(--blue)'))+hit(x-20,y-12,40,44,`file of ${v} records: in ${depth[k]} merge${depth[k]>1?'s':''}, ${v*depth[k]} moves`);}
+ put('fig-merge',svg('0 0 450 316','Two bars compare the total moves: 191 when merging from left to right, 141 when merging the two smallest first. Below, the best order as a tree: 4 and 7 merge into 11, 11 and 12 into 23, 23 and 18 into 41, 41 and 25 into 66. Each file is marked with the number of merges it goes through: 4 and 7 four times, 12 three times, 18 twice and 25 once.',b,450));
+ centre('fig-merge');}
+
+/* chapter 7: the cut rule and the cycle rule on the book graph */
+{const cross=['CD','BD','BE','CF'];
+ let b=ring([P.A,P.B,P.C],30,'fill:var(--tb);stroke:var(--blue);stroke-opacity:.55;stroke-width:1.4;stroke-dasharray:5 4');
+ b+=tx(66,56,'S','middle','lab','fill:var(--blue)');
+ b+=gdraw({st:e=>has(['CD'],e)?TREE:has(['BE'],e)?REDD:has(cross,e)?BLUE:SOLID,
+  lc:e=>has(['CD'],e)?GOLD:has(['BE'],e)?'var(--red)':has(cross,e)?'var(--blue)':'currentColor',
+  bg:e=>has(['AB','AC','BC'],e)?'var(--tb)':'var(--bg)'});
+ const why={AB:'inside S',AC:'inside S',BC:'inside S',CD:'crosses the cut and is the lightest edge across it, so it is in every MST',BD:'crosses the cut',BE:'crosses the cut, and is the heaviest edge on the cycle B, D, E, so it is in no MST',CF:'crosses the cut',DE:'on the cycle B, D, E',DF:'outside S',EG:'outside S',FG:'outside S'};
+ for(const e of BE)b+=ehit(P[e[0]],P[e[1]],`${nm(e)}, weight ${e[2]}: ${why[e[0]+e[1]]}`);
+ b+=key(40,262,BLUE,'crosses the cut')+key(196,262,TREE,'lightest across the cut');
+ b+=key(40,284,REDD,'heaviest on the cycle B, D, E');
+ put('fig-rules',svg('0 0 460 294','The book graph: A–B 4, A–C 2, B–C 3, B–D 6, C–D 5, B–E 9, C–F 11, D–E 7, D–F 1, E–G 8, F–G 10. A, B and C are shaded as the set S. The edges leaving S are C–D 5 in gold, B–D 6 and C–F 11 in blue, and B–E 9 red and dashed, because it is the heaviest edge on the cycle B, D, E.',b,460));
+ centre('fig-rules');}
+
+/* chapter 8: Kruskal’s algorithm */
+{const added=['DF','AC','BC','CD','DE','EG'],skip=['AB','BD'];
+ const bd={DF:-20,AC:20,BC:-20,CD:-20,DE:-22,EG:-20};
+ let b=gdraw({st:e=>has(added,e)?TREE:has(skip,e)?REDD:FAINT,
+  lc:e=>has(added,e)?GOLD:has(skip,e)?'var(--red)':'currentColor;opacity:.55'});
+ added.forEach((k,i)=>{const e=BE.find(x=>x[0]+x[1]===k),[x,y]=side(P[e[0]],P[e[1]],bd[k]);b+=badge(x,y,i+1,GOLD);});
+ const tip={AB:'skipped: A and B are already joined through C',BD:'skipped: B and D are already joined through C'};
+ for(const e of BE){const k=e[0]+e[1],i=added.indexOf(k);
+  b+=ehit(P[e[0]],P[e[1]],`${nm(e)}, weight ${e[2]}: `+(i>=0?`added ${ord(i+1)}`+(i===5?'; the tree now has 6 edges and is complete':''):tip[k]||'never looked at: the tree was already complete'));}
+ b+=key(14,268,TREE,'added')+key(108,268,REDD,'skipped: makes a cycle')+key(316,268,FAINT,'not looked at');
+ put('fig-kruskal',svg('0 0 460 280','Kruskal’s algorithm on the book graph. Gold edges, numbered in the order added: 1 D–F (1), 2 A–C (2), 3 B–C (3), 4 C–D (5), 5 D–E (7), 6 E–G (8). Red dashed, skipped because they would close a cycle: A–B (4) and B–D (6). Faint, never looked at: B–E (9), F–G (10) and C–F (11). Total weight 26.',b,460));
+ centre('fig-kruskal');}
+
+/* chapter 9: Prim’s algorithm from A, the tree growing step by step */
+{const steps='ACBDFEG',T=['AC','BC','CD','DF','DE','EG'];
+ const via={C:'A–C (weight 2)',B:'B–C (weight 3)',D:'C–D (weight 5)',F:'D–F (weight 1)',E:'D–E (weight 7)',G:'E–G (weight 8)'};
+ let b='';
+ for(let k=6;k>=1;k--)b+=ring(steps.slice(0,k).split('').map(v=>P[v]),18+4*k,'fill:var(--blue);fill-opacity:.08;stroke:var(--blue);stroke-opacity:.35;stroke-width:1');
+ b+=gdraw({st:e=>has(T,e)?TREE:FAINT,lc:e=>has(T,e)?GOLD:'currentColor;opacity:.6',bg:()=>'halo'});
+ const bp={A:[45,104],C:[140,240],B:[140,20],D:[240,104],F:[340,240],E:[340,20],G:[435,104]};
+ steps.split('').forEach((v,i)=>{b+=badge(bp[v][0],bp[v][1],i+1)+vhit(P[v],i?`${v} joins ${ord(i+1)}, by ${via[v]}`:'A: the start');});
+ put('fig-prim',svg('0 0 460 256','Prim’s algorithm from A on the book graph. Blue outlines grow around A, then A and C, then A, B and C, and so on. Badges give the order the vertices join: A 1, C 2, B 3, D 4, F 5, E 6, G 7. The gold tree edges are A–C, B–C, C–D, D–F, D–E and E–G, weight 26.',b,460));
+ centre('fig-prim');}
+
+/* chapter 10: counting the MSTs of the hexagon */
+{const c=[125,135],R=85,H={};
+ [['A',180],['B',120],['C',60],['D',0],['E',300],['F',240]].forEach(([k,a])=>{const t=a*Math.PI/180;H[k]=[c[0]+R*Math.cos(t),c[1]-R*Math.sin(t)];});
+ const piece='fill:var(--tb);stroke:var(--blue);stroke-opacity:.55;stroke-width:1.4;stroke-dasharray:5 4';
+ let b=ring([H.A,H.B],25,piece)+ring([H.C,H.D],25,piece)+ring([H.E,H.F],25,piece);
+ for(const e of ['AB','CD','EF'])b+=ed(H[e[0]],H[e[1]],'stroke:currentColor;stroke-width:3');
+ for(const e of ['BC','DE','FA','AD'])b+=ed(H[e[0]],H[e[1]],DASH);
+ for(const k in H)b+=nd(H[k],k,{f:'var(--bg)'});
+ [['X',[23,78]],['Y',[227,78]],['Z',[125,258]]].forEach(([t,p])=>{b+=tx(p[0],p[1],t,'middle','lab','fill:var(--blue)');});
+ b+=line(250,30,250,270,'stroke:currentColor;stroke-opacity:.15;stroke-width:1');
+ const Q={X:[300,72],Y:[416,72],Z:[358,186]};
+ b+=bow(Q.X,Q.Y,22,'currentColor','stroke-dasharray:6 5;opacity:.75',true,18)+bow(Q.X,Q.Y,-22,'currentColor','stroke-dasharray:6 5;opacity:.75',true,18);
+ b+=ed(Q.Y,Q.Z,DASH,18)+ed(Q.Z,Q.X,DASH,18);
+ for(const k in Q)b+=nd(Q[k],k,{r:18,c:'var(--blue)',st:'fill:var(--blue)'});
+ b+=sm(358,52,'B–C','middle','opacity:1')+sm(358,101,'A–D','middle','opacity:1')+sm(396,135,'D–E','start','opacity:1')+sm(320,135,'F–A','end','opacity:1');
+ b+=sm(358,234,'2 + 2 + 1 = 5 ways','middle',strong(GOLD));
+ b+=hit(318,38,80,26,'B–C joins X and Y')+hit(318,80,80,26,'A–D also joins X and Y');
+ b+=key(40,292,'stroke:currentColor;stroke-width:3','weight 1')+key(160,292,DASH,'weight 2');
+ put('fig-count',svg('0 0 450 302','Left: a hexagon A, B, C, D, E, F with the diagonal A–D. The edges A–B, C–D and E–F weigh 1 and are drawn solid; each pair of ends is shaded as a piece, X = {A, B}, Y = {C, D} and Z = {E, F}. B–C, D–E, F–A and A–D weigh 2 and are dashed. Right: the pieces shrunk to points X, Y and Z, joined by two edges between X and Y (B–C and A–D), one between Y and Z (D–E) and one between Z and X (F–A). 2 + 2 + 1 = 5 ways to pick two sides.',b,450));
+ centre('fig-count');}
+
+/* chapter 11: Dijkstra’s algorithm from A */
+{const T=['AB','AC','CD','DF','BE','FG'],dist={A:0,B:4,C:2,D:7,E:13,F:8,G:18},order='ACBDFEG';
+ const path={A:'A',B:'A, B',C:'A, C',D:'A, C, D',E:'A, B, E',F:'A, C, D, F',G:'A, C, D, F, G'};
+ let b=gdraw({st:e=>has(T,e)?TREE:FAINT,lc:e=>has(T,e)?GOLD:'currentColor;opacity:.55'});
+ const dp={A:[45,102],B:[140,22],C:[140,238],D:[240,160],E:[340,22],F:[340,238],G:[435,160]};
+ const bp={A:[45,158],B:[114,50],C:[114,210],D:[240,102],E:[366,50],F:[366,210],G:[435,102]};
+ for(const k in P){const i=order.indexOf(k);b+=dbox(dp[k][0],dp[k][1],dist[k])+badge(bp[k][0],bp[k][1],i+1)+vhit(P[k],`${k}: distance ${dist[k]} by ${path[k]}; finished ${ord(i+1)}`);}
+ b+=key(14,272,TREE,'shortest-path tree')+dbox(196,268,7)+sm(212,272,'distance from A','start','opacity:1')+badge(340,268,1)+sm(354,272,'order finished','start','opacity:1');
+ put('fig-dijk',svg('0 0 460 282','Dijkstra’s algorithm from A on the book graph. Final distances: A 0, B 4, C 2, D 7, E 13, F 8, G 18. Badges give the order finished: A, C, B, D, F, E, G. The gold shortest-path tree uses A–B, A–C, C–D, D–F, B–E and F–G, total weight 31.',b,460));
+ centre('fig-dijk');}
+
+/* chapter 11: a negative edge fools Dijkstra’s algorithm */
+{const Q={A:[50,105],B:[290,40],C:[290,170]};
+ let b=ar(Q.A,Q.B,'var(--red)',2.4)+ar(Q.A,Q.C,GOLD,3.2)+ar(Q.C,Q.B,GOLD,3.2);
+ b+=wl(...mid(Q.A,Q.B),'2','var(--red)')+wl(...mid(Q.A,Q.C),'3',GOLD)+wl(...mid(Q.C,Q.B),'−2',GOLD);
+ for(const k in Q)b+=nd(Q[k],k);
+ b+=badge(50,79,1)+badge(290,14,2)+badge(290,196,3);
+ b+=sm(316,36,'finished at 2','start',strong('var(--red)'))+sm(316,56,'true distance 1','start',strong(GOLD));
+ b+=sm(316,175,'finished at 3','start','opacity:1');
+ b+=vhit(Q.B,'B: Dijkstra finishes it 2nd, at distance 2; the true distance is 1, by A, C, B')+vhit(Q.C,'C: finished 3rd, at distance 3, after B is already final');
+ b+=key(40,222,'stroke:var(--red);stroke-width:2.4','what Dijkstra uses for B: 2')+key(40,244,'stroke:var(--gold);stroke-width:3.2','the true shortest path: 3 − 2 = 1');
+ put('fig-neg',svg('0 0 450 254','Three vertices. A→B has weight 2, in red; A→C has weight 3 and C→B has weight −2, both gold. Badges: A finished 1st, B 2nd at distance 2, C 3rd at distance 3. The true distance of B is 1, by A, C, B.',b,450));
+ centre('fig-neg');}
+
+/* chapter 12: the Bellman–Ford example */
+{const Q={S:[40,125],A:[165,45],B:[165,205],C:[295,125],D:[420,45]};
+ const DE=[['S','A',4],['S','B',2],['B','A',-1],['A','C',3],['B','C',6],['C','D',-2],['A','D',5]],T=['SB','BA','AC','CD'];
+ const dist={S:0,A:1,B:2,C:4,D:2},round={S:0,A:2,B:1,C:3,D:4},path={S:'S',A:'S, B, A',B:'S, B',C:'S, B, A, C',D:'S, B, A, C, D'};
+ let b='';
+ for(const e of DE){const on=T.includes(e[0]+e[1]);b+=ar(Q[e[0]],Q[e[1]],on?GOLD:'currentColor',on?3.2:1.8);}
+ for(const e of DE){const on=T.includes(e[0]+e[1]),[x,y]=mid(Q[e[0]],Q[e[1]]);b+=wl(x,y,e[2]<0?'−'+(-e[2]):e[2],on?GOLD:'currentColor');}
+ for(const k in Q)b+=nd(Q[k],k);
+ const dp={S:[40,155],A:[165,17],B:[165,235],C:[295,155],D:[420,17]};
+ for(const k in Q)b+=dbox(dp[k][0],dp[k][1],dist[k])+vhit(Q[k],k==='S'?'S: the source':`${k}: distance ${dist[k]} by ${path[k]}, found in round ${round[k]}`);
+ b+=key(40,272,TREE,'shortest path to D: 4 edges')+dbox(296,268,2)+sm(312,272,'distance from S','start','opacity:1');
+ put('fig-bf',svg('0 0 450 282','A directed graph: S→A 4, S→B 2, B→A −1, A→C 3, B→C 6, C→D −2, A→D 5. Final distances: S 0, A 1, B 2, C 4, D 2. The gold path S, B, A, C, D has 4 edges and length 2.',b,450));
+ centre('fig-bf');}
+
+/* chapter 13: the DAG in topological order */
+{const y0=95,Q={S:[30,y0],B:[110,y0],A:[190,y0],D:[270,y0],C:[350,y0],T:[430,y0]};
+ const ST=[['S','B',1],['B','A',2],['A','D',1],['D','C',-2],['C','T',2]],AR=[['S','A',4,64],['A','C',3,64],['B','D',6,-64],['D','T',5,-64]];
+ const dist={S:0,B:1,A:3,D:4,C:2,T:4},lng={S:0,B:1,A:4,D:7,C:7,T:12};
+ const path={S:'S',B:'S, B',A:'S, B, A',D:'S, B, A, D',C:'S, B, A, D, C',T:'S, B, A, D, C, T'};
+ let b='';
+ for(const [u,v,w,k] of AR)b+=bow(Q[u],Q[v],k,'currentColor');
+ for(const [u,v] of ST)b+=ar(Q[u],Q[v],GOLD,3.2);
+ for(const [u,v,w,k] of AR)b+=wl((Q[u][0]+Q[v][0])/2,y0-k/2,w);
+ for(const [u,v,w] of ST)b+=wl((Q[u][0]+Q[v][0])/2,y0,w<0?'−'+(-w):w,GOLD);
+ for(const k in Q)b+=nd(Q[k],k);
+ const up='SACT';
+ for(const k in Q){const y=up.includes(k)?y0-32:y0+32;b+=dbox(Q[k][0],y,dist[k])+vhit(Q[k],k==='S'?'S: the source':`${k}: shortest ${dist[k]} by ${path[k]}; longest ${lng[k]}`);}
+ b+=key(40,166,TREE,'shortest-path tree')+dbox(226,162,2)+sm(242,166,'distance from S','start','opacity:1');
+ put('fig-dag',svg('0 0 460 178','Six vertices in topological order S, B, A, D, C, T. Gold arrows between neighbours: S→B 1, B→A 2, A→D 1, D→C −2, C→T 2; these form the shortest-path tree. Curved arrows: S→A 4 and A→C 3 above, B→D 6 and D→T 5 below. Distances from S: S 0, B 1, A 3, D 4, C 2, T 4.',b,460));
+ centre('fig-dag');}
+}
+</script>
+</body>
+</html>
