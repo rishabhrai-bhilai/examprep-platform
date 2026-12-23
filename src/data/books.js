@@ -173,5 +173,15 @@ export const BOOKS = [
     chapters: { 'Divide & Conquer': '' },
     summary: 'The three steps of divide and conquer and the recurrences they lead to, binary search with its probe counts, decision tree and lower bound, the bugs GATE plants in it and how to write it safely, boundaries, peaks of bitonic arrays, rotated arrays and square roots, merging two lists and the best order to merge many, merge sort with its exact comparison counts and void merges, counting inversions, quicksort with its partition, best, worst and average cases and random pivots, quickselect and the median of medians, the maximum and minimum in ⌈3n/2⌉ − 2 comparisons and the second largest by a tournament, Karatsuba’s and Strassen’s methods and fast powers, the maximum subarray, and when divide and conquer goes wrong, with each of the 21 past GATE questions on the chapter answered and 9 more on the same algorithms, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-algorithms-greedy',
+    branch: 'CS',
+    subject: 'Algorithms',
+    title: 'Greedy algorithms, made simple',
+    file: '/book-content/cs/algorithms/greedy.html',
+    chapters: { 'Greedy Method': '' },
+    summary: 'When a greedy choice is safe and how to break one with a small example, activity selection and the number of halls, shortest job first, jobs with deadlines and profits, earliest deadline first, the fractional and 0/1 knapsack, Huffman codes and the best order to merge files, minimum spanning trees with the cut and cycle rules, Kruskal’s and Prim’s algorithms step by step, counting minimum spanning trees and finding missing weights, Dijkstra’s algorithm and how negative edges fool it, Bellman–Ford with negative cycles and paths of at most k edges, shortest and longest paths in a DAG, breadth first search, and what survives when every weight changes, with each of the 48 past GATE questions on the chapter answered and 4 more on the same algorithms, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
