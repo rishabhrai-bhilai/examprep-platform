@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Sorting, searching and NP-completeness for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: inversions, bubble sort, selection sort and insertion sort with their exact counts, choosing a sort, the n log n lower bound with counting and radix sort, searching and finding the smallest and largest, the classes P and NP, reductions and NP-completeness, hard problems and their easy cousins, design methods and backtracking, and short recaps of graph search and hashing, with every past GATE question on the chapter answered, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Algorithms</p>
+   <h1>Sorting, searching and NP-completeness, made simple</h1>
+   <p class="lead">This chapter of GATE gathers the topics that fit nowhere else: the simple sorts and exactly what they cost, why no sort that compares can beat n log n and how counting and radix sort get round it, searching and finding the smallest and largest, and the classes P and NP. This book explains each one in plain words with pictures, and ends with short recaps of graph search and hashing.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 64 past questions on this chapter, in 18 of the 20 years from 2007 to 2026. 26 are about graph search, 9 about hashing, and the other 29 about sorting, searching, P and NP, design methods and telling graphs apart. This book answers all 64. It works the 29 in full in its chapters. The 35 on graph search and hashing get a short answer in Chapters 12 and 13, which name the book that works each in full: “Graphs, BFS and DFS, made simple” (26) and “Hashing, made simple” (9). Other books work through some of the 29 as well: 8 in “Divide and conquer, made simple”, 5 in “Time complexity and recurrences, made simple”, 5 in “Dynamic programming, made simple”, 3 in “Greedy algorithms, made simple”, 2 in “Arrays, made simple” and 1 in “Graphs, BFS and DFS, made simple”.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">The list 4, 1, 3, 5, 2 has 5 inversions: pairs in which the bigger number comes first (the gold arcs). Swapping two neighbours that are out of order removes exactly one inversion, so bubble sort and insertion sort each make exactly 5 swaps on this list, and none on a sorted one.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">What we count</a><a href="#bubble">Bubble sort</a><a href="#selection">Selection sort</a><a href="#insertion">Insertion sort</a><a href="#compare">Choosing a sort</a><a href="#bound">Lower bound</a><a href="#search">Searching</a><a href="#np">P and NP</a><a href="#reduce">Reductions</a><a href="#famous">Hard and easy</a><a href="#methods">Design methods</a><a href="#graphs">Graph search</a><a href="#hashing">Hashing</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 WHAT WE COUNT ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Sorting: what we count</h2>
+ <div class="text">
+  <p>To sort a list is to put its items in order, smallest first unless we say otherwise. GATE rarely asks you to write a sort. It asks how many comparisons, swaps or passes a sort makes on a given list, which list is its best or worst case, and which sort to choose for a job. All of these come down to counting three things.</p>
+  <p>A <strong>comparison</strong> looks at two items of the list and asks which is bigger. A <strong>swap</strong> exchanges two items; some sorts move items one place instead, and then we count <strong>shifts</strong>. A <strong>pass</strong> is one walk over the list, or over the part of it still unsorted.</p>
+ </div>
+ <h3>Inversions</h3>
+ <div class="text">
+  <p>One number tells how far a list is from sorted. An <strong>inversion</strong> is a pair of items in the wrong order: a bigger one standing before a smaller one. The list 4, 1, 3, 5, 2 has 5 inversions, the gold arcs in the picture at the top of this book: 4 before 1, 4 before 3, 4 before 2, 3 before 2 and 5 before 2.</p>
+  <p>A quick way to count them is to go along the list and, for each item, count the bigger items before it. Call this count L. The inversions are the sum of the L values.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Item</th><th>4</th><th>1</th><th>3</th><th>5</th><th>2</th></tr></thead>
+  <tbody>
+   <tr><td>Bigger items before it</td><td>none</td><td>4</td><td>4</td><td>none</td><td>4, 3, 5</td></tr>
+   <tr><td>L</td><td>0</td><td>1</td><td>1</td><td>0</td><td>3</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>So there are 0 + 1 + 1 + 0 + 3 = 5 inversions. A sorted list has none. A list in reverse order has the most possible: every pair is wrong, which makes n(n − 1)/2 inversions for n items. A list in random order has n(n − 1)/4 on average, because each pair is wrong half the time.</p>
+ </div>
+ <div class="box key"><b>Remember</b><p>Swapping two <em>neighbours</em> that are out of order removes exactly one inversion, and leaves every other pair as it was. So a sort that only ever swaps out-of-order neighbours makes exactly as many swaps as the list has inversions: no more, no fewer. Bubble sort and insertion sort both work this way.</p></div>
+ <div class="text">
+  <p>A swap of two items far apart is different: it can remove many inversions at once. That is how selection sort gets away with very few swaps, as Chapter 3 shows.</p>
+ </div>
+ <h3>Three words GATE uses</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Word</th><th>Meaning</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>Stable</td><td>Items with equal keys stay in the order they came in</td><td>Insertion sort and merge sort are stable; selection sort is not</td></tr>
+   <tr><td>In place</td><td>Needs only a few extra variables besides the list itself</td><td>Insertion sort and heap sort are in place; merge sort needs a second array</td></tr>
+   <tr><td>Adaptive</td><td>Runs faster when the list is nearly sorted</td><td>Insertion sort takes Θ(n) on a sorted list; selection sort still takes Θ(n²)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Stability matters when items carry more than their key. Sort students by marks, and a stable sort keeps students with the same marks in the order they were before, for example by name. Chapter 6 shows a sort, radix sort, that only works because the sort inside it is stable.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For any question on swaps, first count the inversions. Bubble sort swaps and insertion sort shifts are exactly that number. A list in descending order has the most: n(n − 1)/2.</p></div>
+</div></section>
+
+<!-- ============ 2 BUBBLE SORT ============ -->
+<section id="bubble" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Bubble sort</h2>
+ <div class="text">
+  <p>Bubble sort walks along the list comparing each pair of neighbours, and swaps them when they are out of order. Each walk is a pass. During a pass the biggest value still unsorted gets carried all the way to the right end, the way a bubble rises to the top of water. So after pass 1 the largest value is in its final place, after pass 2 the two largest are, and so on. Each pass can stop one place earlier than the one before.</p>
+ </div>
+<pre class="calc">for (i = 0; i &lt; n - 1; i++)
+  for (j = 0; j &lt; n - 1 - i; j++)
+    if (a[j] &gt; a[j + 1])
+      swap(&amp;a[j], &amp;a[j + 1]);</pre>
+ <div class="text">
+  <p>Here it is on the list of Chapter 1. The picture shows the list after each pass, and the part on the right that is already final.</p>
+ </div>
+ <figure>
+  <div id="fig-bubble"></div>
+  <figcaption>Bubble sort on 4, 1, 3, 5, 2. Each row is the list after one pass; the blue boxes are the places already final. The passes make 3, 1, 1 and 0 swaps: 5 in all, one for each inversion.</figcaption>
+ </figure>
+<pre class="calc">start   4 1 3 5 2
+pass 1  1 3 4 2 5   3 swaps
+pass 2  1 3 2 4 5   1 swap
+pass 3  1 2 3 4 5   1 swap
+pass 4  1 2 3 4 5   0 swaps</pre>
+ <div class="text">
+  <p>The passes make 4 + 3 + 2 + 1 = 10 comparisons. In general the code above always makes (n − 1) + (n − 2) + … + 1 = n(n − 1)/2 comparisons, whatever the list. It swaps only neighbours that are out of order, so its swaps are exactly the inversions: 0 on a sorted list, n(n − 1)/2 on a list in reverse order, and n(n − 1)/4 on average.</p>
+ </div>
+ <h3>Stopping early</h3>
+ <div class="text">
+  <p>In pass 4 nothing moved. A pass with no swap proves the list is sorted, so a better version keeps a flag that records whether the pass swapped anything, and stops after the first pass that did not. On a sorted list it then makes one pass, n − 1 comparisons and no swaps: Θ(n). Without the flag, bubble sort takes Θ(n²) even on a sorted list.</p>
+  <p>How many passes does the version with the flag make? Big values move fast: a big value can travel to the right end in a single pass. Small values move slowly: a pass moves each value at most one place to the left. In fact each pass lowers the L of every item (the number of bigger items before it, from Chapter 1) by exactly 1, until it reaches 0. So:</p>
+ </div>
+<pre class="calc">passes that swap = largest L
+passes = min(largest L + 1, n − 1)</pre>
+ <div class="text">
+  <p>The extra pass is the one that finds nothing to swap; it is not needed when all n − 1 passes have already been used. Two lists of 6 numbers show the difference. Both have 5 inversions.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>List</th><th>Largest L</th><th>Passes</th><th>Comparisons</th><th>Swaps</th></tr></thead>
+  <tbody>
+   <tr><td>6, 1, 2, 3, 4, 5</td><td>1 (each of 1 to 5 has 6 before it)</td><td>2</td><td>5 + 4 = 9</td><td>5</td></tr>
+   <tr><td>2, 3, 4, 5, 6, 1</td><td>5 (1 has five bigger before it)</td><td>5</td><td>5 + 4 + 3 + 2 + 1 = 15</td><td>5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>A big value at the front costs bubble sort just one pass. A small value at the back costs one pass for every place it has to move. To count passes, look for the item with the most bigger items in front of it.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>fun() runs bubble sort without a flag: for i = 0 to n − 2, for j = 0 to n − i − 2, swap A[j] and A[j + 1] if A[j] &gt; A[j + 1]. A holds 30 distinct integers in descending order. How many swaps does fun(A) make?</p></div>
+ <div class="text">
+  <p>Every swap removes one inversion, and a list in descending order has every pair inverted: 30 × 29 / 2 = <b>435</b> swaps. Nothing else about the code matters, not even the missing flag: the flag changes the number of passes, never the number of swaps.</p>
+ </div>
+ <h3>Going both ways</h3>
+ <div class="text">
+  <p>A version called shaker sort (or cocktail sort) makes each round two passes: one to the right, carrying the biggest value to the right end, then one back to the left, carrying the smallest value to the left end. Small values no longer crawl one place per round. GATE once asked for its output, with the comparisons turned round so that it sorts in descending order.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>A C program starts with array[] = {3, 5, 1, 4, 6, 2}. In each round it walks forward with i = 0 to 4, swapping array[i] and array[i + 1] when array[i] &lt; array[i + 1], then backward with i = 5 down to 1, swapping array[i] and array[i − 1] when array[i] &gt; array[i − 1]. It repeats until a whole round makes no swap, then prints array[3]. What is printed?</p></div>
+<pre class="calc">start       3 5 1 4 6 2
+round 1 →   5 3 4 6 2 1
+round 1 ←   6 5 3 4 2 1
+round 2 →   6 5 4 3 2 1
+round 2 ←   6 5 4 3 2 1
+round 3     no swap: stop</pre>
+ <div class="text">
+  <p>The forward pass carries the smallest value to the right end and the backward pass carries the largest to the left end, so the program sorts in descending order: 6, 5, 4, 3, 2, 1. It prints array[3] = <b>3</b>. You can skip the trace once you see what it sorts: the fourth largest of the six numbers is 3.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Read the comparison before you trace. With &lt; in place of &gt;, the same loops sort into descending order, and the answer changes.</p></div>
+</div></section>
+
+<!-- ============ 3 SELECTION SORT ============ -->
+<section id="selection" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Selection sort</h2>
+ <div class="text">
+  <p>Selection sort finds the smallest item and puts it first, then finds the smallest of the rest and puts it second, and so on. Putting an item in place takes one swap: the item at that place goes to where the smallest item was.</p>
+ </div>
+<pre class="calc">for (i = 0; i &lt; n - 1; i++) {
+  int m = i;
+  for (j = i + 1; j &lt; n; j++)
+    if (a[j] &lt; a[m]) m = j;
+  if (m != i) swap(&amp;a[i], &amp;a[m]);
+}</pre>
+ <figure>
+  <div id="fig-select"></div>
+  <figcaption>Selection sort on 4, 1, 3, 5, 2. In each row the gold box is the smallest of the unsorted part, which the arrow swaps into the first unsorted place. In row 3 the smallest, 3, is already in place, so nothing moves.</figcaption>
+ </figure>
+<pre class="calc">start   4 1 3 5 2
+i = 0   1 4 3 5 2   min 1, swap
+i = 1   1 2 3 5 4   min 2, swap
+i = 2   1 2 3 5 4   min 3, stays
+i = 3   1 2 3 4 5   min 4, swap</pre>
+ <div class="text">
+  <p>Finding the smallest of k items takes k − 1 comparisons, so the passes make (n − 1) + (n − 2) + … + 1 = n(n − 1)/2 comparisons. That is the same for every list, sorted or not: selection sort is not adaptive. Here it is 4 + 3 + 2 + 1 = 10.</p>
+  <p>The swaps are a different story. Each pass makes at most one swap, so the whole sort makes at most n − 1. That is the one thing selection sort is good at: Θ(n) swaps in the worst case, where bubble sort and insertion sort can need Θ(n²). When moving an item is expensive, for example big records or memory that wears out with writing, few swaps matter.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>What is the number of swaps needed to sort n elements with selection sort, in the worst case: Θ(n), Θ(n log n), Θ(n²) or Θ(n² log n)?</p></div>
+ <div class="text">
+  <p>At most one swap per pass and n − 1 passes: <b>Θ(n)</b>, option <b>(A)</b>. The list 2, 3, …, n, 1 really needs n − 1 swaps: in every pass the smallest remaining item sits at the far end. So the bound is tight.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>Which is the tightest upper bound on the number of swaps selection sort makes to sort n numbers: O(log n), O(n), O(n log n) or O(n²)?</p></div>
+ <div class="text">
+  <p>The same fact again: at most n − 1 swaps, and some lists need all of them, so the tightest bound is <b>O(n)</b>, option <b>(B)</b>. O(n²) is also an upper bound, but not the tightest.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>A list in reverse order is not the worst case for selection sort’s swaps. On 5, 4, 3, 2, 1 the first swap puts both 1 and 5 in place, and the second puts 2 and 4: only 2 swaps. A reversed list of n items needs ⌊n/2⌋ swaps. The worst case is a list like 2, 3, 4, 5, 1, with n − 1.</p></div>
+ <div class="box trick"><b>Trick</b><p>You can count selection sort’s swaps without a trace. Number the places 1 to n. Start at place 1 and go to the place where its item belongs; from there go to where that item belongs, and so on, until you are back at place 1. The places you visited form a <em>cycle</em>. Do the same from each place not yet visited; an item already in its place is a cycle on its own. Each swap puts one item in its place and splits it off its cycle, so selection sort makes exactly n minus the number of cycles swaps. For 4, 1, 3, 5, 2: place 1 holds 4, which belongs at place 4; place 4 holds 5, which belongs at 5; place 5 holds 2, which belongs at 2; and place 2 holds 1, which belongs back at 1. That is one cycle, and 3 in its place is another, so 5 − 2 = 3 swaps.</p></div>
+ <h3>Not stable</h3>
+ <div class="text">
+  <p>Selection sort swaps items that are far apart, and that can jump an item over an equal one. Take three items with keys 2, 2, 1, and call the two 2s “2a” and “2b” so that we can follow them. The first pass swaps 2a with 1, which sends 2a behind 2b.</p>
+ </div>
+ <figure>
+  <div id="fig-stable"></div>
+  <figcaption>The keys 2a, 2b, 1 sorted two ways. Selection sort’s one long swap carries 2a past 2b, so the two equal keys come out in the wrong order. Insertion sort only moves 1 to the left, past both 2s, and keeps 2a before 2b.</figcaption>
+ </figure>
+</div></section>
+
+<!-- ============ 4 INSERTION SORT ============ -->
+<section id="insertion" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Insertion sort</h2>
+ <div class="text">
+  <p>Insertion sort is how most people sort a hand of cards. The left part of the list is kept sorted. Take the next item (the key), and move it left past every bigger item, shifting each of those one place to the right, until it meets an item that is not bigger. Put the key there. The sorted part has grown by one.</p>
+ </div>
+<pre class="calc">for (i = 1; i &lt; n; i++) {
+  int key = a[i], j = i - 1;
+  while (j &gt;= 0 &amp;&amp; a[j] &gt; key) {
+    a[j + 1] = a[j];
+    j--;
+  }
+  a[j + 1] = key;
+}</pre>
+ <figure>
+  <div id="fig-insert"></div>
+  <figcaption>The last step of insertion sort on 4, 1, 3, 5, 2. The key 2 is compared with 5, 4 and 3, which are bigger and shift one place right, and then with 1, which is smaller, so 2 goes in after 1: 4 comparisons and 3 shifts.</figcaption>
+ </figure>
+<pre class="calc">key 1   1 4 3 5 2   1 comparison
+key 3   1 3 4 5 2   2 comparisons
+key 5   1 3 4 5 2   1 comparison
+key 2   1 2 3 4 5   4 comparisons</pre>
+ <div class="text">
+  <p>Each shift moves a key past one bigger item before it, and so removes one inversion: the shifts are exactly the inversions, 5 here. Each shift costs one comparison. On top of that, each key makes one more comparison that fails (the one that finds a smaller item), except a key that goes all the way to the front, where the loop stops because j reaches −1. Here the key 1 went to the front, so:</p>
+ </div>
+<pre class="calc">comparisons
+  = inversions + (n − 1)
+    − keys reaching the front
+  = 5 + 4 − 1 = 8</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>List</th><th>Comparisons</th><th>Shifts</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Sorted</td><td>n − 1</td><td>0</td><td>Θ(n)</td></tr>
+   <tr><td>Reverse order</td><td>n(n − 1)/2</td><td>n(n − 1)/2</td><td>Θ(n²)</td></tr>
+   <tr><td>Random order</td><td>about n²/4</td><td>about n²/4</td><td>Θ(n²)</td></tr>
+   <tr><td>Each item at most k places from its final place</td><td>at most n(k + 1)</td><td>at most nk</td><td>O(nk)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>So insertion sort is the sort for lists that are nearly sorted. It is also stable (it moves a key only past items strictly bigger, never past an equal one), in place, and it can sort items as they arrive, one at a time. Fast library sorts use it to finish off short pieces of the list.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Binary insertion sort finds the key’s place by binary search, which cuts the comparisons to Θ(n log n). But the bigger items still have to shift one by one, up to n(n − 1)/2 shifts, so its time is still Θ(n²) in the worst case.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Which sorts the already sorted array 23, 32, 45, 69, 72, 73, 89, 97 into ascending order with the fewest comparisons between its elements: selection sort, merge sort, insertion sort, or quicksort with the last element as pivot?</p></div>
+<pre class="calc">selection sort   7+6+…+1 = 28
+merge sort       4 + 4 + 4 = 12
+insertion sort   1 per key = 7
+quicksort        7+6+…+1 = 28</pre>
+ <div class="text">
+  <p>Insertion sort compares each key once with the item before it, finds it smaller, and stops: 7 comparisons, option <b>(C)</b>. Selection sort always makes 8 × 7 / 2 = 28. Merge sort makes 4 comparisons at each of its three levels, because each merge empties its left half first. Quicksort with the last element as pivot meets the worst case: the pivot is always the largest, so the pieces shrink by one each time.</p>
+ </div>
+</div></section>
+
+<!-- ============ 5 CHOOSING A SORT ============ -->
+<section id="compare" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Choosing a sort</h2>
+ <div class="text">
+  <p>Merge sort, quicksort and heap sort are covered in other books (“Divide and conquer, made simple” has the first two, and “Trees, search trees and heaps, made simple” has heaps). This table puts all the usual sorts side by side. It answers a large share of GATE’s sorting questions directly.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Sort</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra memory</th><th>Stable</th></tr></thead>
+  <tbody>
+   <tr><td>Bubble, with the flag</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>O(1)</td><td>Yes</td></tr>
+   <tr><td>Selection</td><td>Θ(n²)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>O(1)</td><td>No</td></tr>
+   <tr><td>Insertion</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td><td>O(1)</td><td>Yes</td></tr>
+   <tr><td>Merge</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n)</td><td>Yes</td></tr>
+   <tr><td>Quicksort</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n²)</td><td>O(log n) stack on average</td><td>No</td></tr>
+   <tr><td>Heap</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>O(1)</td><td>No</td></tr>
+   <tr><td>Counting, keys 0 to k</td><td>Θ(n + k)</td><td>Θ(n + k)</td><td>Θ(n + k)</td><td>Θ(n + k)</td><td>Yes</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Heap sort’s best case is Θ(n log n) when the keys are all different. Quicksort’s worst case comes from bad pivots: if the pivot is always the smallest or largest item, each step peels off only that one item.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>Which has the lowest worst-case complexity: merge sort, bubble sort, quicksort or selection sort?</p></div>
+ <div class="text">
+  <p>Merge sort, Θ(n log n): option <b>(A)</b>. The other three take Θ(n²) in the worst case.</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>What are the worst-case running times of insertion sort, merge sort and quicksort, in that order?</p></div>
+ <div class="text">
+  <p>Θ(n²), Θ(n log n) and Θ(n²): option <b>(D)</b>. The two options that give quicksort Θ(n log n) describe its average case, not its worst.</p>
+ </div>
+ <h3>Special lists</h3>
+ <div class="text">
+  <p>GATE likes to ask what happens on a list that is already sorted, or sorted backwards. Each sort reacts in its own way.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Sort</th><th>Already sorted</th><th>Reverse order</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>Bubble, with the flag</td><td>Θ(n)</td><td>Θ(n²)</td><td>one pass finds nothing to swap</td></tr>
+   <tr><td>Insertion</td><td>Θ(n)</td><td>Θ(n²)</td><td>each key stops after one comparison</td></tr>
+   <tr><td>Selection</td><td>Θ(n²)</td><td>Θ(n²)</td><td>always scans the whole unsorted part</td></tr>
+   <tr><td>Merge</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>always splits in halves</td></tr>
+   <tr><td>Quicksort, first or last item as pivot</td><td>Θ(n²)</td><td>Θ(n²)</td><td>the pivot is always the smallest or largest</td></tr>
+   <tr><td>Heap</td><td>Θ(n log n)</td><td>Θ(n log n)</td><td>each of the n removals sifts down Θ(log n) levels</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2016</b><p>The input is already in ascending order, and each sort sorts into ascending order. Which are true? I. Quicksort runs in Θ(n²). II. Bubble sort runs in Θ(n²). III. Merge sort runs in Θ(n). IV. Insertion sort runs in Θ(n).</p></div>
+ <div class="text">
+  <p>I is true for quicksort with the first or last item as pivot, the usual textbook version. II is false: bubble sort with the flag stops after one pass. III is false: merge sort splits and merges the same way whatever the order, Θ(n log n). IV is true. So <b>I and IV</b>, option <b>(D)</b>.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>For quicksort, a sorted list is the worst case, not the best. The same goes for a list whose items are all equal, with the usual partition that sends items equal to the pivot to one side. A random pivot gives Θ(n log n) on average for every list.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>How many elements can heap sort sort in Θ(log n) time: Θ(1), Θ(√log n), Θ(log n / log log n) or Θ(log n)?</p></div>
+ <div class="text">
+  <p>Heap sort takes Θ(k log k) for k elements, so we need k log k = Θ(log n). Try k = log n / log log n. Then log k = log log n − log log log n, which is about log log n, and k log k is about (log n / log log n) × log log n = log n. So k = <b>Θ(log n / log log n)</b>, option <b>(C)</b>. The tempting Θ(log n) gives k log k = log n · log log n, which is too much.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Which sort for which job? Nearly sorted list: insertion sort. Few writes allowed: selection sort. A guaranteed n log n and stability: merge sort. A guaranteed n log n with no extra memory: heap sort. Fastest on average in practice: quicksort with a random pivot. Small whole-number keys: counting sort or radix sort.</p></div>
+</div></section>
+
+<!-- ============ 6 LOWER BOUND ============ -->
+<section id="bound" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Why n log n, and how to beat it</h2>
+ <div class="text">
+  <p>Merge sort and heap sort take Θ(n log n). Could a cleverer sort that works by comparing items do better? No, and the reason is short enough to learn.</p>
+  <p>Think of a comparison sort as a game of yes-or-no questions. Each question compares two items, and the answer decides what the sort does next. Draw every possible run as a tree: each inner node is a comparison, its two branches are the two answers, and each leaf is a finished run that knows the order of the items. This is the <strong>decision tree</strong> of the sort.</p>
+ </div>
+ <figure>
+  <div id="fig-dtree"></div>
+  <figcaption>A decision tree that sorts three items a, b and c, the one insertion sort follows. Each node compares two items; go left for yes, right for no. Its 6 leaves are the 6 possible orders, and the longest path from the root to a leaf makes 3 comparisons.</figcaption>
+ </figure>
+ <div class="text">
+  <p>n different items can come in n! orders, and the sort must tell them all apart, so the tree needs at least n! leaves. A binary tree of height h has at most 2<sup>h</sup> leaves. So 2<sup>h</sup> ≥ n!, and the worst case of the sort, which is the height h, is at least log<sub>2</sub>(n!). That is about n log<sub>2</sub> n − 1.44n, so it is Θ(n log n).</p>
+ </div>
+<pre class="calc">n    n!          ⌈log<sub>2</sub> n!⌉
+3    6           3
+4    24          5
+5    120         7
+6    720         10
+8    40 320      16
+10   3 628 800   22</pre>
+ <div class="text">
+  <p>For three items the bound is 3, and the tree above meets it. For four items, binary insertion sort meets the bound: 1 + 2 + 2 = 5 comparisons. For five items it needs 1 + 2 + 2 + 3 = 8, one more than the bound, but a cleverer order of comparisons (called merge insertion) sorts any five items with 7.</p>
+  <p>The same counting works for the average case: the leaves cannot all be shallow, so a comparison sort makes about n log<sub>2</sub> n comparisons on average too. Merge sort and heap sort are therefore as good as any comparison sort can be, up to a constant factor.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The least number of comparisons that can sort n items in the worst case is at least ⌈log<sub>2</sub> n!⌉. Learn 3, 5, 7 and 10 for n = 3, 4, 5 and 6.</p></div>
+ <h3>Counting sort: no comparisons at all</h3>
+ <div class="text">
+  <p>The bound is for sorts that learn about the items only by comparing them. If the keys are small whole numbers, we can use them directly as array positions instead. Counting sort, for keys from 0 to k, counts how many times each key appears, then turns the counts into positions.</p>
+ </div>
+<pre class="calc">for (i = 0; i &lt; n; i++)
+  c[a[i]]++;
+for (v = 1; v &lt;= k; v++)
+  c[v] += c[v - 1];
+for (i = n - 1; i &gt;= 0; i--)
+  out[--c[a[i]]] = a[i];</pre>
+ <div class="text">
+  <p>Take the keys 3, 1, 4, 1, 0, 3, 2, 1, from 0 to 4. After the second loop, c[v] is the number of keys that are at most v, which is exactly where the last copy of v belongs.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Key v</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+  <tbody>
+   <tr><td>Count</td><td>1</td><td>3</td><td>1</td><td>2</td><td>1</td></tr>
+   <tr><td>Keys at most v</td><td>1</td><td>4</td><td>5</td><td>7</td><td>8</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The last loop goes from the right end of the list and puts each key just before the place its counter points to, then moves the counter down. The 1s go to places 3, 2 and 1 (counting from 0), in that order, so the last 1 of the input is also the last 1 of the output: counting sort is <strong>stable</strong>. The result is 0, 1, 1, 1, 2, 3, 3, 4, in Θ(n + k) time, with Θ(n + k) extra memory. It pays when k is not much bigger than n.</p>
+ </div>
+ <h3>Radix sort: one digit at a time</h3>
+ <div class="text">
+  <p>Radix sort handles bigger numbers by sorting on one digit at a time, starting with the last digit. Each pass uses a stable sort, usually counting sort with the 10 digits as keys.</p>
+ </div>
+ <figure>
+  <div id="fig-radix"></div>
+  <figcaption>Radix sort on 512, 84, 731, 206, 49, 615, 370, 128, written with three digits each. Each column is the list after sorting on one digit, and the gold digit is the one that pass sorted on. Ties keep their order from the column before, so after the third pass the list is sorted.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Pass</th><th>List after it</th></tr></thead>
+  <tbody>
+   <tr><td>Start</td><td>512, 084, 731, 206, 049, 615, 370, 128</td></tr>
+   <tr><td>Last digit</td><td>370, 731, 512, 084, 615, 206, 128, 049</td></tr>
+   <tr><td>Middle digit</td><td>206, 512, 615, 128, 731, 049, 370, 084</td></tr>
+   <tr><td>First digit</td><td>049, 084, 128, 206, 370, 512, 615, 731</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Watch the ties. In the second pass 512 and 615 both have middle digit 1. Because the pass is stable they stay in the order the first pass left them, 512 then 615, which is the right order for their last two digits. In the third pass 049 and 084 tie on their first digit, 0, and again stay in order. With an unstable sort inside, radix sort would give wrong answers.</p>
+  <p>With d digits in base b, radix sort makes d passes of counting sort, Θ(d(n + b)) in all. For n numbers below n<sup>3</sup>, use base n: three passes of Θ(n), so Θ(n) in all.</p>
+  <p><strong>Bucket sort</strong> works for numbers spread evenly between 0 and 1: drop each number x into bucket ⌊nx⌋ of n buckets, sort each bucket with insertion sort, and join the buckets. The expected time is Θ(n), but if all the numbers land in one bucket it falls back to Θ(n²).</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Counting sort and radix sort do not break the n log n rule: they never compare two items, so the rule does not apply to them. They work only on keys that are small integers, or can be cut into digits.</p></div>
+</div></section>
+
+<!-- ============ 7 SEARCHING ============ -->
+<section id="search" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Searching, and finding the smallest and largest</h2>
+ <h3>Searching a list</h3>
+ <div class="text">
+  <p><strong>Linear search</strong> checks the items one by one. In the worst case, when the item is last or missing, it makes n comparisons. If the item is there and every position is equally likely, it makes (n + 1)/2 on average.</p>
+  <p><strong>Binary search</strong> needs a sorted list. It compares the item it wants with the middle item, and throws away the half that cannot hold it. Each comparison at least halves what is left, so the worst case is ⌊log<sub>2</sub> n⌋ + 1 comparisons: 10 for a list of 1000, and 11 for a list of 1024. “Divide and conquer, made simple” covers binary search in detail.</p>
+ </div>
+ <h3>The largest item</h3>
+ <div class="text">
+  <p>Finding the largest of n items takes n − 1 comparisons: keep the largest so far and compare it with each new item. No method can do with fewer. Every item except the largest must lose at least one comparison, or we could not be sure it is not the largest, and each comparison has only one loser.</p>
+ </div>
+ <h3>The smallest and the largest together</h3>
+ <div class="text">
+  <p>Finding both separately costs (n − 1) + (n − 1) = 2n − 2 comparisons. Working in pairs saves a quarter of that. Compare the items two at a time. The bigger of each pair is a candidate for the largest, and the smaller is a candidate for the smallest; an item that lost to its partner can never be the largest, and one that won can never be the smallest.</p>
+ </div>
+ <figure>
+  <div id="fig-minmax"></div>
+  <figcaption>The smallest and largest of 7, 2, 9, 4, 1, 8, 6, 5 in 10 comparisons. The 4 pairs are compared first. The 4 winners go up to find the largest, 9, in 3 more comparisons; the 4 losers go down to find the smallest, 1, in 3 more.</figcaption>
+ </figure>
+<pre class="calc">pairs              n/2
+largest of winners n/2 − 1
+smallest of losers n/2 − 1
+total              3n/2 − 2</pre>
+ <div class="text">
+  <p>For odd n, set the first item aside as both the smallest and largest so far, and pair up the rest: each pair then costs 3 comparisons, 3(n − 1)/2 in all. Both cases are summed up by ⌈3n/2⌉ − 2.</p>
+  <p>And no method can do better. To be sure of the largest, every other item must have lost at least once; to be sure of the smallest, every other item must have won at least once. That is 2n − 2 facts to learn. A comparison between two items that have never been compared teaches two facts at once (one wins, one loses), but there can be at most n/2 such comparisons. An opponent answering cleverly can make every other comparison teach at most one new fact. So at least n/2 + (2n − 2 − n) = 3n/2 − 2 comparisons are needed.</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>The maximum and the minimum of n numbers must be found, n even. Which is true: at least 2n − c comparisons are needed for some constant c, at most 1.5n − 2 comparisons are needed, at least n log<sub>2</sub> n comparisons are needed, or none of these?</p></div>
+ <div class="text">
+  <p>The pairs method uses 3n/2 − 2 = 1.5n − 2: option <b>(B)</b>. The first option is false because 1.5n − 2 is less than 2n − c for large n, and the third is far too big.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>What is the minimum number of comparisons needed to find the minimum and the maximum of 100 numbers?</p></div>
+ <div class="text">
+  <p>3 × 100 / 2 − 2 = 150 − 2 = <b>148</b>: 50 for the pairs, 49 to find the largest of the 50 winners and 49 to find the smallest of the 50 losers.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>t is the lowest upper bound on the number of comparisons needed to find the minimum and maximum of any array of n elements. Which is correct: t &gt; 2n − 2; 3⌈n/2⌉ &lt; t ≤ 2n − 2; n &lt; t ≤ 3⌈n/2⌉; or ⌈log<sub>2</sub> n⌉ &lt; t ≤ n?</p></div>
+ <div class="text">
+  <p>t = ⌈3n/2⌉ − 2. That is never more than 3⌈n/2⌉, and it is more than n as soon as n ≥ 5. So <b>n &lt; t ≤ 3⌈n/2⌉</b>, option <b>(C)</b>.</p>
+ </div>
+ <h3>The second largest</h3>
+ <div class="text">
+  <p>Run a knockout tournament: pair the items, keep the winner of each pair, and repeat until one champion is left. That takes n − 1 comparisons, one per item knocked out. The second largest lost only to the champion, so it is among the items the champion beat directly. There are ⌈log<sub>2</sub> n⌉ of them, one per round, and finding the largest of them takes ⌈log<sub>2</sub> n⌉ − 1 more comparisons.</p>
+ </div>
+ <figure>
+  <div id="fig-tourn"></div>
+  <figcaption>A knockout tournament on 5, 12, 3, 9, 14, 7, 10, 6. The champion 14 needs 7 comparisons. It beat 7, 10 and 12 on its way up (gold); the largest of those three, 12, is the second largest, found in 2 more comparisons.</figcaption>
+ </figure>
+<pre class="calc">second largest of n items:
+(n − 1) + (⌈log<sub>2</sub> n⌉ − 1)
+  = n + ⌈log<sub>2</sub> n⌉ − 2
+n = 8:   8 + 3 − 2 = 9
+n = 64:  64 + 6 − 2 = 68</pre>
+ <h3>An item that is not the largest</h3>
+ <div class="box key"><b>GATE 2025</b><p>An unordered list holds N distinct integers. What is the minimum number of comparisons needed to find an integer in it that is NOT the largest: 1, N − 1, N or 2N − 1?</p></div>
+ <div class="text">
+  <p>Compare any two of them. The smaller one is certainly not the largest. So <b>1</b> comparison, option <b>(A)</b>. The question looks like the maximum question, which needs N − 1; read what is actually asked.</p>
+ </div>
+ <h3>The k-th smallest</h3>
+ <div class="text">
+  <p>Sorting first finds the k-th smallest in Θ(n log n). Quickselect does better: partition as quicksort does, then go into only the side that holds the k-th item. That takes Θ(n) on average but Θ(n²) in the worst case. The median-of-medians method guarantees Θ(n) even in the worst case. “Divide and conquer, made simple” covers both.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Largest alone: n − 1. Smallest and largest: ⌈3n/2⌉ − 2. Second largest: n + ⌈log<sub>2</sub> n⌉ − 2. Some item that is not the largest: 1.</p></div>
+</div></section>
+
+<!-- ============ 8 P AND NP ============ -->
+<section id="np" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>P and NP: easy to solve, easy to check</h2>
+ <div class="text">
+  <p>Some problems have fast algorithms, and for others nobody has found one in fifty years of trying. The classes P and NP give names to this difference. They are defined for <strong>decision problems</strong>, whose answer is just yes or no: “Is there a path from s to t with at most 10 edges?”, “Does this graph have a cycle through every vertex?” A problem that asks for the best answer has a yes-or-no version: “Is there a clique of size at least k?” in place of “Find the largest clique.” If the yes-or-no version can be answered fast, the best answer can usually be found fast too, for example by trying k = 1, 2, 3 and so on.</p>
+  <p>Speed is measured against the size of the input: the number of bits, or symbols, it takes to write the input down. An algorithm runs in <strong>polynomial time</strong> if its steps are at most c · n<sup>k</sup> for some constants c and k. Θ(n), Θ(n² log n) and even Θ(n<sup>10</sup>) are polynomial; Θ(2<sup>n</sup>) and Θ(n!) are not.</p>
+ </div>
+ <h3>P: problems we can solve fast</h3>
+ <div class="text">
+  <p><strong>P</strong> is the class of decision problems that some ordinary algorithm solves in polynomial time. Most of this subject lives here: is there a path from s to t, is this graph connected, does it have a cycle, can it be coloured with 2 colours, is there a spanning tree of weight at most w, is this number prime.</p>
+ </div>
+ <h3>NP: problems whose yes-answers are easy to check</h3>
+ <div class="text">
+  <p>Now take “Does this graph have a <strong>Hamiltonian cycle</strong>, a cycle through every vertex exactly once?” No fast algorithm is known. But if someone hands you a cycle and claims it works, you can check the claim fast: does it visit every vertex once, and is each step an edge? The proposed cycle is called a <strong>certificate</strong>.</p>
+  <p><strong>NP</strong> is the class of decision problems in which every yes-instance has a certificate that is not too long (polynomial in the input size) and can be checked in polynomial time. A no-instance must have no certificate that passes the check.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Problem</th><th>Certificate for a yes</th><th>The check</th></tr></thead>
+  <tbody>
+   <tr><td>Hamiltonian cycle</td><td>the cycle, as a list of vertices</td><td>each vertex once, each step an edge</td></tr>
+   <tr><td>Clique of size k</td><td>the k vertices</td><td>every pair of them is joined</td></tr>
+   <tr><td>Satisfiability (SAT)</td><td>true or false for each variable</td><td>the formula comes out true</td></tr>
+   <tr><td>Subset sum</td><td>the subset</td><td>it adds up to the target</td></tr>
+   <tr><td>3-colouring</td><td>a colour for each vertex</td><td>the two ends of every edge differ</td></tr>
+   <tr><td>Composite number</td><td>a factor</td><td>it divides the number</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The letters stand for <em>nondeterministic polynomial time</em>. An imaginary “nondeterministic” machine could guess the certificate and then check it, all in polynomial time, so NP is also the class of problems such a machine solves in polynomial time. NP does <em>not</em> mean “not polynomial”.</p>
+ </div>
+ <div class="box key"><b>Remember</b><p><strong>P ⊆ NP.</strong> If a problem can be solved fast, the checker can ignore the certificate and solve the problem itself. And every problem in NP can be solved by trying every possible certificate in turn: slow (exponential time), but it always finishes. So every problem in NP is decidable.</p></div>
+ <div class="text">
+  <p>Whether P = NP, that is, whether every problem with easily checked answers also has a fast algorithm, is the most famous open question in computer science. Most people believe P ≠ NP, but nobody has proved it either way.</p>
+ </div>
+ <h3>NP-hard and NP-complete</h3>
+ <div class="text">
+  <p>Problem A <strong>reduces</strong> to problem B when every instance of A can be turned, in polynomial time, into an instance of B with the same answer. Then B is at least as hard as A: a fast algorithm for B would give one for A. Chapter 9 works with reductions in detail.</p>
+  <p>A problem is <strong>NP-hard</strong> if every problem in NP reduces to it: it is at least as hard as anything in NP. It is <strong>NP-complete</strong> if it is NP-hard and also in NP itself. The NP-complete problems are the hardest problems in NP. SAT, 3-SAT, clique, vertex cover, Hamiltonian cycle, 3-colouring and subset sum are all NP-complete.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>π<sub>A</sub> is a problem in NP. Which is true: there is no polynomial-time algorithm for π<sub>A</sub>; if π<sub>A</sub> can be solved deterministically in polynomial time, then P = NP; if π<sub>A</sub> is NP-hard, then it is NP-complete; or π<sub>A</sub> may be undecidable?</p></div>
+ <div class="text">
+  <p>NP-complete means exactly “NP-hard and in NP”, and π<sub>A</sub> is in NP. So if it is NP-hard, it is NP-complete: option <b>(C)</b>. The first option is false, because π<sub>A</sub> might be in P, which is part of NP. The second is false for the same reason: a problem in P is in NP and proves nothing about P = NP. The last is false, because every problem in NP is decidable.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>Which are true? 1. Deciding whether an undirected graph has a cycle is in P. 2. Deciding whether an undirected graph has a cycle is in NP. 3. If a problem A is NP-complete, there is a nondeterministic polynomial-time algorithm for A.</p></div>
+ <div class="text">
+  <p>1 is true: a DFS finds a cycle, if there is one, in linear time. 2 is true because P ⊆ NP (the cycle itself is also a certificate). 3 is true because an NP-complete problem is in NP, and NP is exactly what nondeterministic machines solve in polynomial time. So <b>1, 2 and 3</b>, option <b>(A)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2012</b><p>Assuming P ≠ NP, which is true: NP-complete = NP; NP-complete ∩ P = ∅; NP-hard = NP; or P = NP-complete?</p></div>
+ <div class="text">
+  <p>If an NP-complete problem were in P, every problem in NP would reduce to it and so be in P too, making P = NP. With P ≠ NP that cannot happen, so no NP-complete problem is in P: <b>NP-complete ∩ P = ∅</b>, option <b>(B)</b>. The others are false: P is part of NP but not of NP-complete, and NP-hard includes problems that are not in NP at all.</p>
+ </div>
+</div></section>
+
+<!-- ============ 9 REDUCTIONS ============ -->
+<section id="reduce" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Reductions: how hardness spreads</h2>
+ <div class="text">
+  <p>Write A ≤<sub>p</sub> B for “A reduces to B in polynomial time”: there is a fast translation f that turns each instance x of A into an instance f(x) of B, with f(x) a yes-instance of B exactly when x is a yes-instance of A. To solve A, translate and then solve B. That gives the two rules everything else follows from.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>If A ≤<sub>p</sub> B and…</th><th>then…</th><th>Because</th></tr></thead>
+  <tbody>
+   <tr><td>B is in P</td><td>A is in P</td><td>translate, then run B’s fast algorithm</td></tr>
+   <tr><td>B is in NP</td><td>A is in NP</td><td>translate, then check B’s certificate</td></tr>
+   <tr><td>A is NP-hard</td><td>B is NP-hard</td><td>everything that reduces to A also reduces to B</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Easiness flows backwards along the arrow, from B to A, and hardness flows forwards, from A to B. Reductions also chain: if A ≤<sub>p</sub> B and B ≤<sub>p</sub> C, then A ≤<sub>p</sub> C.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>To prove a new problem B is hard, reduce a known hard problem <em>to</em> B. Reducing B to a hard problem proves nothing about B: every easy problem also reduces to SAT.</p></div>
+ <h3>A reduction you can see</h3>
+ <div class="text">
+  <p>An <strong>independent set</strong> is a set of vertices with no edge between any two of them. A <strong>vertex cover</strong> is a set of vertices that touches every edge. These two are mirror images: S is an independent set exactly when all the other vertices, V − S, form a vertex cover. (If no edge has both ends in S, every edge has an end outside S.) And S is an independent set of a graph exactly when S is a <strong>clique</strong>, a set of vertices all joined to each other, in the complement graph, which has an edge wherever the graph does not.</p>
+ </div>
+ <figure>
+  <div id="fig-cover"></div>
+  <figcaption>Left, a graph on six vertices A to F with 7 edges. A, C and E (gold) form an independent set: no edge joins two of them. The other three, B, D and F (blue), form a vertex cover: every edge has a blue end. Right, the complement graph, in which A, C and E form a clique.</figcaption>
+ </figure>
+ <div class="text">
+  <p>So “Is there an independent set of size at least k?” becomes “Is there a vertex cover of size at most n − k?”, and also “Does the complement graph have a clique of size at least k?” Each translation takes polynomial time, so the three problems are equally hard: all three are NP-complete. For the same reason, the smallest vertex cover always has n minus the size of the largest independent set.</p>
+ </div>
+ <h3>The first NP-complete problem</h3>
+ <div class="text">
+  <p>To show B is NP-hard we reduce some NP-hard problem to it. But the very first one needed a different proof. The Cook–Levin theorem shows that SAT, the problem of deciding whether a Boolean formula can be made true, is NP-complete, by writing the run of any nondeterministic machine as one big formula. From SAT the rest followed by chains of reductions: SAT to 3-SAT, 3-SAT to clique, clique to vertex cover, and so on.</p>
+ </div>
+ <figure>
+  <div id="fig-classes"></div>
+  <figcaption>The classes as most people believe they are, with P ≠ NP. P sits inside NP. NP-complete (NPC) is the part of NP that is also NP-hard, and it does not meet P. NP-hard reaches outside NP, to problems such as the halting problem, which is not even decidable. If P = NP, the three inner regions would merge.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2015</b><p>Q<sub>1</sub> reduces in polynomial time to 3-SAT, and 3-SAT reduces in polynomial time to Q<sub>2</sub>. Which is consistent with this: Q<sub>1</sub> is in NP and Q<sub>2</sub> is NP-hard; Q<sub>2</sub> is in NP and Q<sub>1</sub> is NP-hard; both are in NP; or both are NP-hard?</p></div>
+ <div class="text">
+  <p>Read “consistent with” as “follows from”. Q<sub>1</sub> ≤<sub>p</sub> 3-SAT and 3-SAT is in NP, so Q<sub>1</sub> is in NP (easiness flows backwards). 3-SAT ≤<sub>p</sub> Q<sub>2</sub> and 3-SAT is NP-hard, so Q<sub>2</sub> is NP-hard (hardness flows forwards). That is option <b>(A)</b>. Nothing tells us that Q<sub>1</sub> is hard or that Q<sub>2</sub> is in NP: Q<sub>1</sub> could even be a problem in P, and Q<sub>2</sub> could be undecidable.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>Suppose a polynomial-time algorithm is found that computes the largest clique of any graph. Which Venn diagram of P, NP and NP-complete (NPC) is then correct: NP containing P, with NPC inside; P and NP overlapping, with NPC where they meet; P = NP, with NPC as a smaller region inside; or a single circle P = NP = NPC?</p></div>
+ <div class="text">
+  <p>Knowing the largest clique answers “Is there a clique of size k?”, which is NP-complete. An NP-complete problem in P puts all of NP in P, so P = NP. And then every problem in NP is also NP-complete: to reduce any NP problem to it, solve the instance outright (now possible in polynomial time) and output a fixed yes-instance or no-instance. So the three classes become one: option <b>(D)</b>. (Strictly, the two trivial problems that answer yes to everything or no to everything stay outside NPC, since they have no instance of the other kind to map to. GATE’s answer ignores them.)</p>
+ </div>
+</div></section>
+
+<!-- ============ 10 HARD AND EASY ============ -->
+<section id="famous" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Hard problems and their easy cousins</h2>
+ <div class="text">
+  <p>Many NP-complete problems have a cousin that looks almost the same and is easy. GATE likes these pairs, because the small difference is the whole point. Learn them as pairs.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Easy: in P</th><th>Hard: NP-complete</th><th>The difference</th></tr></thead>
+  <tbody>
+   <tr><td>2-SAT</td><td>3-SAT</td><td>two literals per clause, or three</td></tr>
+   <tr><td>Euler circuit: every edge exactly once</td><td>Hamiltonian cycle: every vertex exactly once</td><td>edges, or vertices</td></tr>
+   <tr><td>Shortest simple path, with no negative cycle</td><td>Longest simple path</td><td>the shortest, or the longest</td></tr>
+   <tr><td>Longest path in a DAG</td><td>Longest simple path in a graph with cycles</td><td>whether cycles exist</td></tr>
+   <tr><td>Minimum spanning tree</td><td>Travelling salesman tour</td><td>a tree, or a cycle through all vertices</td></tr>
+   <tr><td>2-colouring</td><td>3-colouring</td><td>two colours, or three</td></tr>
+   <tr><td>Fractional knapsack</td><td>0/1 knapsack</td><td>items can be cut, or not</td></tr>
+   <tr><td>Minimum cut</td><td>Maximum cut</td><td>the smallest, or the largest</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>For each problem in the right column, the problem as written is the yes-or-no version (“Is there a tour of length at most L?”). The rows on the left are easy for reasons from other chapters: an Euler circuit exists exactly when the graph is connected (ignoring vertices with no edges) and every degree is even; a graph is 2-colourable exactly when it has no odd cycle, which a BFS checks; a DAG has no cycles, so one pass in topological order finds its longest paths.</p>
+ </div>
+ <h3>2-SAT: easy through a graph</h3>
+ <div class="text">
+  <p>A formula in 2-CNF is an AND of clauses, each an OR of at most two literals (a variable or its negation). A clause (a ∨ b) says “if a is false then b is true, and if b is false then a is true”. So draw the <strong>implication graph</strong>: a vertex for each literal x and ¬x, and for each clause (a ∨ b) the two edges ¬a → b and ¬b → a. Following an edge means “this literal being true forces that one”.</p>
+  <p>Take Φ = (x ∨ y) ∧ (¬x ∨ y) ∧ (¬y ∨ z) ∧ (x ∨ ¬z). Its four clauses give eight edges.</p>
+ </div>
+ <figure>
+  <div id="fig-2sat"></div>
+  <figcaption>The implication graph of (x ∨ y) ∧ (¬x ∨ y) ∧ (¬y ∨ z) ∧ (x ∨ ¬z). The cycle x → y → z → x (gold) makes x, y and z one strongly connected component, and ¬x → ¬z → ¬y → ¬x (blue) makes the other. No variable shares a component with its negation, so Φ can be satisfied: x = y = z = true.</figcaption>
+ </figure>
+ <div class="text">
+  <p>If a path leads from x to ¬x and another from ¬x back to x, then x true forces x false and x false forces x true: the formula cannot be satisfied. That happens exactly when x and ¬x are in the same <strong>strongly connected component</strong>. If no variable is in the same component as its negation, the formula can be satisfied. The components take linear time to find, so 2-SAT is in P.</p>
+  <p>Here no variable shares a component with its negation, so Φ is satisfiable, and in fact x = y = z = true is its only satisfying choice. Add one more clause, (¬x ∨ ¬z). It brings the edges x → ¬z and z → ¬x, and now x → ¬z → ¬y → ¬x and ¬x → y → z → x: x and ¬x are in one component, and the new formula cannot be satisfied.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>2CNFSAT is the set of satisfiable formulas in CNF with at most two literals per clause, such as (x<sub>1</sub> ∨ x<sub>2</sub>) ∧ (x<sub>1</sub> ∨ ¬x<sub>3</sub>) ∧ (x<sub>2</sub> ∨ x<sub>4</sub>). Is the decision problem 2CNFSAT NP-complete; solvable in polynomial time by reduction to directed graph reachability; solvable in constant time because every instance is satisfiable; or NP-hard but not NP-complete?</p></div>
+ <div class="text">
+  <p>The implication graph turns 2CNFSAT into questions of reachability in a directed graph (is there a path from x to ¬x and back?), which take polynomial time: option <b>(B)</b>. Not every instance is satisfiable: (x) ∧ (¬x) is not. And it is not NP-complete unless P = NP.</p>
+ </div>
+ <h3>Pseudo-polynomial: fast for small numbers only</h3>
+ <div class="text">
+  <p><strong>Subset sum</strong> asks: given n positive integers and a target W, does some subset add up to exactly W? A table of n rows and W + 1 columns, filled row by row (“Dynamic programming, made simple” shows it), answers in O(nW) time. Does that put an NP-complete problem in P?</p>
+  <p>No. The input size counts the bits needed to write the numbers, and W takes only about log<sub>2</sub> W bits. With b bits, W can be as large as 2<sup>b</sup> − 1, so O(nW) can be exponential in the input size. Such an algorithm is called <strong>pseudo-polynomial</strong>: polynomial in the value of the numbers, but not in their length. If the numbers were written in unary, as a row of W marks, the input itself would be about W long, and then O(nW) would be polynomial in it.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>An algorithm Q solves subset sum (n positive integers and a target W) in O(nW) time. Which statement is false: Q solves subset sum in polynomial time when the input is written in unary; Q solves it in polynomial time when the input is written in binary; subset sum is in NP; or subset sum is NP-hard?</p></div>
+ <div class="text">
+  <p>In binary, W is exponential in its own length, so O(nW) is not polynomial in the input size. The false statement is the second, option <b>(B)</b>. The unary statement is true for the reason above, and subset sum is NP-complete, so it is both in NP and NP-hard. The 0/1 knapsack is pseudo-polynomial in exactly the same way.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When an algorithm’s time contains the <em>value</em> of a number from the input (W, a capacity, a target sum), it is pseudo-polynomial, not polynomial. Polynomial time must be polynomial in the number of bits.</p></div>
+</div></section>
+
+<!-- ============ 11 DESIGN METHODS ============ -->
+<section id="methods" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Design methods, backtracking and a few classic tricks</h2>
+ <div class="text">
+  <p>GATE often asks which design method an algorithm uses. The methods differ in how they split a problem and whether the pieces overlap.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>The idea</th><th>Algorithms that use it</th></tr></thead>
+  <tbody>
+   <tr><td>Divide and conquer</td><td>Split into smaller pieces that do not overlap, solve each, combine</td><td>Binary search, merge sort, quicksort, Strassen’s matrix multiplication, closest pair of points</td></tr>
+   <tr><td>Greedy</td><td>Take the choice that looks best now, and never undo it</td><td>Kruskal, Prim, Dijkstra, Huffman codes, activity selection, fractional knapsack</td></tr>
+   <tr><td>Dynamic programming</td><td>Solve each of many overlapping smaller problems once, and keep the answers in a table</td><td>Floyd–Warshall, Bellman–Ford, longest common subsequence, matrix chain order, 0/1 knapsack, optimal search trees</td></tr>
+   <tr><td>Backtracking</td><td>Build a solution one choice at a time, and undo a choice as soon as it cannot lead to a solution</td><td>n queens, Hamiltonian circuit, sudoku, colouring a graph by search</td></tr>
+   <tr><td>Branch and bound</td><td>Backtracking for the best answer: drop a partial solution once even its best possible ending cannot beat the best answer found so far</td><td>Travelling salesman, 0/1 knapsack, assigning jobs to workers</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2011</b><p>An algorithm finds the length of the longest monotonically increasing sequence of numbers in A[0..n − 1]. It sets L<sub>n−1</sub> = 1 and, for i from n − 2 down to 0, L<sub>i</sub> = 1 + L<sub>i+1</sub> if A[i] &lt; A[i + 1], and L<sub>i</sub> = 1 otherwise. The answer is the largest L<sub>i</sub>. Which is true: it uses dynamic programming; it has linear complexity and uses branch and bound; it has a non-linear polynomial complexity and uses branch and bound; or it uses divide and conquer?</p></div>
+ <div class="text">
+  <p>Each L<sub>i</sub> is built from the stored answer to a smaller problem, L<sub>i+1</sub>, and each is worked out once: that is dynamic programming, option <b>(A)</b>. It is linear, as the second option says, but branch and bound has nothing to do with it. (What it really finds is the longest increasing stretch of neighbouring numbers.)</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match (P) Prim’s algorithm for a minimum spanning tree, (Q) Floyd–Warshall for all-pairs shortest paths, (R) merge sort and (S) Hamiltonian circuit with (i) backtracking, (ii) greedy method, (iii) dynamic programming and (iv) divide and conquer.</p></div>
+ <div class="text">
+  <p>Prim grows the tree by the cheapest edge each time: greedy. Floyd–Warshall reuses its table round after round: dynamic programming. Merge sort splits in halves: divide and conquer. A Hamiltonian circuit is found by trying paths and backing up: backtracking. P–ii, Q–iii, R–iv, S–i, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match 1. Dijkstra’s shortest path, 2. Floyd–Warshall for all-pairs shortest paths, 3. binary search on a sorted array and 4. backtracking search on a graph with i. divide and conquer, ii. dynamic programming, iii. greedy design, iv. depth-first search and v. breadth-first search.</p></div>
+ <div class="text">
+  <p>Dijkstra: greedy. Floyd–Warshall: dynamic programming. Binary search: divide and conquer (it keeps one half). Backtracking goes as deep as it can and backs up when stuck, which is depth-first search. 1–iii, 2–ii, 3–i, 4–iv, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>Match (P) Kruskal, (Q) quicksort and (R) Floyd–Warshall with (i) divide and conquer, (ii) greedy and (iii) dynamic programming.</p></div>
+ <div class="text">
+  <p>Kruskal takes the lightest safe edge each time: greedy. Quicksort splits around a pivot: divide and conquer. Floyd–Warshall: dynamic programming. P–ii, Q–i, R–iii, option <b>(C)</b>.</p>
+ </div>
+ <h3>Backtracking</h3>
+ <div class="text">
+  <p>Place 4 queens on a 4 × 4 chessboard so that no two attack each other: no two in the same row, column or diagonal. Backtracking puts one queen in each row, trying the columns from left to right. When a row has no safe square, it goes back one row and moves that queen to its next safe square.</p>
+ </div>
+ <figure>
+  <div id="fig-queens"></div>
+  <figcaption>Backtracking on 4 queens. Each node lists the columns of the queens placed so far, row by row. The search reaches two dead ends, 1 3 and 1 4 2, where the next row has no safe square, then backs up to a queen in column 2 of row 1 and finds the solution 2 4 1 3, drawn on the board.</figcaption>
+ </figure>
+ <div class="text">
+  <p>It places 8 queens before it finds the first solution, and 16 to find both solutions (the other is its mirror image, 3 1 4 2). Trying every board with one queen in each row would mean 4<sup>4</sup> = 256 boards. The saving comes from giving up on a partial board as soon as it fails. Backtracking is a depth-first search of the tree of partial solutions.</p>
+ </div>
+ <h3>Horner’s rule</h3>
+ <div class="text">
+  <p>To work out a polynomial a<sub>n</sub>x<sup>n</sup> + … + a<sub>1</sub>x + a<sub>0</sub> for one value of x, do not compute each power separately. Nest the brackets: (…((a<sub>n</sub>x + a<sub>n−1</sub>)x + a<sub>n−2</sub>)x + …)x + a<sub>0</sub>. That takes only n multiplications and n additions. A coefficient that is 0 saves its addition, and a leading coefficient of 1 saves a multiplication.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>What is the minimum number of arithmetic operations needed to evaluate P(X) = X<sup>5</sup> + 4X<sup>3</sup> + 6X + 5 for a given value of X, using only one temporary variable?</p></div>
+<pre class="calc">P(X) = ((X·X + 4)·X·X + 6)·X + 5
+t = X · X     1
+t = t + 4     2
+t = t · X     3
+t = t · X     4
+t = t + 6     5
+t = t · X     6
+t = t + 5     7</pre>
+ <div class="text">
+  <p><b>7</b>. Horner’s rule needs 4 multiplications by X to climb from X to X<sup>5</sup>, and 3 additions for the non-zero coefficients 4, 6 and 5. With a second variable to hold X², 6 operations would do: t = X·X + 4 makes 2, then t = t·X² + 6, t = t·X and t = t + 5 make 4 more. The limit of one variable is why the answer is 7.</p>
+ </div>
+ <h3>One pass is enough</h3>
+ <div class="box key"><b>GATE 2026</b><p>A[1..n] is an array of integers. An algorithm must check that for all i, j in {1, …, n − 1} with i &gt; j, A[i + 1] − A[i] &gt; A[j + 1] − A[j]. What is the worst-case time of the fastest possible algorithm: Θ(n), Θ(log n), Θ(n log n) or Θ(n²)?</p></div>
+ <div class="text">
+  <p>Write d<sub>i</sub> = A[i + 1] − A[i], the gaps between neighbours. The condition says the gaps strictly grow from left to right. Because “bigger than” chains (if d<sub>3</sub> &gt; d<sub>2</sub> and d<sub>2</sub> &gt; d<sub>1</sub>, then d<sub>3</sub> &gt; d<sub>1</sub>), it is enough to check each gap against the one before it: n − 2 checks. No algorithm can do with less than reading every entry, since changing any one entry can break the condition. So <b>Θ(n)</b>, option <b>(A)</b>. Checking all pairs i, j as written would take Θ(n²).</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>The code below should find the length of the longest subarray (a stretch of consecutive positions) of X[0..n − 1] holding at most two distinct values. After step i, len1 is the length of the longest stretch of equal values ending at X[i], and len2 is the length of the longest subarray ending at X[i] with at most two distinct values. Which pair fills (P) and (Q): len1+1 and len2+1; 1 and len1+1; 1 and len2+1; or len2+1 and len1+1?</p></div>
+<pre class="calc">int first = 0, second = 0;
+int len1 = 0, len2 = 0, maxlen = 0;
+for (int i = 0; i &lt; n; i++) {
+  if (X[i] == first) {
+    len2++; len1++;
+  } else if (X[i] == second) {
+    len2++;
+    len1 = (P);
+    second = first;
+  } else {
+    len2 = (Q);
+    len1 = 1; second = first;
+  }
+  if (len2 &gt; maxlen) maxlen = len2;
+  first = X[i];
+}</pre>
+ <div class="text">
+  <p>first holds X[i − 1], and second the other value of the current pair. In the middle branch X[i] is that other value, so it differs from X[i − 1] and starts a new stretch of equal values: (P) is 1. In the last branch X[i] is a third value. The longest two-value subarray ending at X[i] is then the stretch of equal values ending at X[i − 1], whose length len1 still holds, plus X[i] itself: (Q) is len1 + 1. Option <b>(B)</b>.</p>
+ </div>
+</div></section>
+
+<!-- ============ 12 GRAPH SEARCH ============ -->
+<section id="graphs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Graph search in brief</h2>
+ <div class="text">
+  <p>GATE files many questions on breadth-first and depth-first search under this chapter. “Graphs, BFS and DFS, made simple” explains both in full, with pictures and code. This chapter is a one-page recap, then the answers to those past questions.</p>
+ </div>
+ <h3>The facts to know</h3>
+ <div class="text">
+  <p><strong>Breadth-first search (BFS)</strong> from a source s uses a queue and visits the vertices in order of their distance from s: s, then its neighbours, then theirs, and so on. The tree it builds holds a shortest path, counted in edges, from s to every vertex. In an undirected graph, an edge outside the BFS tree joins two vertices whose distances from s differ by at most 1. BFS takes Θ(n + m) with adjacency lists, and Θ(n²) with an adjacency matrix, where scanning a vertex’s neighbours means scanning its whole row.</p>
+  <p><strong>Depth-first search (DFS)</strong> goes as deep as it can and backs up when it is stuck, using recursion or a stack. It stamps each vertex v with a discovery time d[v] and a finishing time f[v], and the intervals from d to f of any two vertices are either nested or apart, never crossing. It also takes Θ(n + m) with lists and Θ(n²) with a matrix.</p>
+ </div>
+ <figure>
+  <div id="fig-search"></div>
+  <figcaption>BFS and DFS on the same graph, both from vertex 1, taking neighbours in increasing order. Left, the BFS tree (gold) in levels by distance; the other edges (dashed) join levels at most one apart. Right, the DFS tree, a single long path; each other edge (dashed) joins a vertex to one of its ancestors.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Edge u → v in a DFS of a directed graph</th><th>What v is</th><th>Times</th></tr></thead>
+  <tbody>
+   <tr><td>Tree edge</td><td>discovered from u</td><td>d[u] &lt; d[v] &lt; f[v] &lt; f[u]</td></tr>
+   <tr><td>Forward edge</td><td>a descendant, discovered earlier through another path</td><td>d[u] &lt; d[v] &lt; f[v] &lt; f[u]</td></tr>
+   <tr><td>Back edge</td><td>an ancestor of u</td><td>d[v] &lt; d[u] &lt; f[u] &lt; f[v]</td></tr>
+   <tr><td>Cross edge</td><td>already finished, neither ancestor nor descendant</td><td>d[v] &lt; f[v] &lt; d[u] &lt; f[u]</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>A directed graph has a cycle exactly when a DFS finds a back edge. In an undirected graph a DFS finds only tree edges and back edges, never forward or cross edges.</p>
+  <p>A <strong>topological order</strong> lists the vertices of a DAG so that every edge points forward. One exists exactly when there is no cycle. To check a proposed order, check that every edge points forward. To build one, list the vertices by decreasing finishing time of a DFS, or keep removing a vertex with no incoming edge. To count them on a small DAG, note which vertices are forced first and last, and count the ways to interleave the rest.</p>
+  <p>One DFS or BFS from each vertex not yet seen finds the <strong>connected components</strong> in Θ(n + m), and the forest it builds on n vertices with k components has n − k edges. Reversing every edge of a directed graph leaves its <strong>strongly connected components</strong> unchanged, which is how Kosaraju’s method finds them with two DFS passes. A graph can be <strong>coloured with 2 colours</strong> exactly when it has no odd cycle, and a BFS checks this in Θ(n + m). In a DFS tree of an undirected graph, the root is a <strong>cut vertex</strong> (articulation point) exactly when it has two or more children, and a leaf never is one.</p>
+ </div>
+ <h3>Same graph, different drawing</h3>
+ <div class="text">
+  <p>Two graphs are <strong>isomorphic</strong> when the vertices of one can be renamed to give exactly the other: same vertices, same edges, perhaps drawn differently. To show two graphs are <em>not</em> isomorphic, find something that renaming cannot change and that differs: the number of vertices or edges, the list of degrees, the lengths of the cycles, or whether the vertices of some degree are joined.</p>
+ </div>
+ <div class="box key"><b>GATE 2012</b><p>GATE drew a graph on 8 vertices: one vertex of degree 4 lies on a 5-cycle and also has a pendant vertex and a path of two edges hanging from it. Which of four drawn graphs, (A) to (D), is isomorphic to it?</p></div>
+ <figure>
+  <div id="fig-iso"></div>
+  <figcaption>Left, GATE’s graph: a 5-cycle through the vertex of degree 4 (gold), with a pendant vertex and a path of two edges. Right, option (D): the same list of degrees, 4, 2, 2, 2, 2, 2, 1, 1, but its only cycle has 4 vertices (gold), so it is not the same graph.</figcaption>
+ </figure>
+ <div class="text">
+  <p>GATE’s graph has 8 edges and degrees 4, 2, 2, 2, 2, 2, 1, 1. Drawing (A) has a triangle, and a vertex of degree 3 on it; drawing (C) has two vertices of degree 3. Neither matches. Drawing (D) has exactly the right degrees, but its only cycle has 4 vertices instead of 5, and renaming cannot change the length of a cycle. Drawing (B) has one long curved edge; follow it, and its vertex of degree 4 lies on a 5-cycle and carries a pendant vertex and a path of two edges, exactly as in GATE’s graph. The answer is option <b>(B)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>A cycle on n vertices is isomorphic to its complement. What is n?</p></div>
+ <div class="text">
+  <p>The complement of a graph on n vertices has an edge exactly where the graph has none, so a graph and its complement together have all n(n − 1)/2 possible edges. If they are isomorphic, each has half: n(n − 1)/4. A cycle on n vertices has n edges, so n = n(n − 1)/4, which gives n − 1 = 4 and <b>n = 5</b>. And it works: the complement of a 5-cycle is a five-pointed star, which is again a 5-cycle.</p>
+ </div>
+ <figure>
+  <div id="fig-self"></div>
+  <figcaption>The 5-cycle 1–2–3–4–5–1 (left) and its complement (right), which joins each vertex to the two it was not joined to. The complement is the star 1–3–5–2–4–1, again a cycle through all 5 vertices.</figcaption>
+ </figure>
+
+ <h3>Past questions on graph search</h3>
+ <div class="text">
+  <p>These past questions are all worked in full in “Graphs, BFS and DFS, made simple”. Here are the answers, each with the reason in brief.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2007</td><td>Which order is not a topological order of the DAG with edges 1 → 2, 1 → 3, 2 → 5, 2 → 4, 3 → 4, 3 → 6, 4 → 5, 4 → 6?</td><td>3 2 4 1 6 5, option (D): it puts 3 before 1, against the edge 1 → 3</td></tr>
+   <tr><td>2007</td><td>The fastest way to find shortest paths from S in an unweighted, undirected, connected graph</td><td>BFS from S, option (D): Θ(n + m), and it reaches the vertices in order of distance</td></tr>
+   <tr><td>2008</td><td>The fastest way to count the connected components of a graph with n vertices and m edges</td><td>Θ(m + n), option (C): one DFS or BFS from each vertex not yet seen</td></tr>
+   <tr><td>2008</td><td>A possible BFS order of the graph with edges M–N, N–O, M–R, M–Q, N–Q, O–P, Q–P</td><td>Q M N P R O, option (C): after Q’s neighbours M, N, P comes M’s new neighbour R, then N’s new neighbour O</td></tr>
+   <tr><td>2014</td><td>Which graph made from a directed graph G has the same strongly connected components as G?</td><td>G with every edge reversed, option (B): a way there and a way back stay a way there and back</td></tr>
+   <tr><td>2014</td><td>The tightest bound for DFS on an adjacency matrix</td><td>Θ(n²), option (C): finding each vertex’s neighbours scans a whole row</td></tr>
+   <tr><td>2014</td><td>Topological orders of the DAG with edges P → Q, P → R, R → Q, S → Q, S → R</td><td>Both PSRQ and SPRQ, option (C): P and S come first in either order, then R, then Q</td></tr>
+   <tr><td>2014</td><td>What the BFS tree from W computes, in an unweighted, connected, undirected graph</td><td>The shortest paths from W to every vertex, option (B)</td></tr>
+   <tr><td>2014</td><td>The maximum recursion depth of a DFS on GATE’s graph of two 3 × 3 grids joined through a middle vertex</td><td>19: the depth is the number of vertices on the path DFS follows, and the longest simple path has 19 vertices</td></tr>
+   <tr><td>2015</td><td>For an edge u–v outside the BFS tree of a simple undirected graph, which value can d(u) − d(v) not take: −1, 0, 1 or 2?</td><td>2, option (D): the two ends of an edge are at most one level apart</td></tr>
+   <tr><td>2016</td><td>The number of topological orders of a → b → c → f, a → d → e → f</td><td>6: a first, f last, and b, c interleaved with d, e in C(4, 2) = 6 ways</td></tr>
+   <tr><td>2016</td><td>BFS on a binary tree from the root reaches t, at distance 4, as its n-th vertex. The largest possible n?</td><td>31: levels 0 to 3 hold at most 1 + 2 + 4 + 8 = 15 vertices, level 4 at most 16, and t can be the last</td></tr>
+   <tr><td>2016</td><td>Setting the twin pointer of every entry in an adjacency list</td><td>Θ(n + m), option (B): label each entry with its edge as (smaller end, larger end), bring equal labels together with a linear-time sort, and link each pair</td></tr>
+   <tr><td>2017</td><td>A possible BFS order of the graph with edges M–N, N–O, M–R, M–Q, N–Q, O–Q, O–P, Q–P</td><td>P O Q N M R, option (D): O and Q at distance 1, N and M at distance 2, R at distance 3</td></tr>
+   <tr><td>2018</td><td>For a simple undirected graph: (I) no edge is a cross edge of a DFS tree; (II) every edge joins BFS depths differing by exactly 1</td><td>I only, option (A): an edge can join two vertices at the same BFS depth</td></tr>
+   <tr><td>2021</td><td>Statements about cut vertices and a DFS tree T</td><td>Only (B): the root of T is a cut vertex exactly when it has 2 or more children</td></tr>
+   <tr><td>2021</td><td>A 4 × 4 grid of one-way edges with S at a corner</td><td>(A) and (B): its directed cycles rule out a topological order, and a DFS from S finds three back edges</td></tr>
+   <tr><td>2023</td><td>The number of BFS orders from ∅ in the graph of subsets of {1, 2, 3}, two subsets joined when one is a proper subset of the other</td><td>5040: ∅ is joined to all 7 other subsets, so they enter the queue together, in any of 7! orders</td></tr>
+   <tr><td>2024</td><td>T is both a DFS tree and a BFS tree of a directed graph from the same root. What is true for every such graph?</td><td>No forward edges, option (C): a forward edge would skip a level of the BFS tree</td></tr>
+   <tr><td>2024</td><td>The DFS forest of an undirected graph with 100 vertices has 40 edges. How many components?</td><td>60: a forest on n vertices with k trees has n − k edges</td></tr>
+   <tr><td>2025</td><td>Statements about BFS and DFS on an undirected simple graph</td><td>(B), (C) and (D): every DFS non-tree edge goes to an ancestor, BFS non-tree edges join levels within ±1, and both find components; a DFS tree need not hold shortest paths</td></tr>
+   <tr><td>2025</td><td>BFS from any vertex, then BFS from the farthest vertex found; the output is the largest distance found. Its value on GATE’s 14-vertex tree?</td><td>6: on a tree the two searches find the diameter, the longest path, which has 6 edges</td></tr>
+   <tr><td>2025</td><td>A graph has 100 vertices and largest distance 30. What holds for every BFS tree?</td><td>Its height is at least 15, option (C): two vertices 30 apart cannot both be within 14 of the root</td></tr>
+   <tr><td>2026</td><td>DFS on a DAG and an edge (u, v): which time patterns never occur?</td><td>(B) and (D): (B) would be a back edge, closing a cycle, and in (D) the two intervals cross</td></tr>
+   <tr><td>2026</td><td>Statements about 2-colourable graphs</td><td>(B) and (C): even cycles are allowed, odd ones are not, and a BFS tests it in Θ(|V| + |E|)</td></tr>
+   <tr><td>2026</td><td>The fastest single-source shortest paths in a weighted DAG with m edges and n vertices</td><td>Θ(m + n), option (A): relax the edges in topological order</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 13 HASHING ============ -->
+<section id="hashing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Hashing in brief</h2>
+ <div class="text">
+  <p>GATE also files its questions on hash tables under this chapter. “Hashing, made simple” explains hashing in full; here are the facts to know, then the answers.</p>
+  <p>A <strong>hash function</strong> h turns a key into a slot number from 0 to m − 1. The <strong>division method</strong> uses h(k) = k mod m, with m a prime not close to a power of 2. The <strong>multiplication method</strong> uses h(k) = ⌊m · (kA mod 1)⌋ for a constant A between 0 and 1. <strong>Universal hashing</strong> picks the function at random from a family in which any two different keys collide with chance at most 1/m; an adversary who does not know the choice cannot force collisions.</p>
+  <p>Two keys with the same slot <strong>collide</strong>. With <strong>chaining</strong>, each slot holds a list, and with n keys in m slots the load factor α = n/m is the average list length. With <strong>open addressing</strong>, every key sits in the table itself, and a key whose slot is taken tries a sequence of slots. Linear probing tries h(k), h(k) + 1, h(k) + 2, … (mod m), which builds long runs of filled slots. Double hashing tries h<sub>1</sub>(k) + i · h<sub>2</sub>(k) (mod m) for i = 0, 1, 2, …, so keys with the same home slot still take different routes.</p>
+ </div>
+ <figure>
+  <div id="fig-probe"></div>
+  <figcaption>Linear probing in a table of 11 slots with h(k) = k mod 11, inserting 23, 12, 34, 45, 7, 19, 30 in that order. 23, 12, 34 and 45 all have home slot 1, so each walks one slot further than the last (arrows); 30 has home slot 8, finds 19 there, and takes slot 9.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Under uniform hashing, an open-addressing table with load factor α &lt; 1 expects at most 1/(1 − α) probes for an unsuccessful search, and at most (1/α) ln(1/(1 − α)) for a successful one. A table that is 90% full therefore expects up to 10 probes to find that a key is missing.</p>
+ </div>
+
+ <h3>Past questions on hashing</h3>
+ <div class="text">
+  <p>These past questions are all worked in full in “Hashing, made simple”. Here are the answers, each with the reason in brief.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>GATE</th><th>Question</th><th>Answer</th></tr></thead>
+  <tbody>
+   <tr><td>2007</td><td>A table of 7 slots, h(x) = (3x + 4) mod 7 and linear probing; insert 1, 3, 8, 10</td><td>1, 8, 10, –, –, –, 3, option (B): 1 and 8 both hash to 0, and 3 and 10 both to 6, with 10 wrapping round to slot 2</td></tr>
+   <tr><td>2009</td><td>Insert 12, 18, 13, 2, 3, 23, 5, 15 into 10 slots with h(k) = k mod 10 and linear probing</td><td>Option (C): slots 2 to 9 hold 12, 13, 2, 3, 23, 5, 18, 15</td></tr>
+   <tr><td>2010</td><td>10 slots, h(k) = k mod 10, linear probing; slots 2 to 7 hold 42, 23, 34, 52, 46, 33. A possible insertion order?</td><td>46, 34, 42, 23, 52, 33, option (C): 52 needs 42, 23 and 34 before it, and 33 needs all five others</td></tr>
+   <tr><td>2010</td><td>How many insertion orders give that same table?</td><td>30, option (C): 33 comes last; 52 comes after 42, 23 and 34, which can come in any of 3! = 6 orders; and 46 can take any of the first 5 places: 6 × 5 = 30</td></tr>
+   <tr><td>2015</td><td>Which spreads i = 0 to 2020 most evenly over 10 buckets: i² mod 10, i³ mod 10, (11 × i²) mod 10 or (12 × i) mod 10?</td><td>i³ mod 10, option (B): cubes end in all ten digits, while squares miss four and 12i is always even</td></tr>
+   <tr><td>2020</td><td>Double hashing with h<sub>1</sub>(k) = k mod 23, h<sub>2</sub>(k) = 1 + (k mod 19) and 23 slots: the address of probe 1 for k = 90</td><td>13: h<sub>1</sub>(90) = 21, h<sub>2</sub>(90) = 15, and (21 + 15) mod 23 = 13</td></tr>
+   <tr><td>2023</td><td>The best strategy against an adversary who picks keys to cause collisions</td><td>Universal hashing, option (C): the adversary cannot know which function is used</td></tr>
+   <tr><td>2025</td><td>Double hashing with h<sub>1</sub>(k) = k mod 11, h<sub>2</sub>(k) = 1 + (k mod 7) and 11 slots; insert 63, 50, 25, 79, 67, 24. Where does 24 go?</td><td>10: its home slot 2 and next slot 6 are taken, and it lands in slot 10</td></tr>
+   <tr><td>2026</td><td>11 slots, h(x) = (x + 7) mod 11, linear probing; insert 1, 13, 22, 15, 11, 24. Which of slots 0, 10, 2 and 1 stay empty?</td><td>Only slot 2, option (C): 11 walks from 7 to 10, and 24 from 9 round to 1</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Inversion</td><td>A pair in the wrong order. For each item count the bigger items before it (its L), and add: 4, 1, 3, 5, 2 has 5.</td></tr>
+   <tr><td>How many inversions</td><td>Sorted: 0. Reverse order: n(n − 1)/2, the most possible. Random order: n(n − 1)/4 on average.</td></tr>
+   <tr><td>Swapping neighbours</td><td>Removes exactly one inversion. So bubble sort’s swaps and insertion sort’s shifts both equal the number of inversions.</td></tr>
+   <tr><td>Stable</td><td>Equal keys keep their order. Stable: bubble, insertion, merge, counting, radix. Not stable: selection, quicksort, heap sort.</td></tr>
+   <tr><td>Extra memory</td><td>O(1): bubble, selection, insertion, heap sort. Quicksort: a stack, O(log n) on average. Merge sort: a second array.</td></tr>
+   <tr><td>Adaptive</td><td>Faster on a nearly sorted list: insertion sort, and bubble sort with the flag. Not adaptive: selection sort, Θ(n²) on any list, and merge sort, Θ(n log n) on any list.</td></tr>
+   <tr><td>Bubble sort, plain</td><td>Always n(n − 1)/2 comparisons. Swaps = inversions.</td></tr>
+   <tr><td>Bubble sort with the flag</td><td>Stops after the first pass with no swap. On a sorted list: one pass, n − 1 comparisons, Θ(n).</td></tr>
+   <tr><td>Bubble sort passes</td><td>Passes that swap = largest L. Passes = min(largest L + 1, n − 1).</td></tr>
+   <tr><td>Big values and small values</td><td>A big value at the front costs one pass. A small value at the back costs one pass for each place it moves.</td></tr>
+   <tr><td>A descending list</td><td>n(n − 1)/2 swaps, with or without the flag: 435 for 30 items (GATE 2025).</td></tr>
+   <tr><td>Shaker sort</td><td>Each round goes right and then left. Read the comparison first: with &lt; in place of &gt;, it sorts in descending order (GATE 2017 prints 3).</td></tr>
+   <tr><td>Selection sort comparisons</td><td>Always n(n − 1)/2, on any list.</td></tr>
+   <tr><td>Selection sort swaps</td><td>At most n − 1: Θ(n) in the worst case (GATE 2009 and 2013). Exactly n minus the number of cycles.</td></tr>
+   <tr><td>Worst list for selection swaps</td><td>2, 3, …, n, 1 needs n − 1. A reversed list needs only ⌊n/2⌋.</td></tr>
+   <tr><td>Selection sort is not stable</td><td>Its long swaps jump over equal keys: 2a, 2b, 1 comes out as 1, 2b, 2a.</td></tr>
+   <tr><td>Insertion sort shifts</td><td>= inversions.</td></tr>
+   <tr><td>Insertion sort comparisons</td><td>Inversions + (n − 1) − keys that reach the front. A sorted list: n − 1.</td></tr>
+   <tr><td>Nearly sorted lists</td><td>Each item within k places of its final place: insertion sort takes O(nk).</td></tr>
+   <tr><td>Binary insertion sort</td><td>Θ(n log n) comparisons, but the shifts still make it Θ(n²).</td></tr>
+   <tr><td>Already sorted, 8 items</td><td>Insertion sort 7 comparisons, merge sort 12, selection sort and last-pivot quicksort 28 (GATE 2021).</td></tr>
+   <tr><td>Worst cases</td><td>Θ(n²): bubble, selection, insertion, quicksort. Θ(n log n): merge sort, heap sort (GATE 2007 and 2016).</td></tr>
+   <tr><td>Quicksort’s worst input</td><td>A sorted or reversed list, with the first or last item as pivot. All keys equal, with the usual partition. A random pivot: Θ(n log n) on average.</td></tr>
+   <tr><td>Sorted input</td><td>Θ(n): insertion sort, bubble sort with the flag. Θ(n log n): merge sort, heap sort. Θ(n²): selection sort, first- or last-pivot quicksort.</td></tr>
+   <tr><td>Heap sort in Θ(log n) time</td><td>k log k = log n gives k = Θ(log n / log log n) (GATE 2013).</td></tr>
+   <tr><td>Which sort for which job</td><td>Nearly sorted: insertion. Few writes: selection. Stable n log n: merge. n log n in place: heap. Small whole-number keys: counting or radix.</td></tr>
+   <tr><td>The n log n bound</td><td>The decision tree needs n! leaves, so a comparison sort needs at least ⌈log<sub>2</sub> n!⌉ comparisons in the worst case: Θ(n log n).</td></tr>
+   <tr><td>⌈log<sub>2</sub> n!⌉</td><td>3, 5, 7 and 10 for n = 3, 4, 5 and 6; 16 for 8; 22 for 10.</td></tr>
+   <tr><td>Counting sort</td><td>Keys 0 to k: Θ(n + k), stable. It never compares, so the n log n bound does not apply.</td></tr>
+   <tr><td>Radix sort</td><td>One stable pass per digit, last digit first: Θ(d(n + b)). n numbers below n³: base n, three passes, Θ(n).</td></tr>
+   <tr><td>Bucket sort</td><td>Numbers spread evenly between 0 and 1: Θ(n) expected, Θ(n²) if they all land in one bucket.</td></tr>
+   <tr><td>Linear search</td><td>n comparisons in the worst case; (n + 1)/2 on average when the item is there.</td></tr>
+   <tr><td>Binary search</td><td>A sorted list: ⌊log<sub>2</sub> n⌋ + 1 comparisons in the worst case, 10 for 1000 items and 11 for 1024.</td></tr>
+   <tr><td>The largest</td><td>n − 1 comparisons: every other item must lose once.</td></tr>
+   <tr><td>The smallest and the largest</td><td>⌈3n/2⌉ − 2: compare in pairs, winners go up, losers go down. 148 for 100 items (GATE 2014), 150 for 101.</td></tr>
+   <tr><td>Bounds for min and max</td><td>n &lt; ⌈3n/2⌉ − 2 ≤ 3⌈n/2⌉ for n ≥ 5 (GATE 2021).</td></tr>
+   <tr><td>The second largest</td><td>A knockout tournament: n + ⌈log<sub>2</sub> n⌉ − 2. 9 for 8 items, 68 for 64.</td></tr>
+   <tr><td>Some item that is not the largest</td><td>1 comparison: the smaller of any two (GATE 2025).</td></tr>
+   <tr><td>The k-th smallest</td><td>Quickselect: Θ(n) on average, Θ(n²) in the worst case. Median of medians: Θ(n) in the worst case.</td></tr>
+   <tr><td>Polynomial time</td><td>At most c · n<sup>k</sup> steps, with n the input size in bits. n<sup>10</sup> is polynomial; 2<sup>n</sup> and n! are not.</td></tr>
+   <tr><td>P</td><td>Yes-or-no problems an ordinary algorithm solves in polynomial time.</td></tr>
+   <tr><td>NP</td><td>Every yes-answer has a short certificate that can be checked in polynomial time. Nondeterministic polynomial, not “not polynomial”.</td></tr>
+   <tr><td>P ⊆ NP</td><td>Solving is one way of checking. Every problem in NP is decidable: try every certificate.</td></tr>
+   <tr><td>NP-hard</td><td>Every problem in NP reduces to it. It may lie outside NP, like the halting problem.</td></tr>
+   <tr><td>NP-complete</td><td>NP-hard and in NP. So a problem in NP that is NP-hard is NP-complete (GATE 2009).</td></tr>
+   <tr><td>If P ≠ NP</td><td>No NP-complete problem is in P: NPC ∩ P = ∅ (GATE 2012).</td></tr>
+   <tr><td>An NP-complete problem in P</td><td>Then P = NP, and P, NP and NPC merge into one circle (GATE 2014).</td></tr>
+   <tr><td>A ≤<sub>p</sub> B</td><td>Easiness flows backwards: B in P gives A in P. Hardness flows forwards: A NP-hard gives B NP-hard.</td></tr>
+   <tr><td>Proving B hard</td><td>Reduce a known hard problem to B, never B to it.</td></tr>
+   <tr><td>Q<sub>1</sub> ≤<sub>p</sub> 3-SAT ≤<sub>p</sub> Q<sub>2</sub></td><td>Q<sub>1</sub> is in NP and Q<sub>2</sub> is NP-hard (GATE 2015).</td></tr>
+   <tr><td>Independent set, vertex cover, clique</td><td>S independent ⇔ V − S is a vertex cover ⇔ S is a clique of the complement. Smallest cover = n − largest independent set.</td></tr>
+   <tr><td>The first NP-complete problem</td><td>SAT, by the Cook–Levin theorem.</td></tr>
+   <tr><td>NP-complete problems</td><td>SAT, 3-SAT, clique, vertex cover, independent set, Hamiltonian cycle, travelling salesman, 3-colouring, subset sum, 0/1 knapsack.</td></tr>
+   <tr><td>Their easy cousins</td><td>2-SAT, Euler circuit, shortest path, longest path in a DAG, minimum spanning tree, 2-colouring, fractional knapsack, minimum cut.</td></tr>
+   <tr><td>2-SAT</td><td>(a ∨ b) gives the edges ¬a → b and ¬b → a. Unsatisfiable exactly when some x and ¬x share a strongly connected component: polynomial (GATE 2014).</td></tr>
+   <tr><td>Pseudo-polynomial</td><td>O(nW) is polynomial in the value W but exponential in its bits. Polynomial only when the input is written in unary (GATE 2008).</td></tr>
+   <tr><td>Which method</td><td>Greedy: Prim, Kruskal, Dijkstra, Huffman. DP: Floyd–Warshall, Bellman–Ford, LCS, knapsack. Divide and conquer: binary search, merge sort, quicksort. Backtracking: n queens, Hamiltonian circuit.</td></tr>
+   <tr><td>Backtracking</td><td>A depth-first search of partial solutions that gives up on one as soon as it fails. 4 queens: 2 4 1 3 and 3 1 4 2.</td></tr>
+   <tr><td>Branch and bound</td><td>Backtracking for the best answer: drop what cannot beat the best found so far.</td></tr>
+   <tr><td>Horner’s rule</td><td>n multiplications and n additions for degree n. X<sup>5</sup> + 4X<sup>3</sup> + 6X + 5 with one temporary variable: 7 operations (GATE 2014).</td></tr>
+   <tr><td>A chain of comparisons</td><td>“Bigger than” chains, so compare neighbours only: Θ(n) (GATE 2026).</td></tr>
+   <tr><td>BFS</td><td>A queue. Shortest paths in edges. Θ(n + m) with lists, Θ(n²) with a matrix. A non-tree edge joins levels at most 1 apart.</td></tr>
+   <tr><td>DFS</td><td>Recursion or a stack. The d–f intervals nest or are apart. A directed graph has a cycle exactly when DFS finds a back edge.</td></tr>
+   <tr><td>Topological orders</td><td>Only in a DAG. Count them by fixing what must come first and last and interleaving the rest: 6 for two chains of two between a and f.</td></tr>
+   <tr><td>Components</td><td>One search from each vertex not yet seen: Θ(n + m). A DFS forest with k trees on n vertices has n − k edges.</td></tr>
+   <tr><td>Isomorphism</td><td>Compare vertices, edges, degrees, cycle lengths. Equal degrees are not enough (GATE 2012).</td></tr>
+   <tr><td>Self-complementary graph</td><td>n(n − 1)/4 edges. The only cycle isomorphic to its complement is the 5-cycle (GATE 2014).</td></tr>
+   <tr><td>Hashing</td><td>Division: k mod m, m prime. Universal hashing defeats an adversary. Double hashing: probe i at h<sub>1</sub> + i · h<sub>2</sub>.</td></tr>
+   <tr><td>Probes</td><td>Open addressing with uniform hashing: at most 1/(1 − α) for an unsuccessful search, 10 when 90% full.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Counting inversions <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many inversions does the list 3, 7, 1, 8, 2, 6 have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">item  3 7 1 8 2 6
+L     0 0 2 0 3 2</pre>
+  <p>For each item, count the bigger items before it: 1 has 3 and 7 before it, 2 has 3, 7 and 8, and 6 has 7 and 8. The sum is 0 + 0 + 2 + 0 + 3 + 2 = 7.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Swaps in bubble sort <span class="meta">NAT · 1 mark</span></h3>
+  <p>The plain bubble sort of Chapter 2, without the flag, sorts 5, 1, 4, 2, 8, 3 into ascending order. How many swaps does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">item  5 1 4 2 8 3
+L     0 1 1 2 0 3</pre>
+  <p>Each swap of two neighbours removes exactly one inversion, so the swaps are the inversions: 0 + 1 + 1 + 2 + 0 + 3 = 7.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · A big value at the front <span class="meta">NAT · 1 mark</span></h3>
+  <p>Bubble sort with the flag (it stops after the first pass that makes no swap) sorts 8, 1, 2, 3, 4, 5, 6, 7. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <p>Pass 1 carries 8 to the right end, making 7 comparisons. Everything is now in order, so pass 2 makes 6 comparisons, swaps nothing, and the sort stops: 7 + 6 = 13. In the rule of Chapter 2, the largest L is 1, so there are 1 + 1 = 2 passes.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Counting passes <span class="meta">NAT · 2 marks</span></h3>
+  <p>Bubble sort with the flag sorts 3, 1, 5, 2, 4, 6. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">item    3 1 5 2 4 6
+L       0 1 0 2 1 0
+pass 1  1 3 2 4 5 6
+pass 2  1 2 3 4 5 6
+pass 3  no swap: stop</pre>
+  <p>The largest L is 2 (the item 2 has 3 and 5 before it), so 2 passes swap and a third finds nothing: 3 passes. They make 5 + 4 + 3 = 12 comparisons.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The most passes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Bubble sort with the flag sorts each of these lists into ascending order. On which one does it make the most passes?</p>
+  <ol class="op"><li>(A) 6, 1, 2, 3, 4, 5</li><li>(B) 2, 3, 4, 5, 6, 1</li><li>(C) 1, 2, 3, 4, 6, 5</li><li>(D) 2, 1, 4, 3, 6, 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>In (B) the 1 has five bigger items before it and moves only one place per pass, so the sort needs 5 passes. In each of the others no item has more than one bigger item before it, so 2 passes are enough: one that swaps and one that checks.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Swaps in selection sort <span class="meta">NAT · 2 marks</span></h3>
+  <p>The selection sort of Chapter 3, which swaps only when the smallest item is not already in place, sorts 3, 1, 2, 6, 4, 5. How many swaps does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">i = 0  1 3 2 6 4 5  swap
+i = 1  1 2 3 6 4 5  swap
+i = 2  1 2 3 6 4 5  stays
+i = 3  1 2 3 4 6 5  swap
+i = 4  1 2 3 4 5 6  swap</pre>
+  <p>With the cycle trick: place 1 holds 3, which belongs at place 3; place 3 holds 2, which belongs at 2; place 2 holds 1, which belongs at 1. Places 4, 6 and 5 form a second cycle in the same way. Two cycles, so 6 − 2 = 4 swaps.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Comparisons in selection sort <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many comparisons between items does selection sort make on a list of 20 items that is already sorted?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 190</p>
+  <p>Selection sort always scans the whole unsorted part: 19 + 18 + … + 1 = 20 × 19 / 2 = 190. A sorted list saves it the swaps, but not one comparison.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · A reversed list <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Selection sort sorts 9, 8, 7, 6, 5, 4, 3, 2, 1 into ascending order. How many swaps does it make?</p>
+  <ol class="op"><li>(A) 0</li><li>(B) 4</li><li>(C) 8</li><li>(D) 36</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The first swap exchanges 9 and 1 and puts both in place. The next three do the same for 8 and 2, 7 and 3, and 6 and 4, and 5 is already in the middle: ⌊9/2⌋ = 4 swaps. 8 swaps is the worst case for 9 items, and 36 is the number of inversions, the swaps bubble sort would make.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Shifts in insertion sort <span class="meta">NAT · 1 mark</span></h3>
+  <p>Insertion sort sorts 6, 2, 5, 1, 4, 3 into ascending order. How many times does it shift an item one place to the right?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">item  6 2 5 1 4 3
+L     0 1 1 3 2 3</pre>
+  <p>Each shift moves a key past one bigger item, removing one inversion, so the shifts are the inversions: 0 + 1 + 1 + 3 + 2 + 3 = 10.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Comparisons in insertion sort <span class="meta">NAT · 2 marks</span></h3>
+  <p>For the same list, 6, 2, 5, 1, 4, 3, how many comparisons between items does insertion sort make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+<pre class="calc">key 2  2 6 5 1 4 3  1, front
+key 5  2 5 6 1 4 3  2
+key 1  1 2 5 6 4 3  3, front
+key 4  1 2 4 5 6 3  3
+key 3  1 2 3 4 5 6  4</pre>
+  <p>1 + 2 + 3 + 3 + 4 = 13. By the rule of Chapter 4: inversions + (n − 1) − keys reaching the front = 10 + 5 − 2 = 13. The keys 2 and 1 reach the front, where the loop stops without a failing comparison.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Binary insertion sort <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Binary insertion sort finds each key’s place in the sorted part by binary search, then shifts the bigger items one place right to make room. Which statements are true for a list of n items?</p>
+  <ol class="op"><li>(A) It makes O(n log n) comparisons between items.</li><li>(B) Its running time is O(n log n) in the worst case.</li><li>(C) On a list in reverse order it makes n(n − 1)/2 shifts.</li><li>(D) It is stable if each key is placed after any equal keys already in the sorted part.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>Binary search into a sorted part of at most n items takes O(log n) comparisons, so (A) is true. But the shifts are the same as in ordinary insertion sort, one per inversion, and a reversed list has n(n − 1)/2 inversions (C). That keeps the worst-case time at Θ(n²), so (B) is false. Placing a key after equal keys keeps them in their old order (D).</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Stable sorts <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these sorts are stable in their usual form?</p>
+  <ol class="op"><li>(A) Insertion sort</li><li>(B) Selection sort</li><li>(C) Merge sort</li><li>(D) Heap sort</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Insertion sort moves a key only past strictly bigger items, and merge sort takes from the left half when two keys are equal. Selection sort and heap sort swap items that are far apart, which can carry an item past an equal one.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Quicksort on a sorted list <span class="meta">NAT · 1 mark</span></h3>
+  <p>Quicksort with the last element as pivot, whose partition compares every other element with the pivot once, sorts 1, 2, 3, …, 10. How many comparisons does it make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 45</p>
+  <p>Each pivot is the largest item left, so each partition peels off only the pivot and leaves everything else on one side: 9 + 8 + … + 1 = 10 × 9 / 2 = 45.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Nearly sorted <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Every item of a list of n items is at most 3 places away from its place in sorted order. Which of these sorts it in O(n) time?</p>
+  <ol class="op"><li>(A) Selection sort</li><li>(B) Insertion sort</li><li>(C) Merge sort</li><li>(D) Heap sort</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>No item then has more than 3 bigger items before it, so insertion sort makes at most 3n shifts and 4n comparisons: O(n). Selection sort takes Θ(n²) on every list, and merge sort and heap sort take Θ(n log n).</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Fast and in place <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which sort is guaranteed to take O(n log n) time in the worst case and needs only O(1) extra memory?</p>
+  <ol class="op"><li>(A) Merge sort</li><li>(B) Quicksort</li><li>(C) Heap sort</li><li>(D) Insertion sort</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Heap sort builds the heap inside the array and needs only a few extra variables. Merge sort needs a second array, quicksort takes Θ(n²) in the worst case, and insertion sort is Θ(n²).</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · A lower bound <span class="meta">NAT · 1 mark</span></h3>
+  <p>At least how many comparisons does any comparison sort need, in the worst case, to sort 7 distinct items?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <p>7 items can come in 7! = 5040 orders, so the decision tree needs at least 5040 leaves. 2<sup>12</sup> = 4096 is too few and 2<sup>13</sup> = 8192 is enough, so ⌈log<sub>2</sub> 5040⌉ = 13.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · What every comparison sort must do <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements are true for every comparison sort on n distinct items?</p>
+  <ol class="op"><li>(A) Its worst case is Ω(n log n) comparisons.</li><li>(B) Its best case is Ω(n log n) comparisons.</li><li>(C) Its average over all n! orders is Ω(n log n) comparisons.</li><li>(D) It can sort any 4 items with at most 4 comparisons.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>(A) is the decision-tree bound, and (C) holds because a tree with n! leaves cannot have most of them shallow. (B) is false: insertion sort makes only n − 1 comparisons on a sorted list. (D) is false: 4 items have 24 orders, and 4 comparisons can tell apart at most 2<sup>4</sup> = 16.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Counting sort <span class="meta">NAT · 1 mark</span></h3>
+  <p>The counting sort of Chapter 6 sorts the keys 2, 0, 3, 2, 1, 0, 2, which lie from 0 to 3. After the loop that adds up the counts, what is c[2]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">key v           0 1 2 3
+count           2 1 3 1
+keys at most v  2 3 6 7</pre>
+  <p>c[2] is the number of keys that are at most 2: two 0s, one 1 and three 2s, 6 in all. So the last 2 of the input goes to place 5, counting from 0.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Radix sort <span class="meta">NAT · 2 marks</span></h3>
+  <p>Radix sort, last digit first and with a stable sort in each pass, sorts 253, 718, 104, 365, 921, 480, 637. Which number is in the third place after the second pass?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 921</p>
+<pre class="calc">pass 1, on the last digit:
+480 921 253 104 365 637 718
+pass 2, on the middle digit:
+104 718 921 637 253 365 480</pre>
+  <p>Pass 2 sorts on the middle digits 0, 1, 2, 3, 5, 6 and 8, which are all different here, so ties do not come up. The third number is 921.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Sorting in linear time <span class="meta">MCQ · 1 mark</span></h3>
+  <p>n integers each lie between 0 and n² − 1. What is the best worst-case time in which they can be sorted?</p>
+  <ol class="op"><li>(A) Θ(n)</li><li>(B) Θ(n log n)</li><li>(C) Θ(n²)</li><li>(D) Θ(n² log n)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Written in base n, each number has two digits. Radix sort makes two passes of counting sort, each with n numbers and n possible digits: Θ(n) in all. No sort can do better, because it must read every number. Counting sort alone would take Θ(n + n²) = Θ(n²).</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Smallest and largest <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the least number of comparisons that is enough, in the worst case, to find both the smallest and the largest of 101 numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 150</p>
+  <p>Set the first number aside as both the smallest and largest so far, and pair up the other 100. Each pair costs 3 comparisons: one inside the pair, one for its winner against the largest so far, one for its loser against the smallest so far. 3 × 50 = 150, which is also ⌈3 × 101 / 2⌉ − 2 = 152 − 2.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · The second largest <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the least number of comparisons that is enough, in the worst case, to find the second largest of 32 numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 35</p>
+  <p>A knockout tournament finds the largest with 31 comparisons. The champion beat log<sub>2</sub> 32 = 5 numbers directly, one per round, and the second largest is among them; finding the largest of those 5 takes 4 more. 31 + 4 = 35 = 32 + 5 − 2.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Binary search <span class="meta">NAT · 1 mark</span></h3>
+  <p>Binary search looks for a key in a sorted array of 500 items. Counting each look at a middle item as one comparison, what is the most comparisons it can make?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>⌊log<sub>2</sub> 500⌋ + 1 = 8 + 1 = 9. Each comparison rules out the middle item and one side of it. At worst the part left to search shrinks from 500 items to 250, 125, 62, 31, 15, 7, 3 and 1, and the ninth comparison, with that last item, settles it.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Linear search on average <span class="meta">NAT · 1 mark</span></h3>
+  <p>Linear search looks for an item that is somewhere in a list of 99 items, each position equally likely. On average, how many items does it look at?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 50</p>
+  <p>If the item is in position i, the search looks at i items. The average of 1, 2, …, 99 is (99 + 1)/2 = 50.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · The median <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What is the best worst-case time for finding the median of n numbers that are not sorted?</p>
+  <ol class="op"><li>(A) Θ(log n)</li><li>(B) Θ(n)</li><li>(C) Θ(n log n)</li><li>(D) Θ(n²)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The median-of-medians method finds the k-th smallest of n numbers in Θ(n) time in the worst case, so sorting first, Θ(n log n), is not needed. Nothing faster is possible, because every number must be looked at.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · P and NP <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) P ⊆ NP.</li><li>(B) Every problem in NP can be solved in exponential time.</li><li>(C) NP stands for “not polynomial”.</li><li>(D) Every NP-hard problem is in NP.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>(A): a problem that can be solved fast can be checked fast. (B): try every certificate in turn and check each one. (C) is false: NP stands for nondeterministic polynomial time. (D) is false: the halting problem is NP-hard and not even decidable.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · One fast algorithm <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Someone finds a polynomial-time algorithm for one NP-complete problem. What follows?</p>
+  <ol class="op"><li>(A) P = NP</li><li>(B) P ≠ NP</li><li>(C) Every NP-hard problem is in P</li><li>(D) Nothing about any other problem</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Every problem in NP reduces to an NP-complete problem, so every problem in NP could be solved by translating it and running the new algorithm: P = NP. (C) does not follow, because some NP-hard problems, like the halting problem, cannot be solved at all.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Which way the arrow points <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Problem X reduces to problem Y in polynomial time: X ≤<sub>p</sub> Y. Which statements follow?</p>
+  <ol class="op"><li>(A) If Y is in P, then X is in P.</li><li>(B) If X is in P, then Y is in P.</li><li>(C) If X is NP-hard, then Y is NP-hard.</li><li>(D) If Y is NP-hard, then X is NP-hard.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>To solve X, translate it into Y and solve Y. So a fast algorithm for Y gives one for X (A), and if X is hard, Y must be at least as hard (C). Nothing goes the other way: every problem in P reduces to SAT, but that does not put SAT in P, which rules out (B), and it does not make those easy problems NP-hard, which rules out (D).</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Hard but not in NP <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these problems is NP-hard but not in NP?</p>
+  <ol class="op"><li>(A) Hamiltonian cycle</li><li>(B) Subset sum</li><li>(C) The halting problem</li><li>(D) 2-colouring</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Every problem in NP is decidable, and the halting problem is not, so it is not in NP. It is NP-hard: any problem in NP can be turned into a program that tries every certificate and halts only if one passes the check. (A) and (B) are NP-complete, and (D) is in P.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Pseudo-polynomial <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Subset sum, with n numbers and a target W written in binary, is solved by a table in O(nW) time. Which describes this time?</p>
+  <ol class="op"><li>(A) Polynomial in the input size, so P = NP</li><li>(B) Polynomial in the value of W, but exponential in the number of bits of W</li><li>(C) Exponential in n, whatever W is</li><li>(D) Linear in the input size</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>W takes only about log<sub>2</sub> W bits to write, and W can be as large as 2<sup>b</sup> − 1 for b bits, so O(nW) can be exponential in the input size. Such a time is called pseudo-polynomial, and it does not show P = NP. For small W, such as W ≤ n², it is polynomial, so (C) is false.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Satisfiable or not <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which of these formulas cannot be satisfied?</p>
+  <ol class="op"><li>(A) (x ∨ y) ∧ (¬x ∨ y)</li><li>(B) (x ∨ y) ∧ (¬x ∨ ¬y)</li><li>(C) (x ∨ y) ∧ (x ∨ ¬y) ∧ (¬x ∨ y) ∧ (¬x ∨ ¬y)</li><li>(D) (x ∨ ¬y) ∧ (¬x ∨ y)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Each clause of (C) rules out one of the four choices for x and y: (x ∨ y) rules out both false, (¬x ∨ ¬y) rules out both true, and so on, so nothing is left. In its implication graph, x → y → ¬x and ¬x → y → x, so x and ¬x share a strongly connected component. (A) holds with y true, (B) with x true and y false, and (D) with x = y.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Cover from an independent set <span class="meta">NAT · 1 mark</span></h3>
+  <p>The largest independent set of a graph on 12 vertices has 5 vertices. How many vertices does its smallest vertex cover have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>A set is independent exactly when the other vertices form a vertex cover. So the smallest cover is what is left of the largest independent set: 12 − 5 = 7.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Easy or hard <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these problems can be solved in polynomial time?</p>
+  <ol class="op"><li>(A) Does a graph have an Euler circuit?</li><li>(B) Does a graph have a Hamiltonian cycle?</li><li>(C) Can a graph be coloured with 2 colours?</li><li>(D) Can a 3-CNF formula be satisfied?</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>An Euler circuit exists exactly when the graph is connected (apart from vertices with no edges) and every degree is even, and a BFS finds whether there is an odd cycle. Hamiltonian cycle and 3-SAT are NP-complete: no polynomial-time algorithm is known for either.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Which method <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Match (P) Huffman coding, (Q) binary search, (R) longest common subsequence and (S) the 8 queens problem with (i) divide and conquer, (ii) greedy, (iii) backtracking and (iv) dynamic programming.</p>
+  <ol class="op"><li>(A) P–ii, Q–i, R–iv, S–iii</li><li>(B) P–iv, Q–i, R–ii, S–iii</li><li>(C) P–ii, Q–iii, R–iv, S–i</li><li>(D) P–i, Q–ii, R–iii, S–iv</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Huffman always joins the two lightest trees: greedy. Binary search keeps one half: divide and conquer. The longest common subsequence fills a table of overlapping smaller problems: dynamic programming. The queens are placed one row at a time, backing up at a dead end: backtracking.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Horner’s rule <span class="meta">NAT · 1 mark</span></h3>
+  <p>Horner’s rule evaluates a polynomial of degree 10 whose 11 coefficients are all non-zero and whose leading coefficient is not 1. How many multiplications and additions does it make in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+  <p>(…((a<sub>10</sub>x + a<sub>9</sub>)x + a<sub>8</sub>)x + …)x + a<sub>0</sub> makes one multiplication and one addition for each coefficient after the first: 10 + 10 = 20.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Four queens <span class="meta">NAT · 1 mark</span></h3>
+  <p>In how many ways can 4 queens be placed on a 4 × 4 chessboard so that no two of them attack each other?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>Writing the column of the queen in each row, the solutions are 2 4 1 3 and its mirror image 3 1 4 2. Backtracking finds both after placing 16 queens in all.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The same graph <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The graphs G and H are isomorphic. Which of these must be the same for both?</p>
+  <ol class="op"><li>(A) The number of edges</li><li>(B) The list of degrees</li><li>(C) The positions of the vertices in a drawing</li><li>(D) The number of triangles</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Renaming the vertices keeps every edge, so it keeps the number of edges, each vertex’s degree and every triangle. A drawing is not part of the graph: the same graph can be drawn in many ways, as in GATE 2012.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Equal to its complement <span class="meta">NAT · 1 mark</span></h3>
+  <p>A graph on 9 vertices is isomorphic to its complement. How many edges does it have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>The graph and its complement together have all 9 × 8 / 2 = 36 possible edges, and isomorphic graphs have equally many: 18 each.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Topological orders <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many topological orders does the DAG with the edges a → c, b → c, c → d and c → e have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>a and b must both come before c, in either order, and d and e both after it, in either order: 2 × 2 = 4. The orders are a b c d e, a b c e d, b a c d e and b a c e d.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Linear probing <span class="meta">NAT · 2 marks</span></h3>
+  <p>A hash table of 7 slots, numbered 0 to 6, uses h(k) = k mod 7 and linear probing. The keys 10, 17, 24, 5 and 12 are inserted in that order. In which slot does 12 end up?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0</p>
+<pre class="calc">key  home  slot
+10   3     3
+17   3     4
+24   3     5
+5    5     6
+12   5     0</pre>
+  <p>10, 17 and 24 all have home slot 3 and fill slots 3, 4 and 5. 5 finds slot 5 taken and goes to 6. 12 finds 5 and 6 taken, wraps round to the start, and lands in slot 0.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by running code: each trace and table was computed again, the C programs from GATE were compiled and run, and each claim about every list or every graph of a small size was confirmed by trying them all.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* a row of boxes, one per value; o(i) gives the options of box i */
+const row=(x0,y,vals,wd,h,o=()=>({}))=>vals.map((v,i)=>cell(x0+i*wd,y,wd,h,v,o(i))).join('');
+/* a curve under (dip > 0) or over (dip < 0) a row, from x1 to x2 at height y, with heads at the ends asked for */
+const arc=(x1,x2,y,dip,c,o={})=>{const cx=(x1+x2)/2,cy=y+2*dip;
+ let s=`<path d="M${r1(x1)} ${r1(y)}Q${r1(cx)} ${r1(cy)} ${r1(x2)} ${r1(y)}" style="fill:none;stroke:${c};stroke-width:${o.sw||1.8}"/>`;
+ if(o.h1)s+=head(x1,y,Math.atan2(y-cy,x1-cx),c);
+ if(o.h2)s+=head(x2,y,Math.atan2(y-cy,x2-cx),c);
+ return s;};
+const GF='fill:var(--bm);stroke:var(--gold);stroke-width:2.2';
+
+/* hero: the 5 inversions of 4, 1, 3, 5, 2 as gold arcs over the list */
+{const g='#ffd166',A=[4,1,3,5,2],L=[0,1,1,0,3],X=i=>103+60*i,Y=172;
+ let b=tx(8,20,'4, 1, 3, 5, 2 has 5 inversions','start','sm','opacity:1;fill:#fff');
+ const H={1:56,2:104,4:212};
+ for(const [i,j,oi,oj] of [[0,4,-13,13],[0,2,0,-8],[0,1,13,0],[2,4,8,0],[3,4,0,-13]]){const x1=X(i)+oi,x2=X(j)+oj;
+  b+=`<path d="M${x1} ${Y}Q${(x1+x2)/2} ${Y-H[j-i]} ${x2} ${Y}" style="fill:none;stroke:${g};stroke-width:2.4"/>`;}
+ A.forEach((v,i)=>{b+=rect(X(i)-26,Y,52,44,'fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.7);stroke-width:1.4',6)+tx(X(i),Y+29,String(v),'middle','lab',`${mono};font-size:20px;fill:#fff`);});
+ b+=tx(62,Y+78,'L','end','sm',`${mono};opacity:1;fill:#fff`);
+ L.forEach((v,i)=>{b+=tx(X(i),Y+78,String(v),'middle','lab',`${mono};fill:${v?g:'rgba(255,255,255,.7)'}`);});
+ b+=tx(386,Y+78,'total 5','start','sm','opacity:1;fill:#fff');
+ b+=tx(8,Y+112,'L: how many bigger numbers stand before it','start','sm','opacity:.85;fill:#fff');
+ put('hero',svg('0 0 450 292','The list 4, 1, 3, 5, 2 in five boxes, with a gold arc over each pair in the wrong order: 4 and 1, 4 and 3, 4 and 2, 3 and 2, and 5 and 2. Under each number is its L, the count of bigger numbers before it: 0, 1, 1, 0 and 3, which add up to 5.',b));
+ centre('hero');}
+
+/* chapter 2: bubble sort, the list after each pass */
+{const R=[[4,1,3,5,2],[1,3,4,2,5],[1,3,2,4,5],[1,2,3,4,5],[1,2,3,4,5]],S=['','3 swaps','1 swap','1 swap','0 swaps'],N=['start','pass 1','pass 2','pass 3','pass 4'];
+ let b='';
+ R.forEach((r,k)=>{const y=12+k*46,fin=k===4?5:k;
+  b+=tx(80,y+22,N[k],'end','sm','opacity:1');
+  b+=row(90,y,r,40,32,i=>i>=5-fin?{f:'var(--be)',b:1}:{});
+  if(S[k])b+=tx(306,y+22,S[k],'start','sm','opacity:1');});
+ put('fig-bubble',svg('0 0 380 240','Bubble sort on 4, 1, 3, 5, 2, one row per pass. Start: 4, 1, 3, 5, 2. After pass 1: 1, 3, 4, 2, 5, with 3 swaps, and the last box is final. After pass 2: 1, 3, 2, 4, 5, with 1 swap, the last two final. After pass 3: 1, 2, 3, 4, 5, with 1 swap, the last three final. After pass 4: the same list, with 0 swaps, and every box final.',b,380));
+ centre('fig-bubble');}
+
+/* chapter 3: selection sort, the smallest of the unsorted part and its swap */
+{const R=[[4,1,3,5,2],[1,4,3,5,2],[1,2,3,5,4],[1,2,3,5,4],[1,2,3,4,5]],M=[1,4,2,4,-1],N=['i = 0','i = 1','i = 2','i = 3','done'],T=['min 1, swap','min 2, swap','min 3, stays','min 4, swap',''];
+ let b='';
+ R.forEach((r,k)=>{const y=12+k*58,X=i=>110+i*40;
+  b+=tx(80,y+22,N[k],'end','sm','opacity:1');
+  b+=row(90,y,r,40,32,i=>k===4||i<k?{f:'var(--be)'}:i===M[k]?{f:'var(--bm)',c:'var(--gold)',so:1,sw:2.4,b:1}:{});
+  if(M[k]>k)b+=arc(X(k),X(M[k]),y+36,9,'var(--gold)',{h1:1,h2:1,sw:2});
+  if(T[k])b+=tx(306,y+22,T[k],'start','sm','opacity:1');});
+ put('fig-select',svg('0 0 400 282','Selection sort on 4, 1, 3, 5, 2, one row per step, with the sorted part on the left shaded. Step i = 0: the smallest, 1, is swapped with 4 in the first place. Step i = 1: the smallest of the rest, 2, is swapped with 4 in the second place. Step i = 2: the smallest, 3, is already in place and stays. Step i = 3: the smallest, 4, is swapped with 5. Done: 1, 2, 3, 4, 5.',b,400));
+ centre('fig-select');}
+
+/* chapter 3: the keys 2a, 2b, 1 sorted by selection sort and by insertion sort */
+{let b='';
+ const K=['2a','2b','1'],W=46,X=(x0,i)=>x0+i*W+W/2;
+ const bad={f:'var(--bs)',c:'var(--red)',so:1,sw:2},ok={f:'var(--bx)',c:'var(--green)',so:1,sw:2};
+ b+=tx(91,19,'selection sort','middle','lab')+tx(339,19,'insertion sort','middle','lab');
+ b+=row(22,30,K,W,32)+arc(X(22,0),X(22,2),66,10,'var(--gold)',{h1:1,h2:1,sw:2});
+ b+=row(22,106,['1','2b','2a'],W,32,i=>i?bad:{});
+ b+=tx(91,166,'2b before 2a','middle','sm','opacity:1;font-weight:700;fill:var(--red)');
+ b+=row(270,30,K,W,32)+arc(X(270,2),X(270,0),66,10,'var(--gold)',{h2:1,sw:2});
+ b+=row(270,106,['1','2a','2b'],W,32,i=>i?ok:{});
+ b+=tx(339,166,'2a before 2b','middle','sm','opacity:1;font-weight:700;fill:var(--green)');
+ put('fig-stable',svg('0 0 430 176','Two panels. Selection sort: the row 2a, 2b, 1, with one swap between 2a and 1, gives 1, 2b, 2a, so the two equal keys come out in the wrong order. Insertion sort: the row 2a, 2b, 1, with 1 moving left to the front, gives 1, 2a, 2b, in the right order.',b,430));
+ centre('fig-stable');}
+
+/* chapter 4: the last step of insertion sort on 4, 1, 3, 5, 2 */
+{let b='';const X=i=>82+i*44;
+ b+=tx(52,62,'before','end','sm','opacity:1')+tx(52,150,'after','end','sm','opacity:1');
+ b+=row(60,40,[1,3,4,5,2],44,32,i=>i===4?{f:'var(--bm)',c:'var(--gold)',so:1,sw:2.4,b:1}:{});
+ [[3,1,'var(--blue)'],[2,2,'var(--blue)'],[1,3,'var(--blue)'],[0,4,'var(--red)']].forEach(([i,n,c])=>{b+=badge(X(i),24,n,c);});
+ for(const i of [1,2,3])b+=arc(X(i)+4,X(i+1)-4,76,7,'currentColor',{h2:1,sw:1.6});
+ b+=row(60,128,[1,2,3,4,5],44,32,i=>i===1?{f:'var(--bm)',c:'var(--gold)',so:1,sw:2.4,b:1}:{});
+ b+=tx(300,52,'key 2 is compared with','start','sm','opacity:1')+tx(300,70,'5, 4, 3 (bigger: shift)','start','sm','opacity:1;fill:var(--blue)')+tx(300,88,'then 1 (smaller: stop)','start','sm','opacity:1;fill:var(--red)');
+ b+=tx(300,142,'4 comparisons','start','sm','opacity:1;font-weight:700')+tx(300,160,'3 shifts','start','sm','opacity:1;font-weight:700');
+ put('fig-insert',svg('0 0 460 172','Before: 1, 3, 4, 5 sorted and the key 2 at the end. Numbered badges show the order of the comparisons: 5 first, then 4, then 3, all bigger, and each shifts one place right (three small arrows); the fourth comparison, with 1, finds a smaller item and stops. After: 1, 2, 3, 4, 5. 4 comparisons and 3 shifts.',b,460));
+ centre('fig-insert');}
+
+/* chapter 6: the decision tree of insertion sort on three items */
+{let b='';
+ const I={r:[230,24,'a ≤ b?'],n1:[120,90,'b ≤ c?'],n2:[330,90,'a ≤ c?'],n3:[180,156,'a ≤ c?'],n4:[388,156,'b ≤ c?']};
+ const F={l1:[64,156,'a b c'],l2:[136,222,'a c b'],l3:[224,222,'c a b'],l4:[276,156,'b a c'],l5:[346,222,'b c a'],l6:[428,222,'c b a']};
+ const E=[['r','n1',1],['r','n2',0],['n1','l1',1],['n1','n3',0],['n3','l2',1],['n3','l3',0],['n2','l4',1],['n2','n4',0],['n4','l5',1],['n4','l6',0]];
+ const P=k=>I[k]||F[k];
+ for(const [u,v,yes] of E){const p=P(u),q=P(v);b+=line(p[0],p[1]+14,q[0],q[1]-14,SOLID);
+  const m=mid([p[0],p[1]+14],[q[0],q[1]-14]);b+=sm(m[0]+(yes?-9:9),m[1]+3,yes?'yes':'no',yes?'end':'start','opacity:.9');}
+ for(const k in I){const [x,y,t]=I[k];b+=rect(x-36,y-14,72,28,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',8)+tx(x,y+5,t,'middle','sm','opacity:1;font-weight:600');}
+ for(const k in F){const [x,y,t]=F[k];b+=rect(x-28,y-13,56,26,GF,6)+tx(x,y+5,t,'middle','sm',`${mono};opacity:1;font-weight:700`);}
+ put('fig-dtree',svg('0 0 460 240','A decision tree. The root asks a ≤ b. If yes, ask b ≤ c: yes gives the order a b c; no asks a ≤ c, whose yes gives a c b and no gives c a b. If a ≤ b is false, ask a ≤ c: yes gives b a c; no asks b ≤ c, whose yes gives b c a and no gives c b a. Six leaves, and the longest path has 3 comparisons.',b,460));
+ centre('fig-dtree');}
+
+/* chapter 6: radix sort, one column per pass */
+{const C=[['512','084','731','206','049','615','370','128'],['370','731','512','084','615','206','128','049'],['206','512','615','128','731','049','370','084'],['049','084','128','206','370','512','615','731']];
+ const H=['start','last digit','middle digit','first digit'],X=[55,170,285,400],G=[-1,2,1,0];
+ let b='';
+ C.forEach((col,c)=>{b+=tx(X[c],20,H[c],'middle','sm','opacity:1;font-weight:700');
+  col.forEach((s,k)=>{for(let d=0;d<3;d++){const on=d===G[c];b+=tx(X[c]-11+11*d,52+k*22,s[d],'middle','sm',`${mono};font-size:15px;opacity:1;${on?'font-weight:700;fill:var(--gold)':''}`);}});
+  if(c<3)b+=line(X[c]+26,126,X[c+1]-32,126,'stroke:currentColor;stroke-width:1.6;opacity:.6')+head(X[c+1]-26,126,0,'currentColor');});
+ put('fig-radix',svg('0 0 460 222','Four columns of eight three-digit numbers. Start: 512, 084, 731, 206, 049, 615, 370, 128. Sorted on the last digit: 370, 731, 512, 084, 615, 206, 128, 049. Sorted on the middle digit: 206, 512, 615, 128, 731, 049, 370, 084. Sorted on the first digit: 049, 084, 128, 206, 370, 512, 615, 731. In each column the digit that pass sorted on is gold.',b,460));
+ centre('fig-radix');}
+
+/* chapter 7: the smallest and largest of 8 numbers in 10 comparisons */
+{let b='';const PX=[50,140,230,320],PR=[[7,2],[9,4],[1,8],[6,5]],Y=150;
+ const W=PR.map(p=>Math.max(...p)),L=PR.map(p=>Math.min(...p));
+ const node=(p,t,o={})=>nd(p,String(t),{r:15,...o});
+ PR.forEach((p,k)=>{b+=rect(PX[k]-38,Y-19,76,38,'fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:4 3',10);
+  p.forEach((v,j)=>{const x=PX[k]-32+j*34;b+=cell(x,Y-15,30,30,v,{b:1});
+   b+=line(x+15,v===W[k]?Y-15:Y+15,PX[k],v===W[k]?100+15:200-15,v===W[k]?'stroke:var(--gold);stroke-width:1.6':'stroke:var(--blue);stroke-width:1.6');});});
+ const up=[[95,56,9],[275,56,8]],dn=[[95,244,2],[275,244,1]];
+ W.forEach((v,k)=>{b+=ed([PX[k],100],[up[k>>1][0],up[k>>1][1]],'stroke:var(--gold);stroke-width:1.6',15);});
+ L.forEach((v,k)=>{b+=ed([PX[k],200],[dn[k>>1][0],dn[k>>1][1]],'stroke:var(--blue);stroke-width:1.6',15);});
+ for(const u of up)b+=ed([u[0],u[1]],[185,20],'stroke:var(--gold);stroke-width:1.6',15);
+ for(const u of dn)b+=ed([u[0],u[1]],[185,280],'stroke:var(--blue);stroke-width:1.6',15);
+ W.forEach((v,k)=>{b+=node([PX[k],100],v);});L.forEach((v,k)=>{b+=node([PX[k],200],v);});
+ for(const u of up)b+=node([u[0],u[1]],u[2]);for(const u of dn)b+=node([u[0],u[1]],u[2]);
+ b+=node([185,20],9,{f:'var(--bm)',c:'var(--gold)',sw:2.6})+node([185,280],1,{f:'var(--be)',c:'var(--blue)',sw:2.6});
+ b+=tx(360,24,'largest: 9','start','sm','opacity:1;font-weight:700;fill:var(--gold)')+tx(360,62,'3 comparisons','start','sm','opacity:1');
+ b+=tx(360,155,'4 pairs:','start','sm','opacity:1')+tx(360,173,'4 comparisons','start','sm','opacity:1');
+ b+=tx(360,250,'3 comparisons','start','sm','opacity:1')+tx(360,284,'smallest: 1','start','sm','opacity:1;font-weight:700;fill:var(--blue)');
+ put('fig-minmax',svg('0 0 460 300','The numbers 7, 2, 9, 4, 1, 8, 6, 5 in four pairs: 7 and 2, 9 and 4, 1 and 8, 6 and 5, one comparison each. The winners 7, 9, 8 and 6 go up a small tree: 9 beats 7, 8 beats 6, and 9 beats 8, so the largest is 9 after 3 comparisons. The losers 2, 4, 1 and 5 go down another: 2 beats 4, 1 beats 5, and 1 beats 2, so the smallest is 1 after 3 comparisons. 10 in all.',b,460));
+ centre('fig-minmax');}
+
+/* chapter 7: a knockout tournament on 8 numbers */
+{let b='';const V=[5,12,3,9,14,7,10,6];
+ const lv=[V.map((v,i)=>[36+54*i,196,v])];
+ while(lv[lv.length-1].length>1){const p=lv[lv.length-1],n=[];for(let i=0;i<p.length;i+=2)n.push([(p[i][0]+p[i+1][0])/2,p[i][1]-54,Math.max(p[i][2],p[i+1][2])]);lv.push(n);}
+ const beat=new Set(['0:5','1:3','2:0']),champ=new Set(['0:4','1:2','2:1','3:0']);
+ for(let l=1;l<lv.length;l++)lv[l].forEach((q,i)=>{for(const c of [2*i,2*i+1]){const p=lv[l-1][c],on=champ.has(`${l-1}:${c}`)&&champ.has(`${l}:${i}`);b+=ed([p[0],p[1]],[q[0],q[1]],on?'stroke:var(--blue);stroke-width:3':SOLID,15);}});
+ lv.forEach((L,l)=>L.forEach((q,i)=>{const k=`${l}:${i}`;b+=nd([q[0],q[1]],String(q[2]),{r:15,...(beat.has(k)?{f:'var(--bm)',c:'var(--gold)',sw:2.6}:champ.has(k)?{f:'var(--be)',c:'var(--blue)',sw:2.4}:{})});}));
+ b+=tx(8,238,'14 beat 7, 10 and 12; the largest of those, 12, is second','start','sm','opacity:1');
+ put('fig-tourn',svg('0 0 450 248','A knockout tournament drawn as a tree. Bottom row: 5, 12, 3, 9, 14, 7, 10, 6. First round winners: 12, 9, 14, 10. Second round: 12 and 14. Final: 14. The champion’s path is blue, and the three numbers it beat directly, 7, 10 and 12, are gold.',b,450));
+ centre('fig-tourn');}
+
+/* chapter 9: an independent set and a vertex cover, and the complement graph */
+{let b='';const R=66,ang=k=>(-90+60*k)*Math.PI/180,nm='ABCDEF';
+ const P=(cx,k)=>[cx+R*Math.cos(ang(k)),106+R*Math.sin(ang(k))];
+ const G=['AB','BC','CD','DE','EF','FA','BE'],all=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)all.push(nm[i]+nm[j]);
+ const Cm=all.filter(e=>!G.includes(e)&&!G.includes(e[1]+e[0]));
+ const ix=c=>nm.indexOf(c),ind=new Set('ACE');
+ for(const e of G)b+=ed(P(115,ix(e[0])),P(115,ix(e[1])),SOLID);
+ for(const e of Cm)b+=ed(P(345,ix(e[0])),P(345,ix(e[1])),ind.has(e[0])&&ind.has(e[1])?TREE:SOLID);
+ for(let k=0;k<6;k++){const c=nm[k],on=ind.has(c);
+  b+=nd(P(115,k),c,on?{f:'var(--bm)',c:'var(--gold)',sw:2.6}:{f:'var(--be)',c:'var(--blue)',sw:2.6});
+  b+=nd(P(345,k),c,on?{f:'var(--bm)',c:'var(--gold)',sw:2.6}:{});}
+ b+=tx(115,206,'the graph','middle','sm','opacity:1')+tx(345,206,'its complement','middle','sm','opacity:1');
+ put('fig-cover',svg('0 0 460 216','Left: six vertices A to F round a hexagon, with the edges A–B, B–C, C–D, D–E, E–F, F–A and B–E. A, C and E are gold, an independent set; B, D and F are blue, a vertex cover. Right: the complement graph, with the edges A–C, A–D, A–E, B–D, B–F, C–E, C–F and D–F; the triangle A, C, E is gold, a clique.',b,460));
+ centre('fig-cover');}
+
+/* chapter 9: P, NP, NP-complete and NP-hard, assuming P ≠ NP */
+{let b='';
+ b+='<defs><clipPath id="ms-np"><ellipse cx="175" cy="122" rx="135" ry="88"/></clipPath></defs>';
+ b+='<ellipse cx="340" cy="122" rx="110" ry="100" style="fill:var(--tg);stroke:none"/>';
+ b+='<ellipse cx="175" cy="122" rx="135" ry="88" style="fill:var(--tb);stroke:none"/>';
+ b+='<ellipse cx="340" cy="122" rx="110" ry="100" clip-path="url(#ms-np)" style="fill:var(--bm);stroke:none"/>';
+ b+='<ellipse cx="108" cy="122" rx="56" ry="44" style="fill:var(--be);stroke:var(--blue);stroke-width:1.8"/>';
+ b+='<ellipse cx="175" cy="122" rx="135" ry="88" style="fill:none;stroke:var(--blue);stroke-width:2"/>';
+ b+='<ellipse cx="340" cy="122" rx="110" ry="100" style="fill:none;stroke:var(--gold);stroke-width:2"/>';
+ b+=tx(150,62,'NP','middle','lab')+tx(108,118,'P','middle','lab')+sm(108,138,'MST, 2-SAT','middle','opacity:1');
+ b+=tx(268,112,'NPC','middle','lab')+sm(268,132,'SAT, clique','middle','opacity:1');
+ b+=tx(384,70,'NP-hard','middle','lab')+sm(388,120,'halting','middle','opacity:1')+sm(388,136,'problem','middle','opacity:1');
+ b+=sm(6,16,'assuming P ≠ NP','start','opacity:1');
+ put('fig-classes',svg('0 0 460 230','Three regions. A large blue oval NP holds a smaller oval P on its left. A gold oval NP-hard overlaps the right part of NP and reaches far outside it. The overlap of NP and NP-hard is NPC, the NP-complete problems, such as SAT and clique; it does not touch P, which holds problems such as MST and 2-SAT. The halting problem lies in the NP-hard oval, outside NP.',b,460));
+ centre('fig-classes');}
+
+/* chapter 10: the implication graph of a 2-CNF formula */
+{let b='';
+ const P={x:[90,70],y:[230,70],z:[370,70],nx:[90,200],ny:[230,200],nz:[370,200]};
+ b+=ar(P.x,P.y,'var(--gold)',2.4,18)+ar(P.y,P.z,'var(--gold)',2.4,18)+bow(P.z,P.x,-90,'var(--gold)','stroke-width:2.4',false,18);
+ b+=bow(P.nx,P.nz,-90,'var(--blue)','stroke-width:2.4',false,18)+ar(P.nz,P.ny,'var(--blue)',2.4,18)+ar(P.ny,P.nx,'var(--blue)',2.4,18);
+ b+=ar(P.nx,P.y,'currentColor',1.6,18)+ar(P.ny,P.x,'currentColor',1.6,18);
+ const T={x:'x',y:'y',z:'z',nx:'¬x',ny:'¬y',nz:'¬z'};
+ for(const k in P)b+=nd(P[k],T[k],k[0]==='n'?{f:'var(--be)',c:'var(--blue)',sw:2.2,r:18}:{f:'var(--bm)',c:'var(--gold)',sw:2.2,r:18});
+ put('fig-2sat',svg('0 0 460 262','Six vertices: x, y and z on top, ¬x, ¬y and ¬z below. Gold edges x → y, y → z and z → x form a cycle. Blue edges ¬x → ¬z, ¬z → ¬y and ¬y → ¬x form another. Two more edges lead up from the lower cycle to the upper: ¬x → y and ¬y → x. Nothing leads down, so x and ¬x are in different components.',b,460));
+ centre('fig-2sat');}
+
+/* chapter 11: backtracking on 4 queens */
+{let b='';
+ const N={s:[140,22,'start'],a:[70,76,'1'],c:[210,76,'2'],d:[30,130,'1 3'],e:[110,130,'1 4'],f:[110,184,'1 4 2'],g:[210,130,'2 4'],h:[210,184,'2 4 1'],k:[210,238,'2 4 1 3']};
+ for(const [u,v] of [['s','a'],['s','c'],['a','d'],['a','e'],['e','f'],['c','g'],['g','h'],['h','k']])b+=line(N[u][0],N[u][1]+13,N[v][0],N[v][1]-13,SOLID);
+ for(const k in N){const [x,y,t]=N[k],wd=16+t.length*8.6,st=k==='k'?GF:k==='d'||k==='f'?'fill:var(--bs);stroke:var(--red);stroke-width:2':'fill:var(--bg);stroke:currentColor;stroke-width:1.8';
+  b+=rect(x-wd/2,y-13,wd,26,st,13)+tx(x,y+5,t,'middle','sm',`${mono};opacity:1;font-weight:700`);}
+ b+=sm(30,158,'dead end','middle','opacity:1;fill:var(--red)')+sm(110,212,'dead end','middle','opacity:1;fill:var(--red)');
+ b+=sm(210,266,'solution','middle','opacity:1;font-weight:700;fill:var(--gold)');
+ const Q=[2,4,1,3],x0=300,y0=64,c=32;
+ for(let r=0;r<4;r++){b+=sm(x0-10,y0+r*c+21,String(r+1),'end','opacity:.85');
+  for(let k=0;k<4;k++){b+=rect(x0+k*c,y0+r*c,c,c,`fill:${(r+k)%2?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-opacity:.35;stroke-width:1`);}
+  const qx=x0+(Q[r]-1)*c+c/2,qy=y0+r*c+c/2;b+=`<circle cx="${qx}" cy="${qy}" r="11" style="fill:var(--gold)"/>`+tx(qx,qy+5,'Q','middle','sm','opacity:1;font-weight:700;fill:var(--bg)');}
+ for(let k=0;k<4;k++)b+=sm(x0+k*c+c/2,y0-8,String(k+1),'middle','opacity:.85');
+ b+=sm(x0+64,y0+4*c+24,'rows 1 to 4: 2 4 1 3','middle','opacity:1');
+ put('fig-queens',svg('0 0 440 276','A search tree. From start, a queen in column 1 of row 1 leads to 1 3, a dead end, and to 1 4, then 1 4 2, another dead end. Backing up to a queen in column 2 of row 1 leads to 2 4, then 2 4 1, then the solution 2 4 1 3. Beside it, a 4 by 4 board with queens in row 1 column 2, row 2 column 4, row 3 column 1 and row 4 column 3.',b,440));
+ centre('fig-queens');}
+
+/* chapter 12: BFS and DFS trees of one graph */
+{let b='';
+ const B={1:[130,30],2:[80,100],3:[180,100],4:[80,170],5:[180,170],6:[80,240]};
+ for(const [u,v] of [[2,3],[4,5],[5,6]])b+=ed(B[u],B[v],DASH);
+ for(const [u,v] of [[1,2],[1,3],[2,4],[3,5],[4,6]])b+=ed(B[u],B[v],TREE);
+ for(const k in B)b+=nd(B[k],k);
+ ['d = 0','d = 1','d = 2','d = 3'].forEach((t,i)=>{b+=sm(6,34+70*i,t,'start','opacity:1');});
+ const O=[1,2,3,5,4,6],D={};O.forEach((v,i)=>{D[v]=[340,30+42*i];});
+ b+=bow(D[1],D[3],-58,'currentColor','stroke-dasharray:6 5;opacity:.75',true)+bow(D[2],D[4],66,'currentColor','stroke-dasharray:6 5;opacity:.75',true)+bow(D[5],D[6],-58,'currentColor','stroke-dasharray:6 5;opacity:.75',true);
+ for(let i=0;i<5;i++)b+=ed(D[O[i]],D[O[i+1]],TREE);
+ for(const k in D)b+=nd(D[k],k);
+ b+=tx(130,286,'BFS tree','middle','sm','opacity:1')+tx(340,286,'DFS tree','middle','sm','opacity:1');
+ put('fig-search',svg('0 0 460 296','One graph on vertices 1 to 6 with edges 1–2, 1–3, 2–3, 2–4, 3–5, 4–5, 4–6 and 5–6, searched from 1. Left, BFS in levels: 1; then 2 and 3; then 4 and 5; then 6. Its tree edges 1–2, 1–3, 2–4, 3–5 and 4–6 are gold, and the dashed edges 2–3, 4–5 and 5–6 join levels at most one apart. Right, DFS: the tree is the path 1, 2, 3, 5, 4, 6, and the dashed edges 1–3, 2–4 and 5–6 each go back to an ancestor.',b,460));
+ centre('fig-search');}
+
+/* chapter 12: GATE 2012's graph and option (D), each vertex labelled with its degree */
+{let b='';
+ const S=(o,p)=>[o+p[0]*0.75,16+p[1]*0.75];
+ const Q={T:[75,22],L:[20,130],B:[75,185],C:[133,130],U:[188,48],V:[270,48],W:[270,130],D:[188,185]};
+ const draw=(o,E,cyc)=>{const deg={};for(const e of E){deg[e[0]]=(deg[e[0]]||0)+1;deg[e[1]]=(deg[e[1]]||0)+1;}
+  for(const e of E){const on=cyc.includes(e);b+=ed(S(o,Q[e[0]]),S(o,Q[e[1]]),on?TREE:SOLID,13);}
+  for(const k in Q)b+=nd(S(o,Q[k]),String(deg[k]),{r:13,...(deg[k]===4?{f:'var(--bm)',c:'var(--gold)',sw:2.4}:{})});};
+ draw(14,['TC','LB','BC','CU','UV','VW','WD','DC'],['CU','UV','VW','WD','DC']);
+ draw(244,['TL','TC','LB','BC','CU','UV','CD','DW'],['TL','TC','LB','BC']);
+ b+=tx(118,194,'GATE’s graph: a 5-cycle','middle','sm','opacity:1')+tx(348,194,'option (D): a 4-cycle','middle','sm','opacity:1');
+ put('fig-iso',svg('0 0 460 204','Two graphs on 8 vertices, each vertex labelled with its degree. Left, GATE’s graph: the vertex of degree 4 lies on a gold 5-cycle and also has a pendant vertex and a path of two edges. Right, option (D): the degrees are the same, 4, 2, 2, 2, 2, 2, 1, 1, but the vertex of degree 4 lies on a gold 4-cycle and has two paths of two edges.',b,460));
+ centre('fig-iso');}
+
+/* chapter 12: the 5-cycle and its complement */
+{let b='';const R=70,P=(cx,k)=>[cx+R*Math.cos((-90+72*k)*Math.PI/180),100+R*Math.sin((-90+72*k)*Math.PI/180)];
+ for(let k=0;k<5;k++){b+=ed(P(115,k),P(115,(k+1)%5),SOLID);b+=ed(P(345,k),P(345,(k+2)%5),TREE);}
+ for(let k=0;k<5;k++){b+=nd(P(115,k),String(k+1));b+=nd(P(345,k),String(k+1));}
+ b+=tx(115,200,'the 5-cycle','middle','sm','opacity:1')+tx(345,200,'its complement','middle','sm','opacity:1');
+ put('fig-self',svg('0 0 460 210','Left, five vertices 1 to 5 round a pentagon joined in a cycle 1–2–3–4–5–1. Right, the same five vertices with the other five possible edges, 1–3, 3–5, 5–2, 2–4 and 4–1, drawn gold as a five-pointed star, which is again a cycle through all five vertices.',b,460));
+ centre('fig-self');}
+
+/* chapter 13: linear probing in a table of 11 slots */
+{let b='';const T=[null,23,12,34,45,null,null,7,19,30,null],moved=new Set([12,34,45,30]),X=i=>21+i*38+19,Y=96;
+ T.forEach((k,i)=>{b+=cell(21+i*38,Y,38,36,k===null?'':k,k!==null&&moved.has(k)?{b:1,tc:'var(--gold)'}:k!==null?{b:1}:{});b+=sm(X(i),Y+56,String(i),'middle','opacity:.85');});
+ for(const [h,t,k,dx,lift] of [[1,2,12,6,26],[1,3,34,-2,46],[1,4,45,-10,66],[8,9,30,0,26]]){
+  b+=arc(X(h)+dx,X(t)-4,Y-2,-lift/2,'var(--gold)',{h2:1,sw:1.8});}
+ b+=sm(8,16,'h(k) = k mod 11','start','opacity:1')+sm(452,16,'slot numbers below','end','opacity:.85');
+ b+=sm(230,178,'inserted in order: 23, 12, 34, 45, 7, 19, 30','middle','opacity:1');
+ put('fig-probe',svg('0 0 460 188','A row of 11 slots, 0 to 10. Slot 1 holds 23, slot 2 holds 12, slot 3 holds 34, slot 4 holds 45, slot 7 holds 7, slot 8 holds 19 and slot 9 holds 30; slots 0, 5, 6 and 10 are empty. Gold arrows start at slot 1 and end at slots 2, 3 and 4, the walks of 12, 34 and 45, and one starts at slot 8 and ends at slot 9, the walk of 30.',b,460));
+ centre('fig-probe');}
+}
+</script>
+</body>
+</html>
