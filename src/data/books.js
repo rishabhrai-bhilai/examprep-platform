@@ -213,5 +213,15 @@ export const BOOKS = [
     chapters: { 'Concept of Layering': '', 'Ethernet': 'mac' },
     summary: 'How long a packet takes to cross a link, with transmission and propagation delay and the bits a link holds, the OSI and TCP/IP layers and the unit of data at each, which layers hosts, routers and switches run and how often a packet visits each, circuit and packet switching, store and forward over many links with the (n + k − 1) rule and the best packet size, bit rate, baud rate and Manchester coding, ALOHA and its vulnerable time, CSMA and CSMA/CD with the smallest frame and the longest cable, binary exponential backoff, the Ethernet frame and its padding, token ring latency and efficiency, Wi-Fi with hidden terminals and RTS/CTS, learning switches, collision and broadcast domains and the spanning tree, and MAC addresses with ARP, with each of the 29 past GATE questions on the two chapters answered and 5 more on the same ideas, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-error-flow',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'Error control and flow control, made simple',
+    file: '/book-content/cs/networks/error-flow.html',
+    chapters: { 'Error Control': '', 'Flow Control': 'flow' },
+    summary: 'How a receiver finds where each frame starts, with byte and bit stuffing, burst errors, parity, two-dimensional parity and the Internet checksum, Hamming distance and how many errors a code can detect or correct, the Hamming code with its check bits and the wrong-bit finder, CRC division with a quick shortcut for some generators and the errors a CRC is sure to catch, stop-and-wait and its efficiency, ARQ with timers, sequence numbers and lost ACKs, sliding windows and the window that keeps a link busy, Go-Back-N and Selective Repeat with the sequence numbers each needs, and wrap-around with TCP’s byte numbers and window scaling, with 28 of the 42 past GATE questions on the two chapters worked in full and short answers for the other 14, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

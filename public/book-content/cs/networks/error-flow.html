@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Error control and flow control for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: burst errors, framing with byte and bit stuffing, parity, two-dimensional parity and the Internet checksum, Hamming distance and the Hamming code, CRC division and the errors a CRC catches, stop-and-wait and its efficiency, ARQ with timeouts, sliding windows, Go-Back-N and Selective Repeat with their window limits, and sequence numbers that wrap around, with the past GATE questions on the two chapters worked step by step, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>Error control and flow control, made simple</h1>
+   <p class="lead">A link can damage bits, and a fast sender can swamp a slow receiver. This book shows how a link copes: how the receiver finds where each frame starts, how a few extra bits reveal an error or even repair it, and how sender and receiver take turns so that nothing is lost and the link stays busy. Each idea comes in short, plain steps, with a picture and with past GATE questions worked out.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 42 past questions on these two chapters, in 15 of the 20 years from 2007 to 2026: 9 on error control and 33 on flow control. This book works 28 of them in full. The other 14 are really about delays and shared cables. The first networks book, “Network layers, delays and Ethernet, made simple”, works those in full, and Chapter 8 lists them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Each frame takes one time unit to send, and a bit takes 3 units to cross, so a = 3. The ACK for frame 0 is back after 1 + 2a = 7 units, just as frame 6 ends. A window of 7 frames keeps the link busy all the time.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">Three jobs</a><a href="#framing">Framing</a><a href="#parity">Parity</a><a href="#distance">Distance</a><a href="#hamming">Hamming code</a><a href="#crc">CRC</a><a href="#crcpower">What a CRC catches</a><a href="#flow">Stop-and-wait</a><a href="#arq">ARQ</a><a href="#window">Windows</a><a href="#gbn">Go-Back-N</a><a href="#sr">Selective Repeat</a><a href="#wrap">Wrap-around</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THREE JOBS ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Three jobs on every link</h2>
+ <div class="text">
+  <p>The data link layer moves frames over one link, from a machine to its neighbour. Bits on a wire or in the air can be damaged, and the two ends may run at different speeds. So the layer has three jobs:</p>
+  <ul class="pts">
+   <li><strong>Framing</strong>: mark where each frame starts and ends, so that the receiver can cut the stream of bits into frames. Chapter 2.</li>
+   <li><strong>Error control</strong>: notice frames that were damaged on the way, and either repair them or get them sent again. Chapters 3 to 7, and Chapter 9.</li>
+   <li><strong>Flow control</strong>: make sure the sender does not send faster than the receiver can take frames in. Chapters 8 to 13.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>Remember</b><p>Error control and flow control happen at two layers. The data link layer does them between neighbours on one link. The transport layer does them again between the two end hosts; TCP is the main example. The methods are the same, and Chapter 13 looks at TCP’s sequence numbers.</p></div>
+ <h3>How bits go wrong</h3>
+ <div class="text"><p>Noise can turn a 0 into a 1, or a 1 into a 0. There are two kinds of damage:</p><ul class="pts">
+  <li>A <strong>single-bit error</strong>: only one bit of the frame is changed.</li>
+  <li>A <strong>burst error</strong>: several bits close together are changed. The <strong>length</strong> of a burst runs from the first changed bit to the last changed bit, both counted. The bits in between may be right or wrong.</li>
+ </ul><p>Bursts are much more common, because a short spike of noise covers many bits in a row. A spike lasting 1 µs on a 100 Mbps link spans 100 bits.</p></div>
+ <figure><div id="fig-burst"></div><figcaption>Four bits are changed, at positions 4, 5, 7 and 9. The burst runs from position 4 to position 9, so its length is 6, although bits 6 and 8 came through right.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>To find a burst’s length, find the first and the last wrong bit: length = last − first + 1. Do not count only the wrong bits.</p></div>
+ <h3>Find it, or fix it</h3>
+ <div class="text"><p>There are two ways to deal with a damaged frame.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>How it works</th><th>Used where</th></tr></thead>
+  <tbody>
+   <tr><td>Detect and resend (ARQ, automatic repeat request)</td><td>A few check bits tell the receiver that something is wrong. It throws the frame away, and the sender sends it again.</td><td>Most wired links, such as Ethernet with its CRC, and TCP</td></tr>
+   <tr><td>Correct on arrival (FEC, forward error correction)</td><td>More check bits let the receiver work out which bits are wrong, and flip them back.</td><td>Where resending is slow or impossible: satellite and deep-space links, radio links, memory chips with ECC</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Both need extra bits. The sender adds r <strong>check bits</strong> to m data bits and sends a <strong>codeword</strong> of n = m + r bits. The receiver uses the check bits to judge the data bits. Correcting takes more check bits than detecting: Chapters 4 and 5 show how many.</p></div>
+ <h3>How often a frame is hit</h3>
+ <div class="text"><p>The first networks book shows that if each bit goes wrong with probability p, on its own, then a frame of n bits arrives unharmed with probability (1 − p)<sup>n</sup>. Long frames are hit more often.</p></div>
+<pre class="calc">Given  p = 10<sup>−6</sup>
+       n = 1500 bytes = 12 000 bits
+P(unharmed) = (1 − 10<sup>−6</sup>)<sup>12 000</sup>
+            ≈ 0.988</pre>
+ <div class="text"><p>So about 1 frame in 84 needs to be caught and sent again. Chapter 9 uses this chance to work out how much a link loses to resending.</p></div>
+ <div class="box trap"><b>Trap</b><p>Error control and flow control are different jobs. Error control deals with damaged or lost frames; flow control deals with a receiver that is slower than the sender. The sliding window protocols of Chapters 10 to 12 do both with the same acknowledgements: an ACK tells the sender a frame arrived, and also lets it send more.</p></div>
+</div></section>
+
+<!-- ============ 2 FRAMING ============ -->
+<section id="framing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Framing: where does a frame start?</h2>
+ <div class="text"><p>The physical layer hands over one long stream of bits. Before it can check anything, the receiver must cut that stream into frames. There are four ways to mark the cuts.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>How it marks a frame</th><th>Weak point</th></tr></thead>
+  <tbody>
+   <tr><td>Character count</td><td>A field at the start of each frame gives its length</td><td>If one count is damaged, the receiver cuts every later frame in the wrong place</td></tr>
+   <tr><td>Flag bytes with byte stuffing</td><td>A special FLAG byte starts and ends each frame</td><td>Works only on whole bytes, and the data can grow to twice its size</td></tr>
+   <tr><td>Flag bits with bit stuffing</td><td>The pattern 01111110 starts and ends each frame</td><td>Adds up to one bit for every five data bits</td></tr>
+   <tr><td>Coding violations</td><td>Signals that never stand for data, such as a Manchester symbol with no change in the middle</td><td>Needs a line code with spare signals</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Byte stuffing</h3>
+ <div class="text"><p>A FLAG byte marks both ends of the frame. But the data may itself contain a byte that looks like FLAG, and the receiver would take it for the end of the frame. So the sender puts an escape byte, ESC, in front of every FLAG in the data. ESC itself then needs the same care: an ESC in the data gets an ESC in front of it too.</p></div>
+<pre class="calc">data      A     FLAG B     ESC C
+sent FLAG A ESC FLAG B ESC ESC C FLAG</pre>
+ <div class="text"><p>The receiver removes each ESC and keeps the byte after it as plain data. A FLAG without an ESC in front of it marks the end of the frame. PPP, on serial lines, frames its data this way.</p></div>
+ <h3>Bit stuffing</h3>
+ <div class="text"><p>The flag is 01111110: a 0, six 1s, and a 0. Inside the frame, the sender makes sure the data never shows six 1s in a row:</p><ul class="pts">
+  <li><strong>Sender</strong>: after every five 1s in a row, it adds a 0, whatever the next bit is.</li>
+  <li><strong>Receiver</strong>: after every five 1s in a row, it looks at the next bit. A 0 is a stuffed bit, so it deletes it. A 1 means six 1s: this is a flag, and the frame has ended.</li>
+ </ul><p>After a stuffed 0, the count of 1s starts again from zero.</p></div>
+ <figure><div id="fig-stuff"></div><figcaption>The data 0111111111100 holds ten 1s in a row. The sender adds a 0 after the fifth 1 and after the tenth, so 15 bits travel between the flags. The receiver deletes the two gold bits and gets the data back.</figcaption></figure>
+<pre class="calc">data  0 11111 11111 00
+sent  0 11111 0 11111 0 00
+     = 011111011111000</pre>
+ <div class="box trap"><b>Trap</b><p>The sender stuffs after every five 1s, even when the next data bit is already a 0. Otherwise the receiver could not tell whether a 0 after five 1s was data or stuffing.</p></div>
+ <div class="text"><p>A run of k 1s in the data gets ⌊k/5⌋ stuffed bits: 16 1s in a row get 3, after the 5th, the 10th and the 15th. The worst case is data that is all 1s: one extra bit for every five, so the frame grows by 20%. Random data needs very few stuffed bits.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A framing protocol uses bit stuffing, with the 8-bit flag 01111110. After stuffing, the output bit string is 01111100101. What was the input?</p></div>
+<pre class="calc">output  0 11111 0 0101
+        five 1s, then a stuffed 0
+input   0 11111 0101
+      = 0111110101</pre>
+ <div class="text"><p>Delete the 0 that follows the five 1s: the input was 0111110101, option (B). To check, stuff it again: a 0 goes in after the five 1s, and out comes 01111100101. Option (A), 0111110100, ends in 0, so stuffing it gives 01111100100. Options (C) and (D) hold six or more 1s in a row, so after stuffing, their stuffed 0 is followed by more 1s, never by 0101.</p></div>
+ <div class="box trick"><b>Trick</b><p>To unstuff, scan from the left and count 1s. At five, delete the next bit (it is always a stuffed 0) and start counting again. Any 0 in the data also starts the count again.</p></div>
+</div></section>
+
+<!-- ============ 3 PARITY AND CHECKSUMS ============ -->
+<section id="parity" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Parity bits and checksums</h2>
+ <div class="text"><p>The simplest check bits only detect errors. They are cheap, and they show the basic idea: the sender adds a few bits that depend on the data, and the receiver works them out again and compares.</p></div>
+ <h3>One parity bit</h3>
+ <div class="text"><p>With <strong>even parity</strong>, the sender adds one bit chosen so that the whole codeword holds an even number of 1s. With <strong>odd parity</strong>, it makes the number of 1s odd. The receiver counts the 1s again.</p></div>
+<pre class="calc">data 1011001: four 1s
+even parity bit 0 → 10110010
+odd parity bit  1 → 10110011</pre>
+ <div class="text"><p>If one bit flips, the number of 1s goes from even to odd, and the receiver notices. If two bits flip, the number is even again, and the error passes unseen.</p><ul class="pts">
+  <li>A parity bit catches every error with an <strong>odd</strong> number of wrong bits: 1, 3, 5 and so on.</li>
+  <li>It misses every error with an <strong>even</strong> number of wrong bits: 2, 4 and so on.</li>
+  <li>It cannot tell which bit is wrong, so it cannot correct anything.</li>
+ </ul></div>
+ <h3>Two-dimensional parity</h3>
+ <div class="text"><p>Write the data as a block of rows. Add a parity bit to every row and to every column, and one more bit in the corner, which is the parity of the parity row. A block of a rows and b columns gets a + b + 1 check bits.</p></div>
+ <figure><div id="fig-2d"></div><figcaption>Left: one wrong bit makes the check of its row and the check of its column fail, and they cross at the wrong bit. Right: four wrong bits at the corners of a rectangle leave two wrong bits in every row and column they touch, so every check passes.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>One wrong bit: its row check and its column check fail. Where they cross is the wrong bit, so the receiver can flip it back. Single-bit errors are <strong>corrected</strong>.</li>
+  <li>Two or three wrong bits: at least one row or column always holds an odd number of them, so its check fails. They are always <strong>detected</strong>.</li>
+  <li>Four wrong bits at the corners of a rectangle: every row and every column holds two of them or none. Every check passes, and the error <strong>slips through</strong>.</li>
+ </ul></div>
+ <h3>The Internet checksum</h3>
+ <div class="text"><p>IP, TCP and UDP use a <strong>checksum</strong>, which adds the data up instead of counting 1s.</p></div>
+ <ol class="steps">
+  <li>Cut the data into 16-bit words.</li>
+  <li>Add the words with <strong>one’s-complement addition</strong>: when a carry comes out of the top bit, add it back in at the bottom. This is called an end-around carry.</li>
+  <li>Flip every bit of the sum. The result is the checksum, and it is sent with the data.</li>
+ </ol>
+ <div class="text"><p>The receiver adds all the words, checksum included, in the same way. If the result is all 1s, it accepts the data. The example below uses 8-bit words to stay short; 16-bit words work in exactly the same way.</p></div>
+<pre class="calc">   10110011
+ + 01101101
+ = 1 00100000   a carry out
+ → 00100001     carry added back
+ + 11001010
+ = 11101011     sum
+checksum = 00010100  (bits flipped)</pre>
+ <div class="text"><p>At the receiver, the sum of the data plus the checksum gives all 1s, because a number plus its flipped copy always does:</p></div>
+<pre class="calc">   11101011   sum of the data
+ + 00010100   checksum
+ = 11111111   all 1s: accept</pre>
+ <div class="box trap"><b>Trap</b><p>Do not drop the carry out of the top bit. In one’s-complement addition it goes back in at the bottom.</p></div>
+ <div class="text"><p>A checksum has blind spots. It misses errors that cancel out, such as one word going up by some amount while another goes down by the same amount. It cannot see words that arrive swapped either, because adding does not depend on the order.</p></div>
+ <div class="box trick"><b>Trick</b><p>The receiver’s test in one line: add everything, checksum included. All 1s means no error was found; any 0 means an error.</p></div>
+ <div class="box key"><b>Remember</b><p>A single parity bit, a checksum and a CRC only detect errors. To correct, a code needs its codewords at least 3 bits apart (Chapter 4), as two-dimensional parity and the Hamming code have.</p></div>
+</div></section>
+
+<!-- ============ 4 HAMMING DISTANCE ============ -->
+<section id="distance" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Hamming distance: how far apart are the codewords?</h2>
+ <div class="text"><p>The <strong>Hamming distance</strong> between two words of the same length is the number of positions where they differ. A quick way to find it: XOR the two words, and count the 1s.</p></div>
+<pre class="calc">d(10110, 11100):
+10110 XOR 11100 = 01010
+two 1s, so the distance is 2</pre>
+ <div class="text"><p>A <strong>code</strong> is the set of words the sender may send, its <strong>codewords</strong>. The code’s <strong>minimum distance</strong>, d<sub>min</sub>, is the smallest distance between two different codewords. It decides everything the code can do.</p></div>
+ <h3>Why the distance matters</h3>
+ <div class="text"><p>If e bits flip on the way, the word that arrives is e steps away from the codeword that was sent.</p><ul class="pts">
+  <li><strong>Detecting.</strong> If d<sub>min</sub> ≥ s + 1, then s or fewer flips can never turn one codeword into another. The receiver gets a word that is not a codeword, so it knows something went wrong. A code detects up to d<sub>min</sub> − 1 wrong bits.</li>
+  <li><strong>Correcting.</strong> If d<sub>min</sub> ≥ 2t + 1, a word with t or fewer flips is still nearer to the codeword it came from than to any other. The receiver picks the nearest codeword. A code corrects up to ⌊(d<sub>min</sub> − 1)/2⌋ wrong bits.</li>
+ </ul></div>
+ <div class="box key"><b>Formulas</b><p>For a code with minimum distance d<sub>min</sub>:</p></div>
+<pre class="calc">detect up to s errors:
+  d<sub>min</sub> ≥ s + 1
+correct up to t errors:
+  d<sub>min</sub> ≥ 2t + 1</pre>
+ <figure><div id="fig-cube"></div><figcaption>The eight 3-bit words, with an edge between words that differ in one bit. The code {000, 111} has d<sub>min</sub> = 3. Every word one step from 000 is still two steps from 111, so a single wrong bit is corrected by picking the nearer codeword.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code</th><th>d<sub>min</sub></th><th>Detects up to</th><th>Corrects up to</th></tr></thead>
+  <tbody>
+   <tr><td>One parity bit</td><td>2</td><td>1 wrong bit</td><td>none</td></tr>
+   <tr><td>Each bit sent three times (000 or 111)</td><td>3</td><td>2 wrong bits</td><td>1 wrong bit</td></tr>
+   <tr><td>Hamming code (Chapter 5)</td><td>3</td><td>2 wrong bits</td><td>1 wrong bit</td></tr>
+   <tr><td>Two-dimensional parity</td><td>4</td><td>3 wrong bits</td><td>1 wrong bit</td></tr>
+   <tr><td>Each bit sent five times</td><td>5</td><td>4 wrong bits</td><td>2 wrong bits</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>A code with d<sub>min</sub> = 3 can correct 1 error <em>or</em> detect 2, not both at once. If the receiver corrects, a word with 2 wrong bits sits one step from the wrong codeword, and gets “corrected” to it. To correct t errors and still detect s errors (s ≥ t), a code needs d<sub>min</sub> ≥ s + t + 1: with d<sub>min</sub> = 4, it can correct 1 and detect 2.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>A binary code has only four codewords: 00000, 01011, 10101 and 11110. Let p be its minimum Hamming distance and q the largest number of wrong bits it can correct. What are p and q?</p></div>
+<pre class="calc">00000, 01011: 3
+00000, 10101: 3
+00000, 11110: 4
+01011, 10101: 4
+01011, 11110: 3
+10101, 11110: 3
+p = 3,  q = ⌊(3 − 1)/2⌋ = 1</pre>
+ <div class="text"><p>The smallest of the six distances is 3, so p = 3 and q = 1, option (A). Options (C) and (D) take p = 4, which is the distance of only some pairs, not the smallest.</p></div>
+ <div class="box trick"><b>Trick</b><p>If the XOR of any two codewords is again a codeword (the code is <strong>linear</strong>), d<sub>min</sub> is simply the fewest 1s in any codeword other than all 0s. In GATE 2017, 01011 XOR 10101 = 11110, which is in the code, and so are the other two XORs. The fewest 1s, in 01011 and 10101, is 3, so d<sub>min</sub> = 3 without checking all six pairs.</p></div>
+</div></section>
+
+<!-- ============ 5 HAMMING CODE ============ -->
+<section id="hamming" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>The Hamming code: fixing one wrong bit</h2>
+ <div class="text"><p>The Hamming code corrects any single wrong bit with very few check bits. The idea is to let each check bit watch a different group of positions, so that the checks that fail spell out where the wrong bit is.</p></div>
+ <h3>How many check bits?</h3>
+ <div class="text"><p>With r check bits, the receiver’s checks can come out in 2<sup>r</sup> different ways. They must be able to say “no error”, or name the wrong bit among all m + r bits. So r must satisfy:</p></div>
+ <p class="eq">2<sup>r</sup> ≥ m + r + 1</p>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Data bits m</th><th>Check bits r</th><th>Codeword n = m + r</th></tr></thead>
+  <tbody>
+   <tr><td>4</td><td>3</td><td>7</td></tr>
+   <tr><td>8</td><td>4</td><td>12</td></tr>
+   <tr><td>11</td><td>4</td><td>15</td></tr>
+   <tr><td>16</td><td>5</td><td>21</td></tr>
+   <tr><td>26</td><td>5</td><td>31</td></tr>
+   <tr><td>32</td><td>6</td><td>38</td></tr>
+   <tr><td>57</td><td>6</td><td>63</td></tr>
+   <tr><td>64</td><td>7</td><td>71</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The codes with n = 7, 15, 31 and 63 use every possible result of the checks, with none to spare: they are the (7,4), (15,11), (31,26) and (63,57) Hamming codes.</p></div>
+ <h3>Where the bits go</h3>
+ <div class="text"><ul class="pts">
+  <li>Number the positions 1, 2, 3 and so on. The check bits sit at the positions that are powers of 2: 1, 2, 4, 8. The data bits fill the other positions, in order.</li>
+  <li>Write each position in binary. The check bit at position 1 watches every position whose binary number ends in 1: 1, 3, 5, 7, 9, 11. The one at 2 watches every position with the 2s bit set: 2, 3, 6, 7, 10, 11. The one at 4 watches 4 to 7 and 12 to 15, and the one at 8 watches 8 to 15.</li>
+  <li>Each check bit is chosen to make the number of 1s in its group even.</li>
+ </ul></div>
+ <figure><div id="fig-ham"></div><figcaption>Positions 1 to 12, each with its binary number. A dot shows which check bit watches the position. The check bits sit at 1, 2, 4 and 8, and each watches the positions whose binary number has its own bit set.</figcaption></figure>
+ <h3>Building a codeword</h3>
+ <div class="text"><p>Put the data 1011 into a 7-bit Hamming code. The data bits go to positions 3, 5, 6 and 7. Each check bit is the XOR of the data bits in its group, which makes the group even.</p></div>
+<pre class="calc">pos   1  2  3  4  5  6  7
+      P1 P2 D3 P4 D5 D6 D7
+data        1     0  1  1
+P1 = D3⊕D5⊕D7 = 1⊕0⊕1 = 0
+P2 = D3⊕D6⊕D7 = 1⊕1⊕1 = 1
+P4 = D5⊕D6⊕D7 = 0⊕1⊕1 = 0
+word  0  1  1  0  0  1  1</pre>
+ <div class="text"><p>So the codeword, in positions 1 to 7, is 0110011.</p></div>
+ <h3>Finding the wrong bit</h3>
+ <ol class="steps">
+  <li>The receiver works out each check again, over its whole group, check bit included.</li>
+  <li>A group with an odd number of 1s fails.</li>
+  <li>Add up the positions of the check bits that fail. The total is the position of the wrong bit. A total of 0 means no error was found.</li>
+ </ol>
+ <div class="text"><p>Say the codeword above arrives as 0110111: bit 5 has flipped.</p></div>
+<pre class="calc">got   0  1  1  0  1  1  1
+group 1 (1,3,5,7): 0 1 1 1  odd
+group 2 (2,3,6,7): 1 1 1 1  even
+group 4 (4,5,6,7): 0 1 1 1  odd
+wrong bit = 1 + 4 = 5</pre>
+ <div class="text"><p>Flip bit 5 back, and the receiver has 0110011 again. Read as a binary number from check 4 down to check 1, the results fail, pass, fail give 101, which is 5. This number is called the <strong>syndrome</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>The failing checks name the wrong position in binary: check 1 is the 1s bit, check 2 the 2s bit, check 4 the 4s bit, check 8 the 8s bit. If every check passes, the word is taken as correct.</p></div>
+ <h3>One bit more: correct one, detect two</h3>
+ <div class="text"><p>Add one more parity bit over the whole codeword. Now d<sub>min</sub> = 4, so the code corrects any single wrong bit and also detects any two. This is called SEC-DED: single error correction, double error detection. Memory with ECC protects 64 data bits with 7 Hamming bits plus this extra bit, 72 bits in all.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A 12-bit Hamming codeword with 8 data bits and 4 check bits is written d8 d7 d6 d5 c8 d4 d3 d2 c4 d1 c2 c1. The data bits d8 to d1 are 1, 1, 0, x, 0, 1, 0, 1, and the check bits c8, c4, c2 and c1 are y, 0, 1 and 0. What are x and y?</p></div>
+<pre class="calc">c1 at 1, c2 at 2, c4 at 4, c8 at 8
+d1 at 3, d2 at 5, d3 at 6, d4 at 7
+d5 at 9, d6 at 10, d7 at 11, d8 at 12
+group 1: c1 d1 d2 d4 d5 d7
+          0  1  0  0  x  1
+  even only if x = 0
+group 8: c8 d5 d6 d7 d8
+          y  0  0  1  1
+  even only if y = 0</pre>
+ <div class="text"><p>Read from the right, the word gives the positions: c1 is position 1, c2 is 2, d1 is 3, and so on up to d8 at 12. Groups 2 and 4 already hold an even number of 1s (four and two), which shows the code uses even parity. Group 1 then needs x = 0, and group 8 needs y = 0: option (A).</p></div>
+ <div class="box trap"><b>Trap</b><p>GATE wrote this codeword with position 12 on the left and position 1 on the right. Number the positions first, from the right, before you sort the bits into groups.</p></div>
+</div></section>
+
+<!-- ============ 6 CRC ============ -->
+<section id="crc" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>CRC: dividing by a generator</h2>
+ <div class="text"><p>A <strong>cyclic redundancy check</strong> (CRC) is the error check of Ethernet, Wi-Fi and most other links. It treats the frame as one long binary number, divides it by an agreed pattern, and sends the remainder along with the frame.</p></div>
+ <h3>Bits as polynomials</h3>
+ <div class="text"><p>A string of bits stands for a polynomial: each bit is the coefficient of a power of x, with the highest power on the left.</p></div>
+<pre class="calc">1101   = x<sup>3</sup> + x<sup>2</sup> + 1
+1011   = x<sup>3</sup> + x + 1
+1001   = x<sup>3</sup> + 1
+100101 = x<sup>5</sup> + x<sup>2</sup> + 1</pre>
+ <div class="text"><p>Sender and receiver agree on a <strong>generator</strong> G(x). Its <strong>degree</strong> r is its highest power, which is one less than its number of bits: x<sup>3</sup> + x + 1 is 1011, with r = 3.</p></div>
+ <h3>Mod-2 arithmetic</h3>
+ <div class="text"><p>Every sum is done bit by bit, with no carries: 0 + 0 = 0, 0 + 1 = 1, 1 + 1 = 0. Adding and subtracting are the same thing, an XOR. So the long division needs nothing but XOR.</p></div>
+ <h3>The sender’s steps</h3>
+ <ol class="steps">
+  <li>Append r zeros to the message.</li>
+  <li>Divide by G: under the first 1 that is left, write G and XOR it in. Repeat until the first 1 lies in the last r bits.</li>
+  <li>The last r bits are the remainder: the CRC. Send the message followed by the remainder, which takes the place of the zeros.</li>
+ </ol>
+ <figure><div id="fig-crc"></div><figcaption>Dividing 101101, with three zeros added, by G = 1101. Each blue row is G, written under the first 1 and XORed in. After three steps only the last three bits are left: the remainder is 010.</figcaption></figure>
+ <div class="text"><p>So the sender sends 101101 followed by 010, that is 101101010.</p></div>
+ <h3>The receiver’s check</h3>
+ <div class="text"><p>The receiver divides the whole frame, CRC included, by G. The sender chose the remainder to make the frame an exact multiple of G, so if nothing went wrong the remainder is 0. Any other remainder means an error.</p></div>
+<pre class="calc">101101010   the frame as it arrives
+1101
+011001010
+ 1101
+000011010
+    1101
+000000000   remainder 000: accept</pre>
+ <div class="text"><p>The GATE workings below write each step this way: the whole string after the XOR, with G written under its first 1.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A CRC uses the generator X<sup>3</sup> + X + 1. The message 11000 is to be sent, with three check bits appended. What are the check bits?</p></div>
+<pre class="calc">G = 1011, r = 3
+11000000   message, then 000
+1011
+01110000
+ 1011
+00101000
+  1011
+00000100   remainder 100</pre>
+ <div class="text"><p>The check bits are 100, option (C).</p></div>
+ <div class="box key"><b>GATE 2007</b><p>The message 11001001 is protected with the CRC polynomial x<sup>3</sup> + 1. What message is transmitted?</p></div>
+<pre class="calc">G = 1001, r = 3
+11001001000
+1001
+01011001000
+ 1001
+00010001000
+   1001
+00000011000
+      1001
+00000001010
+       1001
+00000000011   remainder 011</pre>
+ <div class="text"><p>The frame is 11001001 followed by 011, which is 11001001011, option (B). Option (A) only adds three zeros, without dividing. Option (C) changes the message, and option (D) adds four bits instead of three.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>The data bits 110001011 are protected by a CRC with the generator bit pattern 1001. What remainder is appended to the data before sending?</p></div>
+<pre class="calc">110001011000
+1001
+010101011000
+ 1001
+000111011000
+   1001
+000011111000
+    1001
+000001101000
+     1001
+000000100000
+      1001
+000000000100   remainder 100</pre>
+ <div class="text"><p>The remainder 100 is appended, option (D).</p></div>
+ <div class="box trick"><b>Trick</b><p>When G is x<sup>r</sup> + 1, such as 1001 = x<sup>3</sup> + 1, cut the message into groups of r bits from the right and XOR the groups: the result is the remainder. Moving a pattern 3 places to the left does not change its remainder by x<sup>3</sup> + 1, because x<sup>3</sup> itself leaves the remainder 1. So each group counts as if it stood at the right end, and their remainders add up.</p></div>
+<pre class="calc">2007: 11 001 001
+      011 ⊕ 001 ⊕ 001 = 011
+2026: 110 001 011
+      110 ⊕ 001 ⊕ 011 = 100</pre>
+ <div class="text"><p>Both agree with the long divisions above.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>A network uses polynomials over GF(2) for error checking, with 8 information bits and the generator x<sup>3</sup> + x + 1. How is the message 01011011 transmitted?</p></div>
+<pre class="calc">01011011000
+ 1011
+00000011000
+      1011
+00000001110
+       1011
+00000000101   remainder 101</pre>
+ <div class="text"><p>The message goes out as 01011011 followed by 101, which is 01011011101, option (C). The leading 0 changes nothing: the division simply starts at the first 1.</p></div>
+ <div class="box trick"><b>Trick</b><p>Short of time? The right option is the message followed by r bits that make the whole frame divide by G exactly. Divide each option by G: only the right one leaves 000.</p></div>
+ <div class="box trap"><b>Trap</b><p>Append r zeros, where r is the degree of G: one less than its number of bits. x<sup>3</sup> + x + 1 is 1011, four bits, so append three zeros, not four.</p></div>
+</div></section>
+
+<!-- ============ 7 WHAT A CRC CATCHES ============ -->
+<section id="crcpower" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Which errors a CRC catches</h2>
+ <div class="text"><p>A CRC is strong, but it is not perfect. To see which errors it misses, treat the error as a pattern of bits of its own.</p></div>
+ <h3>The error pattern</h3>
+ <div class="text"><p>Write E for the <strong>error pattern</strong>: a 1 wherever a bit was flipped, and a 0 elsewhere. If the frame T was sent, the receiver gets T ⊕ E. When it divides by G, the T part leaves no remainder, so the remainder it sees is the remainder of E alone.</p></div>
+ <p class="eq">An error slips through only when G divides E exactly.</p>
+ <figure><div id="fig-epoly"></div><figcaption>The frame 101101010 from Chapter 6 leaves remainder 000. Two bits flip. The error pattern leaves remainder 110, and so does the damaged frame, so the receiver sees the error.</figcaption></figure>
+ <h3>Error by error</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Error</th><th>Its pattern E</th><th>Always caught when</th></tr></thead>
+  <tbody>
+   <tr><td>One wrong bit</td><td>x<sup>i</sup>: a single 1</td><td>G has two or more terms</td></tr>
+   <tr><td>Two wrong bits, k places apart</td><td>x<sup>j</sup>(x<sup>k</sup> + 1)</td><td>G has the term 1, and divides no x<sup>k</sup> + 1 with k up to the frame length</td></tr>
+   <tr><td>An odd number of wrong bits</td><td>An odd number of 1s</td><td>x + 1 is a factor of G</td></tr>
+   <tr><td>A burst of length up to r</td><td>x<sup>j</sup> times a polynomial of degree below r</td><td>G has degree r and the term 1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Longer bursts are caught almost always. A burst of length r + 1 slips through with probability 1/2<sup>r−1</sup>, and a longer one with probability 1/2<sup>r</sup>. With a CRC of degree 32, that is about one in 2 billion for bursts of 33 bits, and one in 4 billion for longer bursts.</p></div>
+ <div class="box trap"><b>Trap</b><p>A CRC of degree r is sure to catch every burst of length up to r, not up to r + 1.</p></div>
+ <h3>Why x + 1 catches every odd error</h3>
+ <div class="text"><p>Put x = 1 into a polynomial and you get its number of terms, counted mod 2: 1 if the number is odd, 0 if it is even. An error with an odd number of wrong bits has E(1) = 1. If x + 1 is a factor of G and G divided E, then x + 1 would divide E too, which would make E(1) = 0. That is impossible, so the error is always caught.</p></div>
+ <div class="box trick"><b>Trick</b><p>x + 1 is a factor of G exactly when G has an even number of terms. x<sup>3</sup> + 1 has 2 terms, so it catches every odd number of wrong bits; x<sup>3</sup> + x + 1 has 3 terms, so it does not.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>G(x) is the generator polynomial of a CRC. Which condition must G(x) satisfy to detect every error with an odd number of wrong bits?</p></div>
+ <div class="text"><p>1 + x must be a factor of G(x), option (C). Option (D), an odd number of terms, is the opposite: then x + 1 is <em>not</em> a factor. Option (B) is the condition for catching every pair of wrong bits. Option (A), more than two terms, is not enough: x<sup>3</sup> + x + 1 has three terms, yet it misses the error pattern 1011 itself, which has three wrong bits.</p></div>
+ <h3>Solved example: pairs of wrong bits</h3>
+ <div class="text"><p>Does G = x<sup>3</sup> + 1 catch every error of two wrong bits?</p></div>
+<pre class="calc">G = 1001
+E = 1001  (wrong bits 3 apart)
+E ÷ G: remainder 000, missed</pre>
+ <div class="text"><p>No. Two wrong bits exactly 3 places apart give E = x<sup>j</sup>(x<sup>3</sup> + 1), which G divides, so the error slips through. So do two wrong bits 6 places apart, because x<sup>6</sup> + 1 = (x<sup>3</sup> + 1)<sup>2</sup>, and any multiple of 3 apart. Yet x<sup>3</sup> + 1 has two terms, so it does catch every odd number of wrong bits.</p><p>G = x<sup>3</sup> + x + 1 does better with pairs: the smallest x<sup>k</sup> + 1 that it divides is x<sup>7</sup> + 1. Two wrong bits are caught unless they are a multiple of 7 places apart.</p></div>
+ <div class="box key"><b>Remember</b><p>The CRC of Ethernet has degree 32. It catches every burst of up to 32 bits, and misses only about one in 2 to 4 billion of the longer bursts.</p></div>
+</div></section>
+
+<!-- ============ 8 STOP-AND-WAIT ============ -->
+<section id="flow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Stop-and-wait: one frame at a time</h2>
+ <h3>The delays, once more</h3>
+ <div class="text"><p>Flow control is all about time, so recall three ideas from the first networks book:</p><ul class="pts">
+  <li>The <strong>transmission delay</strong> Tt = L/R is the time to put all L bits of a frame onto a link of rate R.</li>
+  <li>The <strong>propagation delay</strong> Tp = d/v is the time one bit takes to cross a link of length d, at signal speed v.</li>
+  <li>The ratio <strong>a = Tp/Tt</strong> says how many frame-times a bit spends flying.</li>
+ </ul></div>
+ <h3>Questions the first book works</h3>
+ <div class="text"><p>GATE files 14 more questions under Error Control and Flow Control that are really about these delays, or about stations sharing a cable. The first networks book, “Network layers, delays and Ethernet, made simple”, works each of them in full. Here are their short answers.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>What GATE asks</th><th>Answer</th><th>First book</th></tr></thead>
+  <tbody>
+   <tr><td>2007</td><td>The bit rate of Ethernet’s Manchester encoding, against the baud rate</td><td>Half the baud rate, option (A)</td><td>Chapter 6</td></tr>
+   <tr><td>2007</td><td>The cable length of a 1-bit delay on a 10<sup>7</sup> bps token ring, with signals at 200 m/µs</td><td>20 metres, option (C)</td><td>Chapter 10</td></tr>
+   <tr><td>2012</td><td>A 10<sup>6</sup>-bit file in 1000 packets over three 1 Mbps links of 100 km</td><td>1005 ms, option (A)</td><td>Chapter 5</td></tr>
+   <tr><td>2013</td><td>The longest Ethernet cable at 500 Mbps with 10 000-bit frames</td><td>2 km, option (B)</td><td>Chapter 8</td></tr>
+   <tr><td>2014</td><td>A 2 km token ring with 10 stations that each hold the token 2 µs: how long before the token counts as lost</td><td>30 µs (GATE accepted 28 to 30)</td><td>Chapter 10</td></tr>
+   <tr><td>2014</td><td>A 1000-byte file through two routers as 1, 10 or 20 packets, each with a 100-byte header</td><td>T1 = T3 and T3 &gt; T2, option (D)</td><td>Chapter 5</td></tr>
+   <tr><td>2015</td><td>The signal speed in a 100 Mbps CSMA/CD network over 1 km, whose smallest frame is 1250 bytes</td><td>20 000 km/s, option (D)</td><td>Chapter 8</td></tr>
+   <tr><td>2015</td><td>10 000 bits sent as two 5000-bit packets through a switch that waits 35 µs</td><td>1575 µs</td><td>Chapter 5</td></tr>
+   <tr><td>2017</td><td>The transmission and propagation delays of a 50 000-byte message over 10 000 km</td><td>p = 400 and q = 50, option (D)</td><td>Chapter 1</td></tr>
+   <tr><td>2018</td><td>Nodes that sense the carrier for 5 time units: the largest distance that avoids a collision</td><td>50 metres</td><td>Chapter 8</td></tr>
+   <tr><td>2021</td><td>The throughput of pure ALOHA with 1000 attempts per second and 1 ms frames</td><td>About 135 frames per second (GATE accepted 130 to 140)</td><td>Chapter 7</td></tr>
+   <tr><td>2022</td><td>The time for a satellite 2100 km up to receive a 1000-byte packet sent at 100 Mbps</td><td>7.08 ms (GATE accepted 7.07 to 7.09)</td><td>Chapter 1</td></tr>
+   <tr><td>2024</td><td>10<sup>6</sup> bytes in 10<sup>3</sup>-byte chunks through one router, over two 10<sup>6</sup> bits/s links</td><td>8.008 s, option (B)</td><td>Chapter 5</td></tr>
+   <tr><td>2026</td><td>4 million bytes over links of 2 Mbps, 500 kbps and 1 Mbps</td><td>64 s, option (B)</td><td>Chapter 5</td></tr>
+  </tbody>
+ </table></div>
+ <h3>How stop-and-wait works</h3>
+ <div class="text"><p>The sender sends one frame, then waits. The receiver takes the frame in and sends back a short <strong>acknowledgement</strong>, an ACK. Only when the ACK arrives does the sender send the next frame. The receiver sets the pace simply by holding back its ACK until it is ready for more: this is flow control at its simplest.</p></div>
+ <figure><div id="fig-sw"></div><figcaption>Time runs down. The sender spends Tt putting the frame out, and its last bit arrives Tp later. The ACK takes another Tp to come back. Only then can the next frame start, so each frame costs Tt + 2Tp, and the link is busy for only Tt of it.</figcaption></figure>
+ <p class="eq">Efficiency η = Tt / (Tt + 2Tp) = 1 / (1 + 2a)</p>
+ <div class="text"><p>The <strong>efficiency</strong>, also called the utilization, is the share of time the link spends sending. The <strong>throughput</strong>, the useful bits delivered each second, is η × R; it is also the frame size divided by the time each frame costs.</p></div>
+<pre class="calc">Given  L = 1000 bits, R = 1 Mbps
+       Tp = 4.5 ms
+Tt = 1000/10<sup>6</sup> s = 1 ms
+a  = 4.5/1 = 4.5
+η  = 1/(1 + 2 × 4.5) = 1/10 = 10%
+throughput = 0.1 × 1 Mbps = 100 kbps</pre>
+ <div class="text"><p>Stop-and-wait wastes a long or fast link: here the link stands idle 90% of the time.</p></div>
+ <div class="box key"><b>Formulas</b><p>When GATE gives more detail, put every part of the cycle in. Tack is the time to send the ACK, and Tproc a processing time at the end that receives a frame. If the frame carries header bytes, only its data bits count as useful.</p></div>
+<pre class="calc">cycle = Tt + Tp + Tproc
+        + Tack + Tp + Tproc
+η = useful sending time / cycle</pre>
+ <h3>What makes stop-and-wait worse</h3>
+ <div class="text"><p>Since a = Tp/Tt = (d/v)/(L/R) = dR/(vL), the efficiency 1/(1 + 2a) falls when the link is longer (bigger d), when the rate is higher (bigger R), and when the frames are shorter (smaller L).</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Two hosts use stop-and-wait over a point-to-point link. In which case is the utilization of the link lowest?</p></div>
+ <div class="text"><p>A longer link raises Tp, and a higher rate shrinks Tt; both raise a. Option (B), a longer link with a higher rate, does both, so its utilization is the lowest. Option (C), a shorter link with a lower rate, has the highest.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Stop-and-wait sends 3000-bit frames over a 2000 bps channel, with a propagation delay of 100 ms. Processing times and the ACK’s size are negligible. What is the channel utilization, in percent?</p></div>
+<pre class="calc">Tt = 3000/2000 s = 1.5 s
+Tp = 0.1 s
+η  = Tt/(Tt + 2Tp)
+   = 1.5/1.7 ≈ 0.88235</pre>
+ <div class="text"><p>That is 88.235%, which GATE cuts to 88.23: option (A). Option (B), 93.75%, is 1.5/1.6: it forgets the ACK’s trip back.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A link of 10<sup>6</sup> bits/s sends 1000-byte packets with stop-and-wait. The ACK’s transmission time and all processing are negligible, and the ACK’s propagation delay equals the data’s. The efficiency is exactly 25%. What is the one-way propagation delay, in milliseconds?</p></div>
+<pre class="calc">Tt = 8000/10<sup>6</sup> s = 8 ms
+0.25 = 8/(8 + 2Tp)
+8 + 2Tp = 32
+Tp = 12 ms</pre>
+ <div class="box key"><b>GATE 2015</b><p>Stop-and-wait runs on a 64 kbps link with a propagation delay of 20 ms. The ACK’s transmission time and processing are negligible. What is the smallest frame size, in bytes, for a link utilization of at least 50%?</p></div>
+<pre class="calc">η ≥ 1/2  means  Tt ≥ 2Tp
+one-way Tp = 20 ms:
+  Tt ≥ 40 ms, L ≥ 2560 bits
+  = 320 bytes
+GATE’s key, 20 ms as the round trip:
+  Tt ≥ 20 ms, L ≥ 1280 bits
+  = 160 bytes</pre>
+ <div class="text"><p>GATE’s official answer is 160 bytes. It comes from taking the 20 ms as the time for the whole round trip, so that 2Tp = 20 ms. Read as a one-way delay, as the words suggest, the same steps give 320 bytes. Both share the key step: 50% utilization means the frame must last as long as the sender’s wait for the ACK.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A sender uses stop-and-wait ARQ. Frames are 1000 bytes and leave the sender at 80 kbps (1 kbps = 1000 bits/s). ACKs are 100 bytes and the receiver sends at 8 kbps. The one-way propagation delay is 100 ms, and no frame is lost. What is the sender’s throughput, in bytes per second?</p></div>
+<pre class="calc">Tt   = 8000/80 000 s = 0.1 s
+Tack = 800/8000 s    = 0.1 s
+cycle = 0.1 + 0.1 + 0.1 + 0.1
+      = 0.4 s
+throughput = 1000 bytes/0.4 s
+           = 2500 bytes/s</pre>
+ <div class="text"><p>Here the ACK is large and its link is slow, so its transmission time counts: it is as long as the data frame’s.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Stop-and-wait ARQ runs on a 1 Mbps channel. The propagation delay is 0.75 ms, and processing a frame takes 0.25 ms. Each information frame has 1980 bytes, 20 of them overhead, and each ACK frame has 20 bytes. With no errors, what is the transmission efficiency, in percent?</p></div>
+<pre class="calc">useful = 1960 × 8 bits → 15.68 ms
+Tt     = 1980 × 8 bits → 15.84 ms
+Tack   = 20 × 8 bits   → 0.16 ms
+cycle = 15.84 + 0.75 + 0.25
+        + 0.16 + 0.75 + 0.25
+      = 18 ms
+η = 15.68/18 = 87.11%</pre>
+ <div class="text"><p>About 87.11%. Each frame is processed when it arrives, the data frame at the receiver and the ACK at the sender, so 0.25 ms is counted twice. Counting it once gives 15.68/17.75 = 88.34%. GATE accepted anything from 86.5 to 89.5, so both readings score.</p></div>
+ <div class="box trick"><b>Trick</b><p>Efficiency in one line: η = 1/(1 + 2a). When GATE adds an ACK time, a processing time or header bytes, put the times into the cycle, and count only the data bits as useful.</p></div>
+ <div class="box trap"><b>Trap</b><p>“At least x% utilization” asks for a frame at least this long: round the frame size up, never down.</p></div>
+</div></section>
+
+<!-- ============ 9 ARQ ============ -->
+<section id="arq" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Stop-and-wait ARQ: lost frames and timeouts</h2>
+ <div class="text"><p>So far nothing went wrong. On a real link a frame can be damaged, so that the CRC check fails and the receiver throws it away, or it can be lost altogether. So can an ACK. <strong>ARQ</strong>, automatic repeat request, recovers from both with two tools: a timer and sequence numbers.</p></div>
+ <h3>The timer</h3>
+ <div class="text"><p>The sender keeps a copy of each frame it sends, and starts a timer. If the ACK has not arrived when the timer runs out, it sends the frame again. The timeout must be longer than a round trip, Tt + 2Tp plus any ACK and processing times. If it is shorter, the sender resends frames that were never lost.</p></div>
+ <h3>Three things that can go wrong</h3>
+ <figure><div id="fig-arq"></div><figcaption>Left: frame 1 is lost, so no ACK comes back. The timer runs out and frame 1 is sent again. Right: the ACK for frame 0 is lost. The sender resends frame 0; the receiver, which already has it, sees the number 0 again, throws the copy away and sends the ACK once more.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>What goes wrong</th><th>What happens</th><th>What saves the day</th></tr></thead>
+  <tbody>
+   <tr><td>A frame is lost or damaged</td><td>No ACK comes back, and the timer runs out</td><td>The sender sends the frame again</td></tr>
+   <tr><td>An ACK is lost</td><td>The sender resends a frame the receiver already has</td><td>The frame’s sequence number shows it is a copy, so the receiver drops it and sends the ACK again</td></tr>
+   <tr><td>An ACK is late, because the timer was too short</td><td>The sender resends, and two ACKs come back for one frame</td><td>ACKs carry numbers too, so the sender ignores the extra one</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Why one bit is enough</h3>
+ <div class="text"><p>In stop-and-wait, the only possible mix-up is between a frame and the one just before it. So two sequence numbers are enough, and frames are numbered 0, 1, 0, 1 and so on. The ACK names the frame the receiver expects next: after frame 0 arrives, it sends ACK 1. This scheme is also called the <strong>alternating bit protocol</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>Stop-and-wait needs 2 sequence numbers, which is 1 bit. Without them, a lost ACK makes the receiver accept the same frame twice.</p></div>
+ <div class="text"><p>Some links also send a negative acknowledgement, a <strong>NAK</strong>, when a damaged frame arrives, so that the sender resends at once instead of waiting for its timer. And when data flows both ways, an ACK can ride inside a data frame going the other way, which saves sending a frame just for it. This is called <strong>piggybacking</strong>.</p></div>
+ <h3>How much resending costs</h3>
+ <div class="text"><p>Say each try fails with probability q: the frame or its ACK is lost or damaged. A share 1 − q of the tries succeed, so on average each frame needs 1/(1 − q) tries. If each failed try costs one full cycle, because the timeout is about one cycle, the efficiency becomes:</p></div>
+ <p class="eq">η = (1 − q) / (1 + 2a)</p>
+<pre class="calc">Given  L = 1000 bits, R = 1 Mbps
+       Tp = 0.5 ms, loss q = 0.1
+Tt = 1 ms, cycle = Tt + 2Tp = 2 ms
+tries per frame = 1/(1 − 0.1) = 1.11
+time per frame = 2 ms × 1.11
+               = 2.22 ms
+throughput = 1000 bits/2.22 ms
+           = 450 kbps</pre>
+ <div class="text"><p>That is η = 0.9 × 1/2 = 45% of the 1 Mbps link. Where does q come from? If each bit goes wrong with probability p, on its own, a frame of L bits is damaged with probability q = 1 − (1 − p)<sup>L</sup>. For 1000-bit frames and p = 10<sup>−4</sup>, q = 1 − 0.9999<sup>1000</sup> ≈ 0.095.</p></div>
+ <div class="box trap"><b>Trap</b><p>The average number of tries is 1/(1 − q), not 1 + q. With q = 0.5 a frame needs 2 tries on average, not 1.5.</p></div>
+ <div class="box trick"><b>Trick</b><p>A good timeout is a little more than one round trip. Too short, and the sender resends frames that were not lost; too long, and the link sits idle after every real loss.</p></div>
+</div></section>
+
+<!-- ============ 10 SLIDING WINDOWS ============ -->
+<section id="window" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Sliding windows: keep the link full</h2>
+ <div class="text"><p>Stop-and-wait leaves the link idle while the sender waits. The fix is to let the sender send several frames before it must stop for an ACK.</p></div>
+ <h3>The window</h3>
+ <div class="text"><p>The sender may have up to W frames sent but not yet acknowledged. These frames form its <strong>window</strong>. Each ACK that arrives frees a place, so the window slides forward and one more frame may go.</p></div>
+ <figure><div id="fig-window"></div><figcaption>The sender’s view, with a window of 7. Frames 0 to 2 are acknowledged. Frames 3 to 6 are sent and wait for their ACKs, and frames 7 to 9 may be sent at once. Frame 10 must wait until the ACK for frame 3 slides the window on.</figcaption></figure>
+ <h3>How big a window keeps the link busy?</h3>
+ <div class="text"><p>The first ACK comes back Tt + 2Tp after the first frame starts. If the sender is still busy sending when it arrives, it never has to stop. So the sender needs W × Tt ≥ Tt + 2Tp:</p></div>
+ <p class="eq">W ≥ 1 + 2a for 100% utilization</p>
+ <div class="text"><p>With a smaller window, the sender sends W frames and then waits for the first ACK, so:</p></div>
+ <p class="eq">η = W / (1 + 2a), when W &lt; 1 + 2a</p>
+ <div class="text"><p>If the ACK takes time to send, use η = W × Tt / (Tt + 2Tp + Tack). The picture at the top of this book shows W = 1 + 2a for a = 3: a window of 7 frames.</p></div>
+ <figure><div id="fig-util"></div><figcaption>Utilization against a, for windows of 1, 5 and 15 frames. Each window keeps the link fully busy until 1 + 2a grows past it, at a = 0, 2 and 7, and then falls as W/(1 + 2a). A window of 1 is stop-and-wait.</figcaption></figure>
+<pre class="calc">Given  L = 1000 bits, R = 1 Mbps
+       Tp = 10 ms
+Tt = 1 ms, a = 10
+full use: W = 1 + 2a = 21 frames
+with W = 7: η = 7/21 = 33.3%</pre>
+ <h3>In bits: the bandwidth-delay product</h3>
+ <div class="text"><p>The same rule in bits: the window must hold every bit the sender can send in one round trip, R × (Tt + 2Tp). For the link above that is 10<sup>6</sup> × 0.021 = 21 000 bits, which is 21 frames.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A sliding window protocol runs over a lossless link with frames of 1000 bits, header included. The link is 100 kbps and the one-way propagation delay is 100 ms. Processing times and the ACK’s transmission time are zero. What is the smallest window W, in frames, for 100% link utilization?</p></div>
+<pre class="calc">Tt = 1000/10<sup>5</sup> s = 10 ms
+a  = 100/10 = 10
+W  = 1 + 2a = 21</pre>
+ <div class="text"><p>W = 21, option (B). Each wrong option drops a piece. 20 forgets the frame being sent, the 1 in 1 + 2a; 11 is 1 + a, which forgets the ACK’s trip back; and 10 is just a.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A sliding window protocol runs over a full-duplex, error-free link at 1 Mbps each way, with a one-way propagation delay of 100 ms. Data frames are 2000 bits and ACK frames 10 bits, and processing is negligible. What is the smallest window, in frames, for a link utilization of 50%?</p></div>
+<pre class="calc">Tt   = 2000/10<sup>6</sup> s = 2 ms
+Tack = 10/10<sup>6</sup> s = 0.01 ms
+cycle = 2 + 100 + 0.01 + 100
+      = 202.01 ms
+η = W × 2/202.01 = 0.5
+W = 50.5, so 51 frames</pre>
+ <div class="text"><p>A window of 50.5 frames is not possible, so 51 frames are needed. GATE accepted 50 to 52.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Frames of 1000 bits are sent over a 10<sup>6</sup> bps duplex link with a propagation time of 25 ms. The frames are to be packed into the link as tightly as possible while in transit. What is the smallest number of bits, l, that numbers them all distinctly?</p></div>
+<pre class="calc">Tt = 1000/10<sup>6</sup> s = 1 ms
+frames on the link = Tp/Tt = 25
+2<sup>5</sup> = 32 ≥ 25, so l = 5</pre>
+ <div class="text"><p>l = 5, option (D). The question counts only the frames inside the link at one moment, which is 25. A window for nonstop sending would be 1 + 2a = 51 frames and would need 6 bits, which is not among the options.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>The next part: the sender’s window is 2<sup>l</sup> = 32 frames, and ACKs are always piggybacked on data frames going the other way. After sending 32 frames, what is the shortest time the sender must wait before it can send the next frame?</p></div>
+<pre class="calc">32 frames sent: 0 to 32 ms
+ACK for frame 0 is back at
+  1 + 25 + 1 + 25 = 52 ms
+wait = 52 − 32 = 20 ms</pre>
+ <div class="text"><p>20 ms, option (C). The ACK rides in a 1000-bit frame from the other host, so it takes 1 ms to send, like any data frame.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Stations M and N are L km apart, frames are K bits long, the propagation delay is t seconds per km, and the channel carries R bits per second. What is the smallest number of bits for the sequence number field, for maximum utilization with a sliding window protocol?</p></div>
+<pre class="calc">Tt = K/R,  Tp = Lt
+W = 1 + 2Tp/Tt = 1 + 2LtR/K
+  = (2LtR + K)/K
+bits = ⌈log<sub>2</sub>((2LtR + K)/K)⌉</pre>
+ <div class="text"><p>That is option (C): enough numbers for a window of 1 + 2a frames. Option (B) forgets the 1, and options (A) and (D) put the factor 2 in the wrong place.</p></div>
+ <div class="box trick"><b>Trick</b><p>Full use needs W ≥ 1 + 2a: one frame being sent, plus enough frames to cover the time a bit takes to fly there and the ACK takes to fly back.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not drop the 1 in 1 + 2a, and do not use a in place of 2a. Both slips appear among GATE’s wrong options.</p></div>
+</div></section>
+
+<!-- ============ 11 GO-BACK-N ============ -->
+<section id="gbn" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Go-Back-N</h2>
+ <div class="text"><p>A sliding window protocol must also cope with losses. <strong>Go-Back-N</strong> does it while keeping the receiver as simple as possible.</p></div>
+ <h3>The rules</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Receiver</strong>: its window is 1. It accepts frames only in order. A frame that arrives after a gap is thrown away, even if it is undamaged.</li>
+  <li><strong>ACKs are cumulative</strong>: ACK n means every frame before n has arrived, and frame n is expected next. One ACK can confirm many frames.</li>
+  <li><strong>Sender</strong>: it has one timer, for the oldest frame not yet acknowledged. When the timer runs out, it goes back to that frame, and sends it and every frame after it again.</li>
+ </ul></div>
+ <figure><div id="fig-gbn"></div><figcaption>A window of 4, and frame 2 is lost. The receiver throws away frames 3, 4 and 5, which arrive after the gap, and keeps asking for frame 2. When the timer for frame 2 runs out, the sender goes back and sends frames 2, 3, 4 and 5 again.</figcaption></figure>
+ <h3>Why the window must be smaller than the number space</h3>
+ <div class="text"><p>With k-bit sequence numbers, frames are numbered 0 to 2<sup>k</sup> − 1, and then the numbers start again. Take k = 2, so the numbers are 0, 1, 2 and 3.</p><ul class="pts">
+  <li><strong>Window 4.</strong> The sender sends frames 0, 1, 2 and 3. All four arrive, and the receiver now expects the next frame 0. But all four ACKs are lost. The sender times out and resends the old frame 0, and the receiver accepts it as the new frame 0: a copy slips in as new data.</li>
+  <li><strong>Window 3.</strong> The sender sends 0, 1 and 2, and the receiver then expects 3. If the ACKs are lost and the old frame 0 comes again, it is not 3, so the receiver rightly throws it away.</li>
+ </ul></div>
+ <p class="eq">Go-Back-N: W ≤ 2<sup>k</sup> − 1</p>
+ <div class="text"><p>So a window of W frames needs W + 1 different sequence numbers: k = ⌈log<sub>2</sub>(W + 1)⌉ bits.</p></div>
+ <h3>Counting the frames sent</h3>
+ <div class="text"><p>GATE-style counting assumes that after a loss, the sender sends the rest of its window before the timer runs out. So every frame from the lost one to the end of that window is sent twice.</p><p>Go-Back-N with a window of 4 sends frames 1 to 8. Frame 3 is lost the first time it is sent, and nothing else is lost. How many frames are sent in all?</p></div>
+<pre class="calc">sent    1 2 3 4 5 6   3 is lost
+timer runs out: back to 3
+resent  3 4 5 6
+then    7 8
+total = 6 + 4 + 2 = 12</pre>
+ <div class="text"><p>The loss cost a whole window: frames 3 to 6 were sent twice, 4 extra frames.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Two systems are 8000 km apart, joined by a network of 500 × 10<sup>6</sup> bits per second with a signal speed of 4 × 10<sup>6</sup> m/s. A Go-Back-N protocol is to use the network to its full capacity, with packets of 10<sup>7</sup> bits on average and negligible processing. What is the smallest size, in bits, of the sequence number field?</p></div>
+<pre class="calc">Tp = 8 × 10<sup>6</sup>/(4 × 10<sup>6</sup>) s = 2 s
+Tt = 10<sup>7</sup>/(5 × 10<sup>8</sup>) s = 0.02 s
+a  = 2/0.02 = 100
+W  = 1 + 2a = 201
+numbers = W + 1 = 202
+2<sup>8</sup> = 256 ≥ 202, so 8 bits</pre>
+ <div class="text"><p>8 bits. With 7 bits there would be only 128 numbers, too few for a window of 201.</p></div>
+ <div class="box trick"><b>Trick</b><p>Go-Back-N with k bits: a window of up to 2<sup>k</sup> − 1. Bits for a window of W: ⌈log<sub>2</sub>(W + 1)⌉.</p></div>
+ <div class="box trap"><b>Trap</b><p>Go-Back-N throws away good frames that arrive after a gap. On a link with many errors that wastes a lot of sending, which is why Selective Repeat exists.</p></div>
+</div></section>
+
+<!-- ============ 12 SELECTIVE REPEAT ============ -->
+<section id="sr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Selective Repeat</h2>
+ <div class="text"><p><strong>Selective Repeat</strong> resends only the frames that were really lost. The price is a smarter receiver.</p></div>
+ <h3>The rules</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Receiver</strong>: its window is as big as the sender’s. It keeps frames that arrive out of order in a buffer, and hands them up in order once the gap is filled.</li>
+  <li><strong>ACKs are individual</strong>: each ACK names one frame. Some versions also send a NAK for a missing frame.</li>
+  <li><strong>Sender</strong>: it keeps a timer for every frame. When one runs out, it resends only that frame.</li>
+ </ul></div>
+ <figure><div id="fig-sr"></div><figcaption>The same loss as in Chapter 11. The receiver keeps frames 3, 4 and 5 in its buffer, and only frame 2 is sent again. When it arrives, the receiver hands up frames 2 to 5 together.</figcaption></figure>
+ <h3>Why the window must be at most half the number space</h3>
+ <div class="text"><p>Take k = 2 again, so the numbers are 0 to 3, and a window of 3.</p><ul class="pts">
+  <li>The sender sends frames 0, 1 and 2. All three arrive, so the receiver’s window moves on to the next three numbers: 3, 0 and 1. But all three ACKs are lost.</li>
+  <li>The sender times out and resends the old frame 0. The number 0 lies inside the receiver’s new window, so the receiver keeps the copy as the new frame 0. That is wrong.</li>
+  <li>With a window of 2, the receiver’s window after frames 0 and 1 is 2 and 3. A resent old frame 0 lies outside it, so the receiver knows it is a copy.</li>
+ </ul><p>The sender’s old window and the receiver’s new window must never share a number, so together they must fit into the 2<sup>k</sup> numbers: W + W ≤ 2<sup>k</sup>.</p></div>
+ <figure><div id="fig-amb"></div><figcaption>The numbers 0 to 3, twice round. With a window of 3, the receiver’s new window (3, 0, 1) shares the numbers 0 and 1 with the sender’s old window (0, 1, 2), so an old frame can pass for a new one. With a window of 2, the two windows never overlap.</figcaption></figure>
+ <p class="eq">Selective Repeat: W ≤ 2<sup>k−1</sup></p>
+ <div class="text"><p>A window of W frames needs 2W sequence numbers: k = ⌈log<sub>2</sub>(2W)⌉ = 1 + ⌈log<sub>2</sub> W⌉ bits.</p></div>
+ <h3>The three protocols side by side</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Stop-and-wait</th><th>Go-Back-N</th><th>Selective Repeat</th></tr></thead>
+  <tbody>
+   <tr><td>Sender window</td><td>1</td><td>Up to 2<sup>k</sup> − 1</td><td>Up to 2<sup>k−1</sup></td></tr>
+   <tr><td>Receiver window</td><td>1</td><td>1</td><td>The same as the sender’s</td></tr>
+   <tr><td>Sequence numbers for a window of W</td><td>2</td><td>W + 1</td><td>2W</td></tr>
+   <tr><td>ACKs</td><td>One per frame</td><td>Cumulative</td><td>One per frame</td></tr>
+   <tr><td>Frames that arrive after a gap</td><td>None: one frame at a time</td><td>Thrown away</td><td>Kept in a buffer</td></tr>
+   <tr><td>After a loss, it resends</td><td>That frame</td><td>That frame and every frame after it</td><td>Only that frame</td></tr>
+   <tr><td>Timers</td><td>1</td><td>1, for the oldest frame</td><td>One per frame</td></tr>
+   <tr><td>Best for</td><td>Short, slow links</td><td>Links with few errors</td><td>Long links with many errors</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2014</b><p>A Selective Repeat protocol sends 1 KB frames over a 1.5 Mbps link with a one-way latency of 50 ms. What is the smallest number of bits for the sequence number field, for a link utilization of 60%?</p></div>
+<pre class="calc">Tt = 8192/(1.5 × 10<sup>6</sup>) s = 5.46 ms
+cycle = Tt + 2Tp = 105.46 ms
+W ≥ 0.6 × 105.46/5.46 = 11.6
+W = 12, numbers = 2W = 24
+2<sup>5</sup> = 32 ≥ 24, so 5 bits</pre>
+ <div class="text"><p>5 bits. Taking 1 KB as 1000 bytes gives W ≥ 11.85: still 12 frames and 5 bits.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A 128 × 10<sup>3</sup> bits/s satellite link has a one-way propagation delay of 150 ms. Selective Repeat sends 1 KB frames over it, and the ACK’s transmission time is negligible. What is the smallest number of bits for the sequence number field, for 100% utilization?</p></div>
+<pre class="calc">Tt = 8192/(128 × 10<sup>3</sup>) s = 64 ms
+1 + 2a = 1 + 300/64 = 5.69
+W = 6, numbers = 2W = 12
+2<sup>4</sup> = 16 ≥ 12, so 4 bits</pre>
+ <div class="text"><p>4 bits. With Go-Back-N, a window of 6 would need only 7 numbers, which fit in 3 bits; Selective Repeat needs twice the window.</p></div>
+ <div class="box trick"><b>Trick</b><p>Selective Repeat needs twice the window in sequence numbers: k = 1 + ⌈log<sub>2</sub> W⌉. Go-Back-N needs one number more than the window.</p></div>
+ <div class="box trap"><b>Trap</b><p>Read which protocol the question names before you count bits. Using the Go-Back-N count, W + 1, for Selective Repeat loses the mark. When a question says only “sliding window” and asks for enough numbers for one window, as GATE 2007 and 2009 do, count just W.</p></div>
+</div></section>
+
+<!-- ============ 13 WRAP-AROUND ============ -->
+<section id="wrap" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Sequence numbers that wrap around</h2>
+ <div class="text"><p>A k-bit sequence number counts 0, 1, 2 and so on up to 2<sup>k</sup> − 1, and then starts again from 0: it <strong>wraps around</strong>. That is fine for the window rules of Chapters 11 and 12. But a packet can also linger in the network, held up in a queue or sent along a long route, and turn up late. If its number comes round again while the old packet may still be alive, the receiver can mistake the old packet for a new one.</p></div>
+ <h3>The lifetime rule</h3>
+ <div class="text"><p>Networks limit how long a packet can live. TCP assumes a <strong>maximum segment lifetime</strong>, the MSL, often taken as 2 minutes, and the TTL field of IP enforces a limit hop by hop. The numbers used during one lifetime must not come round again:</p></div>
+ <p class="eq">2<sup>k</sup> ≥ numbers used per second × lifetime</p>
+ <figure><div id="fig-wrap"></div><figcaption>The 2<sup>k</sup> sequence numbers drawn as a clock face. The gold arc is the numbers used during one packet lifetime. While the arc is shorter than the whole circle, no number is used again while an old packet with that number may still be alive.</figcaption></figure>
+ <h3>TCP numbers bytes</h3>
+ <div class="text"><p>TCP gives a sequence number to every byte, not to every segment, and its field has 32 bits. A link of R bits per second carries R/8 bytes per second, so TCP’s numbers wrap around after 2<sup>32</sup>/(R/8) seconds.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Link</th><th>Numbers wrap around after</th></tr></thead>
+  <tbody>
+   <tr><td>10 Mbps</td><td>3436 s, about 57 minutes</td></tr>
+   <tr><td>100 Mbps</td><td>344 s, about 5.7 minutes</td></tr>
+   <tr><td>1 Gbps</td><td>34.4 s</td></tr>
+   <tr><td>10 Gbps</td><td>3.4 s</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>On links of 1 Gbps and faster, the numbers come round well within an MSL of 2 minutes. TCP then also puts a timestamp in each segment and checks it (PAWS, protection against wrapped sequence numbers), so that an old segment can still be told apart from a new one.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>A long-lived TCP session runs at 1 Gbps end to end, and starts with the sequence number 1234. What is the shortest time, in seconds to the nearest integer, before that sequence number can be used again?</p></div>
+<pre class="calc">bytes per second = 10<sup>9</sup>/8
+                 = 1.25 × 10<sup>8</sup>
+wrap time = 2<sup>32</sup>/(1.25 × 10<sup>8</sup>) s
+          = 34.36 s</pre>
+ <div class="text"><p>About 34 s; GATE accepted 34 to 35. The starting number 1234 does not matter: any number comes back only after all 2<sup>32</sup> numbers have been used.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>TCP runs over a 1 Gbps link, with a maximum segment lifetime of 60 seconds. What is the smallest number of bits for the sequence number field that keeps the numbers from wrapping around within the MSL?</p></div>
+<pre class="calc">bytes in 60 s = 1.25 × 10<sup>8</sup> × 60
+              = 7.5 × 10<sup>9</sup>
+2<sup>32</sup> = 4.29 × 10<sup>9</sup>: too few
+2<sup>33</sup> = 8.59 × 10<sup>9</sup>: enough</pre>
+ <div class="text"><p>33 bits. TCP’s real field has only 32, which is why fast links need the timestamps.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>A new reliable byte-stream protocol, myTCP, runs over a 100 Mbps network with a round-trip time of 150 ms and a maximum segment lifetime of 2 minutes. Which lengths of its sequence number field are valid: 30, 32, 34 or 36 bits?</p></div>
+<pre class="calc">bytes per second = 1.25 × 10<sup>7</sup>
+bytes in 120 s = 1.5 × 10<sup>9</sup>
+2<sup>30</sup> = 1.07 × 10<sup>9</sup>: too few
+2<sup>31</sup> = 2.15 × 10<sup>9</sup>: enough</pre>
+ <div class="text"><p>At least 31 bits are needed, so 32, 34 and 36 bits are valid: options (B), (C) and (D). The round-trip time asks for much less: a full window holds 1.25 × 10<sup>7</sup> × 0.15 ≈ 1.9 × 10<sup>6</sup> bytes, which needs about 21 bits. The lifetime decides.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A link-layer protocol runs over a lossless link 3000 km long, with a bandwidth of 10<sup>8</sup> bits per second and a propagation delay of 5 ns per metre. Every data byte gets its own sequence number. What is the smallest number of bits N such that the numbers do not wrap around within 60 seconds and the link can be used fully?</p></div>
+<pre class="calc">bytes per second = 10<sup>8</sup>/8
+                 = 1.25 × 10<sup>7</sup>
+no wrap in 60 s:
+  1.25 × 10<sup>7</sup> × 60 = 7.5 × 10<sup>8</sup>
+  2<sup>29</sup> too few, 2<sup>30</sup> enough
+full use:
+  Tp = 3 × 10<sup>6</sup> m × 5 ns = 15 ms
+  bytes per round trip
+    = 1.25 × 10<sup>7</sup> × 0.03
+    = 375 000, so 19 bits
+N = 30</pre>
+ <div class="text"><p>N = 30. Both conditions must hold, so take the larger need. Even with the Selective Repeat rule, the window would need only 20 bits.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Every host in an IPv4 network has a real-time clock with a resolution of 1 second, and must make up to 1000 unique identifiers per second. Each host has a globally unique IPv4 address. A 50-bit globally unique identifier is to be designed. After how many seconds will a host’s identifiers wrap around?</p></div>
+<pre class="calc">IPv4 address:      32 bits
+count in a second: 10 bits
+  (2<sup>10</sup> = 1024 ≥ 1000)
+clock:  50 − 32 − 10 = 8 bits
+wrap after 2<sup>8</sup> = 256 s</pre>
+ <div class="text"><p>256 seconds. The identifier joins three parts: the address makes it unique across hosts, the counter makes it unique within one second, and the clock’s seconds make it unique over time, until the 8-bit clock part comes round.</p></div>
+ <h3>The window field and window scaling</h3>
+ <div class="text"><p>A TCP receiver advertises how many bytes it can take in a 16-bit window field, so at most 65 535 bytes. The sender can have at most one window in flight per round trip, so its throughput is at most 65 535 bytes per RTT. When the bandwidth-delay product is larger, the <strong>window scale</strong> option multiplies the window by 2<sup>s</sup>, with a shift s of at most 14.</p></div>
+ <p class="eq">Largest scaled window = 65 535 × 2<sup>14</sup> bytes, about 1 GB</p>
+ <div class="text"><p>The limit of 14 keeps the window below 2<sup>30</sup> bytes, under half of the 2<sup>32</sup> sequence numbers: the same half rule as Selective Repeat.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A TCP connection has a bandwidth of 1 048 560 bits/s. Let α be the RTT, in milliseconds, beyond which the window scale option is needed, and β the largest window possible with window scaling. What are α and β?</p></div>
+<pre class="calc">bytes per second = 1 048 560/8
+                 = 131 070
+scaling is needed when
+  131 070 × RTT &gt; 65 535
+  RTT &gt; 0.5 s = 500 ms
+β = 65 535 × 2<sup>14</sup> bytes</pre>
+ <div class="text"><p>α = 500 ms and β = 65 535 × 2<sup>14</sup>, option (C). Options (B) and (D) use a shift of 16, but the shift can be at most 14.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bits against wrap-around: k = ⌈log<sub>2</sub>(numbers per second × lifetime)⌉. For TCP, the numbers per second are the bytes per second, R/8.</p></div>
+ <div class="box trap"><b>Trap</b><p>TCP counts bytes, not segments and not bits: divide the bit rate by 8 first.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Three jobs of a link</td><td>Framing (where frames start), error control (damaged or lost frames), flow control (a slow receiver).</td></tr>
+   <tr><td>Two layers do it</td><td>The data link layer between neighbours; the transport layer (TCP) between the end hosts.</td></tr>
+   <tr><td>Burst length</td><td>From the first wrong bit to the last, both counted: last − first + 1, even if bits in between are right.</td></tr>
+   <tr><td>ARQ or FEC</td><td>ARQ detects and resends: wired links, TCP. FEC corrects on arrival: satellite and deep space, radio, ECC memory.</td></tr>
+   <tr><td>Codeword</td><td>m data bits plus r check bits: n = m + r.</td></tr>
+   <tr><td>Frame unharmed</td><td>(1 − p)<sup>n</sup> for n bits, each wrong with probability p.</td></tr>
+   <tr><td>Character count</td><td>One damaged length field throws every later frame out of step.</td></tr>
+   <tr><td>Byte stuffing</td><td>Put ESC before every FLAG and every ESC in the data. Worst case: the data doubles.</td></tr>
+   <tr><td>Bit stuffing</td><td>Flag 01111110. After every five 1s add a 0, whatever comes next.</td></tr>
+   <tr><td>Unstuffing</td><td>After five 1s, delete the next bit (a stuffed 0) and count again. Six 1s means a flag.</td></tr>
+   <tr><td>Stuffed bits</td><td>A run of k 1s gets ⌊k/5⌋. Worst case, all 1s: 20% more bits.</td></tr>
+   <tr><td>Even parity</td><td>The codeword holds an even number of 1s.</td></tr>
+   <tr><td>What a parity bit does</td><td>Catches any odd number of wrong bits, misses any even number, corrects nothing.</td></tr>
+   <tr><td>Two-dimensional parity</td><td>a + b + 1 check bits for a rows and b columns. Corrects 1 wrong bit, detects 2 or 3, misses 4 at the corners of a rectangle.</td></tr>
+   <tr><td>Internet checksum</td><td>Add 16-bit words with end-around carry, then flip every bit.</td></tr>
+   <tr><td>Checking a checksum</td><td>Add everything, checksum included: all 1s means accept.</td></tr>
+   <tr><td>Checksum blind spots</td><td>Errors that cancel out, and words that arrive swapped.</td></tr>
+   <tr><td>Hamming distance</td><td>XOR the two words and count the 1s.</td></tr>
+   <tr><td>Minimum distance</td><td>d<sub>min</sub> is the smallest distance between two different codewords.</td></tr>
+   <tr><td>Detect s errors</td><td>d<sub>min</sub> ≥ s + 1: detects up to d<sub>min</sub> − 1.</td></tr>
+   <tr><td>Correct t errors</td><td>d<sub>min</sub> ≥ 2t + 1: corrects up to ⌊(d<sub>min</sub> − 1)/2⌋.</td></tr>
+   <tr><td>Correct and detect together</td><td>d<sub>min</sub> ≥ s + t + 1. With d<sub>min</sub> = 3: correct 1 or detect 2, not both.</td></tr>
+   <tr><td>Linear code shortcut</td><td>If XORs of codewords are codewords, d<sub>min</sub> is the fewest 1s in a non-zero codeword.</td></tr>
+   <tr><td>Hamming check bits</td><td>2<sup>r</sup> ≥ m + r + 1: 4 data bits need 3, 8 need 4, 16 need 5, 32 need 6, 64 need 7.</td></tr>
+   <tr><td>Hamming layout</td><td>Check bits at positions 1, 2, 4, 8; the bit at 2<sup>i</sup> watches every position with that binary bit set.</td></tr>
+   <tr><td>Finding the wrong bit</td><td>Add the positions of the checks that fail: that is the wrong bit. 0 means no error.</td></tr>
+   <tr><td>SEC-DED</td><td>One more parity bit gives d<sub>min</sub> = 4: correct 1, detect 2. ECC memory: 64 + 8 = 72 bits.</td></tr>
+   <tr><td>Codeword written right to left</td><td>Number the positions from the right first, as in GATE 2021.</td></tr>
+   <tr><td>Bits as a polynomial</td><td>1011 = x<sup>3</sup> + x + 1. The degree r is the number of bits minus 1.</td></tr>
+   <tr><td>Mod-2 arithmetic</td><td>Adding and subtracting are both XOR, with no carries.</td></tr>
+   <tr><td>CRC at the sender</td><td>Append r zeros, divide by G, send the message followed by the r-bit remainder.</td></tr>
+   <tr><td>CRC at the receiver</td><td>Divide the whole frame by G: remainder 0 means accept.</td></tr>
+   <tr><td>Shortcut for x<sup>r</sup> + 1</td><td>XOR the r-bit groups of the message, cut from the right: that is the remainder.</td></tr>
+   <tr><td>Picking a CRC option</td><td>Message followed by exactly r bits, and the whole frame divides by G with remainder 0.</td></tr>
+   <tr><td>Undetected error</td><td>The error pattern E slips through only when G divides E.</td></tr>
+   <tr><td>Single-bit errors</td><td>Caught when G has two or more terms.</td></tr>
+   <tr><td>Two-bit errors</td><td>Caught when G divides no x<sup>k</sup> + 1 for k up to the frame length. x<sup>3</sup> + 1 misses pairs 3 apart.</td></tr>
+   <tr><td>Odd number of errors</td><td>Caught when x + 1 is a factor of G, that is when G has an even number of terms.</td></tr>
+   <tr><td>Burst errors</td><td>Every burst up to the degree r is caught. Length r + 1 slips through with probability 1/2<sup>r−1</sup>, longer ones 1/2<sup>r</sup>.</td></tr>
+   <tr><td>The 14 delay and MAC questions</td><td>Worked in “Network layers, delays and Ethernet, made simple”; short answers in Chapter 8.</td></tr>
+   <tr><td>Stop-and-wait efficiency</td><td>η = Tt/(Tt + 2Tp) = 1/(1 + 2a), with a = Tp/Tt.</td></tr>
+   <tr><td>Throughput</td><td>η × R, or the frame size divided by the time per frame.</td></tr>
+   <tr><td>Full cycle</td><td>Tt + Tp + Tproc + Tack + Tp + Tproc. Only data bits count as useful.</td></tr>
+   <tr><td>What hurts stop-and-wait</td><td>a = dR/(vL): a long link, a fast link, short frames.</td></tr>
+   <tr><td>50% utilization</td><td>Tt = 2Tp: the frame lasts as long as the wait for its ACK.</td></tr>
+   <tr><td>GATE 2015’s 160 bytes</td><td>The key takes the 20 ms as the round trip. One way, it would be 320 bytes.</td></tr>
+   <tr><td>“At least x%”</td><td>Round the frame size or window up.</td></tr>
+   <tr><td>ARQ timer</td><td>Resend when no ACK comes in time. Timeout a little over one round trip.</td></tr>
+   <tr><td>Lost frame</td><td>No ACK: the timer runs out and the frame is resent.</td></tr>
+   <tr><td>Lost ACK</td><td>The frame is resent; its number shows the receiver it is a copy.</td></tr>
+   <tr><td>Stop-and-wait numbers</td><td>2 numbers, 0 and 1: the alternating bit protocol.</td></tr>
+   <tr><td>NAK and piggybacking</td><td>A NAK asks for a resend at once. A piggybacked ACK rides in a data frame going back.</td></tr>
+   <tr><td>Tries per frame</td><td>1/(1 − q) on average, not 1 + q.</td></tr>
+   <tr><td>Efficiency with losses</td><td>η = (1 − q)/(1 + 2a), if each failed try costs one cycle.</td></tr>
+   <tr><td>Window for full use</td><td>W ≥ 1 + 2a: one frame being sent, plus the round trip.</td></tr>
+   <tr><td>Smaller window</td><td>η = W/(1 + 2a). With an ACK time: W × Tt/(Tt + 2Tp + Tack).</td></tr>
+   <tr><td>Bandwidth-delay product</td><td>Window in bits ≥ R × (Tt + 2Tp).</td></tr>
+   <tr><td>Wrong options for W</td><td>2a drops the 1; 1 + a forgets the ACK’s trip back; a drops both.</td></tr>
+   <tr><td>Frames inside the link</td><td>Tp/Tt, as GATE 2009 asks: 25 frames, 5 bits.</td></tr>
+   <tr><td>Piggybacked ACK time</td><td>The ACK waits for a whole return frame: GATE 2009 waits 52 − 32 = 20 ms.</td></tr>
+   <tr><td>Go-Back-N receiver</td><td>Window 1: takes frames only in order, throws away frames after a gap.</td></tr>
+   <tr><td>Go-Back-N ACKs</td><td>Cumulative: ACK n means all frames before n have arrived.</td></tr>
+   <tr><td>Go-Back-N resend</td><td>One timer; on timeout, the lost frame and every frame after it.</td></tr>
+   <tr><td>Go-Back-N window</td><td>W ≤ 2<sup>k</sup> − 1; bits ⌈log<sub>2</sub>(W + 1)⌉.</td></tr>
+   <tr><td>Counting Go-Back-N sends</td><td>Each loss costs the rest of the window again: the frames from the lost one to the end of its window go twice.</td></tr>
+   <tr><td>Selective Repeat receiver</td><td>Window as big as the sender’s: it buffers out-of-order frames.</td></tr>
+   <tr><td>Selective Repeat resend</td><td>A timer per frame; only the lost frame is resent.</td></tr>
+   <tr><td>Selective Repeat window</td><td>W ≤ 2<sup>k−1</sup>; bits ⌈log<sub>2</sub>(2W)⌉ = 1 + ⌈log<sub>2</sub> W⌉.</td></tr>
+   <tr><td>Numbers for a window W</td><td>Stop-and-wait 2, Go-Back-N W + 1, Selective Repeat 2W, a plain “sliding window” question W.</td></tr>
+   <tr><td>Wrap-around rule</td><td>2<sup>k</sup> ≥ numbers per second × lifetime.</td></tr>
+   <tr><td>TCP sequence numbers</td><td>32 bits, one per byte: they wrap after 2<sup>32</sup>/(R/8) seconds, 34.4 s at 1 Gbps.</td></tr>
+   <tr><td>Two conditions</td><td>No wrap within the lifetime, and a full window: take the larger number of bits.</td></tr>
+   <tr><td>Window scaling</td><td>16-bit window: at most 65 535 bytes. Shift up to 14: at most 65 535 × 2<sup>14</sup>.</td></tr>
+   <tr><td>When scaling is needed</td><td>Bandwidth in bytes per second × RTT &gt; 65 535.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Burst length <span class="meta">NAT · 1 mark</span></h3>
+  <p>A frame is sent as 1011001011000111 and arrives as 1011011110000111. What is the length of the burst error?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">sent 1011001011000111
+got  1011011110000111
+wrong bits at 6, 8 and 10
+length = 10 − 6 + 1 = 5</pre>
+  <p>Bits 7 and 9 came through right, but they lie inside the burst, so they count.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Detect or correct? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A space probe 20 light-minutes from Earth sends pictures home. Which way of handling errors suits it best?</p>
+  <ol class="op"><li>(A) Stop-and-wait ARQ</li><li>(B) Go-Back-N ARQ</li><li>(C) Forward error correction</li><li>(D) Selective Repeat ARQ</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Every resend would cost a round trip of 40 minutes, so the probe adds enough check bits for Earth to repair errors on arrival.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Bit stuffing <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A link uses bit stuffing with the flag 01111110. What is sent between the flags for the data 0111111011111100?</p>
+  <ol class="op"><li>(A) 011111010111110100</li><li>(B) 0111111011111100</li><li>(C) 011111100111111000</li><li>(D) 011110110111101100</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">data 0 11111 1 0 11111 1 00
+sent 0 11111 0 1 0 11111 0 1 00</pre>
+  <p>A 0 goes in after each run of five 1s. Option (B) adds nothing, so the data’s six 1s would look like a flag. Option (C) stuffs after six 1s, which is too late, and option (D) after four, which is too early.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Byte stuffing <span class="meta">NAT · 2 marks</span></h3>
+  <p>A frame carries the 8 data bytes A, FLAG, B, ESC, ESC, C, FLAG, D, with byte stuffing and a FLAG byte at each end. How many bytes does the frame take on the wire?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">data bytes           8
+ESC before 2 FLAGs   2
+ESC before 2 ESCs    2
+FLAG at each end     2
+total               14</pre>
+  <p>Each FLAG and each ESC inside the data gets an ESC in front of it.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · All 1s <span class="meta">NAT · 1 mark</span></h3>
+  <p>100 data bits, all of them 1s, are sent with bit stuffing. How many bits travel between the two flags?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 120</p>
+<pre class="calc">stuffed bits = ⌊100/5⌋ = 20
+total = 100 + 20 = 120</pre>
+  <p>A 0 goes in after every fifth 1, the 100th included.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Even parity <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Even parity is used. Which received 8-bit word must contain an error?</p>
+  <ol class="op"><li>(A) 10110100</li><li>(B) 11100110</li><li>(C) 01011010</li><li>(D) 11111111</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>It holds five 1s, an odd number. The others hold four, four and eight.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · What one parity bit misses <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A single even-parity bit is added to each 7-bit character. Which of these errors in one character go unnoticed?</p>
+  <ol class="op"><li>(A) 1 wrong bit</li><li>(B) 2 wrong bits</li><li>(C) 3 wrong bits</li><li>(D) 4 wrong bits</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>An even number of flips leaves the number of 1s even, so the check still passes.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Two-dimensional parity <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Data is sent in a block with a parity bit for every row and every column. Which statements are true?</p>
+  <ol class="op"><li>(A) Every error of 2 wrong bits is detected</li><li>(B) Every error of 3 wrong bits is detected</li><li>(C) Every error of 4 wrong bits is detected</li><li>(D) Every single wrong bit can be corrected</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Four wrong bits at the corners of a rectangle pass every check, so (C) is false.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · A checksum <span class="meta">MCQ · 2 marks</span></h3>
+  <p>With 8-bit words and one’s-complement addition, what is the checksum of 11001100, 10101010 and 11110000?</p>
+  <ol class="op"><li>(A) 10010111</li><li>(B) 01101000</li><li>(C) 10011001</li><li>(D) 01100110</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">11001100 + 10101010
+  = 1 01110110 → 01110111
+01110111 + 11110000
+  = 1 01100111 → 01101000
+flip: 10010111</pre>
+  <p>Option (B) is the sum before flipping. Options (C) and (D) come from dropping the carries instead of adding them back in: (D) is that sum, and (C) is (D) flipped.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Hamming distance <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the Hamming distance between 10110110 and 01100101?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">10110110 XOR 01100101
+  = 11010011: five 1s</pre>
+  <p>The words differ in five positions.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Correcting three errors <span class="meta">NAT · 1 mark</span></h3>
+  <p>A code must correct up to 3 wrong bits in any codeword. What is the smallest minimum distance it can have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">d<sub>min</sub> ≥ 2t + 1 = 2 × 3 + 1 = 7</pre>
+  <p>With distance 7, a word with 3 flips is still 4 steps from every other codeword.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · What distance 5 allows <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A code has minimum distance 5. Which of these can it do?</p>
+  <ol class="op"><li>(A) Detect every error of up to 4 wrong bits</li><li>(B) Correct every error of up to 2 wrong bits</li><li>(C) Correct every error of 3 wrong bits</li><li>(D) Correct 1 wrong bit and, at the same time, detect every error of 3 wrong bits</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+<pre class="calc">detect 4:  5 ≥ 4 + 1
+correct 2: 5 ≥ 2 × 2 + 1
+both:      5 ≥ 3 + 1 + 1</pre>
+  <p>Correcting 3 wrong bits would need d<sub>min</sub> ≥ 7.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · A small code <span class="meta">NAT · 2 marks</span></h3>
+  <p>A code has the four codewords 000000, 011011, 101101 and 110110. Up to how many wrong bits can it correct?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+<pre class="calc">XOR of any two is a codeword
+fewest 1s: 4, so d<sub>min</sub> = 4
+t = ⌊(4 − 1)/2⌋ = 1</pre>
+  <p>With d<sub>min</sub> = 4 it can also detect 2 wrong bits while it corrects 1.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Check bits for 20 data bits <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many check bits does a Hamming code need to correct a single wrong bit among 20 data bits?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">r = 4: 16 ≥ 25? no
+r = 5: 32 ≥ 26, yes</pre>
+  <p>The test is 2<sup>r</sup> ≥ m + r + 1, with m = 20.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Most data bits <span class="meta">NAT · 1 mark</span></h3>
+  <p>With 6 check bits, what is the largest number of data bits a single-error-correcting Hamming code can protect?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 57</p>
+<pre class="calc">2<sup>6</sup> ≥ m + 6 + 1
+m ≤ 64 − 7 = 57</pre>
+  <p>This is the (63,57) Hamming code.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Building a codeword <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The data 1101 goes into a 7-bit Hamming code with even parity: the data bits in positions 3, 5, 6 and 7, and the check bits in positions 1, 2 and 4. What is the codeword, positions 1 to 7?</p>
+  <ol class="op"><li>(A) 1010101</li><li>(B) 0111101</li><li>(C) 1011010</li><li>(D) 0110011</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">D3 D5 D6 D7 = 1 1 0 1
+P1 = 1⊕1⊕1 = 1
+P2 = 1⊕0⊕1 = 0
+P4 = 1⊕0⊕1 = 0
+word = 1 0 1 0 1 0 1</pre>
+  <p>Option (B) has the right data bits but odd parity. Options (C) and (D) do not carry 1101 in positions 3, 5, 6 and 7.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Finding the wrong bit <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 7-bit Hamming codeword with even parity, check bits at positions 1, 2 and 4, arrives as 1010111 (positions 1 to 7). Which position is wrong?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">group 1 (1,3,5,7): 1 1 1 1  even
+group 2 (2,3,6,7): 0 1 1 1  odd
+group 4 (4,5,6,7): 0 1 1 1  odd
+wrong bit = 2 + 4 = 6</pre>
+  <p>Flipping bit 6 back gives 1010101, a valid codeword.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · CRC check bits <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The message 1101011 is sent with a CRC whose generator is x<sup>3</sup> + x + 1. Which check bits are appended?</p>
+  <ol class="op"><li>(A) 010</li><li>(B) 110</li><li>(C) 111</li><li>(D) 011</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">1101011000
+1011
+0110011000
+ 1011
+0011111000
+  1011
+0001001000
+   1011
+0000010000
+     1011
+0000000110</pre>
+  <p>Option (A) is the remainder of the message alone, without the three zeros. Option (C) comes from appending four zeros.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · The receiver’s check <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A CRC uses the generator 1101. Which received frame passes the check?</p>
+  <ol class="op"><li>(A) 1011101100</li><li>(B) 1001111100</li><li>(C) 1001101100</li><li>(D) 1001101110</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">1001101100
+1101
+0100101100
+ 1101
+0010001100
+  1101
+0001011100
+   1101
+0000110100
+    1101
+0000000000</pre>
+  <p>Each of the other frames is option (C) with one bit flipped, and leaves a remainder other than 000.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · A shortcut for x<sup>4</sup> + 1 <span class="meta">MCQ · 2 marks</span></h3>
+  <p>What is the CRC of the message 1011011010 with the generator x<sup>4</sup> + 1?</p>
+  <ol class="op"><li>(A) 0101</li><li>(B) 1010</li><li>(C) 0111</li><li>(D) 1101</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">groups of 4 from the right:
+  10 1101 1010
+1010 ⊕ 1101 ⊕ 0010 = 0101</pre>
+  <p>Long division by 10001 gives the same remainder, 0101.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Generators that catch odd errors <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which generators detect every error with an odd number of wrong bits?</p>
+  <ol class="op"><li>(A) x<sup>3</sup> + 1</li><li>(B) x<sup>3</sup> + x + 1</li><li>(C) x<sup>4</sup> + x<sup>3</sup> + x + 1</li><li>(D) x<sup>2</sup> + 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>These have an even number of terms (2, 4 and 2), so x + 1 is a factor of each. x<sup>3</sup> + x + 1 has three terms.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Bursts a CRC catches <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A CRC generator has degree 12 and includes the term 1. Every burst error up to what length is it sure to catch?</p>
+  <ol class="op"><li>(A) 11</li><li>(B) 12</li><li>(C) 13</li><li>(D) 24</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Every burst up to the degree is caught. A burst of 13 slips through with probability 1/2<sup>11</sup>.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Two errors that slip through <span class="meta">NAT · 2 marks</span></h3>
+  <p>A CRC uses the generator x<sup>4</sup> + 1. Two wrong bits go unnoticed when they are k places apart. What is the smallest such k?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">E = x<sup>j</sup>(x<sup>k</sup> + 1)
+x<sup>4</sup> + 1 divides x<sup>k</sup> + 1
+  when k = 4, 8, 12 and so on</pre>
+  <p>For k = 1, 2 and 3, x<sup>k</sup> + 1 has a lower degree than x<sup>4</sup> + 1, so it cannot be a multiple of it.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A CRC of x + 1 <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A CRC uses the generator x + 1. Which errors is it sure to catch?</p>
+  <ol class="op"><li>(A) Every single wrong bit</li><li>(B) Every pair of neighbouring wrong bits</li><li>(C) Every odd number of wrong bits</li><li>(D) Every error of exactly three wrong bits</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>A CRC with x + 1 is just one even parity bit. Two neighbouring wrong bits give E = x<sup>j</sup>(x + 1), which x + 1 divides.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Stop-and-wait efficiency <span class="meta">NAT · 1 mark</span></h3>
+  <p>Stop-and-wait sends 2000-bit frames over a 1 Mbps link with a one-way propagation delay of 4 ms. The ACK and processing take no time. What is the efficiency, in percent?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+<pre class="calc">Tt = 2000/10<sup>6</sup> s = 2 ms
+η = 2/(2 + 2 × 4) = 0.2</pre>
+  <p>Here a = 2, so η = 1/(1 + 4).</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A slow ACK <span class="meta">NAT · 2 marks</span></h3>
+  <p>Stop-and-wait sends 500-byte frames at 100 kbps over a link with a one-way propagation delay of 10 ms. The ACKs are 50 bytes, sent at the same rate. What is the throughput, in kbps?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 62.5</p>
+<pre class="calc">Tt   = 4000/10<sup>5</sup> s = 40 ms
+Tack = 400/10<sup>5</sup> s = 4 ms
+cycle = 40 + 10 + 4 + 10 = 64 ms
+4000 bits/64 ms = 62.5 kbps</pre>
+  <p>The ACK’s 4 ms belongs in the cycle.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Frame size for 60% <span class="meta">NAT · 2 marks</span></h3>
+  <p>Stop-and-wait runs over a 1 Mbps link with a one-way propagation delay of 15 ms. What is the smallest frame, in bytes, for a utilization of at least 60%?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5625</p>
+<pre class="calc">Tt/(Tt + 30) ≥ 0.6
+0.4 Tt ≥ 18, so Tt ≥ 45 ms
+L = 10<sup>6</sup> × 0.045 = 45 000 bits
+  = 5625 bytes</pre>
+  <p>Check: 45/(45 + 30) = 0.6.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · What helps stop-and-wait <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which changes raise the efficiency of stop-and-wait on a link?</p>
+  <ol class="op"><li>(A) Longer frames</li><li>(B) A faster link</li><li>(C) A shorter link</li><li>(D) A higher signal speed</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>Each makes a = dR/(vL) smaller. A faster link makes a bigger: the frame goes out sooner, but the wait for the ACK stays the same.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Average tries <span class="meta">NAT · 1 mark</span></h3>
+  <p>Stop-and-wait ARQ loses each frame with probability 0.2, and never loses an ACK. On average, how many times is each frame sent?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.25</p>
+<pre class="calc">1/(1 − 0.2) = 1/0.8 = 1.25</pre>
+  <p>Four tries in five succeed, so on average five tries deliver four frames.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Why number the frames? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Why does stop-and-wait ARQ give its frames sequence numbers?</p>
+  <ol class="op"><li>(A) To put frames back in order</li><li>(B) To spot a copy of the last frame, resent after a lost ACK</li><li>(C) To find bit errors</li><li>(D) To measure the round-trip time</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>With one frame at a time, frames cannot get out of order, and the CRC finds bit errors. The number tells a new frame from a resent copy.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Throughput with losses <span class="meta">NAT · 2 marks</span></h3>
+  <p>Stop-and-wait ARQ sends 1000-bit frames over a 1 Mbps link with a one-way propagation delay of 2 ms. Each frame is lost with probability 0.1, ACKs are never lost, and each failed try costs one full cycle. What is the throughput, in kbps?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 180</p>
+<pre class="calc">Tt = 1 ms, cycle = 1 + 4 = 5 ms
+time per frame = 5/0.9 ms
+               = 5.56 ms
+1000 bits/5.56 ms = 180 kbps</pre>
+  <p>Or in one step: η = (1 − 0.1)/(1 + 2 × 2) = 0.18, and 0.18 × 1 Mbps = 180 kbps.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Window for full use <span class="meta">NAT · 1 mark</span></h3>
+  <p>1000-bit frames are sent over a 10 Mbps link with a one-way propagation delay of 2 ms. What is the smallest window, in frames, for 100% utilization?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 41</p>
+<pre class="calc">Tt = 1000/10<sup>7</sup> s = 0.1 ms
+a = 2/0.1 = 20
+W = 1 + 2a = 41</pre>
+  <p>The sender must still be sending when the first ACK returns, 4.1 ms after it started.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · A window that is too small <span class="meta">NAT · 2 marks</span></h3>
+  <p>A sliding window protocol has a window of 5 frames. Each frame takes 1 ms to send, and the one-way propagation delay is 7 ms. What is the utilization, in percent?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 33.33</p>
+<pre class="calc">1 + 2a = 1 + 14 = 15
+η = 5/15 = 33.33%</pre>
+  <p>The sender is busy for 5 ms out of every 15 ms.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Counting Go-Back-N sends <span class="meta">NAT · 2 marks</span></h3>
+  <p>Go-Back-N with a window of 3 sends 9 frames. Every 5th transmission is lost (the 5th, the 10th, the 15th and so on), and no ACK is lost. After a loss, the sender sends the rest of its window before it goes back. How many transmissions are made in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+<pre class="calc">1 2 3 4 5* 6 7
+5 6 7* 8 9
+7 8 9*
+9
+total = 7 + 5 + 3 + 1 = 16
+(* = lost)</pre>
+  <p>Each new row starts at the lost frame and runs to the end of its window.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Windows from 4-bit numbers <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Sequence numbers have 4 bits. What are the largest sender windows for Go-Back-N and for Selective Repeat?</p>
+  <ol class="op"><li>(A) 15 and 8</li><li>(B) 16 and 8</li><li>(C) 15 and 16</li><li>(D) 8 and 8</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Go-Back-N: 2<sup>4</sup> − 1 = 15. Selective Repeat: 2<sup>3</sup> = 8.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Bits for Selective Repeat <span class="meta">NAT · 2 marks</span></h3>
+  <p>Selective Repeat sends 1000-byte frames over a 10 Mbps link with a one-way propagation delay of 20 ms. How many bits must the sequence number field have, for 100% utilization?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">Tt = 8000/10<sup>7</sup> s = 0.8 ms
+1 + 2a = 1 + 40/0.8 = 51
+numbers = 2W = 102
+2<sup>7</sup> = 128 ≥ 102: 7 bits</pre>
+  <p>Go-Back-N would need 52 numbers, which fit in 6 bits.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The three protocols <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) A Go-Back-N receiver buffers frames that arrive out of order</li><li>(B) Selective Repeat resends only the frame that was lost</li><li>(C) Go-Back-N uses cumulative ACKs</li><li>(D) With 3-bit sequence numbers, Selective Repeat can use a window of 7</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>A Go-Back-N receiver throws such frames away, and with 3 bits the Selective Repeat window is at most 2<sup>2</sup> = 4.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · TCP at 10 Gbps <span class="meta">NAT · 2 marks</span></h3>
+  <p>TCP runs over a 10 Gbps link. After how many seconds, to two decimal places, do its sequence numbers wrap around?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.44</p>
+<pre class="calc">bytes per second = 1.25 × 10<sup>9</sup>
+2<sup>32</sup>/(1.25 × 10<sup>9</sup>) = 3.44 s</pre>
+  <p>Ten times faster than 1 Gbps, so ten times sooner than 34.4 s.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Bits against wrap-around <span class="meta">NAT · 2 marks</span></h3>
+  <p>A protocol numbers every byte. It runs over a 2.5 Gbps link, and a packet can live up to 30 seconds. What is the smallest number of bits for its sequence numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 34</p>
+<pre class="calc">bytes per second = 3.125 × 10<sup>8</sup>
+in 30 s: 9.375 × 10<sup>9</sup>
+2<sup>33</sup> = 8.59 × 10<sup>9</sup>: too few
+2<sup>34</sup> = 1.72 × 10<sup>10</sup>: enough</pre>
+  <p>Divide the bit rate by 8 first, because every byte gets a number.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Window scale shift <span class="meta">NAT · 2 marks</span></h3>
+  <p>A TCP path carries 8 Mbps, which is 10<sup>6</sup> bytes per second, with an RTT of 200 ms. What is the smallest window scale shift that lets one window fill the path?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">bytes per RTT = 10<sup>6</sup> × 0.2
+              = 200 000
+65 535 × 2 = 131 070: too few
+65 535 × 4 = 262 140: enough</pre>
+  <p>A shift of 2 multiplies the window by 2<sup>2</sup> = 4.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each CRC division, Hamming codeword and checksum was worked out again, stuffing was run both ways, the rules about which errors are caught were tested by trying every error pattern on short frames, the window rules were tested by replaying the protocols with lost frames and lost ACKs, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+const xorS=(a,b)=>[...a].map((c,i)=>c===b[i]?'0':'1').join('');
+/* the remainder of bits divided by gen, in mod-2 arithmetic */
+const crcRem=(s,gen)=>{const r=gen.length-1,a=[...s].map(Number);for(let i=0;i+r<a.length;i++)if(a[i])for(let j=0;j<=r;j++)a[i+j]^=+gen[j];return a.slice(-r).join('');};
+
+/* hero: a window of 7 frames when a = 3 */
+{const W='#fff',g='#ffd166',ax=118,bxr=318,t0=58,k=19,Y=t=>t0+t*k,WS=`stroke:${W};stroke-width:1.4`;
+ let b=tx(ax,22,'Sender','middle','lab',`fill:${W}`)+tx(bxr,22,'Receiver','middle','lab',`fill:${W}`);
+ b+=line(ax+8,42,bxr-8,42,WS)+head(ax+2,42,Math.PI,W)+head(bxr-2,42,0,W)+tx((ax+bxr)/2,35,'Tp = 3 units','middle','sm',`opacity:1;fill:${W}`);
+ for(const x of [ax,bxr])b+=tline(x,50,Y(11)+22,W);
+ b+=tx(ax-10,Y(11)+22,'time','end','sm',`opacity:1;fill:${W}`);
+ const strip=(i,st)=>`<path d="M${ax} ${r1(Y(i))}L${bxr} ${r1(Y(i+3))}L${bxr} ${r1(Y(i+4))}L${ax} ${r1(Y(i+1))}Z" style="${st}"/>`;
+ for(let i=0;i<7;i++)b+=strip(i,`fill:${g};fill-opacity:${i%2?.16:.34};stroke:${g};stroke-width:1.2;stroke-linejoin:round`);
+ b+=strip(7,`fill:none;stroke:${g};stroke-width:1.4;stroke-dasharray:5 4`);
+ for(let i=0;i<7;i++)b+=tx(ax-8,Y(i+0.5)+4.5,String(i),'end','sm',`${mono};opacity:1;font-weight:700;fill:${W}`);
+ {const mx=(ax+bxr)/2,my=Y(9)+4.5,ang=Math.atan2(3*k,bxr-ax)*180/Math.PI;b+=`<text x="${r1(mx)}" y="${r1(my)}" text-anchor="middle" class="sm" style="opacity:1;font-weight:700;fill:${g}" transform="rotate(${r1(ang)} ${r1(mx)} ${r1(Y(9))})">frame 7</text>`;}
+ b+=ar([bxr,Y(4)],[ax,Y(7)],W,2.2,0)+wl((ax+bxr)/2,(Y(4)+Y(7))/2,'ACK',W,'var(--band)');
+ b+=`<path d="M${ax-19} ${Y(0)}H${ax-24}V${Y(7)}H${ax-19}" style="fill:none;${WS}"/>`;
+ b+=tx(ax-30,Y(3.5)-3,'W = 7','end','lab',`fill:${W}`)+tx(ax-30,Y(3.5)+14,'frames 0 to 6','end','sm',`opacity:1;fill:${W}`);
+ b+=tx(ax-12,Y(7)+22,'ACK back','end','lab',`fill:${W}`)+tx(ax-12,Y(7)+38,'at t = 7','end','sm',`opacity:1;fill:${W}`);
+ b+=line(bxr,Y(4),bxr+7,Y(4),WS)+tx(bxr+12,Y(4)+5,'t = 4','start','lab',`fill:${W}`)+tx(bxr+12,Y(4)+21,'frame 0 is in,','start','sm',`opacity:1;fill:${W}`)+tx(bxr+12,Y(4)+36,'ACK goes back','start','sm',`opacity:1;fill:${W}`);
+ put('hero',svg('0 0 450 300','A sender on the left and a receiver on the right, with time running down. Each frame takes 1 time unit to send and its bits take 3 units to cross, so a = 3. The sender sends frames 0 to 6 back to back, drawn as gold bands. Frame 0 is fully in at the receiver at t = 4, and its ACK reaches the sender at t = 7, just as frame 6 ends, so frame 7, drawn dashed, goes out at once. A window of 7 frames keeps the sender busy all the time.',b));
+ centre('hero');}
+
+/* chapter 1: a burst error */
+{const s='101101001110',r='101011100110',cw=26,h=30,x0=72,y1=44,y2=86;
+ const wrong=[...s].map((c,i)=>c!==r[i]?i+1:0).filter(Boolean),lo=wrong[0],hi=wrong[wrong.length-1];
+ const right=[];for(let p=lo;p<=hi;p++)if(!wrong.includes(p))right.push(p);
+ let b=rect(x0+(lo-1)*cw-3,y1-8,(hi-lo+1)*cw+6,y2+h-y1+16,`fill:${TR}`,6);
+ for(let i=0;i<s.length;i++)b+=tx(x0+i*cw+cw/2,y1-14,String(i+1),'middle','ix','opacity:.75');
+ b+=tx(x0-12,y1+h/2+5,'sent','end','lab')+tx(x0-12,y2+h/2+5,'got','end','lab');
+ b+=bits(x0,y1,s,cw,h)+bits(x0,y2,r,cw,h,(i,ch)=>ch!==s[i]?{f:'var(--bs)',c:'var(--red)',b:1,s:'var(--red)',so:1,sw:1.6}:{});
+ b+=brace(x0+(lo-1)*cw,x0+hi*cw,y2+h+14,-1,'var(--red)');
+ b+=tx(x0+(lo-1+hi)*cw/2,y2+h+32,`burst length ${hi} − ${lo} + 1 = ${hi-lo+1}`,'middle','sm',strong('var(--red)'));
+ b+=tx(x0+(lo-1+hi)*cw/2,y2+h+50,`bits ${and(right)} are right, but count`,'middle','sm','opacity:1');
+ put('fig-burst',svg('0 0 404 176',`Two rows of 12 bits. Sent: ${s}. Received: ${r}. The bits at positions ${and(wrong)} are wrong, marked in red. The burst runs from position ${lo} to position ${hi}, so its length is ${hi-lo+1}. Bits ${and(right)}, inside the burst, came through right but still count.`,b,404));
+ centre('fig-burst');}
+
+/* chapter 2: bit stuffing */
+{const d='0111111111100',cw=23,h=30,x0=86,ys=[24,104,184];
+ let out='',ins=[],run=0;for(const c of d){out+=c;run=c==='1'?run+1:0;if(run===5){ins.push(out.length);out+='0';run=0;}}
+ let back='',skip=false;run=0;for(const c of out){if(skip){skip=false;continue;}back+=c;run=c==='1'?run+1:0;if(run===5){skip=true;run=0;}}
+ let b='';
+ [['data',d,`${d.length} bits`],['sent',out,`${out.length} bits`],['delivered',back,`${back.length} bits`]].forEach(([n,s,c],k)=>{
+  b+=tx(x0-12,ys[k]+h/2,n,'end','lab')+tx(x0-12,ys[k]+h/2+16,c,'end','sm');
+  b+=bits(x0,ys[k],s,cw,h,i=>k===1&&ins.includes(i)?{f:'var(--bm)',s:GOLD,so:1,sw:1.8,c:GOLD,b:1}:{});});
+ const arrow=(y,t)=>line(x0+8,y-16,x0+8,y+10,'stroke:currentColor;stroke-width:1.6')+head(x0+8,y+16,Math.PI/2)+tx(x0+20,y+4,t,'start','sm','opacity:1');
+ b+=arrow((ys[0]+h+ys[1])/2,'the sender adds a 0 after every five 1s');
+ b+=arrow((ys[1]+h+ys[2])/2,'the receiver deletes the bit after five 1s');
+ put('fig-stuff',svg(`0 0 440 ${ys[2]+h+10}`,`Three rows of bits. The data ${d} has ten 1s in a row. The sender adds a 0 after the fifth 1 and after the tenth, drawn in gold, so it sends ${out}, ${out.length} bits. The receiver deletes the bit after every five 1s and gets back ${back}, the data.`,b,440));
+ centre('fig-stuff');}
+
+/* chapter 3: two-dimensional parity */
+{const D=[[1,0,1,1],[0,1,1,0],[1,1,0,1],[0,0,1,1]],cw=28,par=a=>a.reduce((x,y)=>x^y,0);
+ const P=D.map(par),Q=[0,1,2,3].map(j=>par(D.map(r=>r[j]))),C=par(P);
+ const panel=(x0,y0,flips)=>{
+  const R=D.map((r,i)=>r.map((v,j)=>flips.some(([a,c])=>a===i&&c===j)?1-v:v));
+  const rowBad=R.map((r,i)=>par(r)!==P[i]),colBad=[0,1,2,3].map(j=>par(R.map(r=>r[j]))!==Q[j]);
+  const X=j=>x0+j*cw+(j===4?6:0),Yy=i=>y0+i*cw+(i===4?6:0);
+  let o='';
+  rowBad.forEach((bad,i)=>{if(bad)o+=rect(x0-4,Yy(i)+2,5*cw+14,cw-4,`fill:${TR}`,4);});
+  colBad.forEach((bad,j)=>{if(bad)o+=rect(X(j)+2,y0-4,cw-4,5*cw+14,`fill:${TR}`,4);});
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+   if(i===4&&j===4){o+=cell(X(4),Yy(4),cw,cw,C,{f:TB,so:.5});continue;}
+   if(j===4){o+=cell(X(4),Yy(i),cw,cw,P[i],rowBad[i]?{f:'var(--bs)',c:'var(--red)',so:1,sw:1.6,tc:'var(--red)',b:1}:{f:TB,so:.5});continue;}
+   if(i===4){o+=cell(X(j),Yy(4),cw,cw,Q[j],colBad[j]?{f:'var(--bs)',c:'var(--red)',so:1,sw:1.6,tc:'var(--red)',b:1}:{f:TB,so:.5});continue;}
+   const fl=R[i][j]!==D[i][j];
+   o+=cell(X(j),Yy(i),cw,cw,R[i][j],fl?{f:'var(--bs)',c:'var(--red)',so:1,sw:1.8,tc:'var(--red)',b:1}:{f:'var(--bg)'});}
+  return {o,rowBad,colBad,R,X,Yy};};
+ const y0=40,A=panel(24,y0,[[1,2]]),B=panel(262,y0,[[0,1],[0,3],[2,1],[2,3]]);
+ let b=A.o+B.o+tx(24,22,'One wrong bit','start','lab')+tx(262,22,'Four wrong bits','start','lab');
+ const ri=A.rowBad.indexOf(true),cj=A.colBad.indexOf(true);
+ b+=tx(A.X(4)+cw+8,A.Yy(ri)+cw/2+5,'row fails','start','sm',strong('var(--red)'));
+ b+=tx(A.X(cj)+cw/2,A.Yy(4)+cw+20,'column fails','middle','sm',strong('var(--red)'));
+ const okB=!B.rowBad.some(Boolean)&&!B.colBad.some(Boolean);
+ b+=tick(B.X(0)+8,B.Yy(4)+cw+14)+tx(B.X(0)+20,B.Yy(4)+cw+19,okB?'every check passes':'a check fails','start','sm','opacity:1;font-weight:700');
+ put('fig-2d',svg('0 0 440 236',`Two blocks of 4 by 4 data bits, each with an even parity bit for every row and every column, shaded. Left: the bit in row ${ri+1}, column ${cj+1} is wrong. The check of row ${ri+1} and the check of column ${cj+1} fail, and the two cross at the wrong bit. Right: four bits are wrong, at the corners of a rectangle in rows 1 and 3 and columns 2 and 4. Each of those rows and columns holds two wrong bits, so every check passes.`,b,440));
+ centre('fig-2d');}
+
+/* chapter 4: the 3-bit cube and the code {000, 111} */
+{const W=['000','001','010','011','100','101','110','111'],P=w=>[52+160*+w[2]+80*+w[1],248-150*+w[0]-56*+w[1]],d=(a,b)=>[...a].filter((c,i)=>c!==b[i]).length,r=22;
+ const path=['000','001','011','111'],onPath=(a,b)=>path.some((p,i)=>i&&((path[i-1]===a&&p===b)||(path[i-1]===b&&p===a)));
+ let b='';
+ for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)if(d(W[i],W[j])===1)b+=ed(P(W[i]),P(W[j]),onPath(W[i],W[j])?TREE:'stroke:currentColor;stroke-opacity:.45;stroke-width:1.6',r);
+ for(const w of W){const a=d(w,'000'),z=d(w,'111');
+  b+=nd(P(w),w,{r,st:`${mono};font-size:15px`,...(a===0||z===0?{f:'var(--bm)',c:GOLD,sw:2.6}:a===1?{f:'var(--be)'}:{f:'var(--bx)'})});}
+ {const m=mid(P('001'),P('011'),0.62);b+=wl(m[0]+14.9,m[1]+21.3,'3 steps',GOLD,'halo');}
+ const lx=344,ly=74,row=(y,f,c,t)=>`<circle cx="${lx+8}" cy="${y-4}" r="8" style="fill:${f};stroke:${c};stroke-width:${c===GOLD?2.2:1.4}"/>`+sm(lx+24,y,t,'start','opacity:1');
+ b+=row(ly,'var(--bm)',GOLD,'codeword')+row(ly+26,'var(--be)','currentColor','nearer to 000')+row(ly+52,'var(--bx)','currentColor','nearer to 111');
+ b+=line(lx,ly+74,lx+16,ly+74,TREE)+sm(lx+24,ly+78,'d<tspan dy="4" style="font-size:10px">min</tspan><tspan dy="-4"> = 3</tspan>','start','opacity:1');
+ put('fig-cube',svg('0 0 460 276','A cube whose eight corners are the 3-bit words, with an edge between words that differ in one bit. The codewords 000 and 111 are gold, at opposite corners. A gold path 000, 001, 011, 111 shows they are 3 steps apart, so the minimum distance is 3. The words 001, 010 and 100, one step from 000, are blue: a single wrong bit in 000 lands on one of them, which is still nearer to 000. The words 011, 101 and 110 are green, nearer to 111.',b,460));
+ centre('fig-cube');}
+
+/* chapter 5: which check bit watches which position */
+{const cw=30,x0=88,y0=12,rh=26,N=12,C=[1,2,4,8],X=p=>x0+(p-1)*cw;
+ let b='';
+ for(const c of C)b+=rect(X(c),y0,cw,rh*6+4,`fill:${TG}`,4);
+ b+=tx(x0-10,y0+18,'position','end','lab')+tx(x0-10,y0+rh+18,'binary','end','sm','opacity:1');
+ for(let p=1;p<=N;p++){const chk=C.includes(p);
+  b+=tx(X(p)+cw/2,y0+18,String(p),'middle','sm',`${mono};opacity:1;font-weight:700;${chk?'fill:'+GOLD:''}`);
+  b+=tx(X(p)+cw/2,y0+rh+18,p.toString(2).padStart(4,'0'),'middle','ix',`${mono};opacity:.9;font-size:11.5px`);}
+ b+=line(x0-4,y0+2*rh+2,X(N)+cw,y0+2*rh+2,'stroke:currentColor;stroke-opacity:.35;stroke-width:1');
+ C.forEach((c,k)=>{const y=y0+(k+2)*rh+rh/2+4;
+  b+=tx(x0-10,y+5,`check ${c}`,'end','sm','opacity:1;font-weight:700');
+  for(let p=1;p<=N;p++)if(p&c)b+=`<circle cx="${X(p)+cw/2}" cy="${y}" r="6" style="fill:${p===c?GOLD:'var(--blue)'}"/>`+hit(X(p),y-rh/2,cw,rh,`Position ${p} (${p.toString(2).padStart(4,'0')}) is watched by the check bit at ${c}`);});
+ put('fig-ham',svg(`0 0 456 ${y0+6*rh+12}`,'A grid with positions 1 to 12 across the top, each with its 4-bit binary number, and the check bits 1, 2, 4 and 8 down the side. The columns of positions 1, 2, 4 and 8 are shaded gold: the check bits sit there. Check 1 has dots at 1, 3, 5, 7, 9 and 11; check 2 at 2, 3, 6, 7, 10 and 11; check 4 at 4, 5, 6, 7 and 12; check 8 at 8, 9, 10, 11 and 12. Each check bit watches the positions whose binary number has its own bit set.',b,456));
+ centre('fig-ham');}
+
+/* chapter 6: CRC long division */
+{const m='101101',G='1101',r=G.length-1,cw=18,x0=130,y0=28,rh=22;
+ let a=(m+'0'.repeat(r)).split(''),rows=[{s:a.join(''),k:'start'}];
+ for(let i=0;i+r<a.length;i++)if(a[i]==='1'){for(let j=0;j<=r;j++)a[i+j]=a[i+j]===G[j]?'0':'1';rows.push({s:G,off:i,k:'g'});rows.push({s:a.join(''),k:'res'});}
+ const rem=a.slice(-r).join('');
+ let b='',step=0;
+ rows.forEach((q,n)=>{const y=y0+n*rh;
+  if(q.k==='g'){step++;b+=badge(x0-26,y-5,step);
+   [...q.s].forEach((c,j)=>b+=tx(x0+(q.off+j)*cw+cw/2,y,c,'middle','sm',`${mono};font-size:16px;opacity:1;font-weight:700;fill:var(--blue)`));
+   b+=line(x0+q.off*cw-2,y+6,x0+(q.off+G.length)*cw+2,y+6,'stroke:currentColor;stroke-width:1.3');
+   if(step===1)b+=tx(x0+a.length*cw+16,y,'G, XORed in','start','sm','opacity:1');return;}
+  const first=q.s.indexOf('1'),last=n===rows.length-1;
+  [...q.s].forEach((c,j)=>{const tail=j>=q.s.length-r,gold=(q.k==='start'||last)&&tail;
+   b+=tx(x0+j*cw+cw/2,y,c,'middle','sm',`${mono};font-size:16px;${gold?'font-weight:700;fill:'+GOLD+';':''}opacity:${gold||(first>=0&&j>=first)||q.k==='start'?1:.35}`);});
+  if(q.k==='start')b+=tx(x0+a.length*cw+16,y,`${m}, then ${r} zeros`,'start','sm','opacity:1');
+  if(last)b+=rect(x0+(a.length-r)*cw-3,y-17,r*cw+6,24,`fill:none;stroke:${GOLD};stroke-width:1.8`,5)+tx(x0+a.length*cw+16,y,`remainder ${rem}`,'start','sm',strong(GOLD));});
+ put('fig-crc',svg(`0 0 440 ${y0+(rows.length-1)*rh+16}`,`Long division in mod-2 arithmetic. The top row is ${m} followed by ${r} zeros, drawn in gold. In ${step} steps, G = ${G}, drawn in blue, is written under the first 1 that is left and XORed in. The last row leaves only the last ${r} bits, ${rem}, which is the remainder, boxed in gold.`,b,440));
+ centre('fig-crc');}
+
+/* chapter 7: the error pattern decides */
+{const T='101101010',E='000101000',R=xorS(T,E),G='1101',cw=22,h=28,x0=118,ys=[34,80,126];
+ let b=tx(x0+T.length*cw/2,16,'divided by G = 1101','middle','sm','opacity:1');
+ [['sent T',T,i=>({})],['error E',E,(i,c)=>c==='1'?{f:'var(--bs)',s:'var(--red)',so:1,c:'var(--red)',b:1}:{o:.45}],['got T ⊕ E',R,i=>E[i]==='1'?{f:'var(--bs)',s:'var(--red)',so:1,c:'var(--red)',b:1}:{}]].forEach(([n,s,f],k)=>{
+  const rm=crcRem(s,G),ok=!/1/.test(rm);
+  b+=tx(x0-12,ys[k]+h/2+5,n,'end','lab')+bits(x0,ys[k],s,cw,h,f);
+  b+=tx(x0+s.length*cw+14,ys[k]+h/2+5,`remainder ${rm}`,'start','sm',strong(ok?'var(--green)':'var(--red)'));});
+ put('fig-epoly',svg(`0 0 440 ${ys[2]+h+10}`,`Three rows of bits, each divided by G = 1101. The frame T = ${T} leaves remainder ${crcRem(T,G)}. The error pattern E = ${E} has a 1 at each of the two flipped bits, drawn in red, and leaves remainder ${crcRem(E,G)}. The damaged frame T ⊕ E = ${R} leaves the same remainder, ${crcRem(R,G)}, so the receiver sees the error.`,b,440));
+ centre('fig-epoly');}
+
+/* chapter 8: one stop-and-wait cycle */
+{const ax=176,bxr=350,t0=52,k=18,Y=t=>t0+t*k,Tt=2,Tp=3,cyc=Tt+2*Tp;
+ let b=tx(ax,24,'Sender','middle','lab')+tx(bxr,24,'Receiver','middle','lab');
+ for(const x of [ax,bxr])b+=tline(x,34,Y(13)+16);
+ b+=tx(ax-10,Y(13)+16,'time','end','sm','opacity:1');
+ const fr=(t,st)=>`<path d="M${ax} ${r1(Y(t))}L${bxr} ${r1(Y(t+Tp))}L${bxr} ${r1(Y(t+Tp+Tt))}L${ax} ${r1(Y(t+Tt))}Z" style="${st}"/>`;
+ b+=fr(0,`fill:var(--bm);stroke:${GOLD};stroke-width:1.6;stroke-linejoin:round`)+fr(cyc,`fill:none;stroke:${GOLD};stroke-width:1.4;stroke-dasharray:5 4`);
+ b+=line(ax,Y(0),ax,Y(Tt),'stroke:var(--gold);stroke-width:6;stroke-linecap:butt');
+ b+=wl(...mid([ax,Y(Tt)],[bxr,Y(Tt+Tp)]).map((v,i)=>v+(i?14:0)),'Tp');
+ b+=ar([bxr,Y(Tt+Tp)],[ax,Y(cyc)],'var(--blue)',2,0)+wl(...mid([bxr,Y(Tt+Tp)],[ax,Y(cyc)]),'ACK: Tp','var(--blue)');
+ b+=tx((ax+bxr)/2,(Y(0)+Y(Tt+Tp))/2+8,'frame','middle','sm',strong(GOLD));
+ b+=vbrace(ax-12,Y(0),Y(Tt),1)+tx(ax-22,Y(Tt/2)+5,'Tt: busy','end','sm','opacity:1;font-weight:700');
+ b+=tx(ax-22,Y((Tt+cyc)/2)+5,'waiting','end','sm');
+ b+=vbrace(ax-90,Y(0),Y(cyc),1)+tx(ax-100,Y(cyc/2)-3,'one cycle','end','sm','opacity:1')+tx(ax-100,Y(cyc/2)+14,'Tt + 2Tp','end','sm','opacity:1;font-weight:700');
+ b+=line(bxr,Y(Tt+Tp),bxr+7,Y(Tt+Tp),'stroke:currentColor;stroke-width:1.4')+tx(bxr+12,Y(Tt+Tp)+5,'last bit in','start','sm','opacity:1');
+ b+=tx((ax+bxr)/2,Y(cyc+Tp/2+Tt/2)+5,'next frame','middle','sm',strong(GOLD));
+ put('fig-sw',svg(`0 0 450 ${Y(13)+28}`,'A sender on the left and a receiver on the right, with time running down. The sender puts the frame out for Tt, marked busy; its last bit reaches the receiver Tp later. The ACK, in blue, takes another Tp to come back, and only then does the next frame start. The whole cycle, Tt + 2Tp, is marked on the left; the sender is busy only for the first Tt and waits for the rest.',b,450));
+ centre('fig-sw');}
+
+/* chapter 9: a lost frame and a lost ACK */
+{const t0=62,k=16,Y=t=>t0+t*k,end=13;
+ const go=(xs,xr,t,lab,c)=>{const p=[xs,Y(t)],q=[xr,Y(t+2)];return ar(p,q,c,1.8,0)+wl(...mid(p,q),lab,c);};
+ const back=(xs,xr,t,lab)=>{const p=[xr,Y(t)],q=[xs,Y(t+2)];return ar(p,q,'var(--blue)',1.8,0)+wl(...mid(p,q),lab,'var(--blue)');};
+ const half=(x1,x2,t1,t2,lab,c)=>{const p=[x1,Y(t1)],z=[x2,Y(t2)],q=mid(p,z,0.65);return line(p[0],p[1],q[0],q[1],`stroke:${c};stroke-width:1.8`)+lost(q[0],q[1])+wl(...mid(p,z,0.3),lab,c);};
+ const timer=(x,t1,t2)=>line(x,Y(t1),x,Y(t2),'stroke:var(--gold);stroke-width:5;stroke-linecap:round')+tx(x-8,Y(t1)+12,'timer','end','sm',strong(GOLD))+tx(x-8,Y(t2)+4,'runs out','end','sm',strong(GOLD));
+ const frame=(xs,xr,title)=>tx((xs+xr)/2,18,title,'middle','lab')+tx(xs,44,'Sender','middle','sm','opacity:1')+tx(xr,44,'Receiver','middle','sm','opacity:1')+tline(xs,52,Y(end)+14)+tline(xr,52,Y(end)+14);
+ let b='';
+ {const xs=74,xr=174;
+  b+=frame(xs,xr,'Frame 1 is lost')+timer(xs-10,4,9);
+  b+=go(xs,xr,0,'0',GOLD)+back(xs,xr,2,'ACK 1')+half(xs,xr,4,6,'1',GOLD)+go(xs,xr,9,'1 again',GOLD)+back(xs,xr,11,'ACK 0');}
+ {const xs=256,xr=356;
+  b+=frame(xs,xr,'The ACK is lost')+timer(xs-10,0,5);
+  b+=go(xs,xr,0,'0',GOLD)+half(xr,xs,2,4,'ACK 1','var(--blue)')+go(xs,xr,5,'0 again',GOLD)+back(xs,xr,7,'ACK 1');
+  b+=tx(xr+8,Y(7)-2,'a copy of 0:','start','sm','opacity:1')+tx(xr+8,Y(7)+14,'thrown away','start','sm',strong('var(--red)'));}
+ put('fig-arq',svg(`0 0 460 ${Y(end)+24}`,'Two timelines, each with a sender and a receiver and time running down. Left, frame 1 is lost: frame 0 arrives and ACK 1 comes back; frame 1 is sent and lost, marked with a red cross. The sender’s timer, a gold bar, runs out, frame 1 is sent again, and ACK 0 comes back. Right, the ACK is lost: frame 0 arrives, but ACK 1 is lost on the way back. The timer runs out and frame 0 is sent again. The receiver sees the number 0 again, so it throws the copy away and sends ACK 1 once more.',b,460));
+ centre('fig-arq');}
+
+/* chapter 10: the sender’s window */
+{const cw=30,h=34,x0=29,y0=48,N=13,ack=3,W=7,sent=7,X=i=>x0+i*cw;
+ const kind=i=>i<ack?0:i<sent?1:i<ack+W?2:3;
+ const ST=[{f:TN,so:.4},{f:'var(--bm)',s:GOLD,so:1,sw:1.4},{f:'var(--be)',so:.5},{f:'var(--bg)',so:.5,d:'4 3'}];
+ let b='';
+ for(let i=0;i<N;i++){const q=ST[kind(i)];b+=rect(X(i),y0,cw,h,`fill:${q.f};stroke:${q.s||'currentColor'};stroke-opacity:${q.so};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)+tx(X(i)+cw/2,y0+h/2+5.5,String(i),'middle','sm',`${mono};font-size:15px;opacity:${kind(i)===0?.6:1};font-weight:700`);}
+ b+=rect(X(ack)-4,y0-5,W*cw+8,h+10,'fill:none;stroke:var(--blue);stroke-width:2.6',7)+tx(X(ack)+W*cw/2,y0-14,`window: W = ${W}`,'middle','sm',strong('var(--blue)'));
+ const grp=(a,z,l1,l2)=>{let o=brace(X(a)+3,X(z)-3,y0+h+12,-1)+tx((X(a)+X(z))/2,y0+h+30,l1,'middle','sm','opacity:1');return o+(l2?tx((X(a)+X(z))/2,y0+h+46,l2,'middle','sm','opacity:1'):'');};
+ b+=grp(0,ack,'acknowledged')+grp(ack,sent,'sent, waiting','for their ACKs')+grp(sent,ack+W,'may be sent','now')+grp(ack+W,N,'must wait');
+ put('fig-window',svg('0 0 450 150',`A row of frames numbered 0 to 12. Frames 0 to 2 are acknowledged, drawn faint. A blue box marks the window of 7 frames, 3 to 9. Inside it, frames 3 to 6 are gold: sent and waiting for their ACKs. Frames 7 to 9 are blue: they may be sent at once. Frames 10 to 12, outside the window, are dashed: they must wait until ACKs slide the window on.`,b,450));
+ centre('fig-window');}
+
+/* chapter 10: utilization against a, for three windows */
+{const x0=54,x1=346,y0=226,y1=58,A=10,gx=a=>x0+(x1-x0)*a/A,ey=e=>y0-(y0-y1)*e,eta=(W,a)=>Math.min(1,W/(1+2*a));
+ const S=[[1,'light-dark(#257de0,#338ced)','W = 1'],[5,'light-dark(#f47230,#e76624)','W = 5'],[15,'light-dark(#00b894,#00a888)','W = 15']];
+ const pct=e=>`${Math.round(e*1000)/10}%`;
+ let b='<style>#fig-util .hz:hover{fill:currentColor;fill-opacity:.07}</style>';
+ for(const e of [.25,.5,.75,1])b+=line(x0,ey(e),x1,ey(e),'stroke:currentColor;stroke-opacity:.13;stroke-width:1')+tx(x0-8,ey(e)+4,`${e*100}%`,'end','sm',`${mono};opacity:1`);
+ b+=line(x0,y0,x1,y0,'stroke:currentColor;stroke-width:1.4')+line(x0,y0,x0,y1-12,'stroke:currentColor;stroke-width:1.4');
+ for(let a=0;a<=A;a+=2)b+=line(gx(a),y0,gx(a),y0+5,'stroke:currentColor;stroke-width:1.4')+tx(gx(a),y0+20,String(a),'middle','sm',`${mono};opacity:1`);
+ b+=tx((x0+x1)/2,y0+40,'a = Tp/Tt','middle','sm','opacity:1')+tx(4,y1-20,'utilization','start','sm','opacity:1;font-weight:700');
+ let lx=x0;for(const [W,c,n] of S){b+=line(lx,18,lx+22,18,`stroke:${c};stroke-width:2.6;stroke-linecap:round`)+tx(lx+28,22,W===1?'W = 1, stop-and-wait':n,'start','sm','opacity:1');lx+=W===1?178:84;}
+ const pts=W=>Array.from({length:201},(_,i)=>{const a=i*A/200;return `${r1(gx(a))},${r1(ey(eta(W,a)))}`;}).join(' ');
+ for(const [W,c] of [...S].reverse())b+=`<polyline points="${pts(W)}" style="fill:none;stroke:var(--bg);stroke-width:6;stroke-linejoin:round"/><polyline points="${pts(W)}" style="fill:none;stroke:${c};stroke-width:2.2;stroke-linejoin:round"/>`;
+ for(const [W,c,n] of S){const kn=(W-1)/2;if(kn>0)b+=pdot(gx(kn),ey(1),c)+tx(gx(kn),ey(1)-10,`a = ${kn}`,'middle','sm','opacity:1;font-weight:700');
+  b+=tx(x1+8,ey(eta(W,A))+5,`${n}: ${pct(eta(W,A))}`,'start','sm','opacity:1;font-weight:700');}
+ const st=(x1-x0)/20;
+ for(let i=0;i<=20;i++){const a=i/2;b+=`<rect class="hz" x="${r1(gx(a)-st/2)}" y="${y1-4}" width="${r1(st)}" height="${r1(y0-y1+4)}" style="fill:transparent"><title>a = ${a}: ${S.map(([W,,n])=>`${n} gives ${pct(eta(W,a))}`).join(', ')}</title></rect>`;}
+ put('fig-util',svg('0 0 456 280','A line chart of utilization, from 0 to 100%, against a, from 0 to 10, for three windows. W = 1, stop-and-wait, starts at 100% at a = 0 and falls at once, to 4.8% at a = 10. W = 5 stays at 100% until a = 2 and then falls, to 23.8% at a = 10. W = 15 stays at 100% until a = 7 and then falls, to 71.4% at a = 10.',b,456));
+ centre('fig-util');}
+
+/* chapters 11 and 12: what the receiver does with each frame */
+const rowsFig=(id,tr,o)=>{const cw=34,h=30,x0=86,gap=16,X=i=>x0+i*cw+(i>=o.back?gap:0),ys=[48,104];
+ let b=tx(x0-12,ys[0]+h/2+5,'sent','end','lab')+tx(x0-12,ys[1]+h/2+5,'received','end','lab');
+ tr.forEach(([f,what],i)=>{const again=i>=o.back;
+  b+=rect(X(i),ys[0],cw-4,h,`fill:${again?'var(--bm)':'var(--bg)'};stroke:${again?GOLD:'currentColor'};stroke-opacity:${again?1:.45};stroke-width:${again?1.5:1}`,4)+tx(X(i)+(cw-4)/2,ys[0]+h/2+5.5,String(f),'middle','sm',`${mono};font-size:15px;opacity:1;font-weight:700`);
+  const cx=X(i)+(cw-4)/2;
+  if(what==='lost'){b+=lost(cx,ys[1]+h/2);return;}
+  const st=what==='kept'?`fill:${TN};stroke:var(--green);stroke-opacity:1`:what==='buf'?`fill:var(--be);stroke:var(--blue);stroke-opacity:1`:'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-dasharray:3 3';
+  b+=rect(X(i),ys[1],cw-4,h,`${st};stroke-width:1.3`,4)+tx(cx,ys[1]+h/2+5.5,String(f),'middle','sm',`${mono};font-size:15px;opacity:${what==='drop'?.55:1};font-weight:700`);
+  if(what==='drop')b+=line(X(i)+5,ys[1]+h-6,X(i)+cw-9,ys[1]+6,'stroke:var(--red);stroke-width:2');});
+ const t1=X(o.lost)+(cw-4)/2,t2=X(o.back)-gap/2;
+ b+=line(t1,30,t2-6,30,'stroke:var(--gold);stroke-width:2.4')+head(t2,30,0,GOLD)+line(t1,26,t1,38,'stroke:var(--gold);stroke-width:2.4')+tx((t1+t2)/2,22,`timer for frame ${tr[o.lost][0]} runs out`,'middle','sm',strong(GOLD));
+ b+=o.extra(X,ys,cw,h);
+ let lx=x0;const keyY=o.keyY;
+ for(const [st,t] of o.key){b+=st(lx,keyY)+tx(lx+22,keyY+5,t,'start','sm','opacity:1');lx+=t.length*7+42;}
+ put(id,svg(`0 0 ${o.w} ${keyY+16}`,o.lab,b,o.w));centre(id);};
+const kKept=(x,y)=>rect(x,y-7,14,14,`fill:${TN};stroke:var(--green);stroke-width:1.3`,3),kBuf=(x,y)=>rect(x,y-7,14,14,'fill:var(--be);stroke:var(--blue);stroke-width:1.3',3),
+ kDrop=(x,y)=>rect(x,y-7,14,14,'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-width:1.3;stroke-dasharray:3 3',3)+line(x+3,y+4,x+11,y-4,'stroke:var(--red);stroke-width:2'),kLost=(x,y)=>lost(x+7,y);
+{const tr=[[0,'kept'],[1,'kept'],[2,'lost'],[3,'drop'],[4,'drop'],[5,'drop'],[2,'kept'],[3,'kept'],[4,'kept'],[5,'kept']];
+ let exp=0;const asks=tr.map(([f,w])=>{if(w==='kept'&&f===exp)exp++;return w==='lost'?'':String(exp);});
+ rowsFig('fig-gbn',tr,{lost:2,back:6,w:450,keyY:206,key:[[kKept,'kept'],[kDrop,'thrown away'],[kLost,'lost']],
+  extra:(X,ys,cw,h)=>tx(86-12,ys[1]+h+27,'asks for','end','sm','opacity:1;font-weight:700')+asks.map((a,i)=>a?tx(X(i)+(cw-4)/2,ys[1]+h+27,a,'middle','sm',`${mono};opacity:1;font-weight:700;${i>=3&&i<6?'fill:var(--red)':''}`):'').join(''),
+  lab:`Go-Back-N with a window of 4. Two rows of boxes. Sent: frames 0, 1, 2, 3, 4, 5, then 2, 3, 4, 5 again, in gold. Received: 0 and 1 are kept; 2 is lost, marked with a red cross; 3, 4 and 5 arrive after the gap and are thrown away; after the timer for frame 2 runs out, the resent 2, 3, 4 and 5 are kept. Under each, the frame the receiver asks for: ${asks.map(a=>a||'nothing').join(', ')}. It keeps asking for frame 2 until frame 2 comes.`});}
+{const tr=[[0,'kept'],[1,'kept'],[2,'lost'],[3,'buf'],[4,'buf'],[5,'buf'],[2,'kept']];
+ rowsFig('fig-sr',tr,{lost:2,back:6,w:360,keyY:206,key:[[kKept,'kept'],[kBuf,'in the buffer'],[kLost,'lost']],
+  extra:(X,ys,cw,h)=>{const a=X(3),z=X(6)+cw-4;return brace(a,z,ys[1]+h+10,-1,'var(--green)')+tx((a+z)/2,ys[1]+h+28,'2, 3, 4 and 5 handed up','middle','sm',strong('var(--green)'));},
+  lab:'Selective Repeat with the same loss. Two rows of boxes. Sent: frames 0, 1, 2, 3, 4, 5, then only frame 2 again, in gold. Received: 0 and 1 are kept; 2 is lost, marked with a red cross; 3, 4 and 5 are kept in the buffer, drawn in blue. When the timer for frame 2 runs out, only frame 2 is sent again, and when it arrives the receiver hands up frames 2, 3, 4 and 5 together.'});}
+
+/* chapter 12: why the window must be at most half the numbers */
+{const cw=34,h=30,x0=118,X=i=>x0+i*cw,K=4,nums=[0,1,2,3,0,1,2,3];
+ let b='';
+ [[3,30],[2,150]].forEach(([W,y])=>{const old=nums.slice(0,W),nw=nums.slice(W,2*W),shared=old.filter(n=>nw.includes(n));
+  const yb=y+26;
+  nums.forEach((n,i)=>{const inOld=i<W,inNew=i>=W&&i<2*W,bad=(inOld||inNew)&&shared.includes(n);
+   b+=rect(X(i),yb,cw-4,h,`fill:${bad?'var(--bs)':inOld?'var(--bm)':inNew?'var(--be)':'var(--bg)'};stroke:${bad?'var(--red)':'currentColor'};stroke-opacity:${bad?1:.45};stroke-width:${bad?1.6:1}`,4)+tx(X(i)+(cw-4)/2,yb+h/2+5.5,String(n),'middle','sm',`${mono};font-size:15px;opacity:1;font-weight:700;${bad?'fill:var(--red)':''}`);});
+  b+=brace(X(0),X(W)-4,yb-8,1,GOLD)+tx((X(0)+X(W)-4)/2,yb-14,`sender’s old window (${old.join(', ')})`,'middle','sm',strong(GOLD));
+  b+=brace(X(W),X(2*W)-4,yb+h+8,-1,'var(--blue)')+tx((X(W)+X(2*W)-4)/2,yb+h+26,`receiver’s new window (${nw.join(', ')})`,'middle','sm',strong('var(--blue)'));
+  b+=tx(x0-16,yb+h/2,`W = ${W}`,'end','lab')+tx(x0-16,yb+h/2+17,shared.length?`shares ${and(shared)}`:'shares none','end','sm',strong(shared.length?'var(--red)':'var(--green)'));});
+ put('fig-amb',svg('0 0 400 262','Two rows, each with the sequence numbers 0, 1, 2, 3, 0, 1, 2, 3, for 2-bit numbers. With W = 3, the sender’s old window is the first 0, 1, 2, in gold, and the receiver’s new window is the next 3, 0, 1, in blue. The numbers 0 and 1 are in both, marked in red, so an old frame 0 or 1 can pass for a new one. With W = 2, the old window is 0, 1 and the new window is 2, 3: they share no number.',b,400));
+ centre('fig-amb');}
+
+/* chapter 13: sequence numbers on a clock face */
+{const cx=140,cy=150,R=100,N=16,used=11,an=i=>(-90+360*i/N)*Math.PI/180,P=(i,r=R)=>[cx+r*Math.cos(an(i)),cy+r*Math.sin(an(i))];
+ const arc=(i1,i2,r,st)=>{const [x1,y1]=P(i1,r),[x2,y2]=P(i2,r);return `<path d="M${r1(x1)} ${r1(y1)}A${r} ${r} 0 ${(i2-i1)/N>.5?1:0} 1 ${r1(x2)} ${r1(y2)}" style="${st}"/>`;};
+ let b=`<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:none;stroke:currentColor;stroke-opacity:.25;stroke-width:8"/>`;
+ b+=arc(0,used-0.65,R,'fill:none;stroke:var(--gold);stroke-width:8;stroke-linecap:round');
+ {const tip=P(used,R),[bx1,by1]=P(used-0.72,R-10),[bx2,by2]=P(used-0.72,R+10);b+=`<path d="M${r1(tip[0])} ${r1(tip[1])}L${r1(bx1)} ${r1(by1)}L${r1(bx2)} ${r1(by2)}Z" style="fill:var(--gold)"/>`;}
+ for(let i=0;i<N;i++){const [x,y]=P(i,R+20);b+=line(...P(i,R-6),...P(i,R+6),'stroke:currentColor;stroke-opacity:.6;stroke-width:1.4')+tx(x,y+4,String(i),'middle','ix',`${mono};opacity:.85;font-size:11.5px`);}
+ b+=tx(cx,cy-6,'k = 4:','middle','lab')+tx(cx,cy+14,`${N} numbers`,'middle','sm','opacity:1');
+ const lx=284;
+ b+=line(lx,92,lx+22,92,'stroke:var(--gold);stroke-width:6;stroke-linecap:round')+tx(lx+30,96,'used during one','start','sm','opacity:1;font-weight:700')+tx(lx+30,112,'packet lifetime','start','sm','opacity:1;font-weight:700');
+ b+=line(lx,150,lx+22,150,'stroke:currentColor;stroke-opacity:.25;stroke-width:6;stroke-linecap:round')+tx(lx+30,154,'not used again','start','sm','opacity:1')+tx(lx+30,170,'within that time','start','sm','opacity:1');
+ b+=tx(lx,214,'Safe while the gold arc','start','sm','opacity:1')+tx(lx,230,'stays short of a full turn','start','sm','opacity:1');
+ put('fig-wrap',svg('0 0 456 290',`The ${N} sequence numbers of a 4-bit field, 0 to ${N-1}, drawn round a clock face. A gold arc runs from 0 to ${used}: the numbers used during one packet lifetime. The rest of the circle, from ${used} back to 0, is grey: those numbers are not used again within that time. Wrap-around is safe while the gold arc stays short of a full turn.`,b,456));
+ centre('fig-wrap');}
+}
+</script>
+</body>
+</html>
