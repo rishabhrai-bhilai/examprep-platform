@@ -233,5 +233,15 @@ export const BOOKS = [
     chapters: { 'IP Addresses': '', 'IP Header': 'header' },
     summary: 'How an IPv4 address is written in binary and dotted decimal, the classes with their special and private addresses, masks with network and broadcast addresses and a shortcut for block sizes, subnetting and the same-subnet test, CIDR blocks that must start at a multiple of their size, splitting a block and choosing one for a customer, route aggregation, longest prefix match and how to count subnets, ARP, DHCP, ICMP with traceroute, and NAT, the IPv4 header field by field with a decoded example and its checksum, what a router changes, fragmentation with offsets and the MF and DF flags, reading a fragment and cutting a datagram twice, and IPv6 in brief, with 38 of the 44 past GATE questions on the two chapters worked in full and short answers for the other 6, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-routing',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'Routers and routing algorithms, made simple',
+    file: '/book-content/cs/networks/routing.html',
+    chapters: { 'Routers & Routing Algorithms': '' },
+    summary: 'What a router does and how forwarding differs from routing, least-cost paths and sink trees, Dijkstra’s algorithm worked by hand, link state routing with its link state packets, sequence numbers and flooding, the Bellman–Ford equation and distance vector routing in rounds, how to spot the links that carry no traffic, count to infinity, split horizon and poisoned reverse and where they fail, link state against distance vector, hierarchical routing and autonomous systems with RIP, OSPF and BGP, and the leaky bucket and the token bucket with burst times, with 13 of the 19 past GATE questions on the chapter worked in full and short answers for the other 6, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
