@@ -203,5 +203,15 @@ export const BOOKS = [
     chapters: { 'Miscellaneous Topics': '' },
     summary: 'Inversions and what sorting questions count, stable, in-place and adaptive sorts, bubble sort with and without the early-exit flag, selection sort with its swaps and cycles, insertion sort and nearly sorted lists, which sort suits which list, why comparison sorts need n log n comparisons and how counting sort and radix sort avoid it, linear and binary search, the smallest and largest together in ⌈3n/2⌉ − 2 comparisons and the second largest by a knockout tournament, P, NP, NP-complete and NP-hard, reductions between independent set, vertex cover and clique, hard problems and their easy cousins such as 2-SAT, Euler circuits and 2-colouring, design methods, backtracking on 4 queens and Horner’s rule, and short recaps of graph search and hashing, with each of the 64 past GATE questions on the chapter answered, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-layers-ethernet',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'Network layers, delays and Ethernet, made simple',
+    file: '/book-content/cs/networks/layers-ethernet.html',
+    chapters: { 'Concept of Layering': '', 'Ethernet': 'mac' },
+    summary: 'How long a packet takes to cross a link, with transmission and propagation delay and the bits a link holds, the OSI and TCP/IP layers and the unit of data at each, which layers hosts, routers and switches run and how often a packet visits each, circuit and packet switching, store and forward over many links with the (n + k − 1) rule and the best packet size, bit rate, baud rate and Manchester coding, ALOHA and its vulnerable time, CSMA and CSMA/CD with the smallest frame and the longest cable, binary exponential backoff, the Ethernet frame and its padding, token ring latency and efficiency, Wi-Fi with hidden terminals and RTS/CTS, learning switches, collision and broadcast domains and the spanning tree, and MAC addresses with ARP, with each of the 29 past GATE questions on the two chapters answered and 5 more on the same ideas, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

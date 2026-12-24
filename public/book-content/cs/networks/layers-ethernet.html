@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Network layers, delays and Ethernet for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: transmission and propagation delay, the OSI and TCP/IP layers and what each device runs, circuit and packet switching, store and forward over many links, line coding and Manchester encoding, ALOHA, CSMA and CSMA/CD with the minimum frame size, the Ethernet frame, token ring, wireless LANs, hubs, switches, bridges and spanning trees, and MAC addresses with ARP, with every past GATE question on the two chapters worked step by step, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>Network layers, delays and Ethernet, made simple</h1>
+   <p class="lead">Every networks question starts from a few ideas: how long a packet takes to cross a link, which layer does which job, and how many computers can share one cable without talking over each other. This book explains them in short, plain steps, with a picture for each idea and a step-by-step solution for every past GATE question on these chapters.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 29 past questions on these two chapters, in 13 of the 20 years from 2007 to 2026: 13 on layering and 16 on Ethernet and sharing a LAN. This book works all 29 in full, and 5 more on the same ideas that GATE files under other chapters: four on delays (Flow Control) and one on ARP (IP Addresses).</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">A 1000-byte packet on a 1 Mbps link 2000 km long. The last bit leaves after Tt = 8 ms and needs Tp = 10 ms to fly across, so the packet has fully arrived after 18 ms.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">One link</a><a href="#layers">Layers</a><a href="#devices">Devices</a><a href="#switching">Switching</a><a href="#pipeline">Store and forward</a><a href="#signals">Signals</a><a href="#mac">ALOHA</a><a href="#csma">CSMA/CD</a><a href="#ethernet">Ethernet</a><a href="#token">Token ring</a><a href="#wifi">Wi-Fi</a><a href="#switches">Switches</a><a href="#arp">ARP</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 ONE LINK ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>How a packet crosses one link</h2>
+ <div class="text">
+  <p>A computer network carries data from one machine to another. The data travels in pieces called <strong>packets</strong>. On a single link a piece is called a <strong>frame</strong>. On its way a packet may cross several links, joined by switches and routers. This chapter looks at one link: how long does a packet take to cross it?</p>
+ </div>
+ <h3>Units first</h3>
+ <div class="text"><ul class="pts">
+  <li>A <strong>bit</strong> is one 0 or 1. A <strong>byte</strong> is 8 bits. Packet and file sizes are often given in bytes, but link speeds are in bits per second, so multiply bytes by 8 first.</li>
+  <li>A link’s speed is called its <strong>data rate</strong> or <strong>bandwidth</strong>, R: the number of bits it puts on the wire each second (bps).</li>
+  <li>In a rate, k, M and G are powers of 10: 1 kbps = 10<sup>3</sup> bps, 1 Mbps = 10<sup>6</sup> bps, 1 Gbps = 10<sup>9</sup> bps.</li>
+  <li>In a size, K can mean 1000 or 1024. GATE usually says which. When it does not, try both and see which one gives an option.</li>
+  <li>Times: 1 ms = 10<sup>−3</sup> s, 1 µs = 10<sup>−6</sup> s, 1 ns = 10<sup>−9</sup> s.</li>
+ </ul></div>
+ <h3>The four delays</h3>
+ <div class="text"><p>At each link, a packet spends time in four ways.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Delay</th><th>What it is</th><th>How to get it</th><th>Depends on</th></tr></thead>
+  <tbody>
+   <tr><td>Transmission delay, Tt</td><td>The time to push all L bits of the packet onto the link</td><td>Tt = L / R</td><td>Packet size and data rate, not distance</td></tr>
+   <tr><td>Propagation delay, Tp</td><td>The time one bit takes to travel the length d of the link at the signal speed v</td><td>Tp = d / v</td><td>Distance and medium, not packet size</td></tr>
+   <tr><td>Queuing delay</td><td>Time spent waiting in a buffer behind other packets</td><td>Given, or ignored</td><td>How busy the link is</td></tr>
+   <tr><td>Processing delay</td><td>The time a router takes to read the header and pick the next link</td><td>Given, or ignored</td><td>The router</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The signal speed v is about 2 × 10<sup>8</sup> m/s in copper and in optical fibre, and 3 × 10<sup>8</sup> m/s through air and space. GATE always gives it.</p></div>
+ <div class="box trick"><b>Trick</b><p>Transmission asks “how many bits, and how fast?”. Propagation asks “how far?”. A bigger packet makes Tt longer and leaves Tp alone. A longer cable makes Tp longer and leaves Tt alone.</p></div>
+ <h3>When has the packet arrived?</h3>
+ <div class="text"><p>The sender puts the first bit on the link at time 0 and the last bit at time Tt. Every bit then needs Tp to reach the far end. So the first bit arrives at Tp, and the last bit at Tt + Tp. The picture at the top of this book shows it: time runs downwards, and the slanted band is the packet in flight.</p></div>
+ <p class="eq">Time to deliver one packet over one link = Tt + Tp</p>
+ <div class="box key"><b>GATE 2017</b><p>Hosts X and Y are joined by one direct link of 10<sup>6</sup> bits/s. They are 10 000 km apart and the signal speed is 2 × 10<sup>8</sup> m/s. X sends a file of 50 000 bytes as one large message. Its transmission delay is p ms and its propagation delay q ms. What are p and q?</p></div>
+<pre class="calc">Given  L = 50 000 bytes
+         = 400 000 bits
+       R = 10<sup>6</sup> bps
+       d = 10 000 km = 10<sup>7</sup> m
+       v = 2 × 10<sup>8</sup> m/s
+p = L/R = 400 000/10<sup>6</sup> s
+  = 0.4 s = 400 ms
+q = d/v = 10<sup>7</sup>/(2 × 10<sup>8</sup>) s
+  = 0.05 s = 50 ms</pre>
+ <div class="text"><p>So p = 400 and q = 50, option (D). Option (B) swaps the two numbers. To avoid that trap, remember which delay depends on the file size: only p does.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>An earth station sends to a satellite 2100 km up, over a 100 Mbps link. The signal travels at 3 × 10<sup>8</sup> m/s. How long, in milliseconds to two decimal places, does the satellite take to receive a 1000-byte packet completely?</p></div>
+<pre class="calc">Given  L = 1000 bytes = 8000 bits
+       R = 100 Mbps = 10<sup>8</sup> bps
+       d = 2100 km = 2.1 × 10<sup>6</sup> m
+       v = 3 × 10<sup>8</sup> m/s
+Tt = 8000/10<sup>8</sup> s = 0.08 ms
+Tp = 2.1 × 10<sup>6</sup>/(3 × 10<sup>8</sup>) s = 7 ms
+Time = Tt + Tp = 7.08 ms</pre>
+ <div class="text"><p>“Receive completely” means the last bit has arrived, so add both delays: 7.08 ms. Here the packet is tiny next to the distance, so almost all the time is spent flying.</p></div>
+ <h3>How many bits are on the wire?</h3>
+ <div class="text"><p>The sender does not wait for its first bit to arrive; it keeps sending. By the time the first bit reaches the far end, Tp seconds have passed and R × Tp bits are on the link. This number, the <strong>bandwidth-delay product</strong>, is how many bits the link holds at once, like the volume of a pipe.</p></div>
+ <p class="eq">Bits in flight = R × Tp</p>
+ <div class="text"><p>Each bit also takes up a length of wire. Sending one bit takes 1/R seconds, and in that time the signal moves v/R metres.</p></div>
+ <p class="eq">Length of one bit = v / R</p>
+<pre class="calc">Given  R = 10 Mbps = 10<sup>7</sup> bps
+       v = 2 × 10<sup>8</sup> m/s, d = 2 km
+Length of one bit = v/R
+  = 2 × 10<sup>8</sup>/10<sup>7</sup> = 20 m
+Tp = 2000/(2 × 10<sup>8</sup>) s = 10 µs
+Bits in flight = R × Tp
+  = 10<sup>7</sup> × 10<sup>−5</sup> = 100 bits</pre>
+ <div class="text"><p>Both ways give the same answer: a 2 km cable holds 2000/20 = 100 bits.</p></div>
+ <h3>The ratio a</h3>
+ <div class="text"><p>Many later formulas use one ratio:</p></div>
+ <p class="eq">a = Tp / Tt</p>
+ <div class="text"><ul class="pts">
+  <li>Small a (a short link, or big frames): the sender is still sending when its first bit arrives.</li>
+  <li>Big a (a long link, small frames or a very fast link): the whole frame is on the wire, flying, long before its first bit arrives.</li>
+ </ul><p>Chapter 8 shows that detecting collisions on a shared cable needs a ≤ 1/2.</p></div>
+ <div class="box trap"><b>Trap</b><p>Two slips cost the most marks here. First, dividing bytes by bits per second: multiply by 8 first. Second, using 2<sup>20</sup> for an M in a rate: 1 Mbps is exactly 10<sup>6</sup> bits per second.</p></div>
+</div></section>
+
+<!-- ============ 2 LAYERS ============ -->
+<section id="layers" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Layers: who does which job</h2>
+ <div class="text">
+  <p>Sending a web page across the world needs many jobs: turning bits into signals, marking where each frame starts, finding a route, fixing lost data, and agreeing on what the bytes mean. No single program does all of them. The jobs are split into <strong>layers</strong> stacked on top of each other.</p>
+  <ul class="pts">
+   <li>Each layer does one group of jobs.</li>
+   <li>It uses the services of the layer below, and offers services to the layer above.</li>
+   <li>One layer can be changed without touching the others. A web browser works the same over Wi-Fi or over a cable, because only the lower layers change.</li>
+  </ul>
+ </div>
+ <h3>The OSI model: seven layers</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Layer</th><th>Name</th><th>Its job</th><th>Unit of data</th><th>Examples</th></tr></thead>
+  <tbody>
+   <tr><td>7</td><td>Application</td><td>Gives network services to programs: the web, mail, file transfer, name lookup</td><td>Message</td><td>HTTP, SMTP, FTP, DNS</td></tr>
+   <tr><td>6</td><td>Presentation</td><td>Puts data in a form both sides understand: character codes, compression, encryption</td><td>Message</td><td>Done inside the program in TCP/IP</td></tr>
+   <tr><td>5</td><td>Session</td><td>Opens, manages and closes a dialogue between two programs; adds checkpoints to long transfers</td><td>Message</td><td>Done inside the program in TCP/IP</td></tr>
+   <tr><td>4</td><td>Transport</td><td>Carries data between two programs on the two end hosts: port numbers, segments, reliable delivery, flow control, congestion control</td><td>Segment</td><td>TCP, UDP</td></tr>
+   <tr><td>3</td><td>Network</td><td>Carries packets from the source host to the destination host across many networks: IP addresses, routing, fragmentation</td><td>Packet, also called a datagram</td><td>IP, ICMP, routing protocols such as BGP</td></tr>
+   <tr><td>2</td><td>Data link</td><td>Carries frames across one link: framing, MAC addresses, error detection, sharing the medium</td><td>Frame</td><td>Ethernet, PPP, HDLC, Wi-Fi</td></tr>
+   <tr><td>1</td><td>Physical</td><td>Sends bits as signals: line coding, bit timing (bit synchronization), cables and connectors</td><td>Bit</td><td>Cables, repeaters, hubs</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>From layer 1 upwards: <em>Please Do Not Throw Sausage Pizza Away</em>, for Physical, Data link, Network, Transport, Session, Presentation, Application.</p></div>
+ <h3>The TCP/IP stack: the one the Internet uses</h3>
+ <div class="text"><p>The Internet uses a simpler stack of five layers. Its top layer, the application layer, does the work of OSI layers 5, 6 and 7. The picture shows the two side by side, with the name of the unit of data at each layer.</p></div>
+ <figure>
+  <div id="fig-layers"></div>
+  <figcaption>The OSI model and the TCP/IP stack. TCP/IP has no separate session and presentation layers: each program does that work itself. The unit of data has a different name at each layer.</figcaption>
+ </figure>
+ <div class="text"><p>The data link layer is often split in two. Its lower part, the <strong>MAC sublayer</strong> (medium access control), decides who may send when many machines share one medium; Chapters 7 to 11 are about it. Its upper part, the <strong>LLC sublayer</strong> (logical link control), talks to the network layer.</p></div>
+ <h3>Headers: how the layers talk</h3>
+ <div class="text">
+  <p>On the way down, each layer adds its own <strong>header</strong> in front of what it got from above: the transport header in front of the message, the IP header in front of that, and so on. The data link layer also adds a <strong>trailer</strong> at the end, holding a check value for error detection. This wrapping is called <strong>encapsulation</strong>.</p>
+  <p>On the way up at the receiver, each layer reads and removes its own header, and hands the rest up. A layer only ever reads the header written by the same layer on the other side.</p>
+ </div>
+ <figure>
+  <div id="fig-encap"></div>
+  <figcaption>Encapsulation. The message gets a transport header (a segment), then an IP header (a packet), then a frame header and trailer (a frame). The physical layer sends the whole frame as bits.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2012</b><p>The protocol data unit (PDU) of the application layer in the Internet stack is: segment, datagram, message or frame?</p></div>
+ <div class="text"><p>Message, option (C). Going down the stack the names are message, segment, packet (datagram), frame, bits. Datagram is the network layer’s unit (and UDP’s), and frame is the data link layer’s.</p></div>
+ <h3>Jobs GATE asks about</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Layer</th></tr></thead>
+  <tbody>
+   <tr><td>Bit synchronization: the receiver’s clock keeping time with the bits</td><td>Physical</td></tr>
+   <tr><td>Framing: finding where each frame starts and ends</td><td>Data link</td></tr>
+   <tr><td>Error detection on one link (CRC in the trailer)</td><td>Data link</td></tr>
+   <tr><td>Sharing one medium between many machines</td><td>Data link (MAC sublayer)</td></tr>
+   <tr><td>Routing: choosing the path across networks</td><td>Network</td></tr>
+   <tr><td>Process-to-process delivery with port numbers</td><td>Transport</td></tr>
+   <tr><td>End-to-end reliability, flow control and congestion control</td><td>Transport</td></tr>
+   <tr><td>Dialogue control and checkpoints</td><td>Session</td></tr>
+   <tr><td>Code conversion, compression, encryption</td><td>Presentation</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2014</b><p>Which pair of OSI layer or sublayer and job is wrong: network layer and routing; data link layer and bit synchronization; transport layer and end-to-end process communication; MAC sublayer and channel sharing?</p></div>
+ <div class="text"><p>Data link layer and bit synchronization is wrong, option (B): keeping in step with each bit is the physical layer’s job. The data link layer synchronizes on whole frames. The other three pairs are right.</p></div>
+ <h3>Which protocol sits where</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Layer</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td>HTTP, SMTP, FTP, Telnet</td><td>Application</td><td>They run over TCP</td></tr>
+   <tr><td>DNS, DHCP</td><td>Application</td><td>They run over UDP</td></tr>
+   <tr><td>TCP, UDP</td><td>Transport</td><td>TCP is reliable and connection-based; UDP is neither</td></tr>
+   <tr><td>IP, ICMP</td><td>Network</td><td>ICMP carries error reports such as “time exceeded”</td></tr>
+   <tr><td>RIP, OSPF, BGP</td><td>Network</td><td>They choose routes. RIP is carried in UDP, OSPF directly in IP, BGP in TCP</td></tr>
+   <tr><td>ARP</td><td>Between network and data link</td><td>Finds the MAC address that goes with an IP address (Chapter 13)</td></tr>
+   <tr><td>Ethernet, PPP, HDLC, Wi-Fi (802.11)</td><td>Data link</td><td>PPP joins two machines over one point-to-point link</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>BGP travels inside TCP, yet it belongs to the network layer: its job, choosing routes, is the network layer’s job. Put a protocol where its job is, not where its messages are carried.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Match SMTP, BGP, TCP and PPP with the application, transport, data link, network and physical layers.</p></div>
+ <div class="text"><p>SMTP (mail) is an application protocol, BGP (routing between networks) is network layer, TCP is transport, and PPP (a point-to-point link) is data link: P-1, Q-4, R-2, S-3, option (B). The trap option (C) puts PPP in the physical layer; PPP builds frames, so it is a data link protocol.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Match (a) network layer, (b) transport layer and (c) data link layer with (I) packet routing, (II) framing and error handling, (III) host to host communication.</p></div>
+ <div class="text"><p>Routing is the network layer’s job and framing is the data link layer’s, so (a)-(I) and (c)-(II). That leaves (b)-(III): the transport layer joins the two end hosts directly, end to end, which is why the original TCP/IP model calls it the host-to-host layer. The answer is option (B).</p></div>
+ <div class="box trick"><b>Trick</b><p>Layers 1, 2 and 3 work <em>hop by hop</em>: every router on the path runs them. Layers 4 and above work <em>end to end</em>: only the two end hosts run them. Chapter 3 builds on this.</p></div>
+</div></section>
+
+<!-- ============ 3 DEVICES ============ -->
+<section id="devices" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Layers inside hosts, routers and switches</h2>
+ <div class="text"><p>Not every box on a path runs every layer. A box runs only the layers its job needs, and it can only read the headers of those layers.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Device</th><th>Layers it runs</th><th>What it reads</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>Host (an end computer)</td><td>All of them</td><td>Every header and the data</td><td>Creates the data, and finally receives it</td></tr>
+   <tr><td>Router</td><td>1, 2 and 3</td><td>The IP header</td><td>Picks the next link for each packet; joins different networks</td></tr>
+   <tr><td>Switch or bridge</td><td>1 and 2</td><td>The MAC addresses in the frame header</td><td>Sends each frame only towards its destination, inside one LAN</td></tr>
+   <tr><td>Hub or repeater</td><td>1 only</td><td>Nothing: it only sees bits</td><td>Copies the bits it hears out of every other port</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Counting visits to a layer</h3>
+ <div class="text"><p>Follow a packet from host S to host D through two routers. At S it goes down the stack. At each router it comes up to the network layer, where the router reads the IP header, and goes down again. At D it goes up the stack.</p></div>
+ <figure>
+  <div id="fig-path"></div>
+  <figcaption>A packet from S to D through two routers. The line goes down at S, up and down at each router, and up at D. The network layer is visited 4 times, the data link layer 6 times.</figcaption>
+ </figure>
+ <div class="text"><p>The two hosts use each layer once. A router uses its network layer once, but its data link layer twice: once to take the frame in, once to send a new frame out. So with r routers on the way:</p></div>
+<pre class="calc">network layer visits   = r + 2
+data link layer visits = 2r + 2
+physical layer visits  = 2r + 2</pre>
+ <div class="box key"><b>GATE 2013</b><p>Source S and destination D are joined through two routers. How many times does each packet visit the network layer and the data link layer on its way from S to D?</p></div>
+<pre class="calc">Given  r = 2 routers
+network layer   = 2 + 2     = 4
+data link layer = 2 × 2 + 2 = 6</pre>
+ <div class="text"><p>Network layer 4 times and data link layer 6 times: option (C).</p></div>
+ <h3>What a router changes</h3>
+ <div class="text"><ul class="pts">
+  <li>It lowers the <strong>TTL</strong> (time to live) field of the IP header by 1. If TTL reaches 0, it drops the packet and sends back an ICMP “time exceeded” message. This stops a packet from looping for ever.</li>
+  <li>It works out the IP header checksum again, because the TTL changed.</li>
+  <li>If the next link carries only smaller packets (it has a smaller MTU), it may cut the packet into fragments.</li>
+  <li>It wraps the packet in a new frame for the next link, with new MAC addresses (Chapter 13).</li>
+ </ul><p>A router does <em>not</em> join fragments back together; only the destination host does that. It does not change the IP addresses (unless it does address translation, NAT) and does not read the data.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Which are true of an IP router? I. A router does not change IP packets while forwarding them. II. A router need not run any routing protocol. III. A router should reassemble IP fragments if the MTU of the outgoing link is larger than the incoming packet.</p></div>
+ <div class="text"><ul class="pts">
+  <li>I is false: the TTL and the checksum change at every router.</li>
+  <li>II is true: a router can work from routes typed in by hand (static routes), with no routing protocol at all.</li>
+  <li>III is false: routers never reassemble. Fragments are joined only at the destination host.</li>
+ </ul><p>Only II: option (D).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Host S on an Ethernet LAN sends an IP packet with TTL 32 to host R on a token-ring LAN, through two ISPs joined by point-to-point links. In GATE’s picture the packet crosses two other boxes inside the Ethernet LAN, then five routers (the squares), then two token-ring stations before R. What is the largest possible TTL when R receives it?</p></div>
+ <div class="text"><p>For the largest possible TTL, take the two boxes inside the Ethernet LAN to be bridges, which work at layer 2. Bridges and token-ring stations never read the IP header, so they never touch the TTL. Only the IP hops count. The packet’s IP path is S, the five routers, then R: 6 hops.</p></div>
+<pre class="calc">IP path  S, 5 routers, R
+IP hops  = 6
+TTL at R = 32 − 6 = 26</pre>
+ <div class="text"><p>GATE’s answer is 26: one less for each of the 6 IP hops. Strictly, only the five routers lower the TTL, which would leave 27, but the official key is 26, so for this question count the IP hops. The trap is to count every box in the picture, which gives too small a TTL.</p></div>
+ <h3>What a box can see</h3>
+ <div class="text"><p>A box that reads headers up to layer k can decide only on what those headers hold. A <strong>firewall</strong> is a box that lets some packets through and blocks others. A layer-4 firewall can read:</p><ul class="pts">
+  <li>the source and destination IP addresses, and the protocol (TCP, UDP or ICMP), from the IP header;</li>
+  <li>the source and destination port numbers, and flags such as SYN, from the TCP or UDP header;</li>
+  <li>the time, from its own clock.</li>
+ </ul><p>It cannot see which user on a machine sent a packet, the web address asked for, or the contents. Those live above layer 4, or nowhere in the headers at all.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>A layer-4 firewall can look at all headers up to the transport layer. Which can it NOT do: (A) block all HTTP traffic from 9 PM to 5 AM, (B) block all ICMP traffic, (C) stop incoming traffic from one IP address but allow outgoing traffic to it, (D) block TCP traffic from one user on a multi-user system from 9 PM to 5 AM?</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) It can: HTTP uses TCP port 80, and the firewall has a clock.</li>
+  <li>(B) It can: the IP header says when the packet is ICMP.</li>
+  <li>(C) It can: it sees the source address and the direction of each packet.</li>
+  <li>(D) It cannot: many users share one IP address, and no header up to layer 4 names the user.</li>
+ </ul><p>The answer is option (D).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Host Q reaches host H through routers R1, R2 and R3, in a line. Q downloads a file from H, an HTTP server, using session-layer encryption with DES. What can an intruder learn by sniffing at R2 alone: I1 the URL of the file, I2 the TCP port numbers at Q and H, I3 the IP addresses of Q and H, I4 the link-layer addresses of Q and H?</p></div>
+ <div class="text"><ul class="pts">
+  <li>Encryption at layer 5 scrambles everything handed down from layer 5 and above: the HTTP request, and so the URL. I1 is hidden.</li>
+  <li>The TCP and IP headers are added below layer 5, after encryption, so they travel in the clear. I2 and I3 can be read.</li>
+  <li>The frames R2 sees carry the MAC addresses of the router ports on R2’s own links, not those of Q or H. I4 never reaches R2.</li>
+ </ul><p>Only I2 and I3: option (C).</p></div>
+ <div class="box trick"><b>Trick</b><p>Encryption at layer k hides the data of layer k and of every layer above it. The headers of the layers below k stay readable. Link-layer (MAC) addresses are seen only on the link they belong to.</p></div>
+</div></section>
+
+<!-- ============ 4 SWITCHING ============ -->
+<section id="switching" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Circuit switching and packet switching</h2>
+ <div class="text"><p>When data has to cross many links, the network can run in two basic ways: keep a path reserved for the whole conversation, or let every packet find its own way.</p></div>
+ <h3>Circuit switching</h3>
+ <div class="text"><ul class="pts">
+  <li>Before any data moves, a path is set up from end to end, and a fixed share of every link on it (a time slot, or a band of frequencies) is reserved for this one conversation. That reserved path is the <strong>circuit</strong>.</li>
+  <li>Data then flows along the circuit without stopping. The switches do not store it, and it needs no address: the circuit itself says where it goes.</li>
+  <li>Everything arrives in order, with the same small delay all the time.</li>
+  <li>The reserved share is wasted whenever the two ends are silent.</li>
+  <li>When the conversation ends, the circuit is torn down. The old telephone network worked this way.</li>
+ </ul></div>
+<pre class="calc">time = setup + L/R + Tp of the path</pre>
+ <div class="text"><p>The transmission time L/R is paid only once, because the switches pass the bits straight on.</p></div>
+ <h3>Packet switching with datagrams</h3>
+ <div class="text"><ul class="pts">
+  <li>The data is cut into <strong>packets</strong>, and each packet carries a header with the full destination address.</li>
+  <li>Each router takes in a whole packet, stores it, and then sends it on: <strong>store and forward</strong>.</li>
+  <li>Each packet is routed on its own. Two packets of one message may take different paths and arrive out of order.</li>
+  <li>There is no setup, and the links are shared by everyone, so a silent user wastes nothing. But packets may wait in queues, and may be dropped when a buffer is full.</li>
+  <li>The Internet works this way: IP is a datagram service.</li>
+ </ul></div>
+ <h3>Virtual circuits</h3>
+ <div class="text"><ul class="pts">
+  <li>A setup phase picks one path, and each router on it remembers the connection.</li>
+  <li>Each packet carries a short <strong>virtual-circuit number</strong> instead of the full destination address.</li>
+  <li>All packets follow the same path, so they arrive in order.</li>
+  <li>If a router on the path fails, the virtual circuit breaks and must be set up again.</li>
+  <li>ATM, Frame Relay and X.25 work this way.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>Circuit switching</th><th>Datagrams</th><th>Virtual circuits</th></tr></thead>
+  <tbody>
+   <tr><td>Setup before data?</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+   <tr><td>Path</td><td>Fixed</td><td>Chosen for each packet</td><td>Fixed</td></tr>
+   <tr><td>Order of arrival</td><td>Always in order</td><td>May change</td><td>Always in order</td></tr>
+   <tr><td>Address in each packet</td><td>None needed</td><td>The full destination address</td><td>A short circuit number</td></tr>
+   <tr><td>Routers remember the connection?</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+   <tr><td>Link capacity</td><td>Reserved, wasted when idle</td><td>Shared</td><td>Shared, or reserved if asked</td></tr>
+   <tr><td>A router on the path fails</td><td>The circuit is lost</td><td>Packets go round it</td><td>The circuit is lost</td></tr>
+   <tr><td>Delay</td><td>Steady, no queues</td><td>Varies with the queues</td><td>Varies with the queues</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>One older method, <strong>message switching</strong>, stores and forwards a whole message at every node, as if it were one huge packet. Telegraph networks worked this way.</p></div>
+ <h3>Solved example: one circuit against one big packet</h3>
+ <div class="text"><p>A message of 10<sup>5</sup> bits crosses two links of 100 kbps joined by one switch. Each link has Tp = 5 ms. Setting up a circuit takes 100 ms. Compare circuit switching with sending the message as one packet, store and forward.</p></div>
+<pre class="calc">Given  L = 10<sup>5</sup> bits, R = 10<sup>5</sup> bps
+       k = 2 links, Tp = 5 ms each
+       setup = 100 ms
+L/R = 1 s = 1000 ms
+circuit = 100 + 1000 + 2 × 5
+        = 1110 ms
+one packet = 2 × 1000 + 2 × 5
+           = 2010 ms</pre>
+ <div class="text"><p>The circuit pays the setup, but sends the message only once. The single packet has no setup, but the switch must receive all of it before sending it on, so the 1000 ms is paid twice. Chapter 5 shows how cutting the message into packets fixes that.</p></div>
+ <div class="box trick"><b>Trick</b><p>In circuit switching the bits flow straight through the switches, so L/R is paid once. In store and forward it is paid again on every link, unless the data is cut into packets that move through the links at the same time.</p></div>
+</div></section>
+
+<!-- ============ 5 STORE AND FORWARD ============ -->
+<section id="pipeline" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Store and forward over many links</h2>
+ <div class="text"><p>A packet crosses k links in a row, joined by k − 1 routers, all of the same data rate. Each router waits for the whole packet before it sends it on. Here Tt is the time to send <em>one packet</em> on <em>one link</em>, and Tp is one link’s propagation delay.</p></div>
+ <h3>One packet</h3>
+ <div class="text"><p>Every link must send the whole packet and carry it across, and every router adds its processing delay:</p></div>
+<pre class="calc">time = k × Tt + k × Tp
+     + (k − 1) × processing</pre>
+ <h3>Many packets: the links work at the same time</h3>
+ <div class="text"><p>Now cut the message into n packets of the same size. While router 1 forwards packet 1, the source is already sending packet 2. Once the first packet is through, one more packet comes out of the last link every Tt.</p></div>
+ <figure>
+  <div id="fig-pipe"></div>
+  <figcaption>Three packets over three links. Each column is one packet time Tt. Packet 1 needs 3 slots to get through; after it, one packet finishes in every slot. All three are through after 3 + 3 − 1 = 5 slots.</figcaption>
+ </figure>
+ <div class="box key"><b>Formulas</b><p>n packets over k links of the same rate:</p></div>
+<pre class="calc">time = (n + k − 1) × Tt + k × Tp
+     + (k − 1) × processing</pre>
+ <div class="text"><p>Read it as: k slots for the first packet to get through, then one more slot for each of the other n − 1 packets. Propagation and processing are paid only once on each link and router, because they too overlap with the sending.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Source S sends a file of 10<sup>6</sup> bits to destination D through routers R1 and R2, over three links of 100 km each. Signals travel at 10<sup>8</sup> m/s, and each link is 1 Mbps. The file is cut into 1000 packets of 1000 bits. What is the total of the transmission and propagation delays?</p></div>
+<pre class="calc">Given  n = 1000 packets, k = 3 links
+       Tt = 1000/10<sup>6</sup> s = 1 ms
+       Tp = 10<sup>5</sup>/10<sup>8</sup> s = 1 ms
+time = (1000 + 3 − 1) × 1 + 3 × 1
+     = 1002 + 3 = 1005 ms</pre>
+ <div class="text"><p>1005 ms, option (A). Option (D), 3003 ms, is what one single packet of 10<sup>6</sup> bits would take.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Node P sends a file of 10<sup>6</sup> bytes to R through router Q, in chunks of 10<sup>3</sup> bytes sent one after another without waiting. Both links are 10<sup>6</sup> bits/s, and propagation, processing and queuing delays are negligible. Q can receive and send at the same time. When, in seconds to 3 decimal places, has R received all the chunks?</p></div>
+<pre class="calc">Given  n = 1000 chunks, k = 2 links
+       chunk = 8000 bits
+       Tt = 8000/10<sup>6</sup> s = 8 ms
+time = (1000 + 2 − 1) × 8 ms
+     = 8008 ms = 8.008 s</pre>
+ <div class="text"><p>8.008 s, option (B). The 8 ms extra is the last chunk’s second hop. Option (D), 16 s, is what sending the whole file as one piece would cost.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Two hosts are joined through a packet switch by links of 10<sup>7</sup> bits/s. Each link has a propagation delay of 20 µs, and the switch starts forwarding a packet 35 µs after it has received it. 10 000 bits are sent in packets of 5000 bits. How long, in µs, from the first bit sent to the last bit received?</p></div>
+<pre class="calc">Given  n = 2 packets, k = 2 links
+       processing = 35 µs
+       Tt = 5000/10<sup>7</sup> s = 500 µs
+       Tp = 20 µs
+time = (2 + 2 − 1) × 500 + 2 × 20
+       + 1 × 35
+     = 1500 + 40 + 35 = 1575 µs</pre>
+ <div class="text"><p>The timeline agrees, step by step:</p></div>
+<pre class="calc">packet 1  host sends     0 to 500
+          at switch      520
+          switch sends   555 to 1055
+packet 2  host sends     500 to 1000
+          at switch      1020
+          switch sends   1055 to 1555
+          last bit in    1575</pre>
+ <div class="text"><p>Packet 2 reaches the switch at 1020 and is ready at 1020 + 35 = 1055, just when the outgoing link becomes free. So the answer is 1575 µs.</p></div>
+ <h3>The cost of headers</h3>
+ <div class="text"><p>Smaller packets overlap better. But every packet carries its own header, so cutting too fine sends many extra header bits. The best packet size lies in between.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Host A sends a file of 10<sup>3</sup> bytes to host B through routers R1 and R2, store and forward, over links of 10<sup>6</sup> bytes/s. Every packet carries 100 bytes of header. Count only transmission time. T1, T2 and T3 are the times when the file goes as 1 packet, as 10 equal parts, and as 20 equal parts. Which is correct?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Case</th><th>Packets n</th><th>Packet size</th><th>Tt per link</th><th>(n + 2) × Tt</th></tr></thead>
+  <tbody>
+   <tr><td>T1</td><td>1</td><td>1000 + 100 = 1100 bytes</td><td>1100 µs</td><td>3 × 1100 = 3300 µs</td></tr>
+   <tr><td>T2</td><td>10</td><td>100 + 100 = 200 bytes</td><td>200 µs</td><td>12 × 200 = 2400 µs</td></tr>
+   <tr><td>T3</td><td>20</td><td>50 + 100 = 150 bytes</td><td>150 µs</td><td>22 × 150 = 3300 µs</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>At 10<sup>6</sup> bytes/s one byte takes 1 µs, and with k = 3 the formula is (n + 2) × Tt. T1 = T3 = 3300 µs and T2 = 2400 µs, so T1 = T3 and T3 &gt; T2: option (D). Ten parts beat one part, but twenty parts spend too much on headers.</p></div>
+ <h3>Links of different speeds</h3>
+ <div class="text"><p>When the links have different rates, packets pile up in front of the slowest link, the <strong>bottleneck</strong>. The first packet takes the sum of its times on each link; after that, one packet comes out every time the slowest link finishes one.</p></div>
+<pre class="calc">time = (Tt1 + Tt2 + … + Ttk)
+     + (n − 1) × (largest Tt)
+     + propagation</pre>
+ <div class="text"><p>With many small packets the first part hardly matters, and the whole file takes about its size divided by the slowest rate.</p></div>
+ <div class="box key"><b>Remember</b><p>The throughput of a path is the rate of its slowest link.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A file of 4 million bytes goes between two hosts over three links in a row, of 2 Mbps, 500 kbps and 1 Mbps. Processing and propagation delays are negligible, there is no other traffic and no extra overhead. How long, in seconds, does the transfer take?</p></div>
+<pre class="calc">Given  L = 4 × 10<sup>6</sup> bytes
+         = 32 × 10<sup>6</sup> bits
+       slowest rate = 500 kbps
+                    = 5 × 10<sup>5</sup> bps
+time = 32 × 10<sup>6</sup>/(5 × 10<sup>5</sup>) = 64 s</pre>
+ <div class="text"><p>64 s, option (B). The faster links just wait for the slow one. Option (D), 16 s, uses the fastest link instead of the slowest.</p></div>
+ <h3>Solved example: packets against a circuit</h3>
+ <div class="text"><p>Take the message of Chapter 4: 10<sup>5</sup> bits over two links of 100 kbps, with Tp = 5 ms each. A circuit took 1110 ms and one big packet 2010 ms. Now send it as 10 packets, then as 100 packets, ignoring headers.</p></div>
+<pre class="calc">10 packets of 10<sup>4</sup> bits:
+  Tt = 10<sup>4</sup>/10<sup>5</sup> s = 100 ms
+  time = (10 + 1) × 100 + 2 × 5
+       = 1110 ms
+100 packets of 10<sup>3</sup> bits:
+  Tt = 10 ms
+  time = (100 + 1) × 10 + 2 × 5
+       = 1020 ms</pre>
+ <div class="text"><p>Ten packets already match the circuit, and a hundred beat it, with no setup at all. That is why the Internet uses packets.</p></div>
+ <div class="box trap"><b>Trap</b><p>Use Tt for <em>one packet</em>, not for the whole file, in (n + k − 1) × Tt. And count links, not routers: k routers in the middle make k + 1 links.</p></div>
+</div></section>
+
+<!-- ============ 6 SIGNALS ============ -->
+<section id="signals" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Bits on the wire</h2>
+ <div class="text"><p>The physical layer turns bits into a signal: voltage levels on a copper wire, pulses of light in a fibre, or radio waves. How it does this is called <strong>line coding</strong>.</p></div>
+ <h3>Bit rate and baud rate</h3>
+ <div class="text"><ul class="pts">
+  <li>The <strong>bit rate</strong> is the number of bits sent per second.</li>
+  <li>The <strong>baud rate</strong> is the number of signal elements sent per second: how many times per second the line can take a new level.</li>
+  <li>If one signal element carries b bits (2<sup>b</sup> levels), bit rate = baud rate × b. If a code needs two signal elements for each bit, the baud rate is twice the bit rate.</li>
+ </ul></div>
+ <h3>Three line codes</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>NRZ</strong> (non-return to zero): one level for 1, another for 0, held for the whole bit. Simple, but a long run of equal bits has no change at all, and the receiver can lose count of how many bits went by.</li>
+  <li><strong>Manchester</strong>: each bit is cut into two halves, with a change of level in the middle of every bit. In the convention Ethernet uses, a 1 is low then high and a 0 is high then low; some books use the opposite convention. The change in the middle gives the receiver a clock tick in every bit, so the code carries its own clock.</li>
+  <li><strong>Differential Manchester</strong>: there is still a change in the middle of every bit, for the clock. The bit value is told by the start of the bit: a 0 has a change there, a 1 has none. Token ring uses it.</li>
+ </ul></div>
+ <figure>
+  <div id="fig-wave"></div>
+  <figcaption>The bits 1 0 1 1 0 0 1 0 in the three codes. NRZ changes level only when the bit value changes. Manchester and differential Manchester change in the middle of every bit, so they need two signal elements per bit.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2007</b><p>In Ethernet with Manchester encoding, is the bit rate half the baud rate, twice the baud rate, the same as the baud rate, or none of these?</p></div>
+<pre class="calc">signal elements per bit = 2
+baud rate = 2 × bit rate
+bit rate  = baud rate / 2</pre>
+ <div class="text"><p>Half the baud rate: option (A). Classic 10 Mbps Ethernet signals at 20 Mbaud. The trap option (B) turns the rule upside down: the line changes twice as often as bits arrive, not the other way round.</p></div>
+ <div class="box trap"><b>Trap</b><p>Manchester does not make the link faster. It doubles the signal changes per bit, so for the same baud rate it carries half the bits that NRZ would.</p></div>
+ <h3>Bit errors</h3>
+ <div class="text"><p>Noise on the line can flip a bit. If every bit flips with the same probability p, each on its own, then for a message of n bits:</p></div>
+<pre class="calc">P(no error)   = (1 − p)<sup>n</sup>
+P(some error) = 1 − (1 − p)<sup>n</sup>
+P(k errors)   = C(n,k) p<sup>k</sup> (1−p)<sup>n−k</sup></pre>
+ <div class="box key"><b>GATE 2025</b><p>A 5-bit message crosses a noisy channel that flips each bit with probability 0.01, each bit on its own. What is the probability, to three decimal places, that the message arrives without error?</p></div>
+<pre class="calc">Given  n = 5, p = 0.01
+P = 0.99<sup>5</sup>
+0.99<sup>2</sup> = 0.9801
+0.99<sup>4</sup> = 0.9801<sup>2</sup> = 0.96059601
+0.99<sup>5</sup> = 0.96059601 × 0.99
+     = 0.95099 ≈ 0.951</pre>
+ <div class="text"><p>The answer is 0.951. A quick check: for small p, (1 − p)<sup>n</sup> is close to 1 − np = 1 − 0.05 = 0.95.</p></div>
+ <h3>Solved example: long frames</h3>
+ <div class="text"><p>Frames of 1000 bits cross a link whose bit error probability is 10<sup>−4</sup>. What share of frames arrive with no error, and with exactly one error?</p></div>
+<pre class="calc">Given  n = 1000, p = 10<sup>−4</sup>
+P(no error) = 0.9999<sup>1000</sup> ≈ 0.905
+P(one error)
+  = 1000 × 10<sup>−4</sup> × 0.9999<sup>999</sup>
+  = 0.1 × 0.9049 ≈ 0.090</pre>
+ <div class="text"><p>About 90.5% of frames are clean and 9% have one wrong bit; the rest have two or more. Longer frames are hit more often, which is why links check every frame for errors.</p></div>
+ <div class="box trick"><b>Trick</b><p>When np is small, (1 − p)<sup>n</sup> ≈ 1 − np, and more exactly e<sup>−np</sup>. For 1000 bits at p = 10<sup>−4</sup>, np = 0.1 and e<sup>−0.1</sup> ≈ 0.905.</p></div>
+</div></section>
+
+<!-- ============ 7 ALOHA ============ -->
+<section id="mac" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Sharing one channel: ALOHA</h2>
+ <div class="text"><p>On a radio channel, or on an old Ethernet cable, many stations share one medium. If two of them send at the same moment, their signals mix and both frames are lost. That is a <strong>collision</strong>. The <strong>MAC sublayer</strong> (medium access control) decides who may send when.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Family</th><th>Idea</th><th>Examples</th><th>Good when</th><th>Weak when</th></tr></thead>
+  <tbody>
+   <tr><td>Channel partitioning</td><td>Give each station a fixed share: a time slot or a band of frequencies</td><td>TDMA, FDMA</td><td>Every station sends all the time</td><td>Most stations are idle: their shares are wasted</td></tr>
+   <tr><td>Random access</td><td>Send when you have data, and deal with collisions when they happen</td><td>ALOHA, CSMA, CSMA/CD, CSMA/CA</td><td>Traffic is light and comes in bursts</td><td>Traffic is heavy: collisions pile up</td></tr>
+   <tr><td>Taking turns</td><td>Pass the right to send from station to station</td><td>Polling, token passing</td><td>Traffic is heavy: no collisions at all</td><td>A station waits for its turn even on an empty channel</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Exactly one sender</h3>
+ <div class="text"><p>Time is cut into slots. n stations each send in a slot with probability p, each on its own. A slot carries a frame only if <em>exactly one</em> station sends: none sending wastes the slot, two or more collide.</p></div>
+<pre class="calc">P(exactly one) = n × p × (1 − p)<sup>n−1</sup></pre>
+ <div class="text"><p>Pick which station sends (n ways); it sends (p); the other n − 1 all keep quiet ((1 − p) each).</p></div>
+ <div class="box key"><b>GATE 2007</b><p>A slotted LAN has n stations, and each sends in a slot with probability p. What is the probability that only one station sends in a given slot: np(1 − p)<sup>n−1</sup>, (1 − p)<sup>n−1</sup>, p(1 − p)<sup>n−1</sup> or 1 − (1 − p)<sup>n−1</sup>?</p></div>
+ <div class="text"><p>np(1 − p)<sup>n−1</sup>, option (A). Option (C) is the chance that one <em>particular</em> station is the only sender; any of the n stations will do, so multiply by n.</p></div>
+ <div class="text"><p>The best p is 1/n. For two stations that gives 2 × ½ × ½ = 0.5. For many stations it gives (1 − 1/n)<sup>n−1</sup>, which falls towards 1/e ≈ 0.368: for n = 10 it is 0.9<sup>9</sup> ≈ 0.387.</p></div>
+ <div class="text"><p>When the stations have different probabilities, add up, for each station, the chance that it sends and all the others keep quiet.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Four nodes S1 to S4 share a slotted LAN. In a slot they have a frame to send with probabilities 0.1, 0.2, 0.3 and 0.4. More than one sender in a slot is a collision. What is the probability that the first slot carries a frame without collision?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Only sender</th><th>It sends</th><th>The other three keep quiet</th><th>Product</th></tr></thead>
+  <tbody>
+   <tr><td>S1</td><td>0.1</td><td>0.8 × 0.7 × 0.6 = 0.336</td><td>0.0336</td></tr>
+   <tr><td>S2</td><td>0.2</td><td>0.9 × 0.7 × 0.6 = 0.378</td><td>0.0756</td></tr>
+   <tr><td>S3</td><td>0.3</td><td>0.9 × 0.8 × 0.6 = 0.432</td><td>0.1296</td></tr>
+   <tr><td>S4</td><td>0.4</td><td>0.9 × 0.8 × 0.7 = 0.504</td><td>0.2016</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The sum is 0.0336 + 0.0756 + 0.1296 + 0.2016 = 0.4404, about 0.44.</p></div>
+ <h3>Pure ALOHA</h3>
+ <div class="text"><ul class="pts">
+  <li>A station sends a frame as soon as it has one.</li>
+  <li>If no acknowledgement comes back, it waits a random time and sends again.</li>
+  <li>A frame lasts one frame time Tt. It is hit if any other frame starts within Tt <em>before</em> it starts (that frame’s tail overlaps it) or within Tt <em>after</em> it starts (overlapping its tail). So the <strong>vulnerable time</strong> is 2Tt.</li>
+ </ul></div>
+ <h3>Slotted ALOHA</h3>
+ <div class="text"><ul class="pts">
+  <li>Time is cut into slots of one frame time, and a frame may start only at the start of a slot.</li>
+  <li>Two frames now collide only if they pick the same slot, so the vulnerable time is just Tt, half of pure ALOHA’s.</li>
+ </ul></div>
+ <figure>
+  <div id="fig-vuln"></div>
+  <figcaption>The vulnerable time of the gold frame. In pure ALOHA any frame that starts in the 2Tt window around its start overlaps it. In slotted ALOHA only a frame in the same slot can.</figcaption>
+ </figure>
+ <h3>How much gets through</h3>
+ <div class="text"><p>Let G be the average number of frames that stations try to send in one frame time, counting new frames and resent ones. Attempts are taken to arrive at random (a Poisson process), so the chance that no other attempt lands in a window of w frame times is e<sup>−Gw</sup>. The <strong>throughput</strong> S is the average number of frames that get through in one frame time.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Vulnerable time</th><th>Throughput S</th><th>Best load</th><th>Best throughput</th></tr></thead>
+  <tbody>
+   <tr><td>Pure ALOHA</td><td>2Tt</td><td>G e<sup>−2G</sup></td><td>G = 0.5</td><td>1/(2e) ≈ 0.184</td></tr>
+   <tr><td>Slotted ALOHA</td><td>Tt</td><td>G e<sup>−G</sup></td><td>G = 1</td><td>1/e ≈ 0.368</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-curve"></div>
+  <figcaption>Throughput S against the load G. Pure ALOHA peaks at 18.4% when G = 0.5; slotted ALOHA peaks at 36.8% when G = 1. Past the peak, more attempts only bring more collisions.</figcaption>
+ </figure>
+ <div class="text"><p>S is in frames per frame time. To get frames per second, divide by Tt, which is the same as multiplying by the number of frames the channel could carry per second.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A network uses pure ALOHA with frames of 1000 bits on a 1 Mbps channel. All transmissions together, new and resent, form a Poisson process of 1000 frames per second. Throughput is the average number of frames that get through per second. What is it, to the nearest integer?</p></div>
+<pre class="calc">Given  L = 1000 bits, R = 10<sup>6</sup> bps
+       attempts = 1000 frames/s
+Tt = 1000/10<sup>6</sup> s = 1 ms
+G  = 1000 × 0.001 = 1 per frame time
+S  = G e<sup>−2G</sup> = e<sup>−2</sup> ≈ 0.1353
+throughput = 0.1353 × 1000
+           ≈ 135 frames/s</pre>
+ <div class="text"><p>About 135 frames per second (GATE accepted 130 to 140). The load G = 1 is twice pure ALOHA’s best load, so most attempts collide.</p></div>
+ <h3>Solved example: the best a slotted channel can do</h3>
+ <div class="text"><p>A slotted ALOHA channel carries frames of 200 bits at 200 kbps. What is the most it can deliver, in frames per second and in bits per second?</p></div>
+<pre class="calc">Given  L = 200 bits, R = 2 × 10<sup>5</sup> bps
+Tt = 200/(2 × 10<sup>5</sup>) s = 1 ms
+frames per second at most = 1000
+best S = 1/e ≈ 0.368
+throughput ≈ 368 frames/s
+           ≈ 0.368 × 200 kbps
+           ≈ 73.6 kbps</pre>
+ <div class="box trick"><b>Trick</b><p>Pure ALOHA: 18.4% at G = 0.5. Slotted ALOHA: 36.8% at G = 1. Slots double the best throughput because they halve the vulnerable time.</p></div>
+ <div class="box trap"><b>Trap</b><p>G counts every attempt, new frames and resent ones together. And S is per frame time: multiply by the frames the channel can carry per second before comparing with a rate in frames per second.</p></div>
+</div></section>
+
+<!-- ============ 8 CSMA AND CSMA/CD ============ -->
+<section id="csma" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Listen first: CSMA and CSMA/CD</h2>
+ <div class="text"><p>ALOHA sends without looking. <strong>CSMA</strong> (carrier sense multiple access) listens first, and sends only when the channel is idle.</p><ul class="pts">
+  <li>Collisions still happen. A signal needs Tp to reach the other stations, so a station that starts within Tp of another one has not heard it yet. The vulnerable time is Tp.</li>
+  <li>A short Tp (a small a) makes CSMA work well; a long one makes it no better than ALOHA.</li>
+ </ul></div>
+ <h3>What to do when the channel is busy</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind</th><th>When the channel is busy</th><th>Result</th></tr></thead>
+  <tbody>
+   <tr><td>1-persistent</td><td>Keep listening, and send the moment it goes idle</td><td>Little idle time, but two waiting stations collide for sure. Classic Ethernet works this way</td></tr>
+   <tr><td>Non-persistent</td><td>Wait a random time, then listen again</td><td>Fewer collisions, more idle time</td></tr>
+   <tr><td>p-persistent</td><td>For slotted channels: when idle, send with probability p, otherwise wait one slot and repeat</td><td>A balance set by p</td></tr>
+  </tbody>
+ </table></div>
+ <h3>CSMA/CD: listen while you talk</h3>
+ <div class="text"><p>With <strong>collision detection</strong>, a station keeps listening while it sends. If it hears a collision, it stops at once, sends a short <strong>jam signal</strong> so that every station knows, then waits a random time (it <strong>backs off</strong>) and tries again. Classic Ethernet uses CSMA/CD.</p></div>
+ <h3>Why frames must be long enough</h3>
+ <div class="text"><p>Take the worst case. Station A, at one end of the cable, starts sending at time 0. Just before A’s first bit reaches station B at the far end, at time Tp, B senses an idle channel and starts sending too. The collision happens right next to B, and the garbled signal has to travel all the way back to A, arriving just before 2Tp. A notices the collision only if it is still sending then.</p></div>
+ <figure>
+  <div id="fig-cd"></div>
+  <figcaption>The worst case for collision detection. B starts just before A’s first bit reaches it. The collision’s signal gets back to A just before 2Tp, so A must still be sending at 2Tp: its frame must last at least 2Tp.</figcaption>
+ </figure>
+ <p class="eq">Tt ≥ 2Tp</p>
+ <div class="box key"><b>Formulas</b><p>From L/R ≥ 2d/v:</p></div>
+<pre class="calc">smallest frame  L = 2 × Tp × R
+longest cable   d = L × v / (2R)</pre>
+ <div class="box trap"><b>Trap</b><p>Tp here is the <em>one-way</em> delay between the two stations farthest apart; the formula already doubles it. If a question gives the round-trip time, do not double it again.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A network of 20 × 10<sup>6</sup> bits per second uses CSMA/CD. The longest propagation time between two nodes is 40 µs. What is the smallest frame size, in bytes?</p></div>
+<pre class="calc">Given  R = 2 × 10<sup>7</sup> bps, Tp = 40 µs
+L = 2 × Tp × R
+  = 2 × 40 × 10<sup>−6</sup> × 2 × 10<sup>7</sup>
+  = 1600 bits = 200 bytes</pre>
+ <div class="box key"><b>GATE 2024</b><p>An Ethernet segment runs at 10<sup>8</sup> bits/s, is at most 500 m long, and the signal travels at 2 × 10<sup>8</sup> m/s. What is the smallest frame size, in bits, for collision detection?</p></div>
+<pre class="calc">Given  R = 10<sup>8</sup> bps, d = 500 m
+       v = 2 × 10<sup>8</sup> m/s
+Tp = 500/(2 × 10<sup>8</sup>) s = 2.5 µs
+L = 2 × 2.5 × 10<sup>−6</sup> × 10<sup>8</sup> = 500 bits</pre>
+ <div class="box key"><b>GATE 2013</b><p>An Ethernet LAN sends at 500 Mbps with frames of 10 000 bits. The signal speed in the cable is 200 000 km/s. What is the longest the cable can be, in km?</p></div>
+<pre class="calc">Given  L = 10<sup>4</sup> bits
+       R = 5 × 10<sup>8</sup> bps
+       v = 2 × 10<sup>5</sup> km/s
+Tt = 10<sup>4</sup>/(5 × 10<sup>8</sup>) s = 20 µs
+Tp ≤ Tt/2 = 10 µs
+d  ≤ 2 × 10<sup>5</sup> × 10 × 10<sup>−6</sup> = 2 km</pre>
+ <div class="text"><p>2 km, option (B). Forgetting the 2 in Tt ≥ 2Tp would give 4 km, which is not even an option.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A CSMA/CD network sends at 100 Mbps over a 1 km cable with no repeaters. Its smallest frame is 1250 bytes. What is the signal speed in the cable, in km/s?</p></div>
+<pre class="calc">Given  L = 1250 bytes = 10<sup>4</sup> bits
+       R = 10<sup>8</sup> bps, d = 1 km
+Tt = 10<sup>4</sup>/10<sup>8</sup> s = 100 µs
+Tp = Tt/2 = 50 µs
+v  = d/Tp = 1 km/(50 × 10<sup>−6</sup> s)
+   = 20 000 km/s</pre>
+ <div class="text"><p>20 000 km/s, option (D). The smallest frame is exactly the frame with Tt = 2Tp.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Nodes on a shared medium sense the carrier for 5 time units. If they hear nothing, they start sending in the next time unit; if they hear a transmission, they wait for it to end and sense again. They never detect collisions once sending. Every transmission lasts 20 time units, and signals travel 10 metres per time unit. Node P starts sending at t = 0; node Q, d metres away, gets a packet at t = 0 and starts sensing. What is the largest d for which Q avoids colliding with P?</p></div>
+ <div class="text"><p>Q senses from t = 0 to t = 5. It holds back only if P’s first bit reaches it within that time; otherwise it finds the channel quiet, starts sending, and collides with P’s 20-unit transmission.</p></div>
+<pre class="calc">P’s signal reaches Q at t = d/10
+need d/10 ≤ 5
+so   d ≤ 50 m</pre>
+ <div class="text"><p>The answer is 50 metres. It is the same idea as CSMA/CD: listening helps only if the other station’s signal has had time to arrive.</p></div>
+ <h3>Binary exponential backoff</h3>
+ <div class="text"><p>After the m-th collision of the same frame, the station picks a whole number K at random from 0 to 2<sup>m</sup> − 1, and waits K slot times. A <strong>slot time</strong> is 512 bit times: 51.2 µs at 10 Mbps. After 10 collisions the range stops growing (0 to 1023), and after 16 failed attempts the frame is given up.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Collision number m</th><th>K is picked from</th><th>Chance two stations pick the same K</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0, 1</td><td>1/2</td></tr>
+   <tr><td>2</td><td>0 to 3</td><td>1/4</td></tr>
+   <tr><td>3</td><td>0 to 7</td><td>1/8</td></tr>
+   <tr><td>m (up to 10)</td><td>0 to 2<sup>m</sup> − 1</td><td>1/2<sup>m</sup></td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Each collision doubles the range, so the stations spread out and a repeat collision gets less and less likely.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>In an Ethernet LAN, which is true? (A) A station stops sensing the channel once it starts sending a frame. (B) The jam signal pads frames smaller than the minimum size. (C) A station keeps sending a packet after a collision is detected. (D) Exponential backoff lowers the chance of collision on retransmissions.</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) is false: it keeps listening while it sends; that is how it detects a collision.</li>
+  <li>(B) is false: the jam signal makes sure every station notices the collision. Padding, which fills out short frames, is another thing (Chapter 9).</li>
+  <li>(C) is false: it stops at once and sends the jam signal.</li>
+  <li>(D) is true, for the reason in the table above.</li>
+ </ul><p>The answer is option (D).</p></div>
+ <h3>Solved example: who wins after a collision?</h3>
+ <div class="text"><p>Stations A and B collide for the first time. Each picks K from {0, 1}. What are the chances that A sends first, that B sends first, and that they collide again? And after a second collision?</p></div>
+<pre class="calc">first collision: 4 equal cases
+  K of A, B:  00  01  10  11
+  A first:    01         → 1/4
+  B first:    10         → 1/4
+  again:      00, 11     → 2/4
+second collision: 16 cases
+  same K:     4 cases    → 1/4
+  A first:    6 cases    → 3/8</pre>
+ <h3>How efficient is CSMA/CD?</h3>
+ <div class="text"><p>A common model: each frame that gets through costs its own Tt, plus Tp for its last bit to reach every station, and before it about e contention slots of 2Tp each are lost to collisions. So, with a = Tp/Tt:</p></div>
+<pre class="calc">efficiency = Tt/(Tt + Tp + 2e Tp)
+           = 1/(1 + 6.44a)</pre>
+ <div class="text"><p>Some books leave out the Tp after the frame and write 1/(1 + 5.44a). Either way the message is the same: efficiency falls as a grows. For a = 0.1 the first form gives 1/1.644 ≈ 0.608, about 61%.</p></div>
+ <div class="box trick"><b>Trick</b><p>Every CSMA/CD sum comes from one line, Tt ≥ 2Tp. Write it as L/R ≥ 2d/v and solve for whatever is asked: the frame size, the cable length, the data rate or the signal speed.</p></div>
+</div></section>
+
+<!-- ============ 9 ETHERNET ============ -->
+<section id="ethernet" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Ethernet</h2>
+ <div class="text"><p><strong>Ethernet</strong> (IEEE 802.3) is the wired LAN found in almost every building.</p><ul class="pts">
+  <li><strong>Classic Ethernet</strong>: all stations on one shared cable, or joined by a hub. It uses CSMA/CD at 10 Mbps, with Manchester coding.</li>
+  <li><strong>Switched Ethernet</strong>, today’s kind: each station has its own cable to a switch port and can send and receive at the same time (full duplex). There are no collisions, so CSMA/CD is switched off. Speeds run from 100 Mbps to 100 Gbps.</li>
+  <li>Names such as 10BASE-T read as: 10 Mbps, baseband signalling, twisted-pair cable.</li>
+ </ul></div>
+ <h3>The frame</h3>
+ <figure>
+  <div id="fig-frame"></div>
+  <figcaption>An Ethernet frame, sizes in bytes. The preamble and start delimiter only wake up the receiver’s clock and are not counted in the frame size. The frame itself, from the destination address to the CRC, is 64 to 1518 bytes.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Field</th><th>Size</th><th>What it is for</th></tr></thead>
+  <tbody>
+   <tr><td>Preamble</td><td>7 bytes</td><td>10101010 again and again, so the receiver’s clock can lock on</td></tr>
+   <tr><td>Start frame delimiter</td><td>1 byte</td><td>10101011: the frame starts now</td></tr>
+   <tr><td>Destination address</td><td>6 bytes</td><td>The MAC address of the receiver</td></tr>
+   <tr><td>Source address</td><td>6 bytes</td><td>The MAC address of the sender</td></tr>
+   <tr><td>Type or length</td><td>2 bytes</td><td>Which protocol is inside (0x0800 for IPv4, 0x0806 for ARP), or the length of the data</td></tr>
+   <tr><td>Data</td><td>46 to 1500 bytes</td><td>The packet from the layer above, padded up to 46 bytes if it is shorter</td></tr>
+   <tr><td>CRC</td><td>4 bytes</td><td>A 32-bit check value, for error detection</td></tr>
+  </tbody>
+ </table></div>
+<pre class="calc">smallest frame = 6 + 6 + 2 + 46 + 4
+               = 64 bytes = 512 bits
+largest frame  = 6 + 6 + 2 + 1500 + 4
+               = 1518 bytes</pre>
+ <div class="text"><ul class="pts">
+  <li>The 64-byte minimum is the CSMA/CD rule of Chapter 8: at 10 Mbps, 512 bits take 51.2 µs, one slot time, which covers the round trip on a classic network.</li>
+  <li>The most data one frame can carry, 1500 bytes, is Ethernet’s <strong>MTU</strong> (maximum transmission unit).</li>
+  <li>Data shorter than 46 bytes is <strong>padded</strong> with filler bytes. The length field, or the IP header’s own length, tells the receiver how much of it is real.</li>
+  <li>Between frames the sender leaves a gap of 96 bit times.</li>
+  <li>Ethernet does not acknowledge frames. A frame whose CRC is wrong is simply dropped; any recovery is left to the layers above, such as TCP.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>The 64-byte minimum and the 1518-byte maximum do not count the 8 bytes of preamble and start delimiter. The data field alone is 46 to 1500 bytes.</p></div>
+ <h3>MAC addresses</h3>
+ <div class="text"><ul class="pts">
+  <li>A MAC address is 48 bits, written as 6 bytes in hex: 3C:5A:B4:12:9E:07.</li>
+  <li>The first 3 bytes name the maker of the network card; the maker numbers the last 3 bytes so that no two cards share an address. There are 2<sup>48</sup>, about 2.8 × 10<sup>14</sup>, addresses.</li>
+  <li>FF:FF:FF:FF:FF:FF, all 48 bits 1, is the <strong>broadcast</strong> address: every station on the LAN takes the frame.</li>
+  <li>If the lowest bit of the first byte is 1, the address is a <strong>multicast</strong> (group) address. For one ordinary station (unicast) that bit is 0. 3C is 0011 1100, so 3C:5A:B4:12:9E:07 is unicast; 01:00:5E:00:00:FB starts with 01, so it is multicast.</li>
+ </ul></div>
+ <h3>Solved examples</h3>
+ <div class="text"><p><b>Padding.</b> An IP packet of 28 bytes is sent in an Ethernet frame. How much padding is added, and how big is the frame?</p></div>
+<pre class="calc">padding = 46 − 28 = 18 bytes
+frame   = 6 + 6 + 2 + 46 + 4
+        = 64 bytes</pre>
+ <div class="text"><p><b>Efficiency.</b> What share of the time on the wire carries data, for a full frame and for a smallest frame? Each frame also costs 8 bytes of preamble and start delimiter and a gap of 96 bits, which is 12 bytes.</p></div>
+<pre class="calc">full:     1500/(8 + 1518 + 12)
+        = 1500/1538 ≈ 97.5%
+smallest: 46/(8 + 64 + 12)
+        = 46/84 ≈ 54.8%</pre>
+ <div class="text"><p><b>Faster Ethernet.</b> Fast Ethernet keeps the 64-byte minimum but sends 10 times faster. How long can a shared cable be, on paper, with v = 2 × 10<sup>8</sup> m/s?</p></div>
+<pre class="calc">Given  L = 512 bits, R = 10<sup>8</sup> bps
+Tt = 512/10<sup>8</sup> s = 5.12 µs
+d  ≤ v × Tt/2
+   = 2 × 10<sup>8</sup> × 5.12 × 10<sup>−6</sup>/2
+   = 512 m</pre>
+ <div class="text"><p>At 10 Mbps the same sum gives 5120 m. The real limit of classic Ethernet is 2500 m, because repeaters and electronics add delay too. Ten times the speed means one tenth of the cable length, which is one reason fast Ethernet moved to switches.</p></div>
+ <div class="box trick"><b>Trick</b><p>Header and trailer together are 6 + 6 + 2 + 4 = 18 bytes. So the frame is the data plus 18 bytes: 46 + 18 = 64 at least, 1500 + 18 = 1518 at most.</p></div>
+</div></section>
+
+<!-- ============ 10 TOKEN RING ============ -->
+<section id="token" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Taking turns: token ring</h2>
+ <div class="text"><p>Random access lets stations collide and then sort it out. Taking turns avoids collisions altogether. The best known way is the <strong>token ring</strong> (IEEE 802.5).</p><ul class="pts">
+  <li>The stations are joined in a ring. A short special frame, the <strong>token</strong>, travels round it.</li>
+  <li>A station that wants to send waits for the token and holds it. It may send for at most the <strong>token holding time</strong> (THT), then it passes the token on.</li>
+  <li>Each station repeats every bit it receives to the next station, after a small delay of one bit time or a few.</li>
+  <li>No two stations ever send at once, and every station gets its turn within a known time.</li>
+  <li>One station, the <strong>monitor</strong>, keeps the ring healthy: it removes damaged frames and makes a new token if the token is lost.</li>
+ </ul></div>
+ <figure>
+  <div id="fig-ring"></div>
+  <figcaption>A token ring of six stations. Station C holds the token and sends; the others repeat its bits round the ring until they come back to C, which removes them. Then the token moves on to D.</figcaption>
+ </figure>
+ <h3>Ring latency</h3>
+ <div class="text"><p>The <strong>ring latency</strong> is the time a bit takes to go once round the ring: the propagation time of the cable, plus the delay inside each station.</p></div>
+<pre class="calc">ring latency = Tp of the ring
+             + N × (b bits)/R</pre>
+ <div class="text"><p>Here N is the number of stations and b the bits of delay in each. A station that delays the signal by 1 bit adds as much delay as v/R metres of cable, the length of one bit from Chapter 1.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>A token ring runs at 10<sup>7</sup> bps, and signals travel at 200 metres per µs. A 1-bit delay in this network is the same as how many metres of cable?</p></div>
+<pre class="calc">Given  R = 10<sup>7</sup> bps, v = 200 m/µs
+1 bit time = 1/10<sup>7</sup> s = 0.1 µs
+cable = 200 m/µs × 0.1 µs = 20 m</pre>
+ <div class="text"><p>20 metres, option (C).</p></div>
+ <h3>How long can the token be away?</h3>
+ <div class="text"><p>In the worst case every station holds the token for the full THT, and the token also has to travel once round the ring.</p></div>
+<pre class="calc">longest token rotation
+  = ring latency + N × THT</pre>
+ <div class="text"><p>The monitor waits this long before deciding that the token is lost.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A token ring is 2 km long and has 10 stations, the monitor among them. Signals travel at 2 × 10<sup>8</sup> m/s, and the time to send the token itself is ignored. Each station may hold the token for 2 µs. How long, at least, should the monitor wait (in µs) before deciding the token is lost?</p></div>
+<pre class="calc">Given  d = 2 km, v = 2 × 10<sup>8</sup> m/s
+       N = 10, THT = 2 µs
+ring latency = 2000/(2 × 10<sup>8</sup>) s
+             = 10 µs
+wait = 10 + 10 × 2 = 30 µs</pre>
+ <div class="text"><p>30 µs. GATE accepted 28 to 30, because counting only the 9 stations other than the monitor gives 10 + 9 × 2 = 28 µs.</p></div>
+ <h3>Releasing the token, and efficiency</h3>
+ <div class="text"><p>A station can give the token back in two ways:</p><ul class="pts">
+  <li><strong>Early token release</strong>: it puts the token back on the ring right after its frame.</li>
+  <li><strong>Delayed token release</strong>: it waits until its own frame has come all the way round, and only then releases the token.</li>
+ </ul><p>Say each of the N stations has one frame of time Tt to send in each round, the ring latency is Tp, and a = Tp/Tt. After a station sends, the token travels to the next station, which takes Tp/N on average. With delayed release the station first waits a further Tp for its frame to return.</p></div>
+<pre class="calc">early:   Tt/(Tt + Tp/N)
+       = 1/(1 + a/N)
+delayed: Tt/(Tt + Tp + Tp/N)
+       = 1/(1 + (N + 1)a/N)</pre>
+ <h3>Solved example</h3>
+ <div class="text"><p>A ring of 10 stations has a ring latency of 0.5 ms, and each frame takes 1 ms to send. Find the efficiency with early and with delayed token release.</p></div>
+<pre class="calc">Given  N = 10, Tt = 1 ms, Tp = 0.5 ms
+a = Tp/Tt = 0.5
+early   = 1/(1 + 0.5/10)
+        = 1/1.05 ≈ 0.952
+delayed = 1/(1 + 11 × 0.5/10)
+        = 1/1.55 ≈ 0.645</pre>
+ <div class="text"><p>Early release wastes almost nothing. Delayed release wastes a whole trip round the ring after every frame.</p></div>
+ <div class="text"><p>Two other ways of taking turns work like this too. In <strong>polling</strong> a master station asks each station in turn whether it has anything to send. In a <strong>token bus</strong> the token is passed along a list of stations on a shared cable.</p></div>
+ <div class="box trick"><b>Trick</b><p>The token is back after at most ring latency + N × THT. Count all N stations, the monitor included, unless the question says otherwise.</p></div>
+</div></section>
+
+<!-- ============ 11 WIRELESS LANS ============ -->
+<section id="wifi" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Wireless LANs</h2>
+ <div class="text"><p>Wi-Fi is IEEE 802.11. Stations talk by radio, usually through a base station called an <strong>access point</strong>. A radio channel is shared like an old Ethernet cable, but collision detection does not work on it, for two reasons:</p><ul class="pts">
+  <li>A radio cannot hear others well while it sends: its own signal drowns them.</li>
+  <li>A collision happens at the <em>receiver</em>, and the sender may not even hear the station that causes it.</li>
+ </ul></div>
+ <h3>Hidden and exposed stations</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Hidden terminal</strong>: A and C are both in range of B but not of each other. Each senses a quiet channel, both send to B, and their frames collide at B.</li>
+  <li><strong>Exposed terminal</strong>: B is sending to A. C, which wants to send to D on its other side, hears B and holds back, though its frame would not have disturbed A.</li>
+ </ul></div>
+ <figure>
+  <div id="fig-hidden"></div>
+  <figcaption>The hidden-terminal problem, and how RTS/CTS fixes it. A and C cannot hear each other, but both reach B. A sends RTS; B answers CTS, which C hears too, so C stays quiet while A sends.</figcaption>
+ </figure>
+ <h3>CSMA/CA: avoid collisions instead</h3>
+ <div class="text"><ol class="steps">
+  <li>Sense the channel. If it is idle for a short wait called <strong>DIFS</strong>, send. If it is busy, wait until it is idle, then wait DIFS plus a random backoff, counted down only while the channel stays idle.</li>
+  <li>The receiver checks the frame and, after an even shorter wait called <strong>SIFS</strong>, sends back an <strong>ACK</strong>. Every unicast frame is acknowledged; broadcast frames are not.</li>
+  <li>No ACK means the frame was lost or hit, so the sender doubles its backoff range and tries again.</li>
+ </ol></div>
+ <h3>RTS and CTS</h3>
+ <div class="text"><ul class="pts">
+  <li>Before a long frame, the sender may send a short <strong>RTS</strong> (request to send). The receiver answers with a short <strong>CTS</strong> (clear to send).</li>
+  <li>Both say how long the exchange will take. Every station that hears either one stays quiet for that long; it records the time in its <strong>NAV</strong> (network allocation vector).</li>
+  <li>Hidden stations near the receiver hear the CTS, so they keep quiet. Only the short RTS frames can still collide, and those cost little.</li>
+  <li>RTS/CTS <em>avoids</em> collisions. It does not <em>detect</em> them.</li>
+ </ul></div>
+ <h3>Channels</h3>
+ <div class="text"><p>In the 2.4 GHz band, channel numbers are 5 MHz apart but each channel is about 22 MHz wide. Only three can be used side by side without overlapping: 1, 6 and 11. The 5 GHz band has many more.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Which are true of the IEEE 802.11 MAC protocol? I. At least three non-overlapping channels are available. II. The RTS-CTS mechanism is used for collision detection. III. Unicast frames are ACKed.</p></div>
+ <div class="text"><ul class="pts">
+  <li>I is true: channels 1, 6 and 11 do not overlap.</li>
+  <li>II is false: RTS-CTS is for collision avoidance.</li>
+  <li>III is true: every unicast frame gets an ACK after SIFS.</li>
+ </ul><p>I and III only: option (B).</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>Classic Ethernet</th><th>Wi-Fi</th></tr></thead>
+  <tbody>
+   <tr><td>Medium</td><td>A shared cable</td><td>A shared radio channel</td></tr>
+   <tr><td>Method</td><td>CSMA/CD: detect collisions</td><td>CSMA/CA: avoid collisions</td></tr>
+   <tr><td>ACK for each frame?</td><td>No</td><td>Yes, for unicast frames</td></tr>
+   <tr><td>After a collision</td><td>Jam, then binary exponential backoff</td><td>No ACK arrives, so back off and resend</td></tr>
+   <tr><td>Hidden stations</td><td>Not a problem: all hear the cable</td><td>A real problem: RTS/CTS helps</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>“CD” is detection and “CA” is avoidance. Wi-Fi cannot detect collisions, so anything in a Wi-Fi question that claims to detect them, RTS/CTS included, is false.</p></div>
+</div></section>
+
+<!-- ============ 12 SWITCHES ============ -->
+<section id="switches" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Hubs, switches and bridges</h2>
+ <div class="text"><ul class="pts">
+  <li>A <strong>repeater</strong> or <strong>hub</strong> works at layer 1. It copies the bits it hears on one port out of all its other ports. Stations on one hub share the medium, as on one cable.</li>
+  <li>A <strong>bridge</strong> works at layer 2. It reads the destination MAC address of each frame and sends the frame on only towards that address. A <strong>switch</strong> is a bridge with many ports, usually one station on each.</li>
+  <li>A <strong>router</strong> works at layer 3 and joins separate networks (Chapter 3).</li>
+ </ul></div>
+ <h3>How a switch learns</h3>
+ <div class="text"><p>A switch starts with an empty table and fills it by watching the traffic. When a frame arrives on port p:</p><ol class="steps">
+  <li>It <strong>learns</strong>: it notes that the frame’s source address is reached through port p.</li>
+  <li>It looks up the destination address:<ul class="pts">
+   <li>not in the table, or the broadcast address: <strong>flood</strong>, that is, send the frame out of every port except p;</li>
+   <li>found on port p itself: <strong>filter</strong>, that is, drop it, because the destination has already heard it on that segment;</li>
+   <li>found on another port q: <strong>forward</strong> it out of q only.</li>
+  </ul></li>
+  <li>Entries are forgotten after a few minutes, so a station that moves is learnt again.</li>
+ </ol></div>
+ <h3>Solved example: a learning trace</h3>
+ <div class="text"><p>A switch has four ports. Port 1 leads to a hub with stations A and E; B, C and D are on ports 2, 3 and 4. The table starts empty. Six frames are sent in this order.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Frame</th><th>Learns</th><th>Destination in the table?</th><th>Action</th><th>Sent out of</th></tr></thead>
+  <tbody>
+   <tr><td>A → D</td><td>A on 1</td><td>No</td><td>Flood</td><td>2, 3, 4</td></tr>
+   <tr><td>D → A</td><td>D on 4</td><td>Yes, port 1</td><td>Forward</td><td>1</td></tr>
+   <tr><td>E → A</td><td>E on 1</td><td>Yes, port 1, the port it came in on</td><td>Filter</td><td>None</td></tr>
+   <tr><td>B → broadcast</td><td>B on 2</td><td>Broadcast</td><td>Flood</td><td>1, 3, 4</td></tr>
+   <tr><td>C → B</td><td>C on 3</td><td>Yes, port 2</td><td>Forward</td><td>2</td></tr>
+   <tr><td>A → C</td><td>Nothing new</td><td>Yes, port 3</td><td>Forward</td><td>3</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Frame 3 shows filtering: A already heard E’s frame through the hub, so the switch keeps it off every other port. In the end the table holds A and E on port 1, B on 2, C on 3 and D on 4.</p></div>
+ <h3>Collision domains and broadcast domains</h3>
+ <div class="text"><ul class="pts">
+  <li>A <strong>collision domain</strong> is a part of the network where two frames sent at the same time would collide. All ports of a hub are in one. Each port of a switch, bridge or router is a collision domain of its own.</li>
+  <li>A <strong>broadcast domain</strong> is the part a broadcast frame reaches. Hubs and switches pass broadcasts on; routers stop them. Each router interface starts a broadcast domain of its own.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Device</th><th>Layer</th><th>Splits collision domains?</th><th>Splits broadcast domains?</th></tr></thead>
+  <tbody>
+   <tr><td>Hub or repeater</td><td>1</td><td>No</td><td>No</td></tr>
+   <tr><td>Switch or bridge</td><td>2</td><td>Yes: one per port</td><td>No</td></tr>
+   <tr><td>Router</td><td>3</td><td>Yes: one per interface</td><td>Yes: one per interface</td></tr>
+  </tbody>
+ </table></div>
+ <figure>
+  <div id="fig-domains"></div>
+  <figcaption>A router with two interfaces. The left side has a switch with two PCs and a hub of three PCs; the right side is a hub of four PCs. The shaded areas are the 5 collision domains; the router splits the network into 2 broadcast domains.</figcaption>
+ </figure>
+<pre class="calc">collision domains
+  switch to router link        1
+  switch to PC 1, to PC 2      2
+  switch to hub and its 3 PCs  1
+  router to hub and its 4 PCs  1
+  total                        5
+broadcast domains = router interfaces
+                  = 2</pre>
+ <h3>Two ways to forward</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Store and forward</strong>: the switch reads the whole frame and checks its CRC before sending it on. Bad frames are dropped.</li>
+  <li><strong>Cut-through</strong>: the switch starts sending as soon as it has read the destination address. Less delay, but bad frames are passed on.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2019</b><p>15 machines must be joined in a LAN using 8-port Ethernet switches that have no separate uplink ports. What is the smallest number of switches needed?</p></div>
+ <div class="text"><p>Switches must be joined to each other, and each link between two switches uses up one port on each. k switches joined in a tree need k − 1 such links.</p></div>
+<pre class="calc">ports left for machines
+  = 8k − 2(k − 1) = 6k + 2
+k = 1:  8 ports
+k = 2: 14 ports, one short
+k = 3: 20 ports ≥ 15</pre>
+ <div class="text"><p>The answer is 3 switches.</p></div>
+ <h3>Loops and the spanning tree</h3>
+ <div class="text"><p>Extra links between bridges give a spare path if one fails. But a loop is deadly: a broadcast frame would circle the loop for ever and be copied at every turn (a <strong>broadcast storm</strong>), and learning breaks, because a station seems to sit on two ports at once. The <strong>spanning tree protocol</strong> blocks some ports, so that the links still in use form a tree, with exactly one path between any two places.</p><ol class="steps">
+  <li>The bridge with the smallest ID becomes the <strong>root</strong>.</li>
+  <li>Every other bridge picks its <strong>root port</strong>: the port with the cheapest path to the root. A tie goes to the neighbour with the smaller ID.</li>
+  <li>On each link, the bridge with the cheaper path to the root (on a tie, the smaller ID) is the <strong>designated bridge</strong>, and its port there forwards.</li>
+  <li>Every other port is <strong>blocked</strong>: it still listens, but forwards nothing.</li>
+ </ol></div>
+ <figure>
+  <div id="fig-stp"></div>
+  <figcaption>Five links between four bridges, each costing 1. Bridge 1 is the root. Bridge 4 can reach it through 2 or through 3 at cost 2; the tie goes to 2. The links 2–3 and 3–4 end in blocked ports, and the gold links form the tree.</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Bridge</th><th>Cost to root</th><th>Root port</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0</td><td>None: it is the root</td></tr>
+   <tr><td>2</td><td>1</td><td>Towards 1</td></tr>
+   <tr><td>3</td><td>1</td><td>Towards 1</td></tr>
+   <tr><td>4</td><td>2</td><td>Towards 2 (a tie with 3; 2 is smaller)</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>On link 2–3 both ends cost 1, so bridge 2, the smaller, is designated, and bridge 3 blocks its port. On link 3–4, bridge 3 (cost 1) beats bridge 4 (cost 2), and bridge 4 blocks its port. Four bridges are joined by 3 working links, as a tree should be.</p></div>
+ <div class="box trick"><b>Trick</b><p>Hubs split nothing, switches split collision domains, routers split both. To count collision domains, count switch ports and router interfaces in use, and count each hub with everything on it as one.</p></div>
+</div></section>
+
+<!-- ============ 13 ADDRESSES AND ARP ============ -->
+<section id="arp" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Addresses on the way, and ARP</h2>
+ <div class="text"><p>Every packet on a LAN carries three kinds of address, one for each job.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Address</th><th>Names</th><th>Size</th><th>Where it is</th><th>Scope</th></tr></thead>
+  <tbody>
+   <tr><td>Port number</td><td>The program on the host</td><td>16 bits</td><td>TCP or UDP header</td><td>End to end</td></tr>
+   <tr><td>IP address</td><td>The host</td><td>32 bits in IPv4</td><td>IP header</td><td>End to end</td></tr>
+   <tr><td>MAC address</td><td>The network card on this link</td><td>48 bits</td><td>Frame header</td><td>One hop</td></tr>
+  </tbody>
+ </table></div>
+ <h3>What changes on the way</h3>
+ <div class="text"><ul class="pts">
+  <li>The source and destination IP addresses stay the same from the first host to the last (unless a router does address translation, NAT).</li>
+  <li>The MAC addresses are rewritten by every router. On each link, the frame carries the MAC addresses of the two ends of <em>that</em> link.</li>
+  <li>Switches pass frames on without changing any address. To the hosts, a switch is invisible.</li>
+ </ul></div>
+ <figure>
+  <div id="fig-hops"></div>
+  <figcaption>X sends to Y through switch S and router R. On the first link the frame goes from X’s MAC to R’s MAC, passing through S unchanged; on the second, from R’s MAC to Y’s. The IP addresses, X to Y, never change.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2024</b><p>Node X has a TCP connection to node Y, through IP router R. Ethernet switch S is the first switch between X and R. For a packet from X to Y, as it leaves X, which are true? (A) The destination IP address is R’s. (B) The destination IP address is Y’s. (C) The destination MAC address is S’s. (D) The destination MAC address is Y’s.</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) is false and (B) is true: IP addresses name the two ends, X and Y, for the whole journey.</li>
+  <li>(C) is false: a switch is invisible and is never the destination of the frame.</li>
+  <li>(D) is false: Y is not on X’s link, so the frame goes to the router. Its destination MAC address is R’s, which is not among the options.</li>
+ </ul><p>Only (B).</p></div>
+ <h3>ARP: from an IP address to a MAC address</h3>
+ <div class="text"><p>Before a host can send a frame, it must know the MAC address of the next box: the destination itself if it is on the same subnet, otherwise the router (the default gateway). The <strong>address resolution protocol</strong>, ARP, finds it.</p><ol class="steps">
+  <li>The host looks in its <strong>ARP cache</strong>, a small table of recent answers.</li>
+  <li>If the address is not there, it broadcasts an <strong>ARP request</strong> to FF:FF:FF:FF:FF:FF: “who has IP address y? Tell x”, with its own IP and MAC addresses inside.</li>
+  <li>Every station on the LAN reads the request, but only the owner of y answers. Its <strong>ARP reply</strong> goes straight to the asker’s MAC address: unicast.</li>
+  <li>The asker keeps the answer in its cache for a few minutes. The owner of y has also learnt the asker’s addresses from the request.</li>
+ </ol><p>ARP messages ride directly inside Ethernet frames (type 0x0806), not inside IP packets, so they never cross a router.</p></div>
+ <figure>
+  <div id="fig-arp"></div>
+  <figcaption>ARP on one LAN. X broadcasts a request for Y’s MAC address, and every station hears it. Only Y answers, and its reply goes to X alone.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2019</b><p>On an IP-over-Ethernet network, machine X wants the MAC address of machine Y in its own subnet. How? (A) An ARP request to the local gateway’s IP address, which finds Y’s MAC address and sends it to X. (B) The same, sent to the gateway’s MAC address. (C) An ARP request with the broadcast MAC address in the local subnet. (D) An ARP request with the broadcast IP address in the local subnet.</p></div>
+ <div class="text"><p>Y is on X’s own subnet, so no gateway is involved: (A) and (B) are wrong. The broadcast happens at the MAC level, and the request names Y’s IP address as the one it is looking for, so (D) is wrong. The answer is option (C).</p></div>
+ <div class="box key"><b>GATE 2021</b><p>S1: the destination MAC address of an ARP reply is a broadcast address. S2: the destination MAC address of an ARP request is a broadcast address. Which is correct?</p></div>
+ <div class="text"><p>The request is broadcast because the asker does not yet know whom to ask. The reply goes back to the one asker, whose MAC address was in the request. So S1 is false and S2 is true: option (C).</p></div>
+ <h3>ARP’s relatives</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>RARP</strong> (reverse ARP): a machine that knows only its MAC address asks for its IP address. It is old; DHCP does this job now.</li>
+  <li><strong>Gratuitous ARP</strong>: a host broadcasts an ARP about its own IP address, to announce it, or to find out whether another host already uses it.</li>
+  <li><strong>Proxy ARP</strong>: a router answers ARP requests on behalf of hosts on another network.</li>
+ </ul></div>
+ <div class="box trick"><b>Trick</b><p>IP addresses go end to end; MAC addresses go hop to hop. The destination MAC address of a frame names the next host or router on the way: the destination itself if it is on the same LAN, otherwise the router. Never a switch.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Transmission delay</td><td>Tt = L/R, bits divided by rate. It depends on the packet size and the rate, not on the distance.</td></tr>
+   <tr><td>Propagation delay</td><td>Tp = d/v, distance divided by signal speed: about 2 × 10<sup>8</sup> m/s in cable, 3 × 10<sup>8</sup> m/s in air. It does not depend on the packet size.</td></tr>
+   <tr><td>One packet, one link</td><td>Fully received after Tt + Tp.</td></tr>
+   <tr><td>Units</td><td>Rates use powers of 10: 1 Mbps = 10<sup>6</sup> bps. Multiply bytes by 8 before dividing by a rate.</td></tr>
+   <tr><td>Bits in flight</td><td>R × Tp, the bandwidth-delay product: the bits the link holds at once.</td></tr>
+   <tr><td>Length of one bit</td><td>v/R metres: 20 m at 10 Mbps in cable.</td></tr>
+   <tr><td>The ratio a</td><td>a = Tp/Tt. CSMA/CD needs a ≤ 1/2.</td></tr>
+   <tr><td>OSI layers, bottom up</td><td>Please Do Not Throw Sausage Pizza Away: physical, data link, network, transport, session, presentation, application.</td></tr>
+   <tr><td>TCP/IP stack</td><td>Five layers: physical, data link, network, transport, application. Programs do the session and presentation work themselves.</td></tr>
+   <tr><td>Units of data</td><td>Message (application), segment (transport), packet or datagram (network), frame (data link), bits (physical).</td></tr>
+   <tr><td>Encapsulation</td><td>Each layer adds a header on the way down; the data link layer adds a trailer (the CRC) too. Each layer reads only its own header.</td></tr>
+   <tr><td>Bits or frames</td><td>Bit synchronization: physical layer. Framing and frame synchronization: data link layer.</td></tr>
+   <tr><td>Protocol to layer</td><td>HTTP, SMTP, FTP, DNS, DHCP: application. TCP, UDP: transport. IP, ICMP, RIP, OSPF, BGP: network. Ethernet, PPP, HDLC: data link.</td></tr>
+   <tr><td>Place a protocol by its job</td><td>BGP rides in TCP but chooses routes, so it is network layer.</td></tr>
+   <tr><td>Transport layer</td><td>End to end between the two hosts (the old TCP/IP model calls it host-to-host), program to program through ports.</td></tr>
+   <tr><td>Layers in each device</td><td>Host: all. Router: 1 to 3. Switch or bridge: 1 and 2. Hub or repeater: 1.</td></tr>
+   <tr><td>Layer visits through r routers</td><td>Network layer r + 2; data link and physical 2r + 2. Two routers: 4 and 6.</td></tr>
+   <tr><td>What a router changes</td><td>The TTL, the header checksum, and the frame with its MAC addresses; it may fragment. It never reassembles, and with static routes it needs no routing protocol.</td></tr>
+   <tr><td>TTL</td><td>Lowered by 1 at each router; at 0 the packet is dropped and ICMP reports “time exceeded”. Layer-2 boxes never touch it. GATE 2014’s key, 26, counts all 6 IP hops.</td></tr>
+   <tr><td>Layer-4 firewall</td><td>Sees IP addresses, protocol, ports, TCP flags and the time. Cannot see users, URLs or contents.</td></tr>
+   <tr><td>Encryption at layer k</td><td>Hides the data of layer k and above. Headers of the lower layers stay readable; MAC addresses are seen only on their own link.</td></tr>
+   <tr><td>Circuit switching</td><td>Setup, a reserved path, no addresses on the data, in order, steady delay, wasted when idle. Time = setup + L/R + Tp.</td></tr>
+   <tr><td>Datagrams</td><td>No setup, the full address in each packet, store and forward; packets may arrive out of order. This is the Internet.</td></tr>
+   <tr><td>Virtual circuits</td><td>Setup, a short circuit number in each packet, one path, in order, state in the routers. ATM, Frame Relay, X.25.</td></tr>
+   <tr><td>One packet over k links</td><td>k × Tt + k × Tp + (k − 1) × processing.</td></tr>
+   <tr><td>n packets over k links</td><td>(n + k − 1) × Tt + k × Tp + (k − 1) × processing, with Tt for one packet on one link. GATE 2012: 1005 ms.</td></tr>
+   <tr><td>Packet size</td><td>Small packets overlap better but carry more header bits, so the best size is in between. GATE 2014: 10 parts beat 1 part and 20 parts.</td></tr>
+   <tr><td>Links of different rates</td><td>The first packet takes the sum of its link times, then one packet comes out per slowest-link time. The throughput of a path is its slowest link’s rate.</td></tr>
+   <tr><td>Bit rate and baud rate</td><td>Bit rate = baud rate × bits per signal element. Manchester uses 2 elements per bit, so bit rate = baud rate/2.</td></tr>
+   <tr><td>Manchester</td><td>A change in the middle of every bit, so it carries its own clock. Ethernet: 1 is low then high, 0 is high then low.</td></tr>
+   <tr><td>Differential Manchester</td><td>Always a change in the middle; a 0 has a change at the start of the bit, a 1 has none. Token ring uses it.</td></tr>
+   <tr><td>Error-free message</td><td>(1 − p)<sup>n</sup> for n bits, about 1 − np or e<sup>−np</sup> when np is small. GATE 2025: 0.99<sup>5</sup> ≈ 0.951.</td></tr>
+   <tr><td>Ways to share a medium</td><td>Partitioning (TDMA, FDMA), random access (ALOHA and the CSMA family), taking turns (polling, token passing).</td></tr>
+   <tr><td>Exactly one of n sends</td><td>np(1 − p)<sup>n−1</sup>. Best at p = 1/n, about 1/e for many stations.</td></tr>
+   <tr><td>Different probabilities</td><td>Add, for each station, its probability times the others’ (1 − p). GATE 2015: 0.4404.</td></tr>
+   <tr><td>Pure ALOHA</td><td>Vulnerable time 2Tt; S = Ge<sup>−2G</sup>; best 18.4% at G = 0.5.</td></tr>
+   <tr><td>Slotted ALOHA</td><td>Vulnerable time Tt; S = Ge<sup>−G</sup>; best 36.8% at G = 1.</td></tr>
+   <tr><td>ALOHA per second</td><td>S per frame time × frames the channel carries per second. GATE 2021: e<sup>−2</sup> × 1000 ≈ 135.</td></tr>
+   <tr><td>CSMA</td><td>Listen before sending; vulnerable time Tp. 1-persistent sends the moment the channel is idle, non-persistent waits a random time, p-persistent sends with probability p.</td></tr>
+   <tr><td>CSMA/CD rule</td><td>Tt ≥ 2Tp, with Tp the one-way delay between the two farthest stations.</td></tr>
+   <tr><td>Smallest frame</td><td>L = 2 × Tp × R. GATE 2016: 1600 bits = 200 bytes.</td></tr>
+   <tr><td>Longest cable</td><td>d = L × v/(2R). GATE 2013: 2 km.</td></tr>
+   <tr><td>Jam signal</td><td>Makes every station notice the collision. It is not padding.</td></tr>
+   <tr><td>Binary exponential backoff</td><td>After collision m pick K from 0 to 2<sup>m</sup> − 1 (at most 1023) and wait K slots of 512 bit times; give up after 16 attempts.</td></tr>
+   <tr><td>Picking the same K again</td><td>1/2<sup>m</sup> after collision m: 1/2, then 1/4, then 1/8.</td></tr>
+   <tr><td>CSMA/CD efficiency</td><td>1/(1 + 6.44a); some books write 1/(1 + 5.44a).</td></tr>
+   <tr><td>Ethernet frame</td><td>Preamble and start delimiter, 7 + 1 bytes (not counted), then 6 + 6 + 2 + data + 4.</td></tr>
+   <tr><td>Ethernet sizes</td><td>Data 46 to 1500 bytes; frame 64 to 1518 bytes; MTU 1500 bytes; gap 96 bit times.</td></tr>
+   <tr><td>Padding</td><td>Data shorter than 46 bytes is padded up to 46.</td></tr>
+   <tr><td>MAC address</td><td>48 bits; the first 3 bytes name the maker. FF:FF:FF:FF:FF:FF is broadcast; lowest bit of the first byte 1 means multicast.</td></tr>
+   <tr><td>Ethernet and ACKs</td><td>None. A frame with a bad CRC is dropped without a word.</td></tr>
+   <tr><td>Switched Ethernet</td><td>Full duplex, no collisions, no CSMA/CD.</td></tr>
+   <tr><td>1-bit delay as cable</td><td>v/R metres. GATE 2007: 200 m/µs × 0.1 µs = 20 m.</td></tr>
+   <tr><td>Ring latency</td><td>Tp of the ring + N × (station delay in bits)/R.</td></tr>
+   <tr><td>Token lost after</td><td>Ring latency + N × THT. GATE 2014: 10 + 10 × 2 = 30 µs.</td></tr>
+   <tr><td>Token ring efficiency</td><td>Early release 1/(1 + a/N); delayed release 1/(1 + (N + 1)a/N).</td></tr>
+   <tr><td>Why Wi-Fi cannot detect collisions</td><td>A radio cannot hear while it sends, and collisions happen at the receiver (hidden terminals).</td></tr>
+   <tr><td>CSMA/CA</td><td>Wait DIFS (plus a random backoff if the channel was busy), send; the receiver sends an ACK after SIFS for every unicast frame.</td></tr>
+   <tr><td>RTS/CTS</td><td>Reserves the channel; hidden stations hear the CTS and keep quiet (NAV). Avoidance, not detection.</td></tr>
+   <tr><td>2.4 GHz channels</td><td>Three that do not overlap: 1, 6 and 11.</td></tr>
+   <tr><td>Learning switch</td><td>Learn the source’s port; flood unknown and broadcast destinations; filter if the destination is on the incoming port; otherwise forward.</td></tr>
+   <tr><td>Domains</td><td>A hub splits nothing; a switch splits collision domains, one per port; a router splits both, one per interface.</td></tr>
+   <tr><td>Switches for m machines</td><td>k switches of p ports in a tree leave kp − 2(k − 1) ports. With 8 ports that is 6k + 2: 15 machines need 3.</td></tr>
+   <tr><td>Spanning tree</td><td>The smallest ID is the root; root port = cheapest path (tie: smaller neighbour); one designated bridge per link; every other port blocked.</td></tr>
+   <tr><td>Store and forward or cut-through</td><td>Checks the CRC first, or starts as soon as the destination address is read.</td></tr>
+   <tr><td>Addresses on the way</td><td>IP end to end (unless NAT); MAC hop to hop, rewritten by every router. Switches change nothing.</td></tr>
+   <tr><td>Destination MAC of a frame</td><td>The next host or router: the destination if it is on the same LAN, else the router. Never a switch.</td></tr>
+   <tr><td>ARP</td><td>Request broadcast to FF:FF:FF:FF:FF:FF, reply unicast to the asker, answer kept in the cache. Carried in Ethernet frames, never routed.</td></tr>
+   <tr><td>RARP, gratuitous ARP, proxy ARP</td><td>MAC to IP (old; DHCP now); announcing your own IP; a router answering for hosts on another network.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Delays on one link <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 1500-byte packet is sent over a 10 Mbps link 3 km long, with signal speed 2 × 10<sup>8</sup> m/s. How long, in µs, until the receiver has the whole packet?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1215</p>
+<pre class="calc">Given  L = 1500 × 8 = 12 000 bits
+       R = 10<sup>7</sup> bps, d = 3000 m
+Tt = 12 000/10<sup>7</sup> s = 1200 µs
+Tp = 3000/(2 × 10<sup>8</sup>) s = 15 µs
+Tt + Tp = 1215 µs</pre>
+  <p>The last bit leaves after 1200 µs and lands 15 µs later.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · A longer cable <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The cable between two hosts is made twice as long, and nothing else changes. What happens to the transmission delay Tt and the propagation delay Tp of a packet?</p>
+  <ol class="op"><li>(A) Tt doubles; Tp stays the same</li><li>(B) Tp doubles; Tt stays the same</li><li>(C) Both double</li><li>(D) Neither changes</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Tp = d/v grows with the distance. Tt = L/R depends only on the packet size and the data rate, which have not changed.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Bits in flight <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 1 Gbps link is 4000 km long, and signals travel at 2 × 10<sup>8</sup> m/s. While the sender sends without a break, how many megabits are on the link at once?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+<pre class="calc">Tp = 4 × 10<sup>6</sup>/(2 × 10<sup>8</sup>) s
+   = 20 ms
+R × Tp = 10<sup>9</sup> × 0.02
+       = 2 × 10<sup>7</sup> bits = 20 Mb</pre>
+  <p>The bandwidth-delay product: 20 megabits fill the link.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Units of data <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the Internet stack, what is the unit of data of the transport layer called when it uses TCP?</p>
+  <ol class="op"><li>(A) Message</li><li>(B) Segment</li><li>(C) Frame</li><li>(D) Bit</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Message, segment, packet, frame, bits: from the application layer down. TCP’s unit is the segment.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Matching jobs to layers <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Match P. routing, Q. framing, R. encryption and compression, S. bit synchronization with the OSI layers 1. physical, 2. data link, 3. network, 4. presentation.</p>
+  <ol class="op"><li>(A) P-3, Q-2, R-4, S-1</li><li>(B) P-2, Q-3, R-4, S-1</li><li>(C) P-3, Q-1, R-4, S-2</li><li>(D) P-3, Q-2, R-1, S-4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Routing is the network layer, framing the data link layer, encryption and compression the presentation layer, and bit synchronization the physical layer.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Jobs of the data link layer <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are jobs of the data link layer?</p>
+  <ol class="op"><li>(A) Framing</li><li>(B) Error detection with a CRC</li><li>(C) Choosing a route across networks</li><li>(D) Deciding which station may use a shared medium</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Framing and the CRC are the data link layer’s, and sharing the medium is its MAC sublayer’s. Choosing a route is the network layer’s job.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Counting layer visits <span class="meta">NAT · 1 mark</span></h3>
+  <p>A packet goes from host A to host B through 3 routers. How many times in all is the data link layer used on the way?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">data link visits = 2r + 2
+                 = 2 × 3 + 2 = 8</pre>
+  <p>Once at A, once at B, and twice at each router: in and out.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · TTL after many boxes <span class="meta">NAT · 1 mark</span></h3>
+  <p>A packet leaves its source with TTL 64. On its way it passes 5 switches and 7 routers. What is the TTL in the packet as it leaves the last router?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 57</p>
+<pre class="calc">routers lower TTL: 64 − 7 = 57
+switches: no change</pre>
+  <p>Switches work at layer 2 and never read the IP header.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · What a router changes <span class="meta">MSQ · 2 marks</span></h3>
+  <p>An IPv4 packet passes through a router, which does no address translation, onto a link with the same MTU. Which of these does the router change?</p>
+  <ol class="op"><li>(A) The TTL</li><li>(B) The IP header checksum</li><li>(C) The destination IP address</li><li>(D) The destination MAC address of the frame</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>The TTL drops by 1, so the header checksum must be worked out again, and the packet goes out in a new frame addressed to the next box. The IP addresses stay as they are.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Virtual circuits <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these hold for virtual-circuit switching but not for datagram switching?</p>
+  <ol class="op"><li>(A) There is a setup phase before data</li><li>(B) The packets of one connection always arrive in order</li><li>(C) Each packet carries the full destination address</li><li>(D) Routers keep information about each connection</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>A virtual circuit is set up first, follows one path (so packets stay in order), and is remembered by the routers. Its packets carry a short circuit number; the full address in every packet is the datagram way.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Time over a circuit <span class="meta">NAT · 2 marks</span></h3>
+  <p>A circuit takes 200 ms to set up. A file of 2 × 10<sup>6</sup> bits is then sent over it at 1 Mbps. The path is 3000 km long, and signals travel at 2 × 10<sup>8</sup> m/s. What is the total time in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2215</p>
+<pre class="calc">setup = 200 ms
+L/R = 2 × 10<sup>6</sup>/10<sup>6</sup> s = 2000 ms
+Tp = 3 × 10<sup>6</sup>/(2 × 10<sup>8</sup>) s
+   = 15 ms
+total = 200 + 2000 + 15 = 2215 ms</pre>
+  <p>The switches pass the bits straight on, so L/R is paid once.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Packets over four links <span class="meta">NAT · 2 marks</span></h3>
+  <p>A message of 4000 bytes is cut into 4 packets of 1000 bytes and sent, store and forward, over 4 links of 2 Mbps. Ignore headers, propagation and processing. What is the total time in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+<pre class="calc">Tt = 8000/(2 × 10<sup>6</sup>) s = 4 ms
+time = (n + k − 1) × Tt
+     = (4 + 4 − 1) × 4 = 28 ms</pre>
+  <p>The first packet needs 4 slots; the other 3 follow, one per slot.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · With propagation and processing <span class="meta">NAT · 2 marks</span></h3>
+  <p>5 packets of 2000 bits go from A to B over 3 links of 1 Mbps, through 2 routers. Each link has a propagation delay of 0.5 ms, and each router takes 0.2 ms to process a packet. What is the total time in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15.9</p>
+<pre class="calc">Tt = 2000/10<sup>6</sup> s = 2 ms
+(5 + 3 − 1) × 2 = 14
+3 × 0.5         = 1.5
+2 × 0.2         = 0.4
+total           = 15.9 ms</pre>
+  <p>Propagation is paid once per link and processing once per router, because both overlap with the sending of later packets.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The best number of packets <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A file of 1200 bytes goes from A to B, store and forward, over 2 links of 10<sup>6</sup> bytes/s joined by one router. Each packet carries 40 bytes of header. Counting only transmission time, which split is fastest?</p>
+  <ol class="op"><li>(A) 1 packet</li><li>(B) 3 packets</li><li>(C) 6 packets</li><li>(D) 12 packets</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">time = (n + 1) × (1200/n + 40) µs
+n = 1:   2 × 1240 = 2480
+n = 3:   4 × 440  = 1760
+n = 6:   7 × 240  = 1680
+n = 12: 13 × 140  = 1820</pre>
+  <p>Splitting helps at first, but with 12 packets the headers cost more than the overlap saves.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · The bottleneck <span class="meta">NAT · 1 mark</span></h3>
+  <p>A file of 10<sup>7</sup> bytes is streamed in very small packets over three links in a row, of 100 Mbps, 20 Mbps and 50 Mbps. Ignore all delays and overhead. About how many seconds does the transfer take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">L = 8 × 10<sup>7</sup> bits
+slowest rate = 2 × 10<sup>7</sup> bps
+time = 8 × 10<sup>7</sup>/(2 × 10<sup>7</sup>) = 4 s</pre>
+  <p>The throughput of the path is the rate of its slowest link.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Manchester’s baud rate <span class="meta">NAT · 1 mark</span></h3>
+  <p>A link carries 25 Mbps of data in Manchester code. What is its baud rate, in Mbaud?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 50</p>
+  <p>Manchester needs two signal elements for every bit, so the baud rate is 2 × 25 = 50 Mbaud.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Many signal levels <span class="meta">NAT · 1 mark</span></h3>
+  <p>A line code has 16 signal levels, and the line runs at 2000 baud. What is the bit rate, in bps?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8000</p>
+<pre class="calc">bits per element = log<sub>2</sub> 16 = 4
+bit rate = 2000 × 4 = 8000 bps</pre></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · At most one error <span class="meta">NAT · 2 marks</span></h3>
+  <p>Each bit flips with probability 0.001, each on its own. What is the probability, to 3 decimal places, that a 100-bit frame has at most one error?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.995</p>
+<pre class="calc">P(0) = 0.999<sup>100</sup> ≈ 0.90479
+P(1) = 100 × 0.001 × 0.999<sup>99</sup>
+     ≈ 0.1 × 0.90570 ≈ 0.09057
+P(0) + P(1) ≈ 0.99536</pre>
+  <p>So about 0.995.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Exactly one sender <span class="meta">NAT · 1 mark</span></h3>
+  <p>5 stations share a slotted channel, and each sends in a slot with probability 0.2. What is the probability, to 4 decimal places, that a slot carries a frame without collision?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.4096</p>
+<pre class="calc">np(1 − p)<sup>n−1</sup>
+  = 5 × 0.2 × 0.8<sup>4</sup>
+  = 1 × 0.4096 = 0.4096</pre>
+  <p>Here p = 1/n, the best possible choice.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Slotted ALOHA under load <span class="meta">NAT · 2 marks</span></h3>
+  <p>A slotted ALOHA channel of 50 kbps carries frames of 500 bits. All stations together try 150 frames per second, new and resent. What is the throughput, in frames per second, to the nearest integer?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 33</p>
+<pre class="calc">Tt = 500/(5 × 10<sup>4</sup>) s = 10 ms
+G = 150 × 0.01 = 1.5
+S = G e<sup>−G</sup> = 1.5 × 0.2231
+  ≈ 0.3347 per frame time
+× 100 frames/s ≈ 33 frames/s</pre>
+  <p>G = 1.5 is past slotted ALOHA’s best load of 1, so S is a little under its peak of 0.368.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · The best of pure ALOHA <span class="meta">NAT · 1 mark</span></h3>
+  <p>A pure ALOHA channel of 100 kbps carries frames of 1000 bits. What is the most it can deliver, in frames per second, to the nearest integer?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+<pre class="calc">Tt = 1000/10<sup>5</sup> s = 10 ms
+channel carries 100 frames/s
+best S = 1/(2e) ≈ 0.1839
+100 × 0.1839 ≈ 18 frames/s</pre></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · The smallest frame <span class="meta">NAT · 1 mark</span></h3>
+  <p>A CSMA/CD LAN runs at 1 Gbps. Its stations are at most 200 m apart, and signals travel at 2 × 10<sup>8</sup> m/s. What is the smallest frame, in bytes?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 250</p>
+<pre class="calc">Tp = 200/(2 × 10<sup>8</sup>) s = 1 µs
+L = 2 × Tp × R = 2 × 10<sup>−6</sup> × 10<sup>9</sup>
+  = 2000 bits = 250 bytes</pre></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · The longest cable <span class="meta">NAT · 2 marks</span></h3>
+  <p>A CSMA/CD network sends frames of at least 1000 bits at 25 Mbps, and signals travel at 2 × 10<sup>8</sup> m/s. How long, in metres, can the cable be?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4000</p>
+<pre class="calc">Tt = 1000/(2.5 × 10<sup>7</sup>) s = 40 µs
+Tp ≤ Tt/2 = 20 µs
+d ≤ 2 × 10<sup>8</sup> × 2 × 10<sup>−5</sup> = 4000 m</pre></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The same K again <span class="meta">NAT · 1 mark</span></h3>
+  <p>Two Ethernet stations have just collided for the third time in a row, each with the same frame as before. Each picks its backoff K. What is the probability that they pick the same K and collide again?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.125</p>
+<pre class="calc">m = 3: K from 0 to 2<sup>3</sup> − 1 = 7
+8 equal choices for each
+P(same) = 8/64 = 1/8 = 0.125</pre></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · The longest backoff <span class="meta">NAT · 2 marks</span></h3>
+  <p>On a 10 Mbps Ethernet, a station has collided 5 times in a row with the same frame. What is the longest backoff wait, in µs, it can now pick?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1587.2</p>
+<pre class="calc">m = 5: K at most 2<sup>5</sup> − 1 = 31
+slot = 512/10<sup>7</sup> s = 51.2 µs
+wait = 31 × 51.2 = 1587.2 µs</pre></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · True of CSMA/CD <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these are true of classic Ethernet’s CSMA/CD?</p>
+  <ol class="op"><li>(A) A station that hears a collision stops at once and sends a jam signal</li><li>(B) The smallest frame must last at least the round-trip propagation time</li><li>(C) Every frame received correctly is acknowledged</li><li>(D) After the 16th failed attempt, the frame is given up</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(B) is the rule Tt ≥ 2Tp. Ethernet sends no ACKs, so (C) is false: that is Wi-Fi.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Padding <span class="meta">NAT · 1 mark</span></h3>
+  <p>An Ethernet frame carries a 20-byte IP packet (a bare IP header). How many bytes of padding are added?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 26</p>
+  <p>The data field must be at least 46 bytes, so 46 − 20 = 26 bytes of padding.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · The size of a frame <span class="meta">NAT · 1 mark</span></h3>
+  <p>An IP packet of 1000 bytes is carried in one Ethernet frame. How many bytes long is the frame, from the destination address to the CRC?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1018</p>
+<pre class="calc">6 + 6 + 2 + 1000 + 4 = 1018 bytes</pre>
+  <p>Data plus 18 bytes of header and trailer. The preamble is not counted.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A multicast address <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these MAC addresses is a multicast address?</p>
+  <ol class="op"><li>(A) 3C:5A:B4:12:9E:07</li><li>(B) 00:1A:2B:3C:4D:5E</li><li>(C) 33:33:00:00:00:01</li><li>(D) 02:00:00:00:00:01</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">first byte  bits       lowest bit
+3C          0011 1100  0
+00          0000 0000  0
+33          0011 0011  1
+02          0000 0010  0</pre>
+  <p>Only 33 ends in a 1 bit. In 02 it is the second-lowest bit that is set, which marks a locally given address, not a group.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Station delay as cable <span class="meta">NAT · 1 mark</span></h3>
+  <p>A token ring runs at 4 Mbps, and signals travel at 2 × 10<sup>8</sup> m/s. It has 25 stations, each delaying the signal by 1 bit. How many metres of cable would add the same delay as all the stations together?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1250</p>
+<pre class="calc">1 bit = v/R = 2 × 10<sup>8</sup>/(4 × 10<sup>6</sup>)
+      = 50 m
+25 stations × 50 m = 1250 m</pre></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Ring latency <span class="meta">NAT · 2 marks</span></h3>
+  <p>A token ring is 1 km long, with signal speed 2 × 10<sup>8</sup> m/s. It runs at 16 Mbps and has 40 stations, each with a 2-bit delay. What is the ring latency in µs?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">cable = 1000/(2 × 10<sup>8</sup>) s = 5 µs
+stations = 40 × 2/(16 × 10<sup>6</sup>) s
+         = 80/16 µs = 5 µs
+latency = 5 + 5 = 10 µs</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Delayed token release <span class="meta">NAT · 2 marks</span></h3>
+  <p>A ring of 20 stations uses delayed token release. Each frame takes 2 ms to send, and the ring latency is 1 ms. Each station sends one frame per turn. What is the efficiency, to 3 decimal places?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.656</p>
+<pre class="calc">a = Tp/Tt = 1/2 = 0.5
+1/(1 + (N + 1)a/N)
+  = 1/(1 + 21 × 0.5/20)
+  = 1/1.525 ≈ 0.656</pre>
+  <p>With early release it would be 1/(1 + 0.5/20) ≈ 0.976.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · True of Wi-Fi <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are true of IEEE 802.11?</p>
+  <ol class="op"><li>(A) It uses CSMA/CA because a radio cannot detect collisions well while it sends</li><li>(B) A broadcast frame is acknowledged by every station</li><li>(C) The CTS of RTS/CTS warns hidden stations near the receiver</li><li>(D) SIFS is shorter than DIFS, so an ACK goes ahead of new frames</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>Only unicast frames are acknowledged, so (B) is false. The short SIFS lets the ACK in before any station that is waiting DIFS can start.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Two hidden stations <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Stations A and C are both in range of access point B, but cannot hear each other. Their frames to B often collide. What helps most?</p>
+  <ol class="op"><li>(A) Sending larger frames</li><li>(B) Using RTS/CTS</li><li>(C) Using 1-persistent CSMA</li><li>(D) Turning off ACKs</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>B’s CTS reaches the hidden station, which then keeps quiet. Larger frames make collisions cost more, 1-persistence makes them more likely, and without ACKs lost frames would go unnoticed.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Counting domains <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A router has 3 interfaces. Interface 1 leads to a switch with 6 PCs, interface 2 to a hub with 4 PCs, and interface 3 straight to a second router. How many collision domains and broadcast domains hang off this router?</p>
+  <ol class="op"><li>(A) 9 and 3</li><li>(B) 7 and 3</li><li>(C) 9 and 1</li><li>(D) 12 and 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">switch: 6 PCs + router   7
+hub and its 4 PCs        1
+router-to-router link    1
+collision domains        9
+broadcast domains        3</pre></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · A learning switch <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A switch with 3 ports starts with an empty table. P is on port 1, Q on port 2 and R on port 3. The frames P → Q, Q → P, R → Q and P → R are sent in that order. Which of them are flooded?</p>
+  <ol class="op"><li>(A) Only P → Q</li><li>(B) P → Q and R → Q</li><li>(C) P → Q and P → R</li><li>(D) All four</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">P → Q  P on 1; Q unknown: flood
+Q → P  Q on 2; forward to 1
+R → Q  R on 3; forward to 2
+P → R  R known: forward to 3</pre>
+  <p>Every station sends before anyone sends to it, except Q in the first frame.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · How many switches? <span class="meta">NAT · 1 mark</span></h3>
+  <p>40 machines must be joined using 12-port switches that have no separate uplink ports. What is the smallest number of switches?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">ports = 12k − 2(k − 1) = 10k + 2
+k = 3: 32 &lt; 40
+k = 4: 42 ≥ 40</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Building the spanning tree <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Four bridges with IDs 1 to 4 are joined by links 1–2 (cost 4), 1–3 (cost 1), 2–3 (cost 1), 2–4 (cost 1) and 3–4 (cost 3). After the spanning tree protocol has run, which links carry traffic?</p>
+  <ol class="op"><li>(A) 1–2, 1–3 and 2–4</li><li>(B) 1–3, 2–3 and 2–4</li><li>(C) 1–3, 2–3 and 3–4</li><li>(D) 1–2, 2–3 and 3–4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">root: bridge 1
+3: direct, cost 1
+2: via 3, cost 2 (direct 4)
+4: via 2, cost 3 (via 3: 4)</pre>
+  <p>Each bridge keeps its cheapest path to the root: 3 to 1, 2 to 3, and 4 to 2. Links 1–2 and 3–4 end in blocked ports.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · An ARP exchange <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Host X, with IP address 10.0.0.5, sends an ARP request for 10.0.0.9 on its LAN. Which of these are true?</p>
+  <ol class="op"><li>(A) The request’s destination MAC address is FF:FF:FF:FF:FF:FF</li><li>(B) The request travels inside an IP packet</li><li>(C) The reply’s destination MAC address is X’s</li><li>(D) Every station on the LAN replies</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>ARP rides directly in Ethernet frames, not in IP. Only the owner of 10.0.0.9 replies, straight to X.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Across a router <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Host A on LAN 1 sends an IP packet to host B on LAN 2, and router R joins the two LANs. On LAN 2, what are the source and destination MAC addresses of the frame carrying the packet?</p>
+  <ol class="op"><li>(A) A’s and B’s</li><li>(B) R’s port on LAN 2, and B’s</li><li>(C) A’s and R’s</li><li>(D) R’s port on LAN 2, and the broadcast address</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The router builds a new frame for LAN 2, from its own port to B. A’s MAC address never leaves LAN 1, though A’s IP address goes all the way.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each delay and timeline was worked out again, store and forward was simulated packet by packet, the probabilities were computed and tested on small cases by trying every possibility, the switch traces and spanning trees were replayed, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints shared by the layer figures: application blue, transport gold, network green, data link red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+const bx=(x,y,wd,h,f='var(--bg)',st='')=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-width:1.5${st?';'+st:''}`,6);
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir)=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:currentColor;stroke-width:1.3;stroke-opacity:.7"/>`;
+/* an arrow along a polyline, its head at the last point */
+const path=(pts,c,sw=2.2)=>{const n=pts.length,[px,py]=pts[n-2],[qx,qy]=pts[n-1],a=Math.atan2(qy-py,qx-px),end=[qx-Math.cos(a)*6,qy-Math.sin(a)*6];
+ return `<polyline points="${[...pts.slice(0,-1),end].map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;stroke:${c};stroke-width:${sw};stroke-linejoin:round"/>`+head(qx,qy,a,c);};
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+
+/* hero: one packet crossing one link, time running down */
+{const W='#fff',g='#ffd166',ax=118,bxr=328,t0=64,k=11,Y=t=>t0+t*k,WS=`stroke:${W};stroke-width:1.4`;
+ let b=tx(ax,24,'Sender','middle','lab',`fill:${W}`)+tx(bxr,24,'Receiver','middle','lab',`fill:${W}`);
+ b+=line(ax+8,44,bxr-8,44,WS)+head(ax+2,44,Math.PI,W)+head(bxr-2,44,0,W)+tx((ax+bxr)/2,38,'2000 km','middle','sm',`opacity:1;fill:${W}`);
+ for(const x of [ax,bxr])b+=line(x,54,x,Y(18)+22,`stroke:${W};stroke-width:2`)+head(x,Y(18)+28,Math.PI/2,W);
+ b+=tx(ax-10,Y(18)+28,'time','end','sm',`opacity:1;fill:${W}`);
+ b+=`<path d="M${ax} ${Y(0)}L${bxr} ${Y(10)}L${bxr} ${Y(18)}L${ax} ${Y(8)}Z" style="fill:${g};fill-opacity:.22;stroke:${g};stroke-width:2;stroke-linejoin:round"/>`;
+ for(const t of [2,4,6])b+=line(ax,Y(t),bxr,Y(t+10),`stroke:${g};stroke-opacity:.5;stroke-width:1.2`);
+ b+=`<path d="M${ax-8} ${Y(0)}H${ax-16}V${Y(8)}H${ax-8}" style="fill:none;${WS}"/>`+tx(ax-22,(Y(0)+Y(8))/2+5,'Tt = 8 ms','end','lab',`fill:${W}`);
+ b+=wl((ax+bxr)/2,(Y(0)+Y(10))/2,'Tp = 10 ms',W,'var(--band)');
+ for(const [t,s] of [[10,'first bit in'],[18,'last bit in']]){
+  b+=line(bxr,Y(t),bxr+7,Y(t),WS)+tx(bxr+12,Y(t)+5,`${t} ms`,'start','lab',`fill:${W}`)+tx(bxr+12,Y(t)+21,s,'start','sm',`opacity:1;fill:${W}`);}
+ put('hero',svg('0 0 450 300','A packet drawn as a gold band crossing a link 2000 km long, from the sender on the left to the receiver on the right, with time running down. The sender puts the bits out from 0 to 8 ms, which is Tt. Each bit takes 10 ms, Tp, to cross. The first bit arrives at 10 ms and the last bit at 18 ms.',b));
+ centre('hero');}
+
+/* chapter 2: the OSI and TCP/IP stacks side by side, with the unit of data */
+{const N=['Application','Presentation','Session','Transport','Network','Data link','Physical'],T=[TB,TB,TB,TG,TN,TR,'var(--bg)'];
+ const y=i=>30+i*36,H=32;
+ let b=tx(85,20,'OSI','middle','lab')+tx(255,20,'TCP/IP','middle','lab')+tx(392,20,'Unit','middle','lab');
+ N.forEach((n,i)=>{b+=bx(10,y(i),150,H,T[i])+tx(22,y(i)+21,String(7-i),'start','sm','opacity:.65;font-weight:700')+tx(92,y(i)+21,n,'middle','lab');});
+ b+=bx(180,y(0),150,3*36-4,TB)+tx(255,y(1)+21,'Application','middle','lab');
+ for(let i=3;i<7;i++)b+=bx(180,y(i),150,H,T[i])+tx(255,y(i)+21,N[i],'middle','lab');
+ for(const [i,u] of [[1,'Message'],[3,'Segment'],[4,'Packet'],[5,'Frame'],[6,'Bits']])b+=tx(392,y(i)+21,u,'middle','lab','font-style:italic');
+ put('fig-layers',svg('0 0 460 284','Two stacks side by side, with the unit of data on the right. OSI, from the top: 7 application, 6 presentation, 5 session, 4 transport, 3 network, 2 data link, 1 physical. TCP/IP: one application layer, level with OSI layers 7, 6 and 5, then transport, network, data link and physical. The units: message at the application layer, segment at transport, packet at network, frame at data link, and bits at the physical layer.',b,460));
+ centre('fig-layers');}
+
+/* chapter 2: encapsulation, one header more at each layer on the way down */
+{const R=['Application','Transport','Network','Data link','Physical'],U=['message','segment','packet','frame','bits'];
+ const F={MAC:[104,48,TR],IP:[152,48,TN],TCP:[200,48,TG],Data:[248,104,TB],CRC:[352,46,TR]};
+ const rows=[['Data'],['TCP','Data'],['IP','TCP','Data'],['MAC','IP','TCP','Data','CRC']];
+ let b='';
+ R.forEach((r,k)=>{const y=14+k*42;
+  b+=tx(94,y+20,r,'end','sm','opacity:1')+tx(406,y+20,U[k],'start','sm','opacity:1;font-style:italic');
+  if(k<4)for(const f of rows[k]){const [x,wd,c]=F[f];b+=rect(x,y,wd,30,`fill:${c};stroke:currentColor;stroke-width:1.4`)+tx(x+wd/2,y+20,f,'middle','sm','opacity:1;font-weight:700');}
+  else b+=rect(104,y,294,30,'fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2')+tx(251,y+20,'01101001 11010110 01011010 …','middle','sm',`${mono};opacity:1`);});
+ put('fig-encap',svg('0 0 460 218','Five rows, one per layer. Application: the data alone, a message. Transport: a TCP header in front of the data, a segment. Network: an IP header in front of that, a packet. Data link: a MAC header in front and a CRC trailer behind, a frame. Physical: the whole frame as a row of bits.',b,460));
+ centre('fig-encap');}
+
+/* chapter 3: the layers a packet visits from S to D through two routers */
+{const L=['Application','Transport','Network','Data link','Physical'],T=[TB,TG,TN,TR,'var(--bg)'];
+ const C=[[98,52,'S',0],[176,68,'R1',2],[270,68,'R2',2],[364,52,'D',0]],top=k=>34+32*k,H=26,cy=k=>top(k)+H/2,wire=208,G='var(--gold)';
+ let b='';
+ L.forEach((l,k)=>{b+=tx(90,top(k)+18,l,'end','sm','opacity:1');});
+ b+=tx(440,22,'visits','middle','sm','opacity:1;font-weight:700');
+ [2,2,4,6,6].forEach((v,k)=>{b+=num(440,top(k)+18,String(v));});
+ for(const [x,wd,n,r0] of C){b+=tx(x+wd/2,top(r0)-9,n,'middle','lab');for(let k=r0;k<5;k++)b+=rect(x,top(k),wd,H,`fill:${T[k]};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2`,5);}
+ b+=path([[124,cy(0)],[124,wire],[196,wire],[196,cy(2)],[224,cy(2)],[224,wire],[290,wire],[290,cy(2)],[318,cy(2)],[318,wire],[390,wire],[390,top(0)+3]],G,2.4);
+ const D=[];for(let k=0;k<5;k++)D.push([124,cy(k)],[390,cy(k)]);
+ for(const [l,r] of [[196,224],[290,318]]){D.push([(l+r)/2,cy(2)]);for(const k of [3,4])D.push([l,cy(k)],[r,cy(k)]);}
+ for(const [x,y] of D)b+=pdot(x,y,G);
+ put('fig-path',svg('0 0 460 222','Four stacks of boxes: hosts S and D with all five layers, and routers R1 and R2 with only the network, data link and physical layers. A gold line starts at the application layer of S, goes down its stack, along the wire, up R1 to its network layer and down again, the same through R2, then up the stack of D. A dot marks each visit, and the counts on the right are: application 2, transport 2, network 4, data link 6, physical 6.',b,460));
+ centre('fig-path');}
+
+/* chapter 5: three packets over three links, store and forward */
+{const X0=80,CW=68,rows=[[1,2,3,0,0],[0,1,2,3,0],[0,0,1,2,3]],F=['','var(--bm)','var(--be)','var(--bx)'],ay=156;
+ let b='';
+ for(let c=0;c<5;c++)b+=tx(X0+c*CW+CW/2,22,`slot ${c+1}`,'middle','sm','opacity:1');
+ rows.forEach((r,k)=>{const y=32+k*40;b+=tx(70,y+22,`Link ${k+1}`,'end','sm','opacity:1;font-weight:700');
+  r.forEach((p,c)=>{b+=rect(X0+c*CW,y,CW,34,`fill:${p?F[p]:'var(--bg)'};stroke:currentColor;stroke-opacity:.35;stroke-width:1.2`)+(p?num(X0+c*CW+CW/2,y+22,'P'+p):'');});});
+ b+=line(X0,ay,X0+5*CW+14,ay,'stroke:currentColor;stroke-width:1.4')+head(X0+5*CW+20,ay,0);
+ ['0','Tt','2Tt','3Tt','4Tt','5Tt'].forEach((t,i)=>{b+=line(X0+i*CW,ay-4,X0+i*CW,ay+4,'stroke:currentColor;stroke-width:1.4')+tx(X0+i*CW,ay+20,t,'middle','sm',`${mono};opacity:1`);});
+ for(const [i,c,t] of [[3,'var(--gold)','P1 through'],[5,'var(--blue)','all through']])
+  b+=line(X0+i*CW,28,X0+i*CW,ay,`stroke:${c};stroke-width:2;stroke-dasharray:5 4`)+tx(X0+i*CW,ay+40,t,'middle','sm',strong(c));
+ put('fig-pipe',svg('0 0 460 204','A grid with one row per link and one column per packet time Tt. Link 1 sends P1, P2 and P3 in slots 1, 2 and 3. Link 2 sends them in slots 2, 3 and 4. Link 3 sends them in slots 3, 4 and 5. A gold line at 3Tt marks packet 1 through, and a blue line at 5Tt marks all three through.',b,460));
+ centre('fig-pipe');}
+
+/* chapter 6: NRZ, Manchester and differential Manchester for 1 0 1 1 0 0 1 0 */
+{const B=[1,0,1,1,0,0,1,0],X0=108,BW=42,A=26;
+ const nrz=B.flatMap(v=>[v,v]),man=B.flatMap(v=>v?[0,1]:[1,0]),dif=[];
+ let lv=0;for(const v of B){const f=v?lv:1-lv;dif.push(f,1-f);lv=1-f;}
+ const sig=(d,top,c)=>{const Y=v=>v?top:top+A;let p=`M${X0} ${Y(d[0])}`;d.forEach((v,i)=>{if(i&&v!==d[i-1])p+=`V${Y(v)}`;p+=`H${X0+(i+1)*BW/2}`;});return `<path d="${p}" class="wv" style="stroke:${c}"/>`;};
+ let b='';
+ for(let i=0;i<=8;i++)b+=line(X0+i*BW,30,X0+i*BW,172,'stroke:currentColor;stroke-opacity:.22;stroke-dasharray:3 4');
+ B.forEach((v,i)=>{b+=num(X0+i*BW+BW/2,20,String(v));});
+ [['NRZ',nrz,'currentColor'],['Manchester',man,'var(--blue)'],['Differential|Manchester',dif,'var(--gold)']].forEach(([n,d,c],k)=>{const top=40+k*48;
+  b+=sig(d,top,c);const ls=n.split('|');ls.forEach((l,j)=>{b+=tx(98,top+18+(ls.length-1)*(j*16-8),l,'end','sm','opacity:1;font-weight:700');});});
+ put('fig-wave',svg('0 0 460 180','The bits 1 0 1 1 0 0 1 0 written over three waveforms, with a dashed line at each bit boundary. NRZ is high for each 1 and low for each 0. Manchester goes low then high for each 1 and high then low for each 0, so it changes in the middle of every bit. Differential Manchester also changes in the middle of every bit, and changes at the start of a bit only when the bit is 0.',b,460));
+ centre('fig-wave');}
+
+/* chapter 7: the vulnerable time in pure and slotted ALOHA */
+{const fr=(x,y,t,k)=>rect(x,y,100,22,k==='gold'?'fill:var(--bm);stroke:var(--gold);stroke-width:2':k==='hit'?'fill:var(--bg);stroke:var(--red);stroke-width:1.8;stroke-dasharray:5 3':'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-width:1.4;stroke-dasharray:5 3',4)
+   +tx(x+50,y+16,t,'middle','sm',k==='hit'?strong('var(--red)'):k==='gold'?'opacity:1;font-weight:700':'opacity:.8');
+ let b='';
+ b+=tx(8,22,'Pure ALOHA','start','lab')+tx(210,22,'vulnerable time 2Tt','middle','sm',strong('var(--red)'));
+ b+=rect(110,30,200,60,`fill:${TR}`)+line(110,30,110,90,'stroke:var(--red);stroke-width:1.2')+line(310,30,310,90,'stroke:var(--red);stroke-width:1.2');
+ b+=fr(130,35,'collides','hit')+fr(270,35,'collides','hit')+fr(6,63,'safe','')+fr(210,63,'frame','gold')+fr(316,63,'safe','');
+ b+=line(6,90,424,90,'stroke:currentColor;stroke-width:1.4')+head(432,90,0);
+ for(const [x,t] of [[110,'t − Tt'],[210,'t'],[310,'t + Tt']])b+=line(x,86,x,94,'stroke:currentColor;stroke-width:1.4')+tx(x,108,t,'middle','sm',`${mono};opacity:1`);
+ b+=tx(8,150,'Slotted ALOHA','start','lab')+tx(260,150,'vulnerable time Tt','middle','sm',strong('var(--red)'));
+ b+=rect(210,158,100,62,`fill:${TR}`);
+ for(const x of [10,110,210,310,410])b+=line(x,158,x,220,'stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:3 3');
+ b+=fr(210,163,'collides','hit')+fr(110,193,'safe','')+fr(210,193,'frame','gold')+fr(310,193,'safe','');
+ b+=line(6,220,424,220,'stroke:currentColor;stroke-width:1.4')+head(432,220,0)+tx(436,236,'time','end','sm','opacity:1');
+ put('fig-vuln',svg('0 0 440 240','Two timelines. Pure ALOHA: the gold frame runs from t to t + Tt, and the shaded vulnerable time runs from t − Tt to t + Tt, which is 2Tt. A frame starting at t − 0.8Tt and one starting at t + 0.6Tt both overlap it and collide; a frame that ends before t − Tt and one that starts after t + Tt are safe. Slotted ALOHA: time is cut into slots, and only a frame in the same slot as the gold frame collides with it, so the vulnerable time is one slot, Tt; the frames in the slots before and after are safe.',b,440));
+ centre('fig-vuln');}
+
+/* chapter 7: throughput against load */
+{const x0=52,x1=424,y0=214,y1=48,gx=g=>x0+(x1-x0)*g/3,sy=s=>y0-(y0-y1)*s/0.4,pu=g=>g*Math.exp(-2*g),sl=g=>g*Math.exp(-g);
+ let b='';
+ for(const s of [0.1,0.2,0.3,0.4])b+=line(x0,sy(s),x1,sy(s),'stroke:currentColor;stroke-opacity:.13;stroke-width:1')+tx(x0-8,sy(s)+4,s.toFixed(1),'end','sm',`${mono};opacity:1`);
+ b+=line(x0,y0,x1,y0,'stroke:currentColor;stroke-width:1.4')+line(x0,y0,x0,y1-10,'stroke:currentColor;stroke-width:1.4');
+ for(const g of [0,0.5,1,1.5,2,2.5,3])b+=line(gx(g),y0,gx(g),y0+5,'stroke:currentColor;stroke-width:1.4')+tx(gx(g),y0+20,String(g),'middle','sm',`${mono};opacity:1`);
+ b+=tx((x0+x1)/2,y0+42,'G: attempts per frame time','middle','sm','opacity:1')+tx(x0,y1-18,'S','middle','sm','opacity:1;font-weight:700');
+ const pts=f=>Array.from({length:121},(_,i)=>{const g=i*3/120;return `${r1(gx(g))},${r1(sy(f(g)))}`;}).join(' ');
+ b+=`<polyline points="${pts(sl)}" style="fill:none;stroke:var(--blue);stroke-width:2.2;stroke-linejoin:round"/><polyline points="${pts(pu)}" style="fill:none;stroke:var(--gold);stroke-width:2.2;stroke-linejoin:round"/>`;
+ b+=pdot(gx(1),sy(sl(1)),'var(--blue)')+pdot(gx(0.5),sy(pu(0.5)),'var(--gold)');
+ b+=tx(gx(1),sy(sl(1))-17,'slotted ALOHA: 36.8% at G = 1','middle','sm',strong('var(--blue)'));
+ b+=tx(gx(0.5)+12,sy(pu(0.5))-10,'pure ALOHA: 18.4% at G = 0.5','start','sm',strong('var(--gold)'));
+ const st=(x1-x0)/12;
+ for(let i=0;i<=12;i++){const g=i/4;b+=hit(gx(g)-st/2,y1,st,y0-y1,`G = ${g}: pure ${pu(g).toFixed(3)}, slotted ${sl(g).toFixed(3)}`);}
+ put('fig-curve',svg('0 0 440 264','Two curves of the throughput S against the load G, from 0 to 3. Slotted ALOHA, S = G e to the power −G, rises to a peak of 0.368 at G = 1 and then falls slowly. Pure ALOHA, S = G e to the power −2G, peaks at 0.184 at G = 0.5 and falls faster.',b,440));
+ centre('fig-curve');}
+
+/* chapter 8: the worst case for collision detection */
+{const ax=100,bxr=300,y0=52,P=96,Y=t=>y0+t*P,e=0.07;
+ let b=tx(ax,30,'A','middle','lab')+tx(bxr,30,'B','middle','lab');
+ for(const x of [ax,bxr])b+=line(x,38,x,Y(2)+30,'stroke:currentColor;stroke-width:1.6')+head(x,Y(2)+36,Math.PI/2);
+ b+=line(ax,Y(0),ax,Y(2),'stroke:var(--gold);stroke-width:9;stroke-opacity:.6')+line(bxr,Y(1-e),bxr,Y(1)+8,'stroke:var(--red);stroke-width:9;stroke-opacity:.6');
+ for(const [t,s] of [[0,'0'],[1,'Tp'],[2,'2Tp']])b+=line(ax-12,Y(t),ax-5,Y(t),'stroke:currentColor;stroke-width:1.4')+tx(ax-16,Y(t)+5,s,'end','sm',`${mono};opacity:1`);
+ b+=ar([ax+5,Y(0)],[bxr,Y(1)],'var(--gold)',2,0)+ar([bxr-5,Y(1-e)],[ax,Y(2-e)],'var(--red)',2,0);
+ b+=wl((ax+bxr)/2,(Y(0)+Y(1))/2,'A’s first bit','var(--gold)')+wl((ax+bxr)/2,(Y(1-e)+Y(2-e))/2,'B’s bits','var(--red)');
+ b+=tx(bxr+12,Y(1)-6,'B starts just','start','sm','opacity:1')+tx(bxr+12,Y(1)+10,'before Tp','start','sm','opacity:1');
+ b+=tx(ax+14,Y(2)+22,'A hears the collision','start','sm',strong('var(--red)'));
+ put('fig-cd',svg('0 0 420 296','Stations A and B at the two ends of a cable, with time running down. A starts sending at 0, and its first bit reaches B at Tp. B starts sending just before Tp, so its bits collide with A’s at once. B’s bits travel back and reach A just before 2Tp. A’s sending, drawn as a gold bar, must last until 2Tp for A to hear the collision.',b,420));
+ centre('fig-cd');}
+
+/* chapter 9: the Ethernet frame */
+{const F=[['Preamble','7',64],['SFD','1',40],['Dest.','6',64],['Source','6',64],['Type','2',48],['Data','46–1500',118],['CRC','4',48]],y=34,h=48;
+ let b='',x=6;const X=[];
+ F.forEach(([n,s,wd],i)=>{const pre=i<2;X.push(x);
+  b+=rect(x,y,wd,h,`fill:${pre?'none':i===5?TB:'var(--bg)'};stroke:currentColor;stroke-width:1.5${pre?';stroke-dasharray:4 3;stroke-opacity:.6':''}`)+tx(x+wd/2,y+20,n,'middle','sm','opacity:1;font-weight:700')+tx(x+wd/2,y+38,s,'middle','sm',`${mono};opacity:1`);
+  x+=wd;});
+ X.push(x);
+ b+=brace(X[2]+2,X[5]-2,y-8,1)+tx((X[2]+X[5])/2,y-14,'header: 14 bytes','middle','sm','opacity:1')+brace(X[6]+2,X[7]-2,y-8,1)+tx((X[6]+X[7])/2,y-14,'trailer','middle','sm','opacity:1');
+ b+=brace(X[0]+2,X[2]-2,y+h+8,-1)+tx((X[0]+X[2])/2,y+h+26,'not counted','middle','sm','opacity:1')+brace(X[2]+2,X[7]-2,y+h+8,-1)+tx((X[2]+X[7])/2,y+h+26,'the frame: 64 to 1518 bytes','middle','sm',strong('currentColor'));
+ put('fig-frame',svg('0 0 460 116','An Ethernet frame as a row of fields, with sizes in bytes: preamble 7 and start frame delimiter 1, both dashed and marked not counted; then destination address 6, source address 6 and type 2, which make the 14-byte header; data 46 to 1500; and the CRC, 4, the trailer. From the destination address to the CRC, the frame is 64 to 1518 bytes.',b,460));
+ centre('fig-frame');}
+
+/* chapter 10: a token ring of six stations */
+{const cx=170,cy=150,R=100,N='ABCDEF',an=i=>(-90+60*i)*Math.PI/180,P=i=>[cx+R*Math.cos(an(i)),cy+R*Math.sin(an(i))],d=0.21;
+ let b=`<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:none;stroke:currentColor;stroke-opacity:.25;stroke-width:1.5"/>`;
+ for(let i=0;i<6;i++){const a1=an(i)+d,a2=an(i+1)-d,a3=a2-6/R,q=a=>[cx+R*Math.cos(a),cy+R*Math.sin(a)],s=q(a1),e=q(a3),t=q(a2);
+  b+=`<path d="M${r1(s[0])} ${r1(s[1])}A${R} ${R} 0 0 1 ${r1(e[0])} ${r1(e[1])}" style="fill:none;stroke:var(--gold);stroke-width:2.4"/>`+head(t[0],t[1],a2+Math.PI/2-0.03,'var(--gold)');}
+ for(let i=0;i<6;i++)b+=nd(P(i),N[i],i===2?{f:'var(--bm)',c:'var(--gold)',sw:2.4,r:20}:{r:20});
+ const [c0,c1]=P(2),[d0,d1]=P(3);
+ b+=tx(c0+28,c1-2,'holds the token','start','sm','opacity:1;font-weight:700')+tx(c0+28,c1+14,'and sends','start','sm','opacity:1');
+ b+=tx(d0,d1+40,'gets the token next','middle','sm','opacity:1');
+ b+=tx(cx,cy-4,'C’s frame goes round,','middle','sm','opacity:1')+tx(cx,cy+13,'and C removes it','middle','sm','opacity:1');
+ put('fig-ring',svg('0 0 400 296','Six stations, A to F, on a ring, with gold arrows going round it clockwise. Station C is gold: it holds the token and sends. Its frame goes round the whole ring, through D, E, F, A and B, and back to C, which removes it. D, the next station, gets the token next.',b,400));
+ centre('fig-ring');}
+
+/* chapter 11: hidden terminals and RTS/CTS */
+{const A=[140,132],B=[230,132],C=[320,132],rx=130,ry=74;
+ let b=`<ellipse cx="${A[0]}" cy="${A[1]}" rx="${rx}" ry="${ry}" style="fill:${TB};fill-opacity:.75;stroke:var(--blue);stroke-width:1.4;stroke-dasharray:5 4"/>`
+  +`<ellipse cx="${C[0]}" cy="${C[1]}" rx="${rx}" ry="${ry}" style="fill:${TG};fill-opacity:.75;stroke:var(--gold);stroke-width:1.4;stroke-dasharray:5 4"/>`;
+ b+=tx(38,100,'A’s range','start','sm',strong('var(--blue)'))+tx(422,100,'C’s range','end','sm',strong('var(--gold)'));
+ b+=tx(B[0],30,'B: access point','middle','sm','opacity:1;font-weight:700')+line(B[0],38,B[0],B[1]-22,'stroke:currentColor;stroke-width:1.2;stroke-dasharray:3 3');
+ for(const [p,n] of [[A,'A'],[B,'B'],[C,'C']])b+=nd(p,n,{r:18});
+ b+=ar([A[0]+18,124],[B[0]-18,124],'var(--blue)',2,0)+tx(172,116,'RTS','middle','sm',strong('var(--blue)'));
+ b+=ar([B[0]-18,141],[A[0]+18,141],'var(--gold)',2,0)+ar([B[0]+18,141],[C[0]-18,141],'var(--gold)',2,0);
+ b+=tx(172,158,'CTS','middle','sm',strong('var(--gold)'))+tx(288,158,'CTS','middle','sm',strong('var(--gold)'));
+ b+=tx(A[0],184,'then sends data','middle','sm','opacity:1')+tx(C[0],184,'hears CTS: waits','middle','sm','opacity:1');
+ put('fig-hidden',svg('0 0 460 214','Three stations in a row: A, the access point B, and C. A dashed oval shows the range of A, reaching B but not C; another shows the range of C, reaching B but not A. A sends RTS to B. B answers with CTS, which both A and C hear. A then sends its data, and C, having heard the CTS, waits.',b,460));
+ centre('fig-hidden');}
+
+/* chapter 12: collision and broadcast domains around a router */
+{const dev=(x,y,wd,h,t)=>bx(x-wd/2,y-h/2,wd,h)+tx(x,y+5,t,'middle','sm','opacity:1;font-weight:700');
+ const sh=(x,y,wd,h)=>rect(x,y,wd,h,`fill:${TB};stroke:var(--blue);stroke-opacity:.5;stroke-width:1.2`,12);
+ const wire=(p,q)=>line(p[0],p[1],q[0],q[1],'stroke:currentColor;stroke-width:1.6');
+ const Rt=[262,110],Sw=[150,110],P1=[60,110],P2=[150,34],Hl=[150,196],Hr=[380,110];
+ const HL=[[78,252],[150,252],[222,252]],HR=[[338,40],[422,40],[338,180],[422,180]];
+ const D=[[12,88,104,44],[122,12,56,79],[184,80,42,42],[44,138,212,134],[300,16,152,190]];
+ const ob=(x,wd)=>`<rect x="${x}" y="4" width="${wd}" height="278" rx="14" style="fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1.4;stroke-dasharray:7 5"/>`;
+ let b=ob(4,Rt[0]-4)+ob(Rt[0],456-Rt[0]);
+ for(const [x,y,wd,h] of D)b+=sh(x,y,wd,h);
+ b+=wire(Sw,P1)+wire(Sw,P2)+wire(Sw,Rt)+wire(Sw,Hl)+wire(Rt,Hr);
+ for(const p of HL)b+=wire(Hl,p);
+ for(const p of HR)b+=wire(Hr,p);
+ b+=dev(...Rt,64,30,'Router')+dev(...Sw,60,30,'Switch')+dev(...Hl,50,26,'Hub')+dev(...Hr,50,26,'Hub');
+ for(const p of [P1,P2,...HL,...HR])b+=dev(...p,44,24,'PC');
+ [[24,110],[134,70],[205,92],[58,152],[314,90]].forEach(([x,y],i)=>{b+=badge(x,y,i+1);});
+ b+=tx(Rt[0]/2+2,298,'broadcast domain 1','middle','sm','opacity:1;font-weight:700')+tx((Rt[0]+456)/2,298,'broadcast domain 2','middle','sm','opacity:1;font-weight:700');
+ put('fig-domains',svg('0 0 460 306','A router in the middle. On its left a switch, which links to two PCs and to a hub with three PCs; on its right a hub with four PCs. Five shaded, numbered areas are the collision domains: 1 and 2, the two PCs on the switch; 3, the link from the switch to the router; 4, the hub below the switch with its three PCs; 5, the hub on the right with its four PCs. Two dashed boxes, split at the router, are the two broadcast domains.',b,460));
+ centre('fig-domains');}
+
+/* chapter 12: the spanning tree of four bridges */
+{const P={1:[90,56],2:[290,56],3:[90,196],4:[290,196]},T=[[1,2],[1,3],[2,4]],U=[[3,4],[2,3]];
+ let b='';
+ for(const [i,j] of T)b+=line(...P[i],...P[j],TREE);
+ for(const [i,j] of U)b+=line(...P[i],...P[j],DASH);
+ for(const [i,j] of [...T,...U]){const m=mid(P[i],P[j]);b+=wl(m[0],m[1],'1');}
+ /* a blocked port: a red bar across the link, 36 from the bridge that blocks it */
+ const blk=(i,j)=>{const p=P[i],q=P[j],L=Math.hypot(q[0]-p[0],q[1]-p[1]),ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L,c=[p[0]+ux*36,p[1]+uy*36];
+  return line(c[0]-uy*9,c[1]+ux*9,c[0]+uy*9,c[1]-ux*9,'stroke:var(--red);stroke-width:4;stroke-linecap:round');};
+ b+=blk(3,2)+blk(4,3);
+ for(const k of [1,2,3,4]){const [x,y]=P[k];b+=rect(x-22,y-18,44,36,`fill:${k===1?'var(--bm)':'var(--bg)'};stroke:${k===1?'var(--gold)':'currentColor'};stroke-width:2`,6)+tx(x,y+6,String(k),'middle','lab');}
+ b+=tx(60,61,'root','end','sm',strong('var(--gold)'))+tx(60,201,'cost 1','end','sm','opacity:1')+tx(320,61,'cost 1','start','sm','opacity:1')+tx(320,201,'cost 2','start','sm','opacity:1');
+ b+=line(14,244,44,244,TREE)+tx(52,249,'tree link','start','sm','opacity:1')+line(132,244,162,244,DASH)+tx(170,249,'unused link','start','sm','opacity:1')
+  +line(268,236,268,252,'stroke:var(--red);stroke-width:4;stroke-linecap:round')+tx(278,249,'blocked port','start','sm','opacity:1');
+ put('fig-stp',svg('0 0 400 260','Four bridges in a square: 1 top left, 2 top right, 3 bottom left, 4 bottom right, joined by links 1–2, 1–3, 2–4, 3–4 and the diagonal 2–3, each of cost 1. Bridge 1 is the root, bridges 2 and 3 are at cost 1 and bridge 4 at cost 2. The gold tree links are 1–2, 1–3 and 2–4. Links 2–3 and 3–4 are dashed: a red bar marks the blocked port of bridge 3 on link 2–3 and that of bridge 4 on link 3–4.',b,400));
+ centre('fig-stp');}
+
+/* chapter 13: which addresses a frame carries on each link */
+{const y=72,Dv=[[40,'X','host'],[150,'S','switch'],[290,'R','router'],[420,'Y','host']];
+ let b=line(40,y,420,y,'stroke:currentColor;stroke-width:1.6');
+ for(const [x,n,t] of Dv)b+=bx(x-26,y-16,52,32)+tx(x,y+6,n,'middle','lab')+tx(x,y+34,t,'middle','sm','opacity:1');
+ b+=brace(16,288,30,1)+tx(152,22,'LAN 1','middle','sm','opacity:1;font-weight:700')+brace(292,444,30,1)+tx(368,22,'LAN 2','middle','sm','opacity:1;font-weight:700');
+ const fr=(cx,m)=>{let s='';[[`MAC: ${m}`,TR],['IP: X → Y',TN]].forEach(([t,f],k)=>{s+=rect(cx-70,128+k*26,140,26,`fill:${f};stroke:currentColor;stroke-width:1.3`)+tx(cx,145+k*26,t,'middle','sm',`${mono};opacity:1;font-weight:700`);});return s;};
+ b+=fr(165,'X → R')+fr(355,'R → Y')+tx(165,198,'frame on LAN 1','middle','sm','opacity:1')+tx(355,198,'frame on LAN 2','middle','sm','opacity:1');
+ put('fig-hops',svg('0 0 460 206','Four boxes in a row: host X, switch S, router R and host Y. X, S and R are on LAN 1; R and Y on LAN 2. Under LAN 1 the frame reads MAC: X → R and IP: X → Y. Under LAN 2 it reads MAC: R → Y and IP: X → Y. The IP addresses stay the same; the MAC addresses change at the router.',b,460));
+ centre('fig-hops');}
+
+/* chapter 13: an ARP request and its reply */
+{let b=line(230,8,230,212,'stroke:currentColor;stroke-opacity:.25;stroke-width:1.2');
+ const panel=(ox,title,sub,reply)=>{const X=[ox+52,88],W=[ox+172,88],Z=[ox+52,192],Y=[ox+172,192],bus=140,G='var(--gold)',Bl='var(--blue)';
+  let s=tx(ox+112,20,title,'middle','lab')+tx(ox+112,42,sub,'middle','sm',`${reply?'':mono+';'}opacity:1`);
+  s+=line(ox+14,bus,ox+210,bus,'stroke:currentColor;stroke-width:2.2');
+  for(const p of [X,W])s+=line(p[0],p[1]+14,p[0],bus,'stroke:currentColor;stroke-width:1.6');
+  for(const p of [Z,Y])s+=line(p[0],bus,p[0],p[1]-14,'stroke:currentColor;stroke-width:1.6');
+  if(!reply){s+=`<polyline points="${X[0]},${X[1]+14} ${X[0]},${bus} ${W[0]},${bus}" style="fill:none;stroke:${G};stroke-width:3;stroke-linejoin:round"/>`;
+   s+=path([[W[0]-1,bus],[W[0],W[1]+15]],G,3)+path([[Y[0]-1,bus],[Y[0],Y[1]-15]],G,3)+path([[Z[0],bus+1],[Z[0],Z[1]-15]],G,3);}
+  else s+=path([[Y[0],Y[1]-14],[Y[0],bus],[X[0],bus],[X[0],X[1]+15]],Bl,3);
+  for(const [p,n] of [[X,'X'],[W,'W'],[Z,'Z'],[Y,'Y']])s+=bx(p[0]-22,p[1]-14,44,28,n===(reply?'Y':'X')?(reply?'var(--be)':'var(--bm)'):'var(--bg)')+tx(p[0],p[1]+6,n,'middle','lab');
+  return s;};
+ b+=panel(0,'1. Request: broadcast','to FF:FF:FF:FF:FF:FF',false)+panel(236,'2. Reply: unicast','to X’s MAC address',true);
+ put('fig-arp',svg('0 0 460 216','Two panels of the same LAN: stations X, W, Z and Y on one cable. Left, the request: X sends to FF:FF:FF:FF:FF:FF, and gold arrows carry it to W, Y and Z. Right, the reply: a blue arrow goes from Y along the cable to X alone, addressed to X’s MAC address.',b,460));
+ centre('fig-arp');}
+}
+</script>
+</body>
+</html>
