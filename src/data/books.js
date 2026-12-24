@@ -183,5 +183,15 @@ export const BOOKS = [
     chapters: { 'Greedy Method': '' },
     summary: 'When a greedy choice is safe and how to break one with a small example, activity selection and the number of halls, shortest job first, jobs with deadlines and profits, earliest deadline first, the fractional and 0/1 knapsack, Huffman codes and the best order to merge files, minimum spanning trees with the cut and cycle rules, Kruskal’s and Prim’s algorithms step by step, counting minimum spanning trees and finding missing weights, Dijkstra’s algorithm and how negative edges fool it, Bellman–Ford with negative cycles and paths of at most k edges, shortest and longest paths in a DAG, breadth first search, and what survives when every weight changes, with each of the 48 past GATE questions on the chapter answered and 4 more on the same algorithms, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-algorithms-dynamic-programming',
+    branch: 'CS',
+    subject: 'Algorithms',
+    title: 'Dynamic programming, made simple',
+    file: '/book-content/cs/algorithms/dynamic-programming.html',
+    chapters: { 'Dynamic Programming': '', 'Optimal Binary Search Trees': 'obst' },
+    summary: 'Why plain recursion repeats work and how a table fixes it, memoization and filling a table bottom-up, counting stairs, routes and strings, the 0/1 knapsack and subset sum, cutting a rod, paying with coins and counting the ways, longest common subsequence with all its walks, the order to fill a table in, edit distance, longest increasing subsequence and the best stretch of an array, the order to multiply a chain of matrices, optimal binary search trees with Knuth’s rule, Bellman–Ford rounds and paths in a DAG, Floyd–Warshall step by step, and how to spot a dynamic programming question, with each of the 25 past GATE questions on the chapter answered and 4 more on the same algorithms, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
