@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>IP addresses and the IP header for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: IPv4 addresses in binary and dotted decimal, classes and special addresses, subnet masks, network and broadcast addresses, subnetting, CIDR blocks and how to split them, route aggregation, longest prefix match, ARP, DHCP, ICMP and NAT, the IPv4 header field by field, what a router changes, fragmentation and how to read a fragment, and IPv6 in brief, with the past GATE questions on the two chapters worked step by step, a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>IP addresses and the IP header, made simple</h1>
+   <p class="lead">Every packet on the Internet carries two addresses and a small header that tells each router what to do with it. This book shows how an address splits into a network part and a host part, how a mask draws that line, how a router picks the way out for a packet, and what each field of the header is for, down to cutting a big packet into fragments. Each idea comes in short, plain steps, with a picture and with past GATE questions worked out.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 44 past questions on these two chapters, in 18 of the 20 years from 2007 to 2026: 25 on IP addresses and 20 on the IP header, with one question on both. This book works 38 of them in full. The other 6 are worked in the first two networks books, and Chapter 8 lists them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">The mask /27 keeps the first 27 bits. 144 AND 224 = 128, so hosts run from .129 to .158.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#addr">Addresses</a><a href="#classes">Classes</a><a href="#mask">Masks</a><a href="#subnet">Subnetting</a><a href="#cidr">CIDR blocks</a><a href="#aggr">Aggregation</a><a href="#lpm">Forwarding</a><a href="#helpers">ARP, DHCP, ICMP, NAT</a><a href="#header">The header</a><a href="#router">What routers change</a><a href="#frag">Fragmentation</a><a href="#refrag">Reading fragments</a><a href="#ipv6">IPv6</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IPv4 ADDRESS ============ -->
+<section id="addr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>The IPv4 address</h2>
+ <div class="text">
+  <p>The network layer carries a packet from the host that sends it to the host that should get it, across many links and routers. Its protocol is IP, the Internet Protocol. To deliver anything, IP needs addresses: every network interface of a host or a router gets an <strong>IP address</strong>.</p>
+  <ul class="pts">
+   <li>An IPv4 address is <strong>32 bits</strong> long.</li>
+   <li>People write it as four bytes, each in decimal, with dots between them. This is <strong>dotted decimal</strong>, and each byte is called an <strong>octet</strong>.</li>
+   <li>An octet holds 8 bits, so it is a number from 0 to 255. An address such as 192.168.1.300 cannot exist.</li>
+   <li>There are 2<sup>32</sup> = 4 294 967 296 addresses in all, about 4.3 billion.</li>
+  </ul>
+ </div>
+ <h3>Converting an octet</h3>
+ <div class="text"><p>The eight bits of an octet are worth 128, 64, 32, 16, 8, 4, 2 and 1, from left to right.</p><ul class="pts">
+  <li><strong>Decimal to binary</strong>: go through the place values from the left. Write 1 when the value fits into what is left, and subtract it. Otherwise write 0.</li>
+  <li><strong>Binary to decimal</strong>: add the place values of the 1s.</li>
+ </ul></div>
+<pre class="calc">172 = 128 + 32 + 8 + 4
+    = 10101100
+00001010 = 8 + 2 = 10
+192.168.1.10 in binary:
+11000000 10101000 00000001 00001010</pre>
+ <figure><div id="fig-octets"></div><figcaption>The octet 172 in binary. The place values of its four 1s, 128, 32, 8 and 4, add up to 172.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>Learn the eight values that masks use: 128, 192, 224, 240, 248, 252, 254 and 255. They are 1 to 8 ones written from the left, and each adds the next place value: 128 + 64 = 192, then + 32 = 224, + 16 = 240, and so on.</p></div>
+ <h3>Two parts: network and host</h3>
+ <div class="text"><p>An address has a <strong>network part</strong> on the left and a <strong>host part</strong> on the right.</p><ul class="pts">
+  <li>All the interfaces on one network share the same network part. The host part tells them apart.</li>
+  <li>A router looks only at the network part to choose where a packet goes next. So its table needs one row per network, not one row per host.</li>
+  <li>Where the line between the two parts falls is set either by the address’s class, the old way (Chapter 2), or by a mask (Chapter 3).</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>An address belongs to an interface, not to a machine. A router joined to three networks has three IP addresses, one on each of them.</p></div>
+</div></section>
+
+<!-- ============ 2 CLASSES ============ -->
+<section id="classes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Classes and special addresses</h2>
+ <div class="text"><p>Until 1993, the first few bits of an address decided where its network part ended. This is <strong>classful addressing</strong>. It is no longer used to hand out addresses, but GATE still asks about it, and the names A, B and C are still everywhere.</p></div>
+ <figure><div id="fig-classes"></div><figcaption>The first bits of the address pick the class. Classes A, B and C split the 32 bits into a network part and a host part at a fixed place: after 8, 16 or 24 bits.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Class</th><th>First bits</th><th>First octet</th><th>Network bits</th><th>Networks</th><th>Hosts per network</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>0</td><td>0 to 127</td><td>8</td><td>2<sup>7</sup> = 128</td><td>2<sup>24</sup> − 2 = 16 777 214</td></tr>
+   <tr><td>B</td><td>10</td><td>128 to 191</td><td>16</td><td>2<sup>14</sup> = 16 384</td><td>2<sup>16</sup> − 2 = 65 534</td></tr>
+   <tr><td>C</td><td>110</td><td>192 to 223</td><td>24</td><td>2<sup>21</sup> = 2 097 152</td><td>2<sup>8</sup> − 2 = 254</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Class D, with first bits 1110 and first octet 224 to 239, is for multicast groups and has no network or host part. Class E, with first bits 1111 and first octet 240 to 255, is reserved for experiments.</p></div>
+ <div class="text"><p>Two rules give every number in the table:</p><ul class="pts">
+  <li><strong>Networks</strong>: the first bits are fixed by the class, so they do not count. Class B has 16 network bits, but its first two are always 10, which leaves 14 free bits and 2<sup>14</sup> networks.</li>
+  <li><strong>Hosts</strong>: h host bits give 2<sup>h</sup> addresses, but two of them cannot go to a host. The host part all 0s names the network itself, and all 1s is its broadcast address. So a network holds 2<sup>h</sup> − 2 hosts.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2012</b><p>In the IPv4 addressing format, how many networks are allowed under class C addresses? (A) 2<sup>14</sup> (B) 2<sup>7</sup> (C) 2<sup>21</sup> (D) 2<sup>24</sup></p></div>
+<pre class="calc">class C: 24 network bits
+first 3 bits fixed: 110
+free bits = 24 − 3 = 21
+networks = 2<sup>21</sup></pre>
+ <div class="text"><p>2<sup>21</sup>, option (C). Option (A), 2<sup>14</sup>, is the count for class B, and option (B), 2<sup>7</sup>, the count for class A.</p></div>
+ <div class="box trap"><b>Trap</b><p>Class A has 2<sup>7</sup> = 128 network numbers, but two are reserved: 0 and 127. So only 126 can be used. GATE usually wants the plain count, 2 to the power of the free bits; the options show which count it means.</p></div>
+ <div class="text"><p>Each class has a <strong>default mask</strong> with 1s over its network part: 255.0.0.0 for class A, 255.255.0.0 for class B and 255.255.255.0 for class C. Chapter 3 explains masks.</p></div>
+ <h3>Special addresses</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Address</th><th>What it means</th></tr></thead>
+  <tbody>
+   <tr><td>Host part all 0s, such as 192.168.5.0</td><td>The network itself. Never given to a host.</td></tr>
+   <tr><td>Host part all 1s, such as 192.168.5.255</td><td>Directed broadcast: every host on that network.</td></tr>
+   <tr><td>255.255.255.255</td><td>Limited broadcast: every host on this network. Routers never pass it on.</td></tr>
+   <tr><td>0.0.0.0</td><td>This host, before it has an address. It is the source of a DHCP request (Chapter 8).</td></tr>
+   <tr><td>127.0.0.0 to 127.255.255.255</td><td>Loopback: the packet never leaves the machine. 127.0.0.1 is the usual one.</td></tr>
+   <tr><td>10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16</td><td>Private addresses: free for use inside any organization, never routed on the Internet. NAT connects them to the outside (Chapter 8).</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>The private range 172.16.0.0/12 runs from 172.16.0.0 to 172.31.255.255. So 172.20.1.1 is private, but 172.32.1.1 is not.</p></div>
+ <h3>Why classes were dropped</h3>
+ <div class="text"><p>Classes come in only three sizes. A company with 2000 hosts was too big for class C (254 hosts) and got a class B network with room for 65 534 hosts, wasting the rest. Class B networks ran out fast. Since 1993, addresses are given out in blocks of any power-of-two size: classless addressing, or CIDR (Chapter 5).</p></div>
+</div></section>
+
+<!-- ============ 3 MASKS ============ -->
+<section id="mask" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>The subnet mask</h2>
+ <div class="text"><p>A <strong>mask</strong> draws the line between the network part and the host part. It is 32 bits long: 1s over the network part, then 0s over the host part. The 1s always come first, with no gaps.</p><ul class="pts">
+  <li>It is written in dotted decimal, such as 255.255.255.224, or as a <strong>prefix length</strong> after the address: 200.10.11.144/27 means 27 ones.</li>
+  <li>With n ones, there are h = 32 − n host bits.</li>
+  <li>The block holds 2<sup>h</sup> addresses, and 2<sup>h</sup> − 2 of them can go to hosts.</li>
+ </ul></div>
+ <h3>Network address and broadcast address</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Network address</strong> = address AND mask, bit by bit. Where the mask has a 1, the bit is kept; where it has a 0, the bit is cleared.</li>
+  <li><strong>Broadcast address</strong> = the network address with every host bit set to 1.</li>
+  <li>The hosts are every address in between: from the network address + 1 to the broadcast address − 1.</li>
+ </ul></div>
+<pre class="calc">172.16.45.200/20
+mask = 255.255.240.0
+third octet: 45 AND 240
+  00101101 AND 11110000
+  = 00100000 = 32
+network   172.16.32.0
+broadcast 172.16.47.255
+hosts     2<sup>12</sup> − 2 = 4094</pre>
+ <div class="text"><p>Only the third octet needed work. Where the mask octet is 255 the address octet is kept as it is, and where it is 0 the octet becomes 0 (or 255 in the broadcast address).</p></div>
+ <div class="box trick"><b>Trick</b><p>Skip the binary. Find the mask octet that is neither 0 nor 255; the block size is 256 minus that octet. The network starts at the largest multiple of the block size that is not above the address octet, and the broadcast ends just before the next multiple. For /20, the octet is 240 and the block size 16: 45 lies between 32 and 48, so the network starts at 32 and the broadcast ends at 47.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Prefix</th><th>Last octet of the mask</th><th>Block size</th><th>Hosts</th></tr></thead>
+  <tbody>
+   <tr><td>/25</td><td>128</td><td>128</td><td>126</td></tr>
+   <tr><td>/26</td><td>192</td><td>64</td><td>62</td></tr>
+   <tr><td>/27</td><td>224</td><td>32</td><td>30</td></tr>
+   <tr><td>/28</td><td>240</td><td>16</td><td>14</td></tr>
+   <tr><td>/29</td><td>248</td><td>8</td><td>6</td></tr>
+   <tr><td>/30</td><td>252</td><td>4</td><td>2</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The same values repeat one octet to the left: /17 to /22 use 128 to 252 in the third octet, and the block sizes there count in units of 256 addresses.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>A class B network on the Internet has the subnet mask 255.255.248.0. What is the largest number of hosts per subnet? (A) 1022 (B) 1023 (C) 2046 (D) 2047</p></div>
+<pre class="calc">248 = 11111000: five 1s
+mask: 16 + 5 = 21 ones
+h = 32 − 21 = 11
+hosts = 2<sup>11</sup> − 2 = 2046</pre>
+ <div class="text"><p>2046, option (C). Option (D), 2047, removes only one of the two addresses that cannot go to a host, and option (A), 1022, counts one host bit too few.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>An IP network uses the subnet mask 255.255.240.0. What is the largest number of IP addresses that can be given to network interfaces?</p></div>
+<pre class="calc">240 = 11110000: four 1s
+mask: 16 + 4 = 20 ones
+h = 12
+2<sup>12</sup> − 2 = 4096 − 2 = 4094</pre>
+ <div class="text"><p>4094. The network address and the broadcast address cannot go to an interface.</p></div>
+ <figure><div id="fig-block"></div><figcaption>With /27, the last octet is cut into 8 blocks of 32. The address 200.10.11.144 falls in the block from 128 to 159: 128 is its network address, 159 its broadcast address, and the hosts run from 129 to 158.</figcaption></figure>
+ <div class="box key"><b>GATE 2015</b><p>In the network 200.10.11.144/27, what is the fourth octet, in decimal, of the last IP address of the network that can be given to a host?</p></div>
+<pre class="calc">/27: h = 5, block size 32
+144 = 10010000
+224 = 11100000
+AND = 10000000 = 128
+network   .128
+broadcast .128 + 31 = .159
+last host .158</pre>
+ <div class="text"><p>The answer is 158. Notice that 144 is not a multiple of 32, so 200.10.11.144 is not the start of a /27 block. It is a host inside the block that starts at 128. Taking 144 as the start would give the wrong answer 174.</p></div>
+ <div class="box trap"><b>Trap</b><p>A /n written after an address does not make it a network address. AND the address with the mask first, and work from the result.</p></div>
+</div></section>
+
+<!-- ============ 4 SUBNETTING ============ -->
+<section id="subnet" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Subnetting: one network becomes several</h2>
+ <div class="text"><p>An organization with one network can split it into smaller <strong>subnets</strong>, one per building or department. It moves the line between network and host to the right: it <strong>borrows</strong> s bits from the host part.</p><ul class="pts">
+  <li>s borrowed bits give 2<sup>s</sup> subnets.</li>
+  <li>Each subnet keeps h − s host bits, so it holds 2<sup>h − s</sup> − 2 hosts.</li>
+  <li>Outside the organization nothing changes: the rest of the Internet still sees one network.</li>
+ </ul></div>
+ <h3>Solved example: four subnets</h3>
+ <div class="text"><p>Split 192.168.10.0/24 into 4 equal subnets.</p></div>
+<pre class="calc">4 subnets: s = 2, mask /26
+host bits = 8 − 2 = 6
+block size 64, hosts 62 each</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Subnet</th><th>Network</th><th>First host</th><th>Last host</th><th>Broadcast</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>192.168.10.0</td><td>192.168.10.1</td><td>192.168.10.62</td><td>192.168.10.63</td></tr>
+   <tr><td>1</td><td>192.168.10.64</td><td>192.168.10.65</td><td>192.168.10.126</td><td>192.168.10.127</td></tr>
+   <tr><td>2</td><td>192.168.10.128</td><td>192.168.10.129</td><td>192.168.10.190</td><td>192.168.10.191</td></tr>
+   <tr><td>3</td><td>192.168.10.192</td><td>192.168.10.193</td><td>192.168.10.254</td><td>192.168.10.255</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-subnets"></div><figcaption>The last octet of 192.168.10.0/24, cut into four /26 subnets of 64 addresses. In each, the first address names the subnet and the last is its broadcast address.</figcaption></figure>
+ <div class="text"><p>To pick a mask, find the smallest s with 2<sup>s</sup> at least the number of subnets needed. To make subnets big enough instead, find the smallest number of host bits b with 2<sup>b</sup> − 2 at least the number of hosts.</p></div>
+ <div class="box trap"><b>Trap</b><p>An old rule (RFC 950) did not use the subnet numbers made of all 0s or all 1s, so s bits gave only 2<sup>s</sup> − 2 subnets. Today all 2<sup>s</sup> are used. Some old GATE questions follow the old rule: check which count the options allow.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>The address of a class B host is to be split into subnets with a 6-bit subnet number. What is the largest number of subnets, and the largest number of hosts in each subnet? (A) 62 subnets and 262 142 hosts (B) 64 subnets and 262 142 hosts (C) 62 subnets and 1022 hosts (D) 64 subnets and 1024 hosts</p></div>
+<pre class="calc">class B: 16 host bits
+subnet bits s = 6
+host bits = 16 − 6 = 10
+hosts = 2<sup>10</sup> − 2 = 1022
+subnets = 2<sup>6</sup> = 64,
+  or 2<sup>6</sup> − 2 = 62 (old rule)</pre>
+ <div class="text"><p>Only option (C) has 1022 hosts, so the answer is (C), with 62 subnets: the question follows the old rule. Option (D) forgets that the network and broadcast addresses cannot go to hosts. Options (A) and (B) give 262 142 = 2<sup>18</sup> − 2, the hosts of a class A network split the same way.</p></div>
+ <h3>Are two hosts on the same subnet?</h3>
+ <div class="text"><p>AND each address with the mask. The two hosts share a subnet exactly when the results are equal. Only the bits under the mask’s 1s matter, so it is enough to compare those bits of the octet where the mask changes.</p><p>Every host makes this test before it sends a packet. If the destination is on its own subnet, it sends the frame straight to it. If not, it sends the frame to its <strong>default gateway</strong>, the router of its subnet. The first networks book, “Network layers, delays and Ethernet, made simple”, shows in Chapter 13 which addresses the frame carries in each case.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Computers A and B have the IP addresses 10.105.1.113 and 10.105.1.91, and both use the same netmask N. Which value of N should not be used if A and B should belong to the same network? (A) 255.255.255.0 (B) 255.255.255.128 (C) 255.255.255.192 (D) 255.255.255.224</p></div>
+<pre class="calc">113 = 01110001
+ 91 = 01011011
+.128 keeps 1 bit:  0 and 0, same
+.192 keeps 2 bits: 01 and 01, same
+.224 keeps 3 bits: 011 and 010
+113 AND 224 = 96, 91 AND 224 = 64</pre>
+ <div class="text"><p>With 255.255.255.224 the two hosts fall into different networks, 10.105.1.96 and 10.105.1.64: option (D). The other three masks keep only bits on which the two addresses agree.</p></div>
+ <figure><div id="fig-same"></div><figcaption>With the mask 255.255.255.252, the last octet is cut into blocks of 4. M, at 2, is alone in the block from 0 to 3; N and P, at 5 and 6, share the block from 4 to 7.</figcaption></figure>
+ <div class="box key"><b>GATE 2019</b><p>Machines M, N and P have the IP addresses 100.10.5.2, 100.10.5.5 and 100.10.5.6, and all three use the subnet mask 255.255.255.252. Which one is true? (A) M, N, and P all belong to the same subnet (B) Only M and N belong to the same subnet (C) Only N and P belong to the same subnet (D) M, N, and P belong to three different subnets</p></div>
+<pre class="calc">252: blocks of 4
+M: 2 is in 0 to 3, subnet .0
+N: 5 is in 4 to 7, subnet .4
+P: 6 is in 4 to 7, subnet .4</pre>
+ <div class="text"><p>Only N and P share a subnet: option (C). A /30 block has just 2 host addresses, and here N and P use both of them.</p></div>
+</div></section>
+
+<!-- ============ 5 CIDR BLOCKS ============ -->
+<section id="cidr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>CIDR blocks: any size, the right start</h2>
+ <div class="text"><p>With <strong>CIDR</strong>, Classless Inter-Domain Routing, the prefix length can be anything from /0 to /32. A block a.b.c.d/n holds 2<sup>32 − n</sup> addresses. There is one rule:</p></div>
+ <p class="eq">A block of 2<sup>h</sup> addresses must start at a multiple of 2<sup>h</sup>.</p>
+ <div class="text"><p>In other words, the last h bits of its first address are all 0. Such a block is <strong>aligned</strong>. In practice, look at the octet where the prefix ends: the first address’s octet there must be a multiple of the block size in that octet.</p><ul class="pts">
+  <li>/21 ends in the third octet, where the mask is 248, so the block size there is 256 − 248 = 8. The third octet must be a multiple of 8: 10.0.16.0/21 is a block, 10.0.20.0/21 is not.</li>
+  <li>/26 in the last octet: block size 64. So 10.0.0.128/26 is a block, 10.0.0.96/26 is not.</li>
+ </ul></div>
+ <h3>From a range to a prefix</h3>
+ <div class="text"><p>A range of addresses is one CIDR block only if its size is a power of two, 2<sup>h</sup>, and its first address is a multiple of 2<sup>h</sup>. Then the prefix is /(32 − h).</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which one of the following CIDR prefixes exactly represents the range of IP addresses 10.12.2.0 to 10.12.3.255? (A) 10.12.2.0/23 (B) 10.12.2.0/24 (C) 10.12.0.0/22 (D) 10.12.2.0/22</p></div>
+<pre class="calc">10.12.2.x and 10.12.3.x:
+2 × 256 = 512 = 2<sup>9</sup> addresses
+prefix = 32 − 9 = /23
+third octet 2: a multiple of 2</pre>
+ <div class="text"><p>10.12.2.0/23, option (A). Option (B) covers only 10.12.2.x. Option (C) covers 10.12.0.0 to 10.12.3.255, twice as many. Option (D) is not aligned: 2 is not a multiple of 4, and the /22 block that holds 10.12.2.0 starts at 10.12.0.0.</p></div>
+ <div class="box trap"><b>Trap</b><p>512 addresses do not always make one /23. The range 10.12.1.0 to 10.12.2.255 also has 512 addresses, but it starts at 1, which is not a multiple of 2. It needs two blocks: 10.12.1.0/24 and 10.12.2.0/24.</p></div>
+ <h3>Giving a block to a customer</h3>
+ <div class="text"><p>An ISP gives each customer one aligned block. Two steps:</p><ul class="pts">
+  <li><strong>Size</strong>: the smallest power of two that holds the addresses asked for. If the question counts hosts, leave room for the network and broadcast addresses: 2<sup>h</sup> − 2 must reach the number of hosts.</li>
+  <li><strong>Place</strong>: the block must start at a multiple of its size, and lie wholly inside the ISP’s own block. Then the ISP’s single route to the rest of the Internet covers the customer too, and no new routing entry is needed.</li>
+ </ul></div>
+ <figure><div id="fig-align"></div><figcaption>The ISP owns 202.61.0.0/17: third octets 0 to 127, cut into 16 blocks of 8 for /21. Candidates II (104) and III (64) start on a block boundary. Candidate I (84) starts in the middle of a block, and candidate IV (144) lies outside the ISP’s range.</figcaption></figure>
+ <div class="box key"><b>GATE 2020</b><p>An organization needs one IP address for each of its 1500 computers. Its ISP uses CIDR and serves requests from the address space 202.61.0.0/17. The ISP wants to give the organization addresses that keep the number of entries in its routing table as small as possible, through route aggregation. Which of these address spaces could it give? I. 202.61.84.0/21 II. 202.61.104.0/21 III. 202.61.64.0/21 IV. 202.61.144.0/21. (A) I and II only (B) II and III only (C) III and IV only (D) I and IV only</p></div>
+<pre class="calc">1500 addresses: 2<sup>11</sup> = 2048, so /21
+/21: third octet a multiple of 8
+ISP /17: third octet 0 to 127
+I.   84 = 8 × 10.5: not aligned
+II. 104 = 8 × 13: yes
+III. 64 = 8 × 8: yes
+IV. 144 &gt; 127: outside</pre>
+ <div class="text"><p>II and III only: option (B).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>An ISP with the address block 202.16.0.0/15 gives a client a block of 6000 IP addresses, using CIDR. Which of these blocks can it give? (A) 202.16.0.0/19 (B) 202.17.64.0/19 (C) 202.16.32.0/19 (D) 202.17.24.0/19</p></div>
+<pre class="calc">6000 addresses: 2<sup>13</sup> = 8192, so /19
+/19: third octet a multiple of 32
+/15: 202.16.0.0 to 202.17.255.255
+(A) 16.0: yes  (B) 17.64: yes
+(C) 16.32: yes (D) 17.24: no</pre>
+ <div class="text"><p>Options (A), (B) and (C). In option (D), 24 is not a multiple of 32.</p></div>
+ <h3>Splitting a block</h3>
+ <div class="text"><p>Half of a block is one bit longer in prefix, a quarter two bits longer. Each piece must still start at a multiple of its own size, and no two pieces may overlap.</p></div>
+ <figure><div id="fig-split"></div><figcaption>The ISP’s 245.248.128.0/20 covers third octets 128 to 143. Organization A gets the upper half, 136 to 143 (/21), organization B a quarter, 128 to 131 (/22), and the ISP keeps 132 to 135.</figcaption></figure>
+ <div class="box key"><b>GATE 2012</b><p>An ISP has the CIDR block 245.248.128.0/20. It wants to give half of it to organization A and a quarter to organization B, and keep the rest. Which is a valid allocation to A and B? (A) 245.248.136.0/21 and 245.248.128.0/22 (B) 245.248.128.0/21 and 245.248.128.0/22 (C) 245.248.132.0/22 and 245.248.132.0/21 (D) 245.248.136.0/24 and 245.248.132.0/21</p></div>
+<pre class="calc">/20: third octet 128 to 143
+half (/21): 128 to 135 or 136 to 143
+quarter (/22): 4 values, aligned
+(A) A: 136 to 143, B: 128 to 131</pre>
+ <div class="text"><p>Option (A) is valid: the two blocks are aligned and do not overlap. In option (B) both blocks start at 128, so they overlap. In option (C), A gets a /22, which is only a quarter, and 132 is not a multiple of 8, so 245.248.132.0/21 is not a block at all. Option (D) gives A a /24, which is one sixteenth.</p></div>
+ <h3>Blocks of different sizes</h3>
+ <div class="text"><p>Departments rarely need the same number of addresses. Giving each a block of its own size is called <strong>VLSM</strong>, variable-length subnet masks. Hand out the biggest blocks first, each at the next free multiple of its size, and the blocks fit together with no gaps.</p></div>
+<pre class="calc">192.168.5.0/24 for 100, 50, 20 hosts
+100: 128 addresses (/25) .0 to .127
+ 50:  64 addresses (/26) .128 to .191
+ 20:  32 addresses (/27) .192 to .223
+free: .224 to .255</pre>
+</div></section>
+
+<!-- ============ 6 AGGREGATION ============ -->
+<section id="aggr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Route aggregation: many blocks, one row</h2>
+ <div class="text"><p>When several blocks are reached the same way, a router can replace their rows with one shorter prefix that covers exactly those blocks. This is <strong>route aggregation</strong>, also called supernetting or summarization. It keeps routing tables small: an ISP announces one prefix for all its customers, instead of one per customer.</p></div>
+ <p class="eq">2<sup>k</sup> blocks of the same size merge into one block when they are next to each other and the first starts at a multiple of their total size.</p>
+<pre class="calc">200.1.8.0/24 to 200.1.11.0/24
+4 = 2<sup>2</sup> blocks: 24 − 2 = /22
+total 4 × 256 = 1024 addresses
+8 is a multiple of 4
+aggregate: 200.1.8.0/22</pre>
+ <div class="text"><p>Now take 200.1.9.0/24 to 200.1.12.0/24. These are 4 blocks too, but 9 is not a multiple of 4, so no single /22 covers them. The shortest single prefix that does, 200.1.8.0/21, would also cover 200.1.8.0 to 200.1.8.255 and 200.1.13.0 to 200.1.15.255, which may belong to someone else. The best a router can do is 200.1.9.0/24, 200.1.10.0/23 and 200.1.12.0/24: three rows.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find the shortest prefix that covers a set of blocks, write the first address of the first block and the last address of the last block in binary. Keep the leading bits they share: that is the prefix. Then check that it covers nothing extra.</p></div>
+ <div class="text"><p>Blocks of different sizes can merge too, as long as together they fill one aligned block exactly: 10.0.0.0/25, 10.0.0.128/26 and 10.0.0.192/26 make 10.0.0.0/24.</p></div>
+ <figure><div id="fig-aggr"></div><figcaption>The four subnets of GATE 2022 fill third octets 164 to 171. Two /22 blocks, 164.0/22 and 168.0/22, cover exactly that. The /21 that holds 164 starts at 160, and the /20 starts at 160 too: both cover octets that are not in the table.</figcaption></figure>
+ <div class="box key"><b>GATE 2022</b><p>An organization’s router has this routing table: 12.20.164.0 with mask 255.255.252.0 to R1, 12.20.170.0 with mask 255.255.254.0 to R2, 12.20.168.0 with mask 255.255.254.0 to interface 0, 12.20.166.0 with mask 255.255.254.0 to interface 1, and a default route to R3. Which prefixes, in CIDR notation, can be used together to aggregate all of the subnets in the table correctly? (A) 12.20.164.0/20 (B) 12.20.164.0/22 (C) 12.20.164.0/21 (D) 12.20.168.0/22</p></div>
+<pre class="calc">252: /22, 164 to 167
+254: /23, 170 to 171
+254: /23, 168 to 169
+254: /23, 166 to 167 (in 164/22)
+all together: 164 to 171
+(B) 164.0/22: 164 to 167
+(D) 168.0/22: 168 to 171</pre>
+ <div class="text"><p>Options (B) and (D): together they cover exactly 164 to 171. Option (C) is not a block, because 164 is not a multiple of 8; the /21 that holds 164 runs from 160 to 167, which takes in 160 to 163 and misses 168 to 171. Option (A) has the same fault on a larger scale: the /20 that holds 164 runs from 160 to 175, so it would also claim 160 to 163 and 172 to 175, which belong to the default route.</p></div>
+ <div class="box trap"><b>Trap</b><p>An aggregate that is too short takes in addresses that belong elsewhere, and packets for them go the wrong way. A prefix like 12.20.164.0/21 is also wrong on its own terms: its host bits are not all 0, so it does not name a block.</p></div>
+</div></section>
+
+<!-- ============ 7 FORWARDING ============ -->
+<section id="lpm" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Forwarding: the longest prefix wins</h2>
+ <div class="text"><p>A router’s <strong>forwarding table</strong> has one row per block: a prefix (a network address with its mask), and where to send packets for it, either an interface or the next router. A <strong>default route</strong>, 0.0.0.0/0, matches every address and catches whatever no other row matches.</p><p>For each packet, the router takes the destination address and checks every row:</p><ul class="pts">
+  <li>A row <strong>matches</strong> when the destination AND the row’s mask equals the row’s network address: the first n bits agree.</li>
+  <li>Of all the rows that match, the router uses the one with the <strong>longest prefix</strong>, the most specific one.</li>
+  <li>If only the default route matches, the packet goes there.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>A longer prefix is a smaller block inside a bigger one. It is an exception cut out of the bigger route, so it must win when both match.</p></div>
+ <div class="box trick"><b>Trick</b><p>Look only at the octet where the prefixes end, and turn each row into a range of that octet. Then a match is just “the destination’s octet lies in the range”.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A router using CIDR receives a packet for 131.23.151.76. Its routing table: 131.16.0.0/12 to interface 3, 131.28.0.0/14 to interface 5, 131.19.0.0/16 to interface 2, and 131.22.0.0/15 to interface 1. On which interface is the packet forwarded?</p></div>
+<pre class="calc">second octet of the address: 23
+/12: 16 to 31   23 matches
+/14: 28 to 31   no
+/16: 19 only    no
+/15: 22 to 23   23 matches
+longest match /15: interface 1</pre>
+ <div class="text"><p>Interface 1. The /12 row matches too, but /15 is longer.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A router’s table: 128.96.170.0 with mask 255.255.254.0 to interface 0; 128.96.168.0 with mask 255.255.254.0 to interface 1; 128.96.166.0 with mask 255.255.254.0 to R2; 128.96.164.0 with mask 255.255.252.0 to R3; and a default route to R4. Where does it send packets for i) 128.96.171.92, ii) 128.96.167.151, iii) 128.96.163.151 and iv) 128.96.165.121? The choices are a) interface 0, b) interface 1, c) R2, d) R3 and e) R4. (A) i-a, ii-c, iii-e, iv-d (B) i-a, ii-d, iii-b, iv-e (C) i-b, ii-c, iii-d, iv-e (D) i-b, ii-c, iii-e, iv-d</p></div>
+<pre class="calc">third octets in the table:
+/23: 170 to 171  interface 0
+/23: 168 to 169  interface 1
+/23: 166 to 167  R2
+/22: 164 to 167  R3
+i)   171: interface 0
+ii)  167: R2, as /23 beats /22
+iii) 163: no row, default R4
+iv)  165: R3</pre>
+ <div class="text"><p>i-a, ii-c, iii-e, iv-d: option (A). The address in ii) is the one that tests the rule: it matches both R2’s /23 and R3’s /22, and the longer prefix wins.</p></div>
+ <figure><div id="fig-lpm"></div><figcaption>The four rows of GATE 2023 drawn as ranges, each inside the one above. The destination 200.150.68.118 lies inside the first three, but not inside the /27, which covers only 200.150.68.64 to 200.150.68.95. The longest row that holds it is the /24.</figcaption></figure>
+ <div class="box key"><b>GATE 2023</b><p>A router’s forwarding table: 200.150.0.0 with mask 255.255.0.0 to interface 1; 200.150.64.0 with mask 255.255.224.0 to interface 2; 200.150.68.0 with mask 255.255.255.0 to interface 3; 200.150.68.64 with mask 255.255.255.224 to interface 4; and a default route to interface 0. A packet for 200.150.68.118 arrives. To which interface is it forwarded?</p></div>
+<pre class="calc">/16: 200.150.x.x    matches
+/19: 64 to 95        68 matches
+/24: 200.150.68.x    matches
+/27: .64 to .95      118 no
+longest match /24: interface 3</pre>
+ <div class="text"><p>Interface 3.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>A router’s forwarding table: 10.1.1.0/24 to R1, 10.1.1.128/25 to R2, 10.1.1.64/26 to R3 and 10.1.1.192/26 to R4. It forwards 20 packets to each of the hosts 10.1.1.16, 10.1.1.72, 10.1.1.132, 10.1.1.191 and 10.1.1.205. How many packets go through R2?</p></div>
+<pre class="calc">/24: 0 to 255     R1
+/25: 128 to 255   R2
+/26: 64 to 127    R3
+/26: 192 to 255   R4
+.16: R1   .72: R3
+.132: R2  .191: R2  .205: R4
+R2: 2 hosts × 20 = 40 packets</pre>
+ <div class="text"><p>40 packets. The host .191 is the one to watch: it is in R2’s /25, but just below R4’s /26, which starts at 192.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A packet for 145.36.109.70 arrives at a router with this table: 145.36.0.0/16 to E1, 145.36.128.0/17 to E2, 145.36.64.0/18 to E3, 145.36.255.0/24 to E4, and a default route to E5. To which interface is it forwarded? (A) E3 (B) E1 (C) E2 (D) E5</p></div>
+<pre class="calc">third octet of the address: 109
+/16: any          matches
+/17: 128 to 255   no
+/18: 64 to 127    matches
+/24: 255 only     no
+longest match /18: E3</pre>
+ <div class="text"><p>E3, option (A). Option (B), E1, is what a router would pick if it took the first matching row instead of the longest.</p></div>
+ <h3>How many subnets?</h3>
+ <div class="text"><p>Every interface of a router sits on its own subnet. So a LAN behind a router is a subnet, and so is a link between two routers. Switches and hubs do not split subnets: everything joined by them is one subnet. To count subnets, count the separate networks that the routers join.</p></div>
+ <figure><div id="fig-ent"></div><figcaption>The enterprise network of GATE 2022, with its six subnets numbered: two links from the firewall to the routers, the web server’s link, the link between two routers, and the two Ethernet segments. The firewall’s link to the Internet is outside.</figcaption></figure>
+ <div class="box key"><b>GATE 2022</b><p>An enterprise network has a firewall, three routers, a web server and two Ethernet segments. The firewall connects to the Internet, to router R1 and to router R2. R1 serves the first Ethernet segment. R2 connects to the web server and to router R3, which serves the second Ethernet segment. How many subnets are there inside the enterprise network? (A) 3 (B) 12 (C) 6 (D) 8</p></div>
+<pre class="calc">1 firewall to R1
+2 firewall to R2
+3 R2 to the web server
+4 R2 to R3
+5 R1’s Ethernet segment
+6 R3’s Ethernet segment</pre>
+ <div class="text"><p>6 subnets, option (C). The firewall works at the network layer here, so each of its interfaces starts a new subnet. Its link to the Internet does not count, because it is outside the enterprise network.</p></div>
+</div></section>
+
+<!-- ============ 8 ARP, DHCP, ICMP, NAT ============ -->
+<section id="helpers" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>ARP, DHCP, ICMP and NAT: IP’s helpers</h2>
+ <div class="text"><p>IP moves packets, but it needs a few helpers to work in practice. Each one does a single job.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Job</th><th>How it travels</th></tr></thead>
+  <tbody>
+   <tr><td>ARP</td><td>Finds the MAC address that goes with an IP address on the same network</td><td>Directly in Ethernet frames, not inside IP</td></tr>
+   <tr><td>RARP (old)</td><td>The reverse: finds the IP address of a machine that knows only its MAC address</td><td>Directly in Ethernet frames; replaced by DHCP</td></tr>
+   <tr><td>DHCP</td><td>Gives a host its IP address, mask, default gateway and DNS server</td><td>Inside UDP: server port 67, client port 68</td></tr>
+   <tr><td>DNS</td><td>Turns a name such as gate.example.org into an IP address</td><td>Inside UDP, port 53</td></tr>
+   <tr><td>ICMP</td><td>Reports errors and answers tests such as ping</td><td>Inside IP datagrams, protocol number 1</td></tr>
+   <tr><td>NAT</td><td>Lets many private addresses share one public address</td><td>A job done by a router, not a message format</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2016</b><p>Which one of these protocols is NOT used to resolve one form of address to another? (A) DNS (B) ARP (C) DHCP (D) RARP</p></div>
+ <div class="text"><p>DNS turns names into IP addresses, ARP turns IP addresses into MAC addresses, and RARP turns MAC addresses into IP addresses. DHCP hands out addresses; it does not translate one form into another. Option (C).</p></div>
+ <h3>ARP in one paragraph</h3>
+ <div class="text"><p>Before a host can send a frame to the next machine on its LAN, it needs that machine’s MAC address. It broadcasts an <strong>ARP request</strong> (“who has 192.168.1.7?”) to the MAC address ff:ff:ff:ff:ff:ff. Only the machine with that IP address answers, with a <strong>unicast ARP reply</strong> carrying its MAC address. Both sides keep the answer in an ARP cache for a while. The first networks book, “Network layers, delays and Ethernet, made simple”, works ARP in detail in Chapter 13.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>(i) The Address Resolution Protocol (ARP) maps an IP address to the matching hardware (link-layer) address. (ii) A single TCP segment from a sender S to a receiver R cannot carry both data from S to R and an acknowledgement for a segment from R to S. Which one is correct? (A) Both (i) and (ii) are TRUE (B) (i) is TRUE and (ii) is FALSE (C) (i) is FALSE and (ii) is TRUE (D) Both (i) and (ii) are FALSE</p></div>
+ <div class="text"><p>Statement (i) is exactly ARP’s job, so it is true. Statement (ii) is false: every TCP segment has an acknowledgement field, so a segment carrying data can carry an ACK for the other direction too. This is <strong>piggybacking</strong>, which the second networks book, “Error control and flow control, made simple”, explains in Chapter 9. Option (B).</p></div>
+ <h3>DHCP: an address for a newcomer</h3>
+ <div class="text"><p>A new host has no IP address, and does not know where the DHCP server is. Four messages, easy to remember as <strong>DORA</strong>, fix that:</p><ul class="pts">
+  <li><strong>Discover</strong>: the host broadcasts from 0.0.0.0 to 255.255.255.255: is there a DHCP server?</li>
+  <li><strong>Offer</strong>: each server that hears it offers an address.</li>
+  <li><strong>Request</strong>: the host asks for one offer, still by broadcast, so that the other servers learn they were not chosen.</li>
+  <li><strong>Ack</strong>: that server confirms. The address is now the host’s for a lease time, after which it must be renewed.</li>
+ </ul><p>A router does not pass broadcasts on, so a LAN without its own DHCP server uses a <strong>relay agent</strong> on its router to forward the messages.</p></div>
+ <h3>ICMP: IP’s error reports</h3>
+ <div class="text"><p>IP itself never reports problems. When a router or host has to drop a packet, it sends an <strong>ICMP</strong> message back to the packet’s source, carried inside an IP datagram of its own.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Message</th><th>Sent when</th></tr></thead>
+  <tbody>
+   <tr><td>Echo request and echo reply</td><td>A test: ping sends a request and waits for the reply.</td></tr>
+   <tr><td>Destination unreachable</td><td>No route to the network or host, no program on the port, or a packet too big with Don’t Fragment set (Chapter 11).</td></tr>
+   <tr><td>Time exceeded</td><td>The TTL reached 0 at a router, or the fragments of a datagram did not all arrive in time.</td></tr>
+   <tr><td>Redirect</td><td>A router tells a host on its own LAN that another router is a better first hop.</td></tr>
+   <tr><td>Parameter problem</td><td>A header field holds a value that makes no sense.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>No ICMP error is ever sent about an ICMP error message, about a fragment other than the first, or about a packet sent to a broadcast or multicast address. Otherwise one fault could set off a storm of error messages.</p></div>
+ <figure><div id="fig-trace"></div><figcaption>Traceroute sends packets with TTL 1, 2, 3 and so on. The packet with TTL 1 dies at the first router, which sends back a time-exceeded message and so reveals itself; TTL 2 dies at the second router. The packet with TTL 3 reaches the destination, which answers too.</figcaption></figure>
+ <div class="text"><p><strong>Traceroute</strong> uses this to map a path. Each router on the way lowers the TTL by 1, and the one that brings it to 0 drops the packet and sends back a time-exceeded message with its own address as the source. So a path through k routers needs probes with TTL 1 to k + 1; in practice each TTL is tried three times.</p></div>
+ <h3>NAT: many hosts behind one address</h3>
+ <div class="text"><p>A home or office uses private addresses inside (Chapter 2), and owns one public address. Its router does <strong>NAT</strong>, network address translation:</p><ul class="pts">
+  <li>On a packet going out, it replaces the private source address with its public address, and usually the source port with a free port of its own. It notes the pair in its NAT table.</li>
+  <li>On a reply coming in, it looks up the destination port in the table and puts back the private address and port.</li>
+  <li>Changing an address means the IP header checksum must be worked out again, and so must the TCP or UDP checksum, which also covers the addresses.</li>
+ </ul></div>
+ <figure><div id="fig-nat"></div><figcaption>Two inside hosts both use port 3345. The NAT router sends their packets out from its public address 203.0.113.5, with ports 5001 and 5002, and its table maps replies back to the right host.</figcaption></figure>
+ <div class="box key"><b>GATE 2024</b><p>Which fields of the IP header are changed in a packet that goes out of a NAT device from the internal network to the external network? (A) Source IP (B) Destination IP (C) Header Checksum (D) Total Length</p></div>
+ <div class="text"><p>Options (A) and (C). On the way out, the private source address becomes the public one, so the header checksum must be recomputed. The destination address stays: the packet is going there. The total length stays too, since no bytes are added or removed. (The TTL also drops by 1, as at any router, but it is not among the options.)</p></div>
+ <div class="box trap"><b>Trap</b><p>On a reply coming back in, it is the destination address that NAT changes, not the source.</p></div>
+ <h3>Six questions the earlier books work</h3>
+ <div class="text"><p>Six of the 44 past questions are about ARP, TTL and routers, or about a clock, and the first two networks books work them in full: “Network layers, delays and Ethernet, made simple” (the first book) and “Error control and flow control, made simple” (the second book).</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td>2014</td><td>A 50-bit unique ID built from a host’s IPv4 address and a 1-second clock, for up to 1000 IDs a second: when does it wrap around?</td><td>After 256 seconds</td><td>The second book, Chapter 13</td></tr>
+   <tr><td>2014</td><td>A packet leaves S with TTL 32 and crosses two ISPs to R: the largest TTL at R</td><td>26, GATE’s key</td><td>The first book, Chapter 3</td></tr>
+   <tr><td>2019</td><td>How machine X finds the MAC address of machine Y on its own subnet</td><td>An ARP request to the broadcast MAC address, option (C)</td><td>The first book, Chapter 13</td></tr>
+   <tr><td>2020</td><td>Which statements about an IP router are true</td><td>II only, option (D)</td><td>The first book, Chapter 3</td></tr>
+   <tr><td>2021</td><td>Is the destination MAC address of an ARP reply, and of an ARP request, a broadcast address?</td><td>Only the request’s: option (C)</td><td>The first book, Chapter 13</td></tr>
+   <tr><td>2024</td><td>The destination IP and MAC addresses on a packet as it leaves X for Y, through router R and switch S</td><td>Only “the IP address of Y” is true: option (B)</td><td>The first book, Chapter 13</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 9 THE IPv4 HEADER ============ -->
+<section id="header" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>The IPv4 header, field by field</h2>
+ <div class="text"><p>An IP datagram is a header followed by data. The header is 20 bytes without options and at most 60 bytes with them. It is always drawn in rows of 32 bits, five rows for the fixed part.</p></div>
+ <figure><div id="fig-header"></div><figcaption>The IPv4 header, drawn 32 bits wide. Each field’s width is to scale. The first five rows, 20 bytes, are always there; options, if any, follow. Point at a field to see what it holds.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Field</th><th>Bits</th><th>What it holds</th></tr></thead>
+  <tbody>
+   <tr><td>Version</td><td>4</td><td>4, for IPv4</td></tr>
+   <tr><td>Header length (HLEN)</td><td>4</td><td>The header’s size in 4-byte words: 5 to 15, so 20 to 60 bytes</td></tr>
+   <tr><td>Type of service</td><td>8</td><td>How to treat the packet: today 6 bits of DSCP for priority and 2 bits of ECN for congestion</td></tr>
+   <tr><td>Total length</td><td>16</td><td>Header plus data, in bytes: at most 65 535</td></tr>
+   <tr><td>Identification</td><td>16</td><td>A number that all the fragments of one datagram share</td></tr>
+   <tr><td>Flags</td><td>3</td><td>A reserved bit, then DF (don’t fragment) and MF (more fragments)</td></tr>
+   <tr><td>Fragment offset</td><td>13</td><td>Where this fragment’s data starts in the original data, in units of 8 bytes</td></tr>
+   <tr><td>Time to live (TTL)</td><td>8</td><td>Hops left: each router lowers it by 1 and drops the packet when it reaches 0</td></tr>
+   <tr><td>Protocol</td><td>8</td><td>Who gets the data: 1 ICMP, 2 IGMP, 6 TCP, 17 UDP, 89 OSPF</td></tr>
+   <tr><td>Header checksum</td><td>16</td><td>A check over the header only</td></tr>
+   <tr><td>Source address</td><td>32</td><td>The sender’s IP address</td></tr>
+   <tr><td>Destination address</td><td>32</td><td>The receiver’s IP address</td></tr>
+   <tr><td>Options</td><td>0 to 320</td><td>Up to 40 bytes, padded to a whole number of 4-byte words</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Formulas</b><p>header bytes = HLEN × 4. data bytes = total length − HLEN × 4. option bytes = HLEN × 4 − 20. The offset field counts 8-byte units, so the first data byte of a fragment is byte number offset × 8.</p></div>
+ <div class="box trap"><b>Trap</b><p>Three fields count in three different units: HLEN in 4-byte words, total length in bytes, and the fragment offset in 8-byte units. Most slips in GATE header questions come from mixing them up.</p></div>
+ <h3>Solved example: reading a header</h3>
+ <div class="text"><p>A captured packet starts with these 20 bytes, in hexadecimal, four to a row. What does its header say?</p></div>
+<pre class="calc">45 00 00 54
+1c 46 40 00
+40 01 32 76
+c0 a8 01 0a
+c6 33 64 07</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Bytes</th><th>Field</th><th>Value</th></tr></thead>
+  <tbody>
+   <tr><td>4 (first hex digit)</td><td>Version</td><td>4</td></tr>
+   <tr><td>5 (second hex digit)</td><td>HLEN</td><td>5 words = 20 bytes, so no options</td></tr>
+   <tr><td>00 54</td><td>Total length</td><td>84 bytes, so 84 − 20 = 64 bytes of data</td></tr>
+   <tr><td>1c 46</td><td>Identification</td><td>7238</td></tr>
+   <tr><td>40 00</td><td>Flags and offset</td><td>010 then thirteen 0s: DF = 1, MF = 0, offset 0</td></tr>
+   <tr><td>40</td><td>TTL</td><td>64</td></tr>
+   <tr><td>01</td><td>Protocol</td><td>1: ICMP, so this is a ping</td></tr>
+   <tr><td>32 76</td><td>Header checksum</td><td>3276 in hexadecimal</td></tr>
+   <tr><td>c0 a8 01 0a</td><td>Source address</td><td>192.168.1.10</td></tr>
+   <tr><td>c6 33 64 07</td><td>Destination address</td><td>198.51.100.7</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The checksum is the Internet checksum: add the header’s ten 16-bit words with the checksum field set to 0, fold any carry back in, and flip every bit. The second networks book, “Error control and flow control, made simple”, explains it in Chapter 3.</p></div>
+<pre class="calc">4500 + 0054 + 1c46 + 4000
++ 4001 + 0000 + c0a8 + 010a
++ c633 + 6407 = 2cd87
+fold the carry: cd87 + 2 = cd89
+flip every bit: 3276</pre>
+ <div class="text"><p>The checksum covers only the header. TCP and UDP check the data themselves, so IP does not repeat that work at every router. But every router lowers the TTL, so every router must recompute the header checksum.</p></div>
+ <h3>TTL and Protocol</h3>
+ <div class="box key"><b>GATE 2010</b><p>One of the header fields of an IP datagram is the Time-to-Live (TTL) field. Which statement best explains why it is needed? (A) It can be used to prioritize packets. (B) It can be used to reduce delays. (C) It can be used to optimize throughput. (D) It can be used to prevent packet looping.</p></div>
+ <div class="text"><p>Option (D). If routing tables ever form a loop, a packet without a TTL would circle for ever. With it, the packet dies after at most 255 hops, and its source hears about it through an ICMP time-exceeded message. Priority, option (A), is the job of the type-of-service field.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A machine receives an IPv4 datagram whose protocol field holds the number of a protocol X. Which one is NOT a possible candidate for X? (A) Internet Control Message Protocol (ICMP) (B) Internet Group Management Protocol (IGMP) (C) Open Shortest Path First (OSPF) (D) Routing Information Protocol (RIP)</p></div>
+ <div class="text"><p>Option (D). RIP messages travel inside UDP, on port 520, so a datagram carrying RIP has 17, UDP’s number, in its protocol field. ICMP (1), IGMP (2) and OSPF (89) sit directly inside IP, so each has its own protocol number.</p></div>
+ <h3>Options</h3>
+ <div class="text"><p>Options are rare today, but GATE asks about them. They include <strong>record route</strong>, where each router writes its address into the header; <strong>timestamp</strong>, where routers also note the time; and <strong>source routing</strong>, where the sender lists routers the packet must pass through. Every option starts with a type byte and a length byte.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>What is the largest number of IPv4 router addresses that can be listed in the record route (RR) option field of an IPv4 header?</p></div>
+<pre class="calc">options: at most 60 − 20 = 40 bytes
+RR: type, length, pointer = 3 bytes
+room left: 40 − 3 = 37 bytes
+addresses: ⌊37/4⌋ = 9</pre>
+ <div class="text"><p>9 addresses, using 36 of the 37 bytes. The pointer byte says where the next router should write its address.</p></div>
+</div></section>
+
+<!-- ============ 10 WHAT A ROUTER CHANGES ============ -->
+<section id="router" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>What a router changes</h2>
+ <div class="text"><p>A router reads the destination address, picks the way out (Chapter 7) and sends the packet on. Along the way it has to touch a few header fields. GATE asks often which ones.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>When</th><th>Fields the router changes</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>Always</td><td>TTL and header checksum</td><td>TTL drops by 1 at every hop, and the checksum covers the TTL</td></tr>
+   <tr><td>When it fragments</td><td>Total length, MF flag, fragment offset</td><td>Each fragment is a smaller datagram with its own place in the data</td></tr>
+   <tr><td>When an option asks</td><td>Options such as record route or timestamp</td><td>The router writes its address or the time into the header</td></tr>
+   <tr><td>Only when it does NAT</td><td>Source address going out, destination address coming in</td><td>Private addresses are swapped for the public one (Chapter 8)</td></tr>
+   <tr><td>Never</td><td>Version, identification, protocol</td><td>They describe the datagram itself</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>A typical router never changes the source or destination address. NAT is the exception, and GATE says so when it means it.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Which one of the following fields of an IP header is NOT modified by a typical IP router? (A) Checksum (B) Source address (C) Time to Live (TTL) (D) Length</p></div>
+ <div class="text"><p>Option (B), the source address. TTL and the checksum change at every hop, and the length changes when the router has to fragment.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following fields of an IP header is/are always modified by any router before it forwards the IP packet? (A) Source IP Address (B) Protocol (C) Time to Live (TTL) (D) Header Checksum</p></div>
+ <div class="text"><p>Options (C) and (D). Fragmentation and NAT happen only sometimes; the TTL and the checksum change every time.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Host A on IPv4 network A sends an IP datagram D to host B on network B, and no error occurs on the way. When D reaches B, which header fields may differ from those of the original D? (i) TTL (ii) Checksum (iii) Fragment Offset. (A) (i) only (B) (i) and (ii) only (C) (ii) and (iii) only (D) (i), (ii) and (iii)</p></div>
+ <div class="text"><p>Option (D). The TTL and the checksum change at every router. And if a router on the way has to fragment D, the pieces that reach B carry different offsets, so the fragment offset may differ too. The question says “may”, so all three count.</p></div>
+ <div class="box trap"><b>Trap</b><p>A router never puts fragments back together, even when the next link could carry the whole datagram. Only the destination reassembles (Chapter 11). Nor does a router need a routing protocol: a table typed in by hand works. The GATE 2020 question in Chapter 8’s table rests on these two facts.</p></div>
+</div></section>
+
+<!-- ============ 11 FRAGMENTATION ============ -->
+<section id="frag" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Fragmentation</h2>
+ <div class="text"><p>Every link has a largest frame it can carry. The largest IP datagram that fits in one frame is the link’s <strong>MTU</strong>, maximum transmission unit: 1500 bytes for Ethernet. When a datagram is bigger than the MTU of the link it must cross next, the source or router cuts it into <strong>fragments</strong>. Each fragment is a complete IP datagram, with its own header and a piece of the original data.</p></div>
+ <h3>The rules</h3>
+ <div class="text"><ul class="pts">
+  <li>Only the data is cut. Each fragment gets its own copy of the header, so with a 20-byte header a fragment can carry at most MTU − 20 data bytes.</li>
+  <li>The offset counts in 8-byte units, so every fragment but the last must carry a multiple of 8 data bytes. Each full fragment carries <strong>d</strong>, the largest multiple of 8 that is not above MTU − 20.</li>
+  <li>A fragment’s <strong>offset</strong> is the place of its first data byte in the original data, divided by 8.</li>
+  <li><strong>MF</strong>, more fragments, is 1 in every fragment but the last. The last one keeps the original’s MF, which is 0 unless the original was itself a fragment.</li>
+  <li>Every fragment keeps the original’s <strong>identification</strong>, so the destination knows which pieces belong together.</li>
+  <li>Each fragment’s total length is 20 plus its own data.</li>
+ </ul></div>
+ <p class="eq">n = ⌈D/d⌉ fragments; the last carries D − (n − 1) × d bytes.</p>
+ <div class="text"><p>Here D is the original data: the total length minus the header. A TCP or UDP header belongs to D, since to IP it is just data.</p></div>
+ <figure><div id="fig-frag"></div><figcaption>GATE 2014: the 4384 data bytes of a 4404-byte packet, cut for an MTU of 1500. Each fragment gets its own 20-byte header. The offsets count 8-byte units, 0, 185 and 370, and only the last fragment has MF = 0.</figcaption></figure>
+ <div class="box key"><b>GATE 2014</b><p>A router whose MTU is 1500 bytes receives an IP packet of 4404 bytes, with a 20-byte header. What are the relevant header fields of the third fragment it makes? (A) MF bit 0, datagram length 1444, offset 370 (B) MF bit 1, datagram length 1424, offset 185 (C) MF bit 1, datagram length 1500, offset 370 (D) MF bit 0, datagram length 1424, offset 2960</p></div>
+<pre class="calc">D = 4404 − 20 = 4384
+d = 1500 − 20 = 1480 (8 × 185)
+1st: bytes 0 to 1479, offset 0
+2nd: 1480 to 2959, offset 185
+3rd: 2960 to 4383, 1424 bytes
+  offset 2960/8 = 370
+  length 1424 + 20 = 1444, MF 0</pre>
+ <div class="text"><p>MF 0, length 1444, offset 370: option (A). Option (D) gives the offset in bytes, not in 8-byte units, and leaves the header out of the length. Option (B) has the second fragment’s offset.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Host A sends a UDP datagram with 8880 bytes of user data to host B over an Ethernet LAN with an MTU of 1500 bytes. The UDP header is 8 bytes and the IP header 20 bytes, with no options. How many IP fragments are sent, and what is the offset field of the last one? (A) 6 and 925 (B) 6 and 7400 (C) 7 and 1110 (D) 7 and 8880</p></div>
+<pre class="calc">D = 8880 + 8 = 8888
+d = 1500 − 20 = 1480
+8888 = 6 × 1480 + 8
+n = 7, the last with 8 bytes
+last offset = 6 × 1480/8 = 1110</pre>
+ <div class="text"><p>7 fragments, offset 1110: option (C). The UDP header’s 8 bytes make a seventh fragment. Forgetting them gives 8880 = 6 × 1480, so 6 fragments with the last at offset 925, as in option (A); option (B) gives that offset in bytes, and option (D) gives 1110 in bytes.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>An IP datagram of 1000 bytes arrives at a router, which must forward it on a link with an MTU of 100 bytes. The IP header is 20 bytes. Into how many fragments is the datagram cut?</p></div>
+<pre class="calc">D = 1000 − 20 = 980
+100 − 20 = 80, a multiple of 8
+n = ⌈980/80⌉ = ⌈12.25⌉ = 13
+last: 980 − 12 × 80 = 20 bytes</pre>
+ <div class="text"><p>13 fragments.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>An IP packet of 4500 bytes holds a 20-byte IPv4 header and a 40-byte TCP header. A router forwards it on a link with an MTU of 600 bytes. Every fragment has a 20-byte IP header, and the first fragment’s offset is 0. What offset does the third fragment carry?</p></div>
+<pre class="calc">D = 4500 − 20 = 4480
+600 − 20 = 580: not a multiple of 8
+d = 576 (8 × 72)
+3rd fragment starts at 2 × 576
+offset = 1152/8 = 144</pre>
+ <div class="text"><p>144. The TCP header is part of IP’s data: it goes into the first fragment, and changes nothing here. The trap is 580, which is not a multiple of 8, so each full fragment carries 576 bytes.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A network uses Ethernet and IPv4, with no IP options. Each Ethernet frame carries at most 1500 bytes of data. A UDP segment with a payload of 7488 bytes is sent. How many fragments are sent, and how big is the last one, IPv4 header included? (A) 5 fragments, 1488 bytes (B) 6 fragments, 88 bytes (C) 6 fragments, 108 bytes (D) 6 fragments, 116 bytes</p></div>
+<pre class="calc">D = 7488 + 8 = 7496
+d = 1500 − 20 = 1480
+7496 = 5 × 1480 + 96
+6 fragments, last 96 + 20 = 116</pre>
+ <div class="text"><p>6 fragments, the last of 116 bytes: option (D). Option (C), 108 bytes, forgets the UDP header: 7488 = 5 × 1480 + 88, and 88 + 20 = 108. Option (B) leaves out the IP header as well.</p></div>
+ <div class="box trick"><b>Trick</b><p>Three numbers answer almost every fragmentation question. D, the original data, counting any TCP or UDP header. d, the data per full fragment: MTU − 20, rounded down to a multiple of 8. And n = ⌈D/d⌉. Fragment k, counting from 0, has offset k × d/8.</p></div>
+ <div class="box trap"><b>Trap</b><p>Round MTU − 20 down only when it is not already a multiple of 8. 1480 = 8 × 185 stays as it is, but 580 becomes 576, 522 becomes 520 and 340 becomes 336.</p></div>
+ <h3>Who cuts, and who glues</h3>
+ <div class="text"><p>The source, or any router on the way, may fragment. Only the <strong>destination</strong> puts the pieces back together. A router does not, for two reasons: the fragments may take different paths, so no router is sure to see them all, and a later link may have a small MTU again.</p><p>The destination collects the fragments that share a source, destination, protocol and identification, puts them in order by offset, and knows where the end is when the fragment with MF = 0 arrives. If a fragment never comes, a timer runs out and the destination throws the rest away. IP never resends anything: TCP resends its whole segment, and UDP’s data is simply lost.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which statements about IPv4 fragmentation are TRUE? (A) An IP datagram is fragmented only at its source. (B) An IP datagram is fragmented at any IP router that finds it bigger than the MTU. (C) Fragments are reassembled only at the destination of the datagram. (D) Fragments are reassembled at every router on the path from the source to the destination.</p></div>
+ <div class="text"><p>Options (B) and (C).</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Hosts P and Q are joined through router R. The link from P to R has an MTU of 1500 bytes, and the link from R to Q 820 bytes. P sends a TCP segment of 1400 bytes to Q in an IP datagram with identification 0x1234 and a 20-byte header; DF is not set. Which statements are correct? (A) R makes two fragments, and the IP datagram carrying the second is 620 bytes. (B) If the second fragment is lost, R resends it with identification 0x1234. (C) If the second fragment is lost, P must resend the whole TCP segment. (D) The TCP destination port can be found by looking at only the second fragment.</p></div>
+<pre class="calc">datagram = 1400 + 20 = 1420
+P to R: 1420 ≤ 1500, not cut
+R to Q: d = 820 − 20 = 800
+1400 = 800 + 600
+fragments: 820 and 620 bytes</pre>
+ <div class="text"><p>Options (A) and (C). (A): the second fragment carries 600 bytes plus a 20-byte header. (B) is false: R keeps no copy, and IP never resends. (C) is true: Q cannot rebuild the segment, so TCP at P times out and sends the whole segment again. (D) is false: the TCP header, with the ports, sits at the start of the data, in the first fragment only.</p></div>
+ <h3>Don’t Fragment</h3>
+ <div class="text"><p>If the <strong>DF</strong> flag is set and the datagram is too big for the next link, the router drops it and sends back an ICMP destination-unreachable message: fragmentation needed, with the MTU of that link. Hosts use this on purpose. <strong>Path MTU discovery</strong> sends datagrams with DF set and makes them smaller until none bounce, so that no router ever has to fragment.</p></div>
+ <div class="box key"><b>Remember</b><p>Fragments cost bytes: n fragments carry n headers. GATE 2014’s 4404-byte packet leaves the router as 1500 + 1500 + 1444 = 4444 bytes.</p></div>
+</div></section>
+
+<!-- ============ 12 READING FRAGMENTS, TWO STAGES ============ -->
+<section id="refrag" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Reading a fragment, and cutting twice</h2>
+ <h3>What one header tells you</h3>
+ <div class="text"><p>A single fragment’s header says exactly which bytes of the original data it holds:</p><ul class="pts">
+  <li>first data byte = offset × 8</li>
+  <li>data bytes = total length − HLEN × 4</li>
+  <li>last data byte = first byte + data bytes − 1</li>
+ </ul><p>MF and the offset together say where the fragment stands.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>MF</th><th>Offset</th><th>The datagram is</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>0</td><td>The first fragment</td></tr>
+   <tr><td>1</td><td>Not 0</td><td>A middle fragment</td></tr>
+   <tr><td>0</td><td>Not 0</td><td>The last fragment</td></tr>
+   <tr><td>0</td><td>0</td><td>Not a fragment: the whole datagram</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2013</b><p>In an IPv4 datagram, the M bit is 0, HLEN is 10, the total length is 400 and the fragment offset is 300. Where does this datagram stand, and what are the numbers of the first and last bytes of its payload? (A) Last fragment, 2400 and 2789 (B) First fragment, 2400 and 2759 (C) Last fragment, 2400 and 2759 (D) Middle fragment, 300 and 689</p></div>
+<pre class="calc">M = 0, offset not 0: last fragment
+header = 10 × 4 = 40 bytes
+data = 400 − 40 = 360 bytes
+first byte = 300 × 8 = 2400
+last = 2400 + 360 − 1 = 2759</pre>
+ <div class="text"><p>The last fragment, bytes 2400 to 2759: option (C). Option (A) takes HLEN as 10 bytes, so it counts 390 data bytes. Option (D) also reads the offset as bytes, and calls it a middle fragment although M is 0. Option (B) cannot be right: a first fragment has offset 0.</p></div>
+ <div class="box trick"><b>Trick</b><p>The size of the original data can be read from the last fragment alone: offset × 8 + this fragment’s data. In GATE 2013 that is 2400 + 360 = 2760 bytes.</p></div>
+ <h3>Cutting twice</h3>
+ <div class="text"><p>A fragment is an ordinary datagram, so a later router with a smaller MTU can cut it again. Three rules keep the pieces in order:</p><ul class="pts">
+  <li>A piece’s offset still counts from the start of the original data: its parent’s offset plus its own place inside the parent, divided by 8.</li>
+  <li>The last piece of a fragment keeps the parent’s MF; every other piece has MF = 1.</li>
+  <li>Count the pieces one parent at a time. Do not cut the original data straight for the smallest MTU.</li>
+ </ul></div>
+ <figure><div id="fig-twostage"></div><figcaption>GATE 2024: the 1400 data bytes are cut into 520, 520 and 360 for the first link, then each piece again for the second link. Six pieces reach the receiver, and their offsets still count from the start of the original data.</figcaption></figure>
+ <div class="box key"><b>GATE 2024</b><p>An IP datagram of 1420 bytes, with a 20-byte header, goes from a sender to a receiver over two links with a router between them. The first link has an MTU of 542 bytes and the second 360 bytes. How many fragments reach the receiver?</p></div>
+<pre class="calc">D = 1420 − 20 = 1400
+link 1: 542 − 20 = 522, d = 520
+1400 = 520 + 520 + 360
+link 2: 360 − 20 = 340, d = 336
+520 = 336 + 184, twice
+360 + 20 = 380 &gt; 360, so cut:
+360 = 336 + 24
+total 2 + 2 + 2 = 6</pre>
+ <div class="text"><p>6 fragments. The third piece from the sender looks as if it fits the second link, with 360 bytes of data, but with its header it is 380 bytes, more than the MTU of 360.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A message of 15 000 bytes goes from a source to a destination over IPv4, through two routers. Router 1 has an MTU of 5000 bytes and router 2 an MTU of 3000 bytes, both counting the IP header. How many fragments reach the destination?</p></div>
+<pre class="calc">20-byte headers, D = 15 000
+router 1: 5000 − 20 = 4980
+  d = 4976
+15 000 = 3 × 4976 + 72: 4 pieces
+router 2: 3000 − 20 = 2980
+  d = 2976
+4976 = 2976 + 2000, three times
+72 bytes: passes whole
+total 3 × 2 + 1 = 7</pre>
+ <div class="text"><p>7 fragments. Cutting the message once, straight for the 3000-byte MTU, would give ⌈15 000/2976⌉ = 6: the wrong answer. Each 4976-byte piece leaves a 2000-byte piece behind, smaller than it could be, and that costs a fragment.</p></div>
+ <div class="box trap"><b>Trap</b><p>With two links, always cut in two stages. Cutting the data once, straight for the smallest MTU, can give too few fragments, as both questions above show.</p></div>
+</div></section>
+
+<!-- ============ 13 IPv6 ============ -->
+<section id="ipv6" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>IPv6 in brief</h2>
+ <div class="text"><p>IPv4’s 2<sup>32</sup> addresses are not enough for every phone and sensor on Earth. <strong>IPv6</strong> uses 128-bit addresses: 2<sup>128</sup> ≈ 3.4 × 10<sup>38</sup> of them. GATE asks only a little about it, mostly how it differs from IPv4.</p></div>
+ <h3>Writing an address</h3>
+ <div class="text"><p>The 128 bits are written as 8 groups of 4 hexadecimal digits, 16 bits each, separated by colons. Two rules shorten them:</p><ul class="pts">
+  <li>Leading zeros in a group may be dropped: 0db8 becomes db8, and 0000 becomes 0.</li>
+  <li>One run of groups that are all 0 may be replaced by <strong>::</strong>. Only once in an address, or a reader could not tell how many groups each :: stands for.</li>
+ </ul></div>
+<pre class="calc">in full:
+2001:0db8:0000:0000:
+0000:ff00:0042:8329
+leading zeros dropped:
+2001:db8:0:0:0:ff00:42:8329
+the run of 0 groups as ::
+2001:db8::ff00:42:8329</pre>
+ <div class="text"><p>To expand an address, count its groups: 2001:db8::ff00:42:8329 shows 5, so the :: stands for 8 − 5 = 3 groups of zeros. Prefixes are written as in CIDR, such as 2001:db8::/32. There is no broadcast address in IPv6; multicast does its job. The loopback address is ::1.</p></div>
+ <div class="box trap"><b>Trap</b><p>2001:db8::ff00::8329 is not a valid address: it uses :: twice. And only leading zeros may be dropped: 0042 becomes 42, but 4200 stays 4200, because 42 would mean 0042.</p></div>
+ <h3>The header</h3>
+ <figure><div id="fig-ipv6"></div><figcaption>The IPv6 header: a fixed 40 bytes, 8 of them fields and 32 the two addresses. There is no header length, no checksum and no fragmentation field.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Field</th><th>Bits</th><th>Its IPv4 counterpart</th></tr></thead>
+  <tbody>
+   <tr><td>Version</td><td>4</td><td>Version, here 6</td></tr>
+   <tr><td>Traffic class</td><td>8</td><td>Type of service</td></tr>
+   <tr><td>Flow label</td><td>20</td><td>None: it marks packets of one flow, to be handled alike</td></tr>
+   <tr><td>Payload length</td><td>16</td><td>Total length, but without the 40-byte header</td></tr>
+   <tr><td>Next header</td><td>8</td><td>Protocol: 6 for TCP, 17 for UDP, or an extension header</td></tr>
+   <tr><td>Hop limit</td><td>8</td><td>TTL</td></tr>
+   <tr><td>Source and destination</td><td>128 each</td><td>The addresses, four times as long</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>What IPv6 left out, and why:</p><ul class="pts">
+  <li><strong>No header checksum.</strong> The link layer and TCP or UDP already check, and routers no longer recompute a checksum at every hop.</li>
+  <li><strong>No fragmentation by routers.</strong> A router with a too-small link drops the packet and sends an ICMPv6 “packet too big” message back. Only the source fragments, using a fragment extension header.</li>
+  <li><strong>No options in the base header.</strong> They go into <strong>extension headers</strong>, chained one after another by the next-header field. So the base header has a fixed size and needs no header length field.</li>
+  <li><strong>No ARP.</strong> Neighbor Discovery, part of ICMPv6, finds MAC addresses using multicast.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2018</b><p>Match each field with its length in bits. P. UDP header’s port number; Q. Ethernet MAC address; R. IPv6 next header; S. TCP header’s sequence number. I. 48; II. 8; III. 32; IV. 16. (A) P-III, Q-IV, R-II, S-I (B) P-II, Q-I, R-IV, S-III (C) P-IV, Q-I, R-II, S-III (D) P-IV, Q-I, R-III, S-II</p></div>
+ <div class="text"><p>A port number is 16 bits, a MAC address 48, IPv6’s next header 8, like the protocol field it replaces, and a TCP sequence number 32. P-IV, Q-I, R-II, S-III: option (C).</p></div>
+ <h3>Living with IPv4</h3>
+ <div class="text"><p>The two versions cannot read each other’s headers, so three ways let them work side by side: <strong>dual stack</strong>, where a host runs both; <strong>tunnelling</strong>, where an IPv6 packet rides as the data of an IPv4 packet across an IPv4-only part of the network; and <strong>translation</strong>, where a box rewrites one header into the other.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>An IPv4 address</td><td>32 bits, four octets of 0 to 255: 2<sup>32</sup> = 4 294 967 296 addresses.</td></tr>
+   <tr><td>Octet to binary</td><td>Take away place values from the left: 128, 64, 32, 16, 8, 4, 2, 1.</td></tr>
+   <tr><td>Mask octets</td><td>1 to 8 ones: 128, 192, 224, 240, 248, 252, 254, 255.</td></tr>
+   <tr><td>Classes</td><td>First octet: A 0 to 127, B 128 to 191, C 192 to 223, D 224 to 239 (multicast), E 240 to 255.</td></tr>
+   <tr><td>Networks per class</td><td>2 to the power of the free network bits: A 2<sup>7</sup>, B 2<sup>14</sup>, C 2<sup>21</sup>.</td></tr>
+   <tr><td>Hosts per network</td><td>2<sup>h</sup> − 2: A 16 777 214, B 65 534, C 254.</td></tr>
+   <tr><td>Private ranges</td><td>10.0.0.0/8, 172.16.0.0/12 (172.16 to 172.31), 192.168.0.0/16.</td></tr>
+   <tr><td>Special addresses</td><td>Host part all 0s: the network. All 1s: its broadcast. 255.255.255.255: this network’s broadcast. 0.0.0.0: no address yet. 127.x.x.x: loopback.</td></tr>
+   <tr><td>Network address</td><td>Address AND mask. Broadcast: every host bit set to 1.</td></tr>
+   <tr><td>Block size</td><td>256 minus the mask octet that is neither 0 nor 255. The network starts at the largest multiple of it not above the address octet.</td></tr>
+   <tr><td>Hosts for /n</td><td>2<sup>32 − n</sup> − 2: /24 254, /26 62, /27 30, /30 2.</td></tr>
+   <tr><td>Subnets</td><td>s borrowed bits: 2<sup>s</sup> subnets (old rule 2<sup>s</sup> − 2: check the options).</td></tr>
+   <tr><td>Same subnet?</td><td>AND both addresses with the mask: equal results means the same subnet.</td></tr>
+   <tr><td>Direct or gateway</td><td>Same subnet: send straight to it. Otherwise: to the default gateway.</td></tr>
+   <tr><td>A CIDR block</td><td>2<sup>h</sup> addresses that start at a multiple of 2<sup>h</sup>: prefix /(32 − h).</td></tr>
+   <tr><td>Range to prefix</td><td>Size a power of two, and the start a multiple of the size. Otherwise more than one block.</td></tr>
+   <tr><td>Size for k hosts</td><td>Smallest h with 2<sup>h</sup> − 2 ≥ k: 900 hosts need h = 10, so /22.</td></tr>
+   <tr><td>VLSM</td><td>Biggest blocks first, each at the next free multiple of its own size.</td></tr>
+   <tr><td>Aggregation</td><td>2<sup>k</sup> equal blocks side by side, the first at a multiple of their total: one prefix k bits shorter.</td></tr>
+   <tr><td>Aggregate too short</td><td>It takes in addresses that belong elsewhere: wrong.</td></tr>
+   <tr><td>Longest prefix match</td><td>Of the rows that match, the longest prefix wins. 0.0.0.0/0 matches everything.</td></tr>
+   <tr><td>Matching fast</td><td>Turn each row into a range of the octet where the prefixes end.</td></tr>
+   <tr><td>Counting subnets</td><td>Every router interface starts a subnet. Switches and hubs do not split one.</td></tr>
+   <tr><td>ARP</td><td>IP address to MAC address: request broadcast, reply unicast.</td></tr>
+   <tr><td>Address translators</td><td>DNS: name to IP. ARP: IP to MAC. RARP: MAC to IP. DHCP hands addresses out.</td></tr>
+   <tr><td>DHCP</td><td>Discover, Offer, Request, Ack. Discover goes from 0.0.0.0 to 255.255.255.255. UDP ports 67 and 68.</td></tr>
+   <tr><td>ICMP</td><td>Inside IP, protocol 1. Error reports go to the source; never one about an ICMP error.</td></tr>
+   <tr><td>Traceroute</td><td>TTL 1, 2, 3 and so on: each router where the TTL reaches 0 answers with time exceeded.</td></tr>
+   <tr><td>NAT, going out</td><td>Source address (and port) changed, so the header checksum is recomputed. Coming in: the destination.</td></tr>
+   <tr><td>Header size</td><td>HLEN × 4 bytes: 20 to 60. Options up to 40 bytes.</td></tr>
+   <tr><td>Three units</td><td>HLEN in 4-byte words, total length in bytes, offset in 8-byte units.</td></tr>
+   <tr><td>Total length</td><td>16 bits: at most 65 535 bytes, header included.</td></tr>
+   <tr><td>Protocol numbers</td><td>ICMP 1, IGMP 2, TCP 6, UDP 17, OSPF 89. RIP rides on UDP (520), BGP on TCP (179).</td></tr>
+   <tr><td>Record route</td><td>3 bytes of type, length and pointer: ⌊(40 − 3)/4⌋ = 9 addresses.</td></tr>
+   <tr><td>Header checksum</td><td>Covers the header only, and is recomputed at every router.</td></tr>
+   <tr><td>TTL</td><td>Stops packets looping: minus 1 per router; at 0 the packet is dropped and ICMP time exceeded goes back.</td></tr>
+   <tr><td>A router always changes</td><td>TTL and header checksum. Sometimes: length, MF and offset (fragmenting), options. Addresses only with NAT.</td></tr>
+   <tr><td>Data per fragment</td><td>d = MTU − 20, rounded down to a multiple of 8.</td></tr>
+   <tr><td>Number of fragments</td><td>n = ⌈D/d⌉, where D counts any TCP or UDP header.</td></tr>
+   <tr><td>Offsets</td><td>Fragment k, from 0: offset k × d/8. First data byte = offset × 8.</td></tr>
+   <tr><td>MF and offset</td><td>MF 1, offset 0: first. MF 1, offset not 0: middle. MF 0, offset not 0: last. Both 0: not a fragment.</td></tr>
+   <tr><td>Fragment data</td><td>Total length − HLEN × 4. Original data = last offset × 8 + last fragment’s data.</td></tr>
+   <tr><td>Who cuts, who glues</td><td>The source or any router fragments (IPv4); only the destination reassembles.</td></tr>
+   <tr><td>A lost fragment</td><td>The whole datagram is thrown away. IP resends nothing; TCP resends the whole segment.</td></tr>
+   <tr><td>DF set, too big</td><td>Dropped, and ICMP “fragmentation needed” goes back: the basis of path MTU discovery.</td></tr>
+   <tr><td>Two links</td><td>Cut in two stages, piece by piece; never straight for the smallest MTU.</td></tr>
+   <tr><td>IPv6 address</td><td>128 bits: 8 groups of 16 bits in hex. Leading zeros dropped; :: once only.</td></tr>
+   <tr><td>IPv6 header</td><td>Fixed 40 bytes. No checksum, no fragmenting by routers, options as extension headers. Next header 8 bits, hop limit 8, flow label 20.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Binary to dotted decimal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What is the address 11000000 10101000 00001010 11111110 in dotted decimal?</p>
+  <ol class="op"><li>(A) 192.168.10.254</li><li>(B) 192.168.10.127</li><li>(C) 192.164.10.254</li><li>(D) 196.168.10.254</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">11000000 = 128 + 64 = 192
+10101000 = 128 + 32 + 8 = 168
+00001010 = 8 + 2 = 10
+11111110 = 255 − 1 = 254</pre>
+  <p>An octet of all 1s is 255, so 11111110, with its last bit 0, is 254.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Counting addresses <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many IPv4 addresses lie from 10.0.0.0 to 10.0.3.255, both included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1024</p>
+<pre class="calc">third octet: 0 to 3, 4 values
+last octet: 256 values
+4 × 256 = 1024</pre>
+  <p>It is the block 10.0.0.0/22: 2<sup>10</sup> addresses.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Class B networks <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many class B networks does classful addressing allow?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16 384</p>
+<pre class="calc">network part: 16 bits
+first two bits fixed: 10
+free bits: 14
+2<sup>14</sup> = 16 384</pre>
+  <p>The answer 65 536 = 2<sup>16</sup> forgets that the first two bits are fixed.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Which class? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>To which class does the address 191.255.0.1 belong?</p>
+  <ol class="op"><li>(A) Class A</li><li>(B) Class B</li><li>(C) Class C</li><li>(D) Class D</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The first octet, 191, lies in 128 to 191. In binary 191 = 10111111, which starts with 10: class B.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Private addresses <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these addresses are private?</p>
+  <ol class="op"><li>(A) 172.31.200.1</li><li>(B) 172.32.0.1</li><li>(C) 192.168.255.254</li><li>(D) 11.0.0.1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>172.16.0.0/12 runs from 172.16 to 172.31, so (A) is private and (B) is just past it. (C) lies in 192.168.0.0/16. (D) is just past 10.0.0.0/8.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · A network address <span class="meta">NAT · 1 mark</span></h3>
+  <p>A host has the address 150.10.77.130/19. What is the third octet of its network address?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 64</p>
+<pre class="calc">/19: third octet mask 224
+block size 256 − 224 = 32
+77 lies in 64 to 95</pre>
+  <p>The network is 150.10.64.0/19, and its broadcast address 150.10.95.255.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Hosts in a /23 <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many hosts can a network with the prefix /23 hold?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 510</p>
+<pre class="calc">h = 32 − 23 = 9
+2<sup>9</sup> − 2 = 512 − 2 = 510</pre></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The last host <span class="meta">NAT · 1 mark</span></h3>
+  <p>Host 10.0.0.77 uses the mask 255.255.255.240. What is the last octet of the last address on its network that can be given to a host?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 78</p>
+<pre class="calc">block size 256 − 240 = 16
+77 lies in 64 to 79
+broadcast .79, last host .78</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Choosing a mask <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The network 192.168.20.0/24 is split into equal subnets: at least 5 of them, each as large as possible. Which mask do the subnets use?</p>
+  <ol class="op"><li>(A) 255.255.255.192</li><li>(B) 255.255.255.224</li><li>(C) 255.255.255.240</li><li>(D) 255.255.255.248</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">2 bits: 4 subnets, too few
+3 bits: 8 subnets
+mask /27 = 255.255.255.224</pre>
+  <p>Each subnet has 32 addresses and 30 hosts. Borrowing 4 bits would also give enough subnets, but smaller ones.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Who shares the subnet? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A host has the address 172.20.37.5 and the mask 255.255.248.0. Which of these hosts are on its subnet?</p>
+  <ol class="op"><li>(A) 172.20.32.1</li><li>(B) 172.20.39.254</li><li>(C) 172.20.40.1</li><li>(D) 172.20.31.255</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+<pre class="calc">third octet mask 248: blocks of 8
+37 lies in 32 to 39
+32 yes, 39 yes, 40 no, 31 no</pre>
+  <p>The subnet runs from 172.20.32.0 to 172.20.39.255.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Counting subnets <span class="meta">NAT · 2 marks</span></h3>
+  <p>The network 10.0.0.0/8 is split into subnets with the mask 255.255.240.0. How many subnets are there?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4096</p>
+<pre class="calc">240 = 11110000: four 1s
+mask: 16 + 4 = /20
+subnet bits: 20 − 8 = 12
+2<sup>12</sup> = 4096</pre>
+  <p>Each subnet keeps 12 host bits, so it holds 4094 hosts.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · A block for 900 hosts <span class="meta">NAT · 1 mark</span></h3>
+  <p>A LAN needs addresses for 900 hosts. What is the longest prefix length n whose block /n is big enough?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 22</p>
+<pre class="calc">h = 9: 512 − 2 = 510, too few
+h = 10: 1024 − 2 = 1022
+n = 32 − 10 = 22</pre></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Valid blocks <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these name a CIDR block correctly, with every host bit 0?</p>
+  <ol class="op"><li>(A) 10.1.4.0/22</li><li>(B) 10.1.6.0/22</li><li>(C) 10.1.8.0/21</li><li>(D) 10.1.12.0/21</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+<pre class="calc">/22: third octet a multiple of 4
+  4 yes, 6 no
+/21: third octet a multiple of 8
+  8 yes, 12 no</pre></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Range to prefix <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which prefix covers exactly the addresses 172.16.8.0 to 172.16.15.255?</p>
+  <ol class="op"><li>(A) 172.16.8.0/21</li><li>(B) 172.16.8.0/20</li><li>(C) 172.16.8.0/22</li><li>(D) 172.16.0.0/21</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">8 × 256 = 2048 = 2<sup>11</sup>
+prefix 32 − 11 = /21
+8 is a multiple of 8</pre>
+  <p>Option (C) covers only 8 to 11, and option (D) covers 0 to 7. Option (B) is not a block: 8 is not a multiple of 16.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · VLSM <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An office has 192.168.5.0/24 and needs subnets for 100, 50 and 25 hosts. The blocks are handed out largest first, each at the lowest free address. Which block does the 25-host subnet get?</p>
+  <ol class="op"><li>(A) 192.168.5.192/27</li><li>(B) 192.168.5.160/27</li><li>(C) 192.168.5.192/28</li><li>(D) 192.168.5.224/27</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">100 hosts: 128 (/25), .0
+ 50 hosts:  64 (/26), .128
+ 25 hosts:  32 (/27), .192</pre>
+  <p>A /28 has only 14 host addresses, too few for 25.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Four blocks into one <span class="meta">NAT · 1 mark</span></h3>
+  <p>The blocks 200.10.4.0/24, 200.10.5.0/24, 200.10.6.0/24 and 200.10.7.0/24 are merged into one block. What is its prefix length?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 22</p>
+<pre class="calc">4 = 2<sup>2</sup> blocks: 24 − 2 = 22
+4 is a multiple of 4
+block 200.10.4.0/22</pre></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Pairs that merge <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these pairs can be replaced by a single block twice the size?</p>
+  <ol class="op"><li>(A) 10.0.2.0/24 and 10.0.3.0/24</li><li>(B) 10.0.3.0/24 and 10.0.4.0/24</li><li>(C) 10.0.0.128/25 and 10.0.1.0/25</li><li>(D) 10.0.8.0/22 and 10.0.12.0/22</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+<pre class="calc">(A) 2 even: 10.0.2.0/23
+(B) 3 odd: no /23 starts there
+(C) no /24 starts at .0.128
+(D) 8 = 8 × 1: 10.0.8.0/21</pre>
+  <p>Each pair in (B) and (C) sits side by side, but straddles the boundary of a bigger block.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Fewest rows <span class="meta">NAT · 2 marks</span></h3>
+  <p>A router sends the six blocks 10.1.0.0/24 to 10.1.5.0/24 through the same next hop, and nothing else of 10.1.0.0/16 goes that way. What is the fewest rows that cover exactly these six blocks?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">0 to 3: 10.1.0.0/22
+4 to 5: 10.1.4.0/23</pre>
+  <p>Six is not a power of two, so one row cannot do it: 10.1.0.0/21 would also take in 10.1.6.0 to 10.1.7.255.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Longest prefix <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A router’s table: 172.16.0.0/16 to eth0, 172.16.64.0/18 to eth1, 172.16.96.0/19 to eth2, and a default route to eth3. Where does it send a packet for 172.16.100.7?</p>
+  <ol class="op"><li>(A) eth0</li><li>(B) eth1</li><li>(C) eth2</li><li>(D) eth3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">/16: any third octet   match
+/18: 64 to 127         match
+/19: 96 to 127         match
+longest: /19, eth2</pre></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Counting by next hop <span class="meta">NAT · 2 marks</span></h3>
+  <p>A router’s table: 10.0.0.0/8 to R1, 10.20.0.0/16 to R2, 10.20.128.0/17 to R3 and 10.20.200.0/24 to R4. It forwards one packet to each of 10.20.5.9, 10.20.200.1, 10.20.130.4, 10.21.0.1, 10.20.127.255 and 10.20.201.3. How many of them go to R3?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">10.20.5.9      R2
+10.20.200.1    R4
+10.20.130.4    R3
+10.21.0.1      R1
+10.20.127.255  R2 (below 128)
+10.20.201.3    R3 (not 200)</pre></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · The default route <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A router’s table: 192.168.0.0/22 to A, 192.168.4.0/23 to B, and a default route to C. Packets for which of these destinations take the default route?</p>
+  <ol class="op"><li>(A) 192.168.3.200</li><li>(B) 192.168.5.1</li><li>(C) 192.168.6.1</li><li>(D) 192.169.0.1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C) and (D)</p>
+<pre class="calc">/22: 192.168.0 to 192.168.3
+/23: 192.168.4 to 192.168.5
+3.200: A    5.1: B
+6.1: C      192.169: C</pre></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Subnets in a small network <span class="meta">NAT · 1 mark</span></h3>
+  <p>Routers R1 and R2 are joined by a point-to-point link. R1 also serves two Ethernet LANs, each built around one switch. R2 serves one LAN made of two switches joined to each other. How many subnets are there?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">R1 to R2 link       1
+R1’s two LANs       2
+R2’s LAN            1</pre>
+  <p>The two switches of R2’s LAN do not split it: only a router interface starts a new subnet.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · DHCP Discover <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What are the source and destination IP addresses of a DHCP Discover message?</p>
+  <ol class="op"><li>(A) 0.0.0.0 and 255.255.255.255</li><li>(B) 255.255.255.255 and 0.0.0.0</li><li>(C) 127.0.0.1 and 255.255.255.255</li><li>(D) 0.0.0.0 and the DHCP server’s address</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The new host has no address yet, so it uses 0.0.0.0, and it does not know where the server is, so it broadcasts.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Traceroute probes <span class="meta">NAT · 1 mark</span></h3>
+  <p>The path from host S to host D crosses 5 routers. Traceroute sends 3 probes for each TTL, starting at TTL 1, and stops after the TTL whose probes reach D. How many probes does it send?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+<pre class="calc">TTL 1 to 5: one per router
+TTL 6: reaches D
+6 × 3 = 18 probes</pre></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · NAT on the way in <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A NAT router with the public address 203.0.113.5 passes a reply from a web server to the inside host 192.168.1.20. Which fields of the IP header does it change?</p>
+  <ol class="op"><li>(A) Source address</li><li>(B) Destination address</li><li>(C) Header checksum</li><li>(D) Time to live</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>Coming in, the destination 203.0.113.5 becomes 192.168.1.20. The source stays the web server’s. The TTL drops by 1, as at any router, and the checksum is recomputed for both changes.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · When the TTL runs out <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A router drops a packet because its TTL has reached 0. What does it send, and to whom?</p>
+  <ol class="op"><li>(A) ICMP time exceeded, to the packet’s source</li><li>(B) ICMP time exceeded, to the packet’s destination</li><li>(C) ICMP destination unreachable, to the packet’s source</li><li>(D) Nothing, because IP never reports errors</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Error reports always go back to the source. This is the message traceroute relies on.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Bytes of options <span class="meta">NAT · 1 mark</span></h3>
+  <p>An IPv4 header has HLEN = 8. How many bytes of options does it carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">header = 8 × 4 = 32 bytes
+options = 32 − 20 = 12</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Data in a datagram <span class="meta">NAT · 1 mark</span></h3>
+  <p>An IPv4 datagram has total length 1500 and HLEN 6. How many bytes of data does it carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1476</p>
+<pre class="calc">header = 6 × 4 = 24 bytes
+data = 1500 − 24 = 1476</pre></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Reading a header <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An IPv4 header starts with these bytes, in hexadecimal: 46 00 05 d8 00 07 20 b8 01 11. Which statement is true?</p>
+  <ol class="op"><li>(A) It carries 1472 bytes of data, starting at byte 1472 of the original data</li><li>(B) It is the last fragment of its datagram</li><li>(C) Its header has no options</li><li>(D) It carries part of a TCP segment</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">46: version 4, HLEN 6, 24 bytes
+05d8 = 1496 bytes in all
+data = 1496 − 24 = 1472
+20b8 = 001 0000010111000
+MF = 1, offset 184
+first byte = 184 × 8 = 1472
+protocol 11 = 17: UDP</pre>
+  <p>MF = 1, so (B) is false; HLEN 6 means 4 bytes of options, so (C) is false; and 17 is UDP, not TCP. Its TTL is 1: it can still reach a host on its own link, but the next router will drop it.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Protocol numbers <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these protocols have their own number for the protocol field of the IPv4 header, because they sit directly inside IP?</p>
+  <ol class="op"><li>(A) ICMP</li><li>(B) DNS</li><li>(C) OSPF</li><li>(D) RIP</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>ICMP is 1 and OSPF 89. DNS and RIP travel inside UDP, so their datagrams carry 17.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · What a router changes <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A router forwards a datagram without fragmenting it, and does no NAT. Which fields can differ between the datagram it receives and the one it sends?</p>
+  <ol class="op"><li>(A) Time to live</li><li>(B) Header checksum</li><li>(C) Identification</li><li>(D) Destination address</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>Without fragmenting, NAT or options, only the TTL and the checksum that covers it change.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · TTL on arrival <span class="meta">NAT · 1 mark</span></h3>
+  <p>A datagram leaves its source with TTL 64 and crosses 9 routers to reach its destination. What TTL does it carry when it arrives?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 55</p>
+<pre class="calc">64 − 9 = 55</pre>
+  <p>Only routers lower the TTL; the destination does not.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · How many fragments? <span class="meta">NAT · 1 mark</span></h3>
+  <p>A datagram of 3020 bytes, with a 20-byte header, must cross a link with an MTU of 1000 bytes. How many fragments are made?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">D = 3020 − 20 = 3000
+980 = 8 × 122.5, so d = 976
+n = ⌈3000/976⌉ = 4
+last: 3000 − 3 × 976 = 72</pre></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Offset of the last fragment <span class="meta">NAT · 2 marks</span></h3>
+  <p>A datagram of 2400 bytes, with a 20-byte header, is cut for an MTU of 620 bytes. What is the offset field of the last fragment?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 225</p>
+<pre class="calc">D = 2400 − 20 = 2380
+d = 620 − 20 = 600 (8 × 75)
+2380 = 3 × 600 + 580: n = 4
+last offset = 3 × 600/8 = 225</pre></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Bytes on the wire <span class="meta">NAT · 2 marks</span></h3>
+  <p>A datagram of 5020 bytes, 20 of them header, is cut for an MTU of 1500 bytes. How many bytes do the fragments add up to, headers included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5080</p>
+<pre class="calc">D = 5000, d = 1480
+5000 = 3 × 1480 + 560: n = 4
+bytes = 5000 + 4 × 20 = 5080</pre></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Don’t Fragment <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 2000-byte datagram with DF = 1 reaches a router whose next link has an MTU of 1500 bytes. What does the router do?</p>
+  <ol class="op"><li>(A) Drops it, and sends an ICMP destination-unreachable message (fragmentation needed) to the source</li><li>(B) Cuts it into two fragments, with MF = 1 in the first</li><li>(C) Sends it whole, since DF is only advice</li><li>(D) Holds it until the link can carry it</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>DF forbids fragmenting, and the datagram does not fit, so it cannot go on. The ICMP message tells the source the MTU, which is how path MTU discovery works.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Reading a fragment <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A fragment has MF = 1, offset 100, HLEN 5 and total length 820. Which bytes of the original data does it carry, and where does it stand?</p>
+  <ol class="op"><li>(A) Bytes 800 to 1599; it is a middle fragment</li><li>(B) Bytes 100 to 899; it is a middle fragment</li><li>(C) Bytes 800 to 1619; it is a middle fragment</li><li>(D) Bytes 800 to 1599; it is the last fragment</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">first byte = 100 × 8 = 800
+data = 820 − 5 × 4 = 800
+last byte = 800 + 800 − 1 = 1599
+MF = 1, offset not 0: middle</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · The original size <span class="meta">NAT · 2 marks</span></h3>
+  <p>The last fragment of a datagram has offset 370, HLEN 5 and total length 1044. How many bytes of data did the original datagram carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3984</p>
+<pre class="calc">before it: 370 × 8 = 2960
+its data: 1044 − 20 = 1024
+total 2960 + 1024 = 3984</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Cut twice <span class="meta">NAT · 2 marks</span></h3>
+  <p>A datagram with 3000 bytes of data and a 20-byte header crosses two links: the first has an MTU of 1220 bytes, the second 520 bytes. How many fragments reach the destination?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">link 1: d = 1200
+3000 = 1200 + 1200 + 600
+link 2: 520 − 20 = 500, d = 496
+1200 = 496 + 496 + 208, twice
+600 = 496 + 104
+total 3 + 3 + 2 = 8</pre>
+  <p>Cutting the 3000 bytes straight into pieces of 496 would give ⌈3000/496⌉ = 7: one too few.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Shortening an IPv6 address <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which is a correct short form of fe80:0000:0000:0000:0204:61ff:fe9d:f156?</p>
+  <ol class="op"><li>(A) fe80::204:61ff:fe9d:f156</li><li>(B) fe8::204:61ff:fe9d:f156</li><li>(C) fe80::24:61ff:fe9d:f156</li><li>(D) fe80:0:204:61ff:fe9d:f156</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>(B) drops a zero from the end of fe80, and (C) one from the middle of 0204; only leading zeros may go. (D) shows 6 groups and no ::, so two groups are lost.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each address, mask and block was worked out again in binary, every forwarding table was run on its destinations, the fragment counts and offsets were found by cutting the data byte by byte, the header and its checksum were decoded again, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const b8=v=>v.toString(2).padStart(8,'0');
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+const OK='var(--green)',BAD='var(--red)';
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+/* a small device box with its name */
+const dev=(cx,cy,wd,t,h=28)=>rect(cx-wd/2,cy-h/2,wd,h,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',6)+tx(cx,cy+5,t,'middle','lab');
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+
+/* hero: 200.10.11.144/27, ANDed with its mask */
+{const W='#fff',g='#ffd166',GF='rgba(255,209,102,.32)',cw=25,h=30,x0=196,a=144,m=224,n=a&m,ys=[50,96,152];
+ const pre=(y,s)=>tx(x0-6,y+h/2+5,s,'end','lab',`${mono};font-size:14px;fill:${W}`);
+ const lbl=(y,s)=>tx(8,y+h/2+5,s,'start','lab',`fill:${W}`);
+ const dec=(y,v,c=W)=>tx(x0+8*cw+8,y+h/2+5,String(v),'start','lab',`${mono};fill:${c}`);
+ const nb=x0+3*cw,xe=x0+8*cw;
+ let b=`<path d="M100 40V34H${nb-2}V40" style="fill:none;stroke:${g};stroke-width:1.4"/>`+`<path d="M${nb+2} 40V34H${xe}V40" style="fill:none;stroke:${W};stroke-width:1.4"/>`;
+ b+=tx((100+nb)/2,26,'27 network bits','middle','sm',`opacity:1;font-weight:700;fill:${g}`)+tx((nb+xe)/2,26,'5 host bits','middle','sm',`opacity:1;fill:${W}`);
+ b+=lbl(ys[0],'address')+pre(ys[0],'200.10.11.')+bits(x0,ys[0],b8(a),cw,h,i=>({f:i<3?GF:'transparent',s:W,so:.6,c:W}))+dec(ys[0],a);
+ b+=lbl(ys[1],'mask /27')+pre(ys[1],'255.255.255.')+bits(x0,ys[1],b8(m),cw,h,(i,c)=>({f:c==='1'?GF:'transparent',s:W,so:.6,c:W}))+dec(ys[1],m);
+ b+=line(8,ys[2]-10,xe,ys[2]-10,`stroke:${W};stroke-width:1.4`)+tx(xe+8,ys[2]-6,'AND','start','sm',`opacity:1;fill:${W}`);
+ b+=lbl(ys[2],'network')+pre(ys[2],'200.10.11.')+bits(x0,ys[2],b8(n),cw,h,i=>({f:i<3?GF:'transparent',s:W,so:.6,c:W,o:i<3?1:.55}))+dec(ys[2],n,g);
+ b+=tx(225,ys[2]+h+32,`network 200.10.11.${n}, broadcast .${n+31}`,'middle','lab',`fill:${W}`);
+ put('hero',svg('0 0 450 226',`The address 200.10.11.${a}/27. Its last octet, ${a}, is ${b8(a)} in binary. The mask /27 is 255.255.255.${m}, and ${m} is ${b8(m)}. ANDing them keeps the first 3 bits of the octet: ${b8(n)} = ${n}. So the first 27 bits are the network part and the last 5 the host part. The network is 200.10.11.${n}, and its broadcast address 200.10.11.${n+31}.`,b));
+ centre('hero');}
+
+/* chapter 1: the octet 172 in binary */
+{const v=172,s=b8(v),cw=36,h=34,x0=110,y=44,pv=[128,64,32,16,8,4,2,1];
+ let b=tx(x0-10,y-12,'place value','end','sm','opacity:1')+tx(x0-12,y+h/2+5,String(v),'end','lab',`${mono}`);
+ for(let i=0;i<8;i++)b+=tx(x0+i*cw+cw/2,y-12,String(pv[i]),'middle','sm',s[i]==='1'?`${mono};opacity:1;font-weight:700;fill:var(--blue)`:`${mono};opacity:.6`);
+ b+=bits(x0,y,s,cw,h,(i,c)=>c==='1'?{f:TB,s:'var(--blue)',so:1,sw:1.4,c:'var(--blue)',b:1}:{o:.6});
+ const on=pv.filter((p,i)=>s[i]==='1');
+ b+=tx(x0+4*cw,y+h+32,`${on.join(' + ')} = ${v}`,'middle','lab');
+ put('fig-octets',svg('0 0 420 118',`The octet ${v} as 8 bit cells, ${s}, with the place values 128, 64, 32, 16, 8, 4, 2 and 1 above them. The 1s sit under ${and(on.map(String))}, and ${on.join(' + ')} = ${v}.`,b,420));
+ centre('fig-octets');}
+
+/* chapter 2: the five classes */
+{const cw=10,h=24,x0=34,y0=30,gap=38,C=[['A','0',8,'0 to 127'],['B','10',16,'128 to 191'],['C','110',24,'192 to 223'],['D','1110',0,'224 to 239'],['E','1111',0,'240 to 255']];
+ let b='';
+ for(const k of [0,8,16,24])b+=tx(x0+k*cw,y0-9,String(k),'middle','ix','opacity:.75');
+ b+=tx(x0+32*cw+8,y0-9,'first octet','start','ix','opacity:.75');
+ C.forEach(([n,lead,net,rng],r)=>{const y=y0+r*gap,L=lead.length,xe=x0+32*cw;
+  b+=tx(x0-10,y+h/2+5,n,'end','lab');
+  if(net){b+=rect(x0,y,net*cw,h,`fill:${TB}`)+line(x0+net*cw,y,x0+net*cw,y+h,'stroke:currentColor;stroke-width:1.8');
+   b+=tx(x0+(L+net)*cw/2,y+h/2+4.5,'network','middle','sm','opacity:1')+tx(x0+(net+32)*cw/2,y+h/2+4.5,'host','middle','sm','opacity:1');}
+  else{b+=rect(x0+L*cw,y,(32-L)*cw,h,r===3?`fill:${TG}`:'fill:none');
+   b+=tx(x0+(L+32)*cw/2,y+h/2+4.5,r===3?'multicast group':'reserved','middle','sm','opacity:1');}
+  b+=rect(x0,y,32*cw,h,`fill:none;stroke:currentColor;stroke-opacity:.5${r===4?';stroke-dasharray:5 4':''}`);
+  for(let i=0;i<L;i++)b+=rect(x0+i*cw,y,cw,h,'fill:var(--bg);stroke:currentColor;stroke-opacity:.5')+tx(x0+i*cw+cw/2,y+h/2+4,lead[i],'middle','ix',`${mono};opacity:1;font-weight:700`);
+  b+=tx(xe+8,y+h/2+5,rng,'start','sm','opacity:1');});
+ b+=legend(x0,y0+5*gap+12,[[TB,'network part',130],['var(--bg)','host part',110]]);
+ put('fig-classes',svg('0 0 440 238','Five bars of 32 bits, one per class. Class A starts with the bit 0; its first 8 bits are the network part and the other 24 the host part. Class B starts with 10 and splits 16 and 16. Class C starts with 110 and splits 24 and 8. Class D starts with 1110 and is a multicast group address. Class E starts with 1111 and is reserved. Their first octets run 0 to 127, 128 to 191, 192 to 223, 224 to 239 and 240 to 255.',b,440));
+ centre('fig-classes');}
+
+/* chapter 3: blocks of 32, and the block that holds 144 */
+{const x0=20,x1=420,X=sc(0,256,x0,x1),y1=40,h1=22,y2=106,h2=26,lo=128,hi=159,a=144,cw=(x1-x0)/32,Z=v=>x0+(v-lo)*cw;
+ let b='';
+ for(let k=0;k<8;k++){const s=k*32,on=s===lo;
+  b+=rect(X(s),y1,X(s+32)-X(s),h1,`fill:${on?TB:'var(--bg)'};stroke:${on?'var(--blue)':'currentColor'};stroke-opacity:${on?1:.45};stroke-width:${on?1.8:1}`);
+  b+=tx(X(s),y1-8,String(s),'middle','ix','opacity:.8');}
+ b+=pdot(X(a+.5),y1+h1,'var(--gold)');
+ b+=line(X(lo),y1+h1,x0,y2,'stroke:currentColor;stroke-opacity:.35;stroke-dasharray:4 3')+line(X(hi+1),y1+h1,x1,y2,'stroke:currentColor;stroke-opacity:.35;stroke-dasharray:4 3');
+ for(let v=lo;v<=hi;v++)b+=rect(Z(v),y2,cw,h2,`fill:${v===lo||v===hi?TR:v===a?'var(--bm)':TN};stroke:currentColor;stroke-opacity:.35`);
+ b+=tx(x0,y2+h2+18,`${lo}: network`,'start','sm',strong('var(--red)'))+tx(x1,y2+h2+18,`${hi}: broadcast`,'end','sm',strong('var(--red)'));
+ b+=tx(Z(a)+cw/2,y2+h2+18,`${a}`,'middle','sm',`${mono};opacity:1;font-weight:700;fill:var(--gold)`);
+ b+=brace(Z(lo+1),Z(hi),y2+h2+30,-1,'var(--green)')+tx((x0+x1)/2,y2+h2+48,`hosts ${lo+1} to ${hi-1}`,'middle','sm',strong('var(--green)'));
+ put('fig-block',svg('0 0 440 186',`The last octet, 0 to 255, cut into 8 blocks of 32 that start at 0, 32, 64, 96, 128, 160, 192 and 224. The block from ${lo} to ${hi}, which holds ${a}, is drawn larger below it, one cell per address: ${lo} is the network address, ${hi} the broadcast address, and ${lo+1} to ${hi-1} are the hosts, with ${a} among them.`,b,440));
+ centre('fig-block');}
+
+/* chapter 4: a /24 split into four /26 */
+{const x0=20,x1=420,X=sc(0,256,x0,x1),y=26,h=44,st=6;
+ let b='';
+ for(let k=0;k<4;k++){const s=k*64,e=s+64,xa=X(s),xb=X(e);
+  b+=rect(xa,y,xb-xa,h,'fill:var(--bg);stroke:currentColor;stroke-opacity:.5')+rect(xa,y,st,h,'fill:var(--blue)')+rect(xb-st,y,st,h,'fill:var(--red)');
+  b+=tx((xa+xb)/2,y+19,`subnet ${k}`,'middle','lab')+tx((xa+xb)/2,y+36,'62 hosts','middle','sm','opacity:1');
+  b+=tx(xa+2,y+h+18,`.${s}`,'start','sm',`${mono};opacity:1;font-weight:700;fill:var(--blue)`);
+  b+=tx(xb-2,y+h+36,`.${e-1}`,'end','sm',`${mono};opacity:1;font-weight:700;fill:var(--red)`);}
+ b+=legend(x0,y+h+66,[['var(--blue)','network address',150],['var(--red)','broadcast address',160]]);
+ put('fig-subnets',svg('0 0 440 146','The last octet of 192.168.10.0/24 as a bar from 0 to 255, cut into four subnets of 64 addresses: 0 to 63, 64 to 127, 128 to 191 and 192 to 255. A blue mark at the start of each is its network address, .0, .64, .128 and .192, and a red mark at the end its broadcast address, .63, .127, .191 and .255. Each subnet has 62 hosts.',b,440));
+ centre('fig-subnets');}
+
+/* chapter 4: GATE 2019, three machines and the mask .252 */
+{const cw=28,h=32,x0=86,y=50,M=[['M',2,'var(--gold)'],['N',5,'var(--blue)'],['P',6,'var(--blue)']],blk=[[0,TG],[4,TB],[8,'var(--bg)']];
+ let b=tx(x0-8,y+h/2+5,'last octet','end','sm','opacity:1');
+ for(const [s,f] of blk)b+=rect(x0+s*cw,y,4*cw,h,`fill:${f}`);
+ for(let v=0;v<12;v++)b+=rect(x0+v*cw,y,cw,h,'fill:none;stroke:currentColor;stroke-opacity:.3')+tx(x0+v*cw+cw/2,y+h/2+5,String(v),'middle','sm',`${mono};opacity:1`);
+ for(const s of [0,4,8,12])b+=line(x0+s*cw,y-4,x0+s*cw,y+h+4,'stroke:currentColor;stroke-width:2');
+ for(const [s] of blk)b+=tx(x0+(s+2)*cw,y+h+22,`subnet .${s}`,'middle','sm','opacity:1');
+ for(const [k,v,c] of M){const cx=x0+v*cw+cw/2;b+=line(cx,27,cx,y-3,`stroke:${c};stroke-width:1.6`)+badge(cx,18,k,c);}
+ put('fig-same',svg('0 0 440 114','The last octet from 0 to 11, cut by the mask 255.255.255.252 into blocks of 4: 0 to 3, 4 to 7 and 8 to 11. M points at 2, in the block from 0 to 3. N and P point at 5 and 6, both in the block from 4 to 7.',b,440));
+ centre('fig-same');}
+
+/* chapter 5: GATE 2020, which /21 blocks fit the ISP's /17 */
+{const x0=30,X=sc(0,160,x0,430),y0=40,h0=22,rh=18,R=[['I',84,84%8===0&&84<128,'84 is not a multiple of 8'],['II',104,104%8===0&&104<128,'104 = 8 × 13'],['III',64,64%8===0&&64<128,'64 = 8 × 8'],['IV',144,false,'144: past 127, outside']];
+ const yb=84+R.length*28;
+ let b=tx(x0,y0-10,'ISP: 202.61.0.0/17, third octets 0 to 127','start','sm','opacity:1');
+ for(let s=0;s<128;s+=8)b+=rect(X(s),y0,X(s+8)-X(s),h0,`fill:${s/8%2?TB:'var(--bg)'};stroke:currentColor;stroke-opacity:.35`);
+ b+=rect(X(128),y0,X(160)-X(128),h0,'fill:none;stroke:currentColor;stroke-opacity:.45;stroke-dasharray:4 3')+tx((X(128)+X(160))/2,y0+h0/2+4,'not the ISP’s','middle','ix','opacity:.9');
+ R.forEach(([n,s,good,why],i)=>{const y=84+i*28,c=good?OK:BAD,xa=X(s),xb=X(s+8),right=xb+56<430;
+  for(let k=0;k<160;k+=8)b+=rect(X(k),y,X(k+8)-X(k),rh,`fill:none;stroke:currentColor;stroke-opacity:${k<128?.22:.12}`);
+  b+=rect(xa,y,xb-xa,rh,`fill:${good?TN:TR};stroke:${c};stroke-width:2`);
+  const HALO=';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round';
+  b+=tx(xa-6,y+rh/2+5,n,'end','lab',HALO.slice(1));
+  b+=right?tx(xb+6,y+rh/2+5,why,'start','sm',strong(c)+HALO):tx(xa-30,y+rh/2+5,why,'end','sm',strong(c)+HALO);});
+ for(const v of [0,32,64,96,128,160])b+=tx(X(v),yb+8,String(v),'middle','ix','opacity:.8');
+ b+=tx(430,yb+24,'third octet','end','ix','opacity:.8');
+ put('fig-align',svg('0 0 440 '+(yb+30),'The third octet from 0 to 160. The ISP’s /17 covers 0 to 127, drawn as 16 blocks of 8: the possible /21 blocks. Candidate I covers 84 to 91, which starts in the middle of the block from 80 to 87, so it is not a /21 block. Candidates II, 104 to 111, and III, 64 to 71, each match a block. Candidate IV, 144 to 151, lies past 127, outside the ISP’s range.',b,440));
+ centre('fig-align');}
+
+/* chapter 5: GATE 2012, half to A and a quarter to B */
+{const x0=30,cw=24,X=v=>x0+(v-128)*cw,y1=40,h1=26,y2=92,h2=40,P=[[128,132,'B','a quarter','var(--blue)',TB,'128.0/22'],[132,136,'ISP','keeps it','currentColor','var(--bg)','132.0/22'],[136,144,'A','half','var(--green)',TN,'136.0/21']];
+ let b=tx(x0,y1-12,'third octet of 245.248.128.0/20','start','sm','opacity:1');
+ for(let v=128;v<144;v++)b+=rect(X(v),y1,cw,h1,'fill:var(--bg);stroke:currentColor;stroke-opacity:.35')+tx(X(v)+cw/2,y1+h1/2+4,String(v),'middle','ix',`${mono};opacity:1`);
+ for(const v of [132,136])b+=line(X(v),y1+h1,X(v),y2,'stroke:currentColor;stroke-opacity:.4;stroke-dasharray:4 3');
+ for(const [s,e,n,t,c,f,blk] of P){const xa=X(s),xb=X(e);
+  b+=rect(xa,y2,xb-xa,h2,`fill:${f};stroke:${c};stroke-width:1.8`,4)+tx((xa+xb)/2,y2+17,n,'middle','lab',c==='currentColor'?'':`fill:${c}`)+tx((xa+xb)/2,y2+33,t,'middle','sm','opacity:1');
+  b+=tx((xa+xb)/2,y2+h2+18,blk,'middle','sm',`${mono};opacity:1`);}
+ put('fig-split',svg('0 0 440 158','The third octets 128 to 143 of the ISP’s block 245.248.128.0/20. Organization B gets 128 to 131, the block 245.248.128.0/22, a quarter. The ISP keeps 132 to 135. Organization A gets 136 to 143, the block 245.248.136.0/21, half.',b,440));
+ centre('fig-split');}
+
+/* chapter 6: GATE 2022, which prefixes aggregate the table */
+{const cw=23,x0=66,X=v=>x0+(v-160)*cw,h=18,yT=[40,62],yA=[98,124,150];
+ const T=[[164,168,'R1',0],[166,168,'int 1',1],[168,170,'int 0',1],[170,172,'R2',1]];
+ const need=[164,172],A=[[[164,168,'164.0/22'],[168,172,'168.0/22']],[[160,168,'/21: 160 to 167']],[[160,176,'/20: 160 to 175']]];
+ let b='';
+ for(let v=160;v<=176;v++)b+=line(X(v),34,X(v),yA[2]+h+4,'stroke:currentColor;stroke-opacity:.14');
+ for(let v=160;v<176;v++)b+=tx(X(v)+cw/2,28,String(v),'middle','ix',`${mono};opacity:.9`);
+ for(const [s,e,n,r] of T)b+=rect(X(s),yT[r],X(e)-X(s),h,`fill:${TB};stroke:var(--blue);stroke-width:1.4`,3)+tx((X(s)+X(e))/2,yT[r]+h/2+4.5,n,'middle','sm','opacity:1');
+ b+=tx(x0-8,(yT[0]+yT[1]+h)/2+5,'table','end','lab');
+ A.forEach((parts,i)=>{const y=yA[i],good=i===0,c=good?OK:BAD;
+  for(const [s,e,t] of parts){b+=rect(X(s),y,X(e)-X(s),h,`fill:${good?TN:'var(--bg)'};stroke:${c};stroke-width:1.6`,3);
+   if(!good)for(const [p,q] of [[s,Math.min(e,need[0])],[Math.max(s,need[1]),e]])if(q>p)b+=rect(X(p)+1,y+1,X(q)-X(p)-2,h-2,`fill:${TR}`,2);
+   b+=tx((X(s)+X(e))/2,y+h/2+4.5,t,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);}
+  b+=tx(x0-8,y+h/2+5,['(B), (D)','(C)','(A)'][i],'end','lab',`fill:${c}`);});
+ put('fig-aggr',svg('0 0 450 178','The third octets 160 to 175. The table’s subnets cover 164 to 167 (R1, with interface 1’s 166 to 167 inside it), 168 to 169 (interface 0) and 170 to 171 (R2): together 164 to 171. Options B and D, 12.20.164.0/22 and 12.20.168.0/22, cover exactly 164 to 171. Option C, a /21, really runs from 160 to 167, and option A, a /20, from 160 to 175: the parts shaded red are not in the table.',b,450));
+ centre('fig-aggr');}
+
+/* chapter 7: GATE 2023, nested ranges and the destination 200.150.68.118 */
+{const x0=30,x1=430,ys=[30,100,170],h=20,G='var(--gold)',R1=sc(0,256,x0,x1),R2=sc(64,96,x0,x1),R3=sc(0,256,x0,x1);
+ const FUN='stroke:currentColor;stroke-opacity:.35;stroke-dasharray:4 3',BOX='fill:var(--bg);stroke:currentColor;stroke-opacity:.5';
+ let b=tx(x0,ys[0]-8,'/16, interface 1: third octet 0 to 255','start','sm','opacity:1');
+ b+=pdot(306,13,G)+tx(316,18,'200.150.68.118','start','sm',`${mono};opacity:1`);
+ b+=rect(x0,ys[0],x1-x0,h,BOX)+rect(R1(64),ys[0],R1(96)-R1(64),h,`fill:${TB};stroke:var(--blue);stroke-width:1.6`);
+ b+=line(R1(64),ys[0]+h,x0,ys[1],FUN)+line(R1(96),ys[0]+h,x1,ys[1],FUN);
+ b+=tx(203,ys[1]-8,'/19, interface 2: third octet 64 to 95','middle','sm','opacity:1');
+ b+=rect(x0,ys[1],x1-x0,h,BOX);for(let v=65;v<96;v++)b+=line(R2(v),ys[1],R2(v),ys[1]+h,'stroke:currentColor;stroke-opacity:.15');
+ b+=rect(R2(68),ys[1],R2(69)-R2(68),h,`fill:${TB};stroke:var(--blue);stroke-width:1.6`);
+ b+=line(R2(68),ys[1]+h,x0,ys[2],FUN)+line(R2(69),ys[1]+h,x1,ys[2],FUN);
+ b+=tx(178,ys[2]-8,'/24, interface 3: last octet 0 to 255','middle','sm','opacity:1');
+ b+=rect(x0,ys[2],x1-x0,h,BOX)+rect(R3(64),ys[2],R3(96)-R3(64),h,`fill:${TR};stroke:var(--red);stroke-width:1.6;stroke-dasharray:5 3`);
+ b+=tx((R3(64)+R3(96))/2,ys[2]+h+18,'/27, interface 4: .64 to .95','middle','sm',strong('var(--red)'));
+ b+=pdot(R1(68.5),ys[0]+h/2,G)+pdot(R2(68.5),ys[1]+h/2,G)+pdot(R3(118.5),ys[2]+h/2,G);
+ b+=tx(R3(118.5)+14,ys[2]+h+38,'.118: not in the /27','middle','sm',`opacity:1;font-weight:700;fill:${G}`);
+ put('fig-lpm',svg('0 0 440 236','Three bars, each a close-up of part of the one above. Top: the /16 row, third octets 0 to 255, with the /19 row’s range 64 to 95 marked. Middle: third octets 64 to 95, with the /24 row’s octet 68 marked. Bottom: last octets 0 to 255 of 200.150.68, with the /27 row’s range 64 to 95 marked. A gold dot shows the destination 200.150.68.118 in each bar: it lies inside the /16, the /19 and the /24, but at 118 it is outside the /27.',b,440));
+ centre('fig-lpm');}
+
+/* chapter 7: GATE 2022, the enterprise network and its six subnets */
+{const FW=[110,46],R1=[110,132],R2=[262,46],WS=[262,132],R3=[392,132],L='stroke:currentColor;stroke-width:1.8',yb=184;
+ let b=line(FW[0]-38,FW[1],22,FW[1],L)+head(14,FW[1],Math.PI)+tx(12,FW[1]-12,'Internet','start','sm','opacity:1')+tx(40,FW[1]+18,'outside','middle','ix','opacity:.8');
+ b+=line(FW[0]+38,FW[1],R2[0]-24,R2[1],L)+line(FW[0],FW[1]+14,R1[0],R1[1]-14,L)+line(R2[0],R2[1]+14,WS[0],WS[1]-14,L);
+ b+=`<path d="M${R2[0]+24} ${R2[1]}H${R3[0]}V${R3[1]-14}" style="fill:none;${L}"/>`;
+ const lan=(cx,n)=>{let s=line(cx,132+14,cx,yb,L)+rect(cx-48,yb,96,9,'fill:currentColor;fill-opacity:.55',3);
+  for(const dx of [-32,0,32])s+=line(cx+dx,yb+9,cx+dx,yb+22,'stroke:currentColor;stroke-width:1.4')+rect(cx+dx-9,yb+22,18,13,'fill:var(--bg);stroke:currentColor;stroke-width:1.4',2);
+  return s+tx(cx,yb+54,`Ethernet ${n}`,'middle','sm','opacity:1');};
+ b+=lan(R1[0],1)+lan(R3[0],2);
+ b+=dev(FW[0],FW[1],76,'firewall')+dev(R1[0],R1[1],48,'R1')+dev(R2[0],R2[1],48,'R2')+dev(WS[0],WS[1],96,'web server')+dev(R3[0],R3[1],48,'R3');
+ const S=[[[FW[0],(FW[1]+R1[1])/2],1],[[(FW[0]+38+R2[0]-24)/2,FW[1]],2],[[R2[0],(R2[1]+WS[1])/2],3],[[(R2[0]+24+R3[0])/2,R2[1]],4],[[R1[0]+66,yb+4],5],[[R3[0]-66,yb+4],6]];
+ for(const [[x,y],k] of S)b+=badge(x,y,k);
+ put('fig-ent',svg('0 0 440 246','A firewall joined to the Internet, to router R1 below it and to router R2 beside it. R2 is joined to the web server below it and to router R3. R1 serves Ethernet segment 1 and R3 serves Ethernet segment 2, each a switch with hosts. Six subnets are numbered: 1, firewall to R1; 2, firewall to R2; 3, R2 to the web server; 4, R2 to R3; 5, Ethernet 1; 6, Ethernet 2. The link to the Internet is outside the enterprise network.',b,440));
+ centre('fig-ent');}
+
+/* chapter 8: traceroute */
+{const N=[['S',40],['R1',160],['R2',280],['D',400]],ys=[80,134,188],G='var(--gold)';
+ let b='';
+ for(const [,x] of N)b+=line(x,52,x,ys[2]+30,'stroke:currentColor;stroke-opacity:.16;stroke-dasharray:3 4');
+ for(const [n,x] of N)b+=nd([x,34],n);
+ ys.forEach((y,i)=>{const k=i+1,xe=N[k][1];
+  b+=line(N[0][1],y,xe-(k<3?10:6),y,'stroke:currentColor;stroke-width:1.8')+head(xe-(k<3?4:0),y,0);
+  for(let j=0;j<k;j++)b+=wl((N[j][1]+N[j+1][1])/2,y,String(k-j));
+  if(k<3)b+=lost(xe+4,y);
+  b+=line(xe,y+16,N[0][1]+6,y+16,`stroke:${G};stroke-width:1.6;stroke-dasharray:6 4`)+head(N[0][1],y+16,Math.PI,G);
+  b+=k<3?tx(xe+18,y+20,'time exceeded','start','sm',strong(G)):tx(xe-6,y+36,'D answers','end','sm',strong(G));});
+ put('fig-trace',svg('0 0 440 232','Hosts S and D, with routers R1 and R2 between them. Three probes go out, the TTL each carries on a link written on it. The probe with TTL 1 dies at R1, which sends a time-exceeded message back to S. The probe with TTL 2 carries TTL 1 after R1 and dies at R2, which sends time exceeded back. The probe with TTL 3 carries TTL 2 after R1 and TTL 1 after R2, and reaches D, which answers.',b,440));
+ centre('fig-trace');}
+
+/* chapter 8: NAT */
+{const A=[60,40],B=[60,120],NR=[225,80],SV=[400,80],L='stroke:currentColor;stroke-width:1.8';
+ let b=dev(A[0],A[1],80,'host A')+dev(B[0],B[1],80,'host B')+dev(NR[0],NR[1],92,'NAT router',32)+dev(SV[0],SV[1],64,'server');
+ b+=tx(A[0],A[1]+32,'192.168.1.10','middle','sm',`${mono};opacity:1`)+tx(B[0],B[1]+32,'192.168.1.11','middle','sm',`${mono};opacity:1`);
+ b+=tx(NR[0],NR[1]+36,'203.0.113.5','middle','sm',`${mono};opacity:1;font-weight:700`);
+ b+=line(A[0]+40,A[1]+6,NR[0]-52,NR[1]-9,L)+head(NR[0]-46,NR[1]-7,Math.atan2(NR[1]-7-A[1]-6,NR[0]-46-A[0]-40));
+ b+=line(B[0]+40,B[1]-6,NR[0]-52,NR[1]+9,L)+head(NR[0]-46,NR[1]+7,Math.atan2(NR[1]+7-B[1]+6,NR[0]-46-B[0]-40));
+ b+=tx(142,44,'port 3345','middle','sm','opacity:1')+tx(142,128,'port 3345','middle','sm','opacity:1');
+ b+=line(NR[0]+46,NR[1],SV[0]-38,SV[1],L)+head(SV[0]-32,SV[1],0)+tx((NR[0]+46+SV[0]-32)/2,NR[1]-9,'5001, 5002','middle','sm',`${mono};opacity:1;font-weight:700`);
+ const x0=90,c1=104,c2=176,y0=168,rh=24,TH='fill:var(--tb);stroke:currentColor;stroke-opacity:.3';
+ b+=rect(x0,y0,c1,rh,TH)+rect(x0+c1,y0,c2,rh,TH)+tx(x0+c1/2,y0+16,'outside port','middle','sm','opacity:1;font-weight:700')+tx(x0+c1+c2/2,y0+16,'inside address:port','middle','sm','opacity:1;font-weight:700');
+ [['5001','192.168.1.10:3345'],['5002','192.168.1.11:3345']].forEach(([p,a],i)=>{const y=y0+rh*(i+1);b+=cell(x0,y,c1,rh,p,{b:1})+cell(x0+c1,y,c2,rh,a);});
+ b+=tx(x0-10,y0+rh*1.5+5,'NAT table','end','lab');
+ put('fig-nat',svg('0 0 440 246','Two inside hosts, A at 192.168.1.10 and B at 192.168.1.11, both send from port 3345 to a server, through a NAT router with the public address 203.0.113.5. The router sends A’s packets out from its port 5001 and B’s from its port 5002. Its NAT table maps 5001 back to 192.168.1.10 port 3345 and 5002 to 192.168.1.11 port 3345.',b,440));
+ centre('fig-nat');}
+
+/* chapter 9: the IPv4 header */
+{const cw=13,x0=24,y0=34,h=34,F=TG,H=TR,AD=TB;
+ const rows=[[['version',4,'Version, 4 bits: 4 for IPv4'],['HLEN',4,'Header length, 4 bits: the header’s size in 4-byte words, 5 to 15'],['type of service',8,'Type of service, 8 bits: priority (DSCP) and congestion marks (ECN)'],['total length',16,'Total length, 16 bits: header and data in bytes, at most 65 535']],
+  [['identification',16,'Identification, 16 bits: shared by all fragments of one datagram',F],['flags',3,'Flags, 3 bits: reserved, DF (don’t fragment), MF (more fragments)',F],['fragment offset',13,'Fragment offset, 13 bits: where this data starts, in 8-byte units',F]],
+  [['TTL',8,'Time to live, 8 bits: lowered by 1 at every router',H],['protocol',8,'Protocol, 8 bits: 1 ICMP, 2 IGMP, 6 TCP, 17 UDP, 89 OSPF'],['header checksum',16,'Header checksum, 16 bits: covers the header only, recomputed at every router',H]],
+  [['source address',32,'Source address, 32 bits',AD]],[['destination address',32,'Destination address, 32 bits',AD]]];
+ let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f] of r){b+=field(x,y,n*cw,h,t,tip,f);x+=n*cw;}});
+ const yo=y0+5*h;b+=tx(x0-6,yo+h/2+4,'20','end','ix','opacity:.8')+field(x0,yo,32*cw,h,'options: 0 to 40 bytes','Options: 0 to 40 bytes, such as record route or timestamp, padded to whole 4-byte words','var(--bg)',true);
+ b+=legend(x0,yo+h+26,[[F,'fragmentation',130],[H,'changes at every hop',178],[AD,'addresses',100]]);
+ put('fig-header',svg('0 0 460 276','The IPv4 header drawn 32 bits wide, one row per 4 bytes. Row 1: version, 4 bits; header length, 4 bits; type of service, 8 bits; total length, 16 bits. Row 2: identification, 16 bits; flags, 3 bits; fragment offset, 13 bits. Row 3: time to live, 8 bits; protocol, 8 bits; header checksum, 16 bits. Row 4: source address, 32 bits. Row 5: destination address, 32 bits. Then options, 0 to 40 bytes. The fragmentation fields are shaded gold, the TTL and checksum, which change at every hop, red, and the addresses blue.',b,460));
+ centre('fig-header');}
+
+/* chapter 11: GATE 2014, a 4404-byte packet cut for an MTU of 1500 */
+{const D=4384,Hd=20,mtu=1500,d=Math.floor((mtu-Hd)/8)*8,xd=70,xe=310,X=v=>xd+v*(xe-xd)/D,hw=26,y0=40,h=24,ys=[96,140,184];
+ const fr=[];for(let s=0;s<D;s+=d)fr.push([s,Math.min(s+d,D)]);
+ const hdr=(x,y)=>rect(x,y,hw,h,`fill:${TG};stroke:currentColor;stroke-opacity:.5`)+tx(x+hw/2,y+h/2+4.5,'H','middle','sm','opacity:1;font-weight:700');
+ let b=tx(xd-hw,y0-10,`the datagram: ${Hd}-byte header, ${D} data bytes`,'start','sm','opacity:1');
+ b+=hdr(xd-hw,y0)+rect(xd,y0,xe-xd,h,`fill:${TB};stroke:currentColor;stroke-opacity:.5`)+tx((xd+xe)/2,y0+h/2+4.5,`bytes 0 to ${D-1}`,'middle','sm','opacity:1');
+ b+=tx(xe+12,y0+h/2+5,`${D+Hd} bytes`,'start','sm','opacity:1');
+ for(const [s] of fr.slice(1))b+=line(X(s),y0+h,X(s),ys[ys.length-1]+h,'stroke:currentColor;stroke-opacity:.4;stroke-dasharray:4 3');
+ fr.forEach(([s,e],i)=>{const y=ys[i],mf=e<D?1:0;
+  b+=tx(xd-hw-6,y+h/2+5,ord(i+1),'end','sm','opacity:1');
+  b+=hdr(X(s)-hw,y)+rect(X(s),y,X(e)-X(s),h,`fill:${TB};stroke:currentColor;stroke-opacity:.5`)+tx((X(s)+X(e))/2,y+h/2+4,`${s} to ${e-1}`,'middle','ix','opacity:1');
+  b+=tx(xe+12,y+9,`offset ${s/8}, MF ${mf}`,'start','sm',strong(mf?'currentColor':'var(--blue)'))+tx(xe+12,y+25,`${e-s+Hd} bytes`,'start','sm','opacity:1');});
+ put('fig-frag',svg('0 0 440 220',`A ${D+Hd}-byte datagram: a ${Hd}-byte header and data bytes 0 to ${D-1}. Cut for an MTU of ${mtu}, its data splits at ${and(fr.slice(1).map(([s])=>'byte '+s))}. `+fr.map(([s,e],i)=>`The ${['first','second','third','fourth'][i]} fragment carries bytes ${s} to ${e-1}, with offset ${s/8} and MF ${e<D?1:0}: ${e-s+Hd} bytes in all.`).join(' ')+` Each has its own ${Hd}-byte header.`,b,440));
+ centre('fig-frag');}
+
+/* chapter 12: GATE 2024, cut for an MTU of 542, then again for 360 */
+{const D=1400,m1=542,m2=360,x0=64,x1=420,X=v=>x0+v*(x1-x0)/D,ys=[30,80,130],h=24;
+ const dd=m=>Math.floor((m-20)/8)*8,cut=(s,e,d)=>{const r=[];for(let a=s;a<e;a+=d)r.push([a,Math.min(a+d,e)]);return r;};
+ const L1=cut(0,D,dd(m1)),L2=L1.flatMap(([s,e])=>e-s+20<=m2?[[s,e]]:cut(s,e,dd(m2)));
+ const piece=(s,e,y,f)=>rect(X(s),y,X(e)-X(s),h,`fill:${f};stroke:currentColor;stroke-opacity:.55`)+(X(e)-X(s)>=30?tx((X(s)+X(e))/2,y+h/2+4.5,String(e-s),'middle','sm',`${mono};opacity:1`):tx((X(s)+X(e))/2,y-5,String(e-s),'middle','ix',`${mono};opacity:1;font-weight:700`));
+ let b=tx(x0-8,ys[0]+h/2+5,'data','end','sm','opacity:1')+tx(x0-8,ys[1]+h/2+5,'link 1','end','sm','opacity:1')+tx(x0-8,ys[2]+h/2+5,'link 2','end','sm','opacity:1');
+ for(const [s] of L1.slice(1))b+=line(X(s),ys[0]+h,X(s),ys[2]+h,'stroke:currentColor;stroke-opacity:.4;stroke-dasharray:4 3');
+ b+=piece(0,D,ys[0],'var(--bg)')+L1.map(([s,e])=>piece(s,e,ys[1],TB)).join('')+L2.map(([s,e])=>piece(s,e,ys[2],TN)).join('');
+ b+=tx(x0-8,ys[2]+h+20,'offset','end','ix','opacity:.9')+L2.map(([s])=>tx(X(s),ys[2]+h+20,String(s/8),'middle','ix',`${mono};opacity:1`)).join('');
+ const last=L1[L1.length-1];
+ b+=tx((x0+x1)/2,ys[2]+h+46,`the third piece: ${last[1]-last[0]} + 20 = ${last[1]-last[0]+20} > ${m2}, so it is cut again`.replace('>','&gt;'),'middle','sm','opacity:1');
+ put('fig-twostage',svg('0 0 440 206',`The ${D} data bytes of the datagram. For the first link, MTU ${m1}, they are cut into pieces of ${and(L1.map(([s,e])=>String(e-s)))} bytes. For the second link, MTU ${m2}, each piece is cut again, into ${and(L2.map(([s,e])=>String(e-s)))} bytes: the last piece of the first link holds ${last[1]-last[0]} bytes, ${last[1]-last[0]+20} with its header, more than ${m2}. ${L2.length} pieces reach the receiver, with offsets ${and(L2.map(([s])=>String(s/8)))}.`,b,440));
+ centre('fig-twostage');}
+
+/* chapter 13: the IPv6 header */
+{const cw=13,x0=24,y0=34,h=22,H=TR,AD=TB;
+ const rows=[[['version',4,'Version, 4 bits: 6 for IPv6'],['traffic class',8,'Traffic class, 8 bits: like IPv4’s type of service'],['flow label',20,'Flow label, 20 bits: marks the packets of one flow']],
+  [['payload length',16,'Payload length, 16 bits: the bytes after the 40-byte header'],['next header',8,'Next header, 8 bits: TCP, UDP or an extension header'],['hop limit',8,'Hop limit, 8 bits: lowered by 1 at every router, like the TTL',H]]];
+ let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');for(const [t,n,tip,f] of r){b+=field(x,y,n*cw,h,t,tip,f);x+=n*cw;}});
+ [['source address',2,8],['destination address',6,24]].forEach(([t,r,by])=>{const y=y0+r*h;
+  b+=tx(x0-6,y+h/2+4,String(by),'end','ix','opacity:.8')+rect(x0,y,32*cw,4*h,`fill:${AD};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`);
+  for(let k=1;k<4;k++)b+=line(x0,y+k*h,x0+32*cw,y+k*h,'stroke:currentColor;stroke-opacity:.25;stroke-dasharray:3 4');
+  b+=tx(x0+16*cw,y+1.5*h+4.5,`${t}, 128 bits`,'middle','sm','opacity:1')+hit(x0,y,32*cw,4*h,`${t[0].toUpperCase()+t.slice(1)}, 128 bits: 16 bytes, written as 8 groups of 4 hex digits`);});
+ b+=tx(x0-6,y0+10*h+4,'40','end','ix','opacity:.8');
+ b+=legend(x0,y0+10*h+28,[[H,'changes at every hop',178],[AD,'addresses',100]]);
+ put('fig-ipv6',svg('0 0 460 '+(y0+10*h+38),'The IPv6 header drawn 32 bits wide. Row 1: version, 4 bits; traffic class, 8 bits; flow label, 20 bits. Row 2: payload length, 16 bits; next header, 8 bits; hop limit, 8 bits. Then the source address, 128 bits over four rows, and the destination address, four more rows: 40 bytes in all. The hop limit, which changes at every hop, is shaded red, and the addresses blue.',b,460));
+ centre('fig-ipv6');}
+}
+</script>
+</body>
+</html>

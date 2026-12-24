@@ -223,5 +223,15 @@ export const BOOKS = [
     chapters: { 'Error Control': '', 'Flow Control': 'flow' },
     summary: 'How a receiver finds where each frame starts, with byte and bit stuffing, burst errors, parity, two-dimensional parity and the Internet checksum, Hamming distance and how many errors a code can detect or correct, the Hamming code with its check bits and the wrong-bit finder, CRC division with a quick shortcut for some generators and the errors a CRC is sure to catch, stop-and-wait and its efficiency, ARQ with timers, sequence numbers and lost ACKs, sliding windows and the window that keeps a link busy, Go-Back-N and Selective Repeat with the sequence numbers each needs, and wrap-around with TCP’s byte numbers and window scaling, with 28 of the 42 past GATE questions on the two chapters worked in full and short answers for the other 14, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-ip',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'IP addresses and the IP header, made simple',
+    file: '/book-content/cs/networks/ip.html',
+    chapters: { 'IP Addresses': '', 'IP Header': 'header' },
+    summary: 'How an IPv4 address is written in binary and dotted decimal, the classes with their special and private addresses, masks with network and broadcast addresses and a shortcut for block sizes, subnetting and the same-subnet test, CIDR blocks that must start at a multiple of their size, splitting a block and choosing one for a customer, route aggregation, longest prefix match and how to count subnets, ARP, DHCP, ICMP with traceroute, and NAT, the IPv4 header field by field with a decoded example and its checksum, what a router changes, fragmentation with offsets and the MF and DF flags, reading a fragment and cutting a datagram twice, and IPv6 in brief, with 38 of the 44 past GATE questions on the two chapters worked in full and short answers for the other 6, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
