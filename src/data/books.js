@@ -193,5 +193,15 @@ export const BOOKS = [
     chapters: { 'Dynamic Programming': '', 'Optimal Binary Search Trees': 'obst' },
     summary: 'Why plain recursion repeats work and how a table fixes it, memoization and filling a table bottom-up, counting stairs, routes and strings, the 0/1 knapsack and subset sum, cutting a rod, paying with coins and counting the ways, longest common subsequence with all its walks, the order to fill a table in, edit distance, longest increasing subsequence and the best stretch of an array, the order to multiply a chain of matrices, optimal binary search trees with Knuth’s rule, Bellman–Ford rounds and paths in a DAG, Floyd–Warshall step by step, and how to spot a dynamic programming question, with each of the 25 past GATE questions on the chapter answered and 4 more on the same algorithms, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-algorithms-miscellaneous',
+    branch: 'CS',
+    subject: 'Algorithms',
+    title: 'Sorting, searching and NP-completeness, made simple',
+    file: '/book-content/cs/algorithms/miscellaneous.html',
+    chapters: { 'Miscellaneous Topics': '' },
+    summary: 'Inversions and what sorting questions count, stable, in-place and adaptive sorts, bubble sort with and without the early-exit flag, selection sort with its swaps and cycles, insertion sort and nearly sorted lists, which sort suits which list, why comparison sorts need n log n comparisons and how counting sort and radix sort avoid it, linear and binary search, the smallest and largest together in ⌈3n/2⌉ − 2 comparisons and the second largest by a knockout tournament, P, NP, NP-complete and NP-hard, reductions between independent set, vertex cover and clique, hard problems and their easy cousins such as 2-SAT, Euler circuits and 2-colouring, design methods, backtracking on 4 queens and Horner’s rule, and short recaps of graph search and hashing, with each of the 64 past GATE questions on the chapter answered, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
