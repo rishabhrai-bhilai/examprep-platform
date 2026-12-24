@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Dynamic programming for GATE</title>
+<meta name="description" content="A study book on dynamic programming for GATE CS, in plain language: memoization and tabulation, counting paths and strings, the 0/1 knapsack and subset sum, rod cutting and coin change, longest common subsequence, the order in which to fill a table, edit distance and palindromes, longest increasing subsequence and best subarrays, matrix chain multiplication, optimal binary search trees, Bellman–Ford, shortest paths in DAGs and Floyd–Warshall, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Algorithms</p>
+   <h1>Dynamic programming, made simple</h1>
+   <p class="lead">Dynamic programming solves a big problem by first solving its smaller versions and writing each answer in a table, so that no smaller problem is ever solved twice. This book shows how to find the smaller problems, write the rule that links them and fill the table in the right order, through counting, knapsacks, coin change, common subsequences, matrix chains, optimal binary search trees and shortest paths, in plain words with pictures.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 25 past questions on this chapter, in 13 of the 20 years from 2007 to 2026. They ask for the rule behind a table, the order in which to fill it, and its answer on small inputs: longest common subsequences, matrix chains, knapsacks and subset sums, rod cutting and shortest paths. This book works through all 25, and 4 more on the same ideas that GATE filed under other chapters. Other books work through some of the 25 as well: 8 in “Greedy algorithms, made simple”, 3 in “Time complexity and recurrences, made simple”, 2 in “Arrays, made simple” and 1 in “Divide and conquer, made simple”. GATE has not asked about optimal binary search trees in these 20 years; Chapter 10 covers them in full all the same.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Plain recursion works out fib(5) with 15 calls: it solves fib(3) twice and fib(2) three times. A table needs only 6 cells, each filled once, from left to right. Writing every answer down and reusing it is the whole idea of dynamic programming.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#idea">The idea</a><a href="#count">Counting</a><a href="#knapsack">Knapsack</a><a href="#coins">Rods and coins</a><a href="#lcs">LCS</a><a href="#order">Table order</a><a href="#edit">Edit distance</a><a href="#lis">LIS and subarrays</a><a href="#chain">Matrix chains</a><a href="#obst">Optimal BSTs</a><a href="#paths">Shortest paths</a><a href="#floyd">Floyd–Warshall</a><a href="#spot">Spotting a DP</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE IDEA ============ -->
+<section id="idea" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Dynamic programming: solve each small problem once</h2>
+ <div class="text">
+  <p>The Fibonacci numbers start with 0 and 1, and after that each one is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8, 13, 21, and so on. In symbols, F(0) = 0, F(1) = 1 and F(n) = F(n − 1) + F(n − 2). The rule turns straight into a recursive function:</p>
+ </div>
+<pre class="calc">int fib(int n) {
+  if (n &lt; 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}</pre>
+ <div class="text">
+  <p>It gives the right answer, very slowly. fib(5) calls fib(4) and fib(3); fib(4) calls fib(3) again and fib(2); and so on down. The picture at the top of this book shows every call. To work out fib(5) the function makes 15 calls, but only 6 of them are different: fib(0) to fib(5). It works out fib(3) twice, fib(2) three times and fib(1) five times.</p>
+  <p>The waste grows fast. If C(n) is the number of calls for fib(n), then C(0) = C(1) = 1 and C(n) = 1 + C(n − 1) + C(n − 2), which works out to C(n) = 2F(n + 1) − 1:</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>n</th><th>Calls made</th><th>Different calls</th></tr></thead>
+  <tbody>
+   <tr><td>5</td><td>15</td><td>6</td></tr>
+   <tr><td>10</td><td>177</td><td>11</td></tr>
+   <tr><td>20</td><td>21 891</td><td>21</td></tr>
+   <tr><td>30</td><td>2 692 537</td><td>31</td></tr>
+   <tr><td>40</td><td>331 160 281</td><td>41</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>Each time n goes up by one, the work is multiplied by about 1.6 (the golden ratio, 1.618…). Yet there are only n + 1 different questions, fib(0) to fib(n). Everything else is the same work done again.</p>
+ </div>
+
+ <h3>Write it down: memoization</h3>
+ <div class="text">
+  <p>The cure is to write each answer down the first time it is worked out, and to look it up every time after that. This is called <b>memoization</b>, from memo, a note you write to yourself.</p>
+ </div>
+<pre class="calc">int memo[100];  /* all -1 */
+
+int fib(int n) {
+  if (n &lt; 2) return n;
+  if (memo[n] != -1)
+    return memo[n];
+  memo[n] = fib(n - 1) + fib(n - 2);
+  return memo[n];
+}</pre>
+ <div class="text">
+  <p>Now each value is worked out once. fib(5) calls fib(4), which runs all the way down to fib(1) and fib(0); by the time it returns, fib(3) is already in the table, so the second call to fib(3) costs nothing. In all, fib(n) makes 2n − 1 calls instead of 2F(n + 1) − 1: 9 instead of 15 for n = 5, and 79 instead of 331 160 281 for n = 40. The time is <b>Θ(n)</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-memo"></div>
+  <figcaption>The calls made by fib(6) with memoization: 11 in all, numbered in the order they are made. fib(6) down to fib(2), on the left edge, do the real work (gold). Each of the others is either a base case, fib(1) or fib(0), or finds its answer in the table (dashed) and makes no further calls.</figcaption>
+ </figure>
+
+ <h3>Fill it in order: tabulation</h3>
+ <div class="text">
+  <p>Memoization keeps the recursion and adds a table. The other way drops the recursion altogether: fill the table with a loop, from the smallest case upward, so that every value a cell needs is already there when you reach it. This is called <b>tabulation</b>, or <b>bottom-up</b> dynamic programming; memoization is <b>top-down</b>.</p>
+ </div>
+<pre class="calc">int fib(int n) {
+  int F[100];
+  F[0] = 0;  F[1] = 1;
+  for (int i = 2; i &lt;= n; i++)
+    F[i] = F[i - 1] + F[i - 2];
+  return F[n];
+}</pre>
+ <div class="text">
+  <p>This also takes Θ(n) time. Each value needs only the two values before it, so two variables are enough, and the space falls from Θ(n) to Θ(1). Both versions are dynamic programming: each different smaller problem is solved once.</p>
+  <p>The name is older than computers in their present form. In the 1950s, when Richard Bellman named the method, “programming” meant planning with a table, not writing code.</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>Memoization (top-down)</th><th>Tabulation (bottom-up)</th></tr></thead>
+  <tbody>
+   <tr><td>Starts from</td><td>the question asked, and recurses down</td><td>the smallest cases, and loops up</td></tr>
+   <tr><td>Order of the work</td><td>found by the recursion itself</td><td>chosen by you (Chapter 6)</td></tr>
+   <tr><td>Cells worked out</td><td>only the ones the question needs</td><td>every cell of the table</td></tr>
+   <tr><td>Extra cost</td><td>a function call per cell, and a deep stack</td><td>none beyond the loop</td></tr>
+   <tr><td>Saving space</td><td>hard</td><td>easy: keep only the rows still needed</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>When does dynamic programming work?</h3>
+ <div class="text">
+  <p>Two things must be true of the problem:</p>
+  <ol>
+   <li><b>Overlapping subproblems.</b> The same smaller problems come up again and again, as fib(3) did. If they never repeat, as in merge sort, where every call works on a different part of the array, writing the answers down saves nothing.</li>
+   <li><b>Optimal substructure.</b> When the question asks for the best answer, a best answer is made of best answers to smaller problems. A shortest road route from Delhi to Chennai that passes through Nagpur must use a shortest route from Delhi to Nagpur; if a shorter one existed, it would make the whole route shorter.</li>
+  </ol>
+  <p>When both hold, the method is always the same. These five steps are worth learning by heart:</p>
+  <ol>
+   <li><b>Say what one cell means</b>, in words. For example: “K[i][c] is the most value I can carry using only the first i items, in a bag that holds c kg.” This is the hardest step and the most important one.</li>
+   <li><b>Write the rule</b> that gives a cell from smaller cells. Ask about the <b>last choice</b>: the last item, the last letter, the last move. Each possible last choice leaves a smaller problem, and the rule takes the best of them (or adds them up, when you are counting).</li>
+   <li><b>Write the base cases</b>: the smallest problems, whose answers you know directly.</li>
+   <li><b>Pick an order</b> that fills every cell after all the cells it reads.</li>
+   <li><b>Read the answer</b> from the right cell. If the question also asks for the choices, walk back through the table to find them.</li>
+  </ol>
+  <p>The time is the number of cells times the work needed for one cell. The space is the number of cells you keep.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Draw the call tree of the plain recursion for a small input. If some call appears twice, a table will help. With memoization the time is the number of <b>different</b> calls times the work done inside one call, not counting the calls it makes.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table removes repeated calls, nothing more. A recursion whose calls are all different, such as binary search or merge sort, gets no faster with memoization.</p></div>
+
+ <h3>Dynamic programming, greedy, divide and conquer</h3>
+ <div class="text">
+  <p>All three methods solve a problem through smaller problems. They differ in how many choices they try and in whether the smaller problems overlap:</p>
+  <ul>
+   <li><b>Greedy</b> makes <b>one</b> choice by a fixed rule and never looks back. It is fast, but right only when that choice is always safe.</li>
+   <li><b>Divide and conquer</b> splits the problem into smaller problems that do <b>not</b> overlap, such as the two halves in merge sort, and combines their answers.</li>
+   <li><b>Dynamic programming</b> tries <b>every</b> possible last choice, keeps the best, and stores the answer to each smaller problem because it will be needed again.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>f1(n) returns n for n = 0 or 1, and 2*f1(n − 1) + 3*f1(n − 2) otherwise. f2(n) sets X[0] = Y[0] = Z[0] = 0, X[1] = 1, Y[1] = 2 and Z[1] = 3, and then for i from 2 to n sets X[i] = Y[i − 1] + Z[i − 2], Y[i] = 2X[i] and Z[i] = 3X[i], and returns X[n]. What are the running times of f1(n) and f2(n)?</p></div>
+ <div class="text">
+  <p>f1 calls itself twice, on n − 1 and n − 2, just like the plain fib, so the number of calls grows like 1.618<sup>n</sup>: exponential. f2 does a fixed amount of work for each i from 2 to n: Θ(n). The answer is <b>(B)</b>, Θ(2<sup>n</sup>) and Θ(n). Strictly, f1 takes Θ(1.618<sup>n</sup>) time, which is O(2<sup>n</sup>) but not Θ(2<sup>n</sup>); the options only separate exponential from linear.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>With f1 and f2 as above, what do f1(8) and f2(8) return?</p></div>
+ <div class="text">
+  <p>In f2, Y[i − 1] = 2X[i − 1] and Z[i − 2] = 3X[i − 2], so X[i] = 2X[i − 1] + 3X[i − 2], starting from X[0] = 0 and X[1] = 1. That is f1’s own rule, filled into a table, so both return the same number:</p>
+ </div>
+<pre class="calc">n      0 1 2 3  4  5   6   7    8
+value  0 1 2 7 20 61 182 547 1640</pre>
+ <div class="text">
+  <p>Both return 1640, option <b>(C)</b>. The recursive f1(8) makes 67 calls to get there; f2 runs its loop 7 times.</p>
+ </div>
+</div></section>
+
+<!-- ============ 2 COUNTING ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Counting: steps, routes and strings</h2>
+ <div class="text">
+  <p>You climb a staircase of n steps, one or two steps at a time. In how many ways can you reach the top? For 4 steps there are 5: 1+1+1+1, 1+1+2, 1+2+1, 2+1+1 and 2+2.</p>
+  <p>Listing every way stops working for 30 steps. Instead, ask about the <b>last move</b>. Every way to the top ends with a single step, from step n − 1, or with a double step, from step n − 2. Those two groups have nothing in common, and together they hold every way. So if W(n) is the number of ways to climb n steps,</p>
+ </div>
+ <p class="eq">W(n) = W(n − 1) + W(n − 2), with W(0) = W(1) = 1</p>
+ <div class="text">
+  <p>W(0) = 1 because there is exactly one way to climb no stairs: do nothing. Filling the table from the bottom:</p>
+ </div>
+<pre class="calc">n     0 1 2 3 4 5  6  7  8  9 10
+W(n)  1 1 2 3 5 8 13 21 34 55 89</pre>
+ <div class="text">
+  <p>These are the Fibonacci numbers again: W(n) = F(n + 1). With moves of 1, 2 or 3 steps, the last move has three choices, and W(n) = W(n − 1) + W(n − 2) + W(n − 3), which gives 1, 1, 2, 4, 7, 13, 24, 44, 81, 149, 274 for n = 0 to 10.</p>
+  <p>The same idea, splitting by the last choice into groups that do not overlap, is behind every counting table in this chapter. That is why the counting rule <b>adds</b>. When the question asks for the <b>best</b> way instead, the same table takes the <b>min</b> or <b>max</b> of the choices.</p>
+ </div>
+
+ <h3>When the next move depends on the last one</h3>
+ <div class="text">
+  <p>Suppose two double steps in a row are not allowed. Now one number per step is not enough: whether a double step may come next depends on the move before. The fix is to put that information into the cell. Keep two counts for each step k:</p>
+  <ul>
+   <li>A(k), the ways to reach step k whose last move was a single step (with A(0) = 1 for the start);</li>
+   <li>B(k), the ways whose last move was a double step.</li>
+  </ul>
+  <p>A single step may follow anything: A(k) = A(k − 1) + B(k − 1). A double step may only follow a single step or the start: B(k) = A(k − 2). The answer is A(n) + B(n), which for 10 steps is 41 instead of 89. When the rule depends on the past, remember just enough of the past in the cell.</p>
+ </div>
+
+ <h3>Routes through a grid of streets</h3>
+ <div class="text">
+  <p>A town’s streets form a grid with 4 rows and 5 columns of crossings. You start at the top-left crossing and must reach the bottom-right one, moving only right or down. How many routes are there?</p>
+  <p>Number the rows 0 to 3 and the columns 0 to 4, and let N(r, c) be the number of routes to crossing (r, c). The last move into (r, c) came from above or from the left, so N(r, c) = N(r − 1, c) + N(r, c − 1). Every crossing in the top row or the left column can be reached in only one way. Fill row by row:</p>
+ </div>
+<pre class="calc"> all routes      (1, 2) closed
+1  1  1  1  1    1  1  1  1  1
+1  2  3  4  5    1  2  0  1  2
+1  3  6 10 15    1  3  3  4  6
+1  4 10 20 35    1  4  7 11 17</pre>
+ <div class="text">
+  <p>There are 35 routes, which you can also count directly: every route has 7 moves, 3 of them down, and C(7, 3) = 35. If roadworks close crossing (1, 2), set N = 0 there and fill the rest the same way: 17 routes. The direct count needs more care: 3 × 6 = 18 routes pass through (1, 2), and 35 − 18 = 17. With several closed crossings the direct count gets messy, while the table does not change at all.</p>
+ </div>
+ <figure>
+  <div id="fig-grid"></div>
+  <figcaption>The number of routes to every crossing when crossing (1, 2) is closed. Each number is the sum of the number above it and the number to its left; the closed crossing counts 0. There are 17 routes to the far corner.</figcaption>
+ </figure>
+ <div class="text">
+  <p>If every crossing charges a toll and you want the <b>cheapest</b> route, keep the same table and the same order, with min in place of +: M(r, c) = toll(r, c) + min(M(r − 1, c), M(r, c − 1)).</p>
+ </div>
+
+ <h3>Shortcuts on a number line</h3>
+ <div class="box key"><b>GATE 2014</b><p>You move from 0 to 100 on the number line. Each step moves right by 1, or takes a shortcut: a fixed pair i &lt; j that lets you jump from i to j. At most one shortcut involves any number, and from 9 there is a shortcut to 15. T(k) is the least number of steps from k to 100. If T(9) = 1 + min(T(y), T(z)), what is yz?</p></div>
+ <div class="text">
+  <p>From k, the first step goes to k + 1, or to j if a shortcut k → j exists. Whichever it is, the rest of the trip must be as short as possible from where you land. So T(k) = 1 + min(T(k + 1), T(j)), or just 1 + T(k + 1) when there is no shortcut from k, with T(100) = 0. From 9 the two choices are 10 and 15, so T(9) = 1 + min(T(10), T(15)), and yz = 10 × 15 = <b>150</b>.</p>
+  <p>Each T(k) reads cells to its right, so the table is filled from right to left. On a short line from 0 to 12 with shortcuts 1 → 5, 4 → 9 and 7 → 11:</p>
+ </div>
+<pre class="calc">k     0 1 2 3 4 5 6 7 8 9 10 11 12
+T(k)  6 5 6 5 4 4 3 2 4 3  2  1  0</pre>
+ <div class="text">
+  <p>The best trip from 0 takes 6 steps: 0, 1, then the shortcut to 5, then 6, 7, the shortcut to 11, and 12.</p>
+ </div>
+
+ <h3>Strings and tilings</h3>
+ <div class="text">
+  <p><b>Binary strings with no two 1s next to each other.</b> Let S(n) count them for length n. Such a string ends in 0, after any good string of length n − 1, or it ends in 1, and then the letter before it must be 0, after any good string of length n − 2. So S(n) = S(n − 1) + S(n − 2), with S(1) = 2 (0 and 1) and S(2) = 3 (00, 01 and 10). That gives 2, 3, 5, 8, 13, 21, 34, 55 for n = 1 to 8: S(n) = F(n + 2).</p>
+  <p><b>Covering a 2 × n board with 2 × 1 dominoes.</b> Look at the last column. Either one domino stands upright in it, leaving a 2 × (n − 1) board, or two dominoes lie flat across the last two columns, leaving 2 × (n − 2). So T(n) = T(n − 1) + T(n − 2), with T(1) = 1 and T(2) = 2, and T(8) = 34.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When the count for n comes from the counts for n − 1 and n − 2 by adding, the answers are Fibonacci numbers. Work out the first two values carefully and add along; there is no need for a formula.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check the starting values. W(0) = 1, not 0, and S(1) = 2, not 1. A wrong first value shifts every answer after it, and the shifted answer is often one of the options.</p></div>
+</div></section>
+
+<!-- ============ 3 KNAPSACK ============ -->
+<section id="knapsack" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>The 0/1 knapsack and subset sum</h2>
+ <div class="text">
+  <p>You can carry at most 7 kg, and four items are on offer. Each item is taken whole or left behind; you cannot take part of one, and there is only one of each. Which items give the most value?</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Item</th><th>Weight</th><th>Value</th><th>Value per kg</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>1 kg</td><td>₹ 1</td><td>1.00</td></tr>
+   <tr><td>B</td><td>3 kg</td><td>₹ 4</td><td>1.33</td></tr>
+   <tr><td>C</td><td>4 kg</td><td>₹ 5</td><td>1.25</td></tr>
+   <tr><td>D</td><td>5 kg</td><td>₹ 7</td><td>1.40</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text">
+  <p>The greedy idea, best value per kg first, takes D (5 kg). B and C no longer fit, so it adds A: 6 kg and ₹ 8. But B and C together weigh exactly 7 kg and are worth ₹ 9. Taking D looked best and shut out the better pair. No simple rule works for this <b>0/1 knapsack</b> problem, so we use a table.</p>
+ </div>
+
+ <h3>The table</h3>
+ <div class="text">
+  <p>Following the five steps of Chapter 1:</p>
+  <ol>
+   <li><b>Cell.</b> K[i][c] is the most value you can get using only the first i items, with room for c kg.</li>
+   <li><b>Rule.</b> Ask about the last item, item i. Either it is left out, and the best is K[i − 1][c]; or it is taken, which is possible only if w<sub>i</sub> ≤ c, and then the rest is the best use of the other items in the room that is left, v<sub>i</sub> + K[i − 1][c − w<sub>i</sub>]. K[i][c] is the larger of the two.</li>
+   <li><b>Base.</b> K[0][c] = 0: with no items there is no value.</li>
+   <li><b>Order.</b> Row i reads only row i − 1, so fill the rows from top to bottom.</li>
+   <li><b>Answer.</b> K[n][W], here K[4][7].</li>
+  </ol>
+ </div>
+ <p class="eq">K[i][c] = max(K[i − 1][c], v<sub>i</sub> + K[i − 1][c − w<sub>i</sub>])</p>
+<pre class="calc">room c (kg)   0 1 2 3 4 5 6 7
+no items      0 0 0 0 0 0 0 0
++A 1 kg ₹ 1   0 1 1 1 1 1 1 1
++B 3 kg ₹ 4   0 1 1 4 5 5 5 5
++C 4 kg ₹ 5   0 1 1 4 5 6 6 9
++D 5 kg ₹ 7   0 1 1 4 5 7 8 9</pre>
+ <div class="text">
+  <p>Take one cell to see the rule at work: K[3][7], items A, B and C with 7 kg of room. Leaving C out gives K[2][7] = 5. Taking C uses 4 kg and leaves 3 kg for A and B, so it gives 5 + K[2][3] = 5 + 4 = 9. The cell gets 9.</p>
+  <p><b>Which items?</b> The table holds values, not choices, but the choices can be read back from the bottom-right corner. K[4][7] = 9 equals K[3][7], the cell above it, so D was not needed: move up. K[3][7] = 9 differs from K[2][7] = 5, so C was taken: move up and left by C’s 4 kg to K[2][3] = 4. That differs from K[1][3] = 1, so B was taken: move to K[1][0] = 0, and stop. The best load is B and C, 7 kg, ₹ 9.</p>
+ </div>
+ <figure>
+  <div id="fig-knap"></div>
+  <figcaption>The knapsack table for items A, B, C and D and 7 kg. Each cell is the larger of the cell above it (item left out) and the item’s value plus a cell in the row above, to the left by the item’s weight (item taken). The gold path reads the answer back from the corner: C and B were taken.</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Cost.</b> The table has (n + 1)(W + 1) cells and each takes O(1) work, so the time is <b>Θ(nW)</b>. The space is Θ(nW) too, but only one row is needed at a time if you just want the value. With a single array, run c <b>downward</b>:</p>
+ </div>
+<pre class="calc">for (int i = 0; i &lt; n; i++)
+  for (int c = W; c &gt;= w[i]; c--)
+    if (v[i] + K[c - w[i]] &gt; K[c])
+      K[c] = v[i] + K[c - w[i]];</pre>
+ <div class="text">
+  <p>Going downward, K[c − w[i]] still holds the value from the row above (item i not yet used) when K[c] reads it. Going <b>upward</b>, K[c − w[i]] may already include item i, so item i could be taken twice, three times, as often as it fits. That solves a different problem, the <b>unbounded knapsack</b>, where every item comes in unlimited copies. Chapter 4 uses it.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>In the one-row knapsack, the direction of the inner loop decides the problem: downward for 0/1 (each item once), upward for unlimited copies. Both versions run without error, and the wrong one quietly gives the other problem’s answer.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Items 1 to 4 weigh 10, 7, 4 and 2 kg and are worth ₹ 60, ₹ 28, ₹ 20 and ₹ 24. There is one of each, no item may be split, and the bag holds 11 kg. V<sub>opt</sub> is the best total value, and V<sub>greedy</sub> is the value packed by a greedy method that sorts the items by value per kg and takes each one that still fits. What is V<sub>opt</sub> − V<sub>greedy</sub>?</p></div>
+ <div class="text">
+  <p>With the items in the order given, the table’s last row, for room 0 to 11 kg, reads 0, 0, 24, 24, 24, 24, 44, 44, 44, 52, 60, 60. So V<sub>opt</sub> = K[4][11] = 60, from item 1 alone. Greedy goes by value per kg: item 4 (12), item 1 (6), item 3 (5), item 2 (4). It takes item 4 (2 kg), skips item 1 (12 kg would be too much), takes item 3 (6 kg in all) and skips item 2: V<sub>greedy</sub> = 24 + 20 = 44. The answer is 60 − 44 = <b>16</b>.</p>
+ </div>
+
+ <h3>Subset sum: can it be done?</h3>
+ <div class="text">
+  <p>Given positive numbers a<sub>1</sub>, …, a<sub>n</sub> and a target W, is there a set of them that adds up to exactly W? This is the knapsack table with yes and no in place of values. Let X[i][j] be TRUE when some of the first i numbers add up to j. The last number a<sub>i</sub> is either not used, so X[i − 1][j] must be TRUE, or used, so the others must make j − a<sub>i</sub>:</p>
+ </div>
+ <p class="eq">X[i][j] = X[i − 1][j] ∨ X[i − 1][j − a<sub>i</sub>]</p>
+ <div class="text">
+  <p>with X[0][0] = TRUE (no numbers make 0) and X[0][j] = FALSE for j &gt; 0. For the numbers 2, 3 and 4 (T for TRUE, a dot for FALSE):</p>
+ </div>
+<pre class="calc">sum j     0 1 2 3 4 5 6 7 8 9
+none      T . . . . . . . . .
+2         T . T . . . . . . .
+2, 3      T . T T . T . . . .
+2, 3, 4   T . T T T T T T . T</pre>
+ <div class="text">
+  <p>Every sum from 0 to 9 can be made except 1 and 8. To split a set into two halves with equal sums, ask whether half the total can be made: for 2, 3 and 4 the total is 9, which is odd, so no. To <b>count</b> the subsets with sum j, use + in place of ∨, with the count for j = 0 starting at 1.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>A dynamic program for subset sum on S = {a<sub>1</sub>, …, a<sub>n</sub>} and W uses a Boolean array X with n rows and W + 1 columns, where X[i, j] is TRUE if and only if some subset of {a<sub>1</sub>, …, a<sub>i</sub>} sums to j. Which is valid for 2 ≤ i ≤ n and a<sub>i</sub> ≤ j ≤ W: (A) X[i, j] = X[i − 1, j] ∨ X[i, j − a<sub>i</sub>], (B) X[i, j] = X[i − 1, j] ∨ X[i − 1, j − a<sub>i</sub>], (C) X[i, j] = X[i − 1, j] ∧ X[i, j − a<sub>i</sub>], or (D) X[i, j] = X[i − 1, j] ∧ X[i − 1, j − a<sub>i</sub>]?</p></div>
+ <div class="text">
+  <p>The answer is <b>(B)</b>: either a<sub>i</sub> is not used, or it is used once and the earlier numbers make the rest. (A) reads row i on the right, which lets a<sub>i</sub> be used again and again: with S = {1, 3} it calls 6 reachable, as 3 + 3. (C) and (D) demand that both cases hold at once, so they miss sums that only one of them makes.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>In the same program, which entry of X, if TRUE, shows that some subset sums to W: X[1, W], X[n, 0], X[n, W] or X[n − 1, n]?</p></div>
+ <div class="text">
+  <p>The question allows all n numbers and asks for the sum W: that is X[n, W], option <b>(C)</b>. X[1, W] uses only a<sub>1</sub>, and X[n, 0] is always TRUE (the empty subset).</p>
+ </div>
+
+ <h3>Fast, but not polynomial</h3>
+ <div class="text">
+  <p>Θ(nW) looks polynomial, but look at the input size. The <b>size</b> of an input is the number of symbols needed to write it down. The target W = 1 000 000 takes 7 digits in decimal and 20 bits in binary, yet the table has a million columns. With b bits, W can be as large as 2<sup>b</sup> − 1, so the table can have about 2<sup>b</sup> columns: exponential in the length of the input. Only if the numbers are written in <b>unary</b>, W as W marks, is the input as long as W itself, and then Θ(nW) is polynomial in it. An algorithm that is polynomial in the <b>values</b> of the numbers but not in their <b>length</b> is called <b>pseudo-polynomial</b>. The knapsack table is one.</p>
+ </div>
+ <div class="box key"><b>GATE 2008</b><p>An algorithm Q solves subset sum in O(nW) time. Which statement is false: (A) Q solves subset sum in polynomial time when the input is written in unary; (B) Q solves it in polynomial time when the input is written in binary; (C) subset sum is in NP; (D) subset sum is NP-hard?</p></div>
+ <div class="text">
+  <p>(A) is true: in unary the input is at least W symbols long, so O(nW) is polynomial in its length. (B) is false: in binary, W can be exponential in the number of bits. (C) is true, since a proposed subset is quick to check, and (D) is true, since subset sum is NP-complete. The false statement is <b>(B)</b>.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>The knapsack and subset sum share one table: <b>max</b> for the best value, <b>∨</b> (OR) for “can it be done?”, and <b>+</b> for “in how many ways?”. Only the way the two choices are combined changes.</p></div>
+</div></section>
+
+<!-- ============ 4 RODS AND COINS ============ -->
+<section id="coins" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Cutting rods and making change</h2>
+ <div class="text">
+  <p>A shop sells steel rods, and its prices do not grow evenly with length: a 2 m rod may fetch more than two 1 m rods. You have a rod n metres long, and you may cut it into pieces of whole-metre lengths, or sell it uncut. Which cuts bring in the most money?</p>
+  <p>Ask about one piece: the piece at the left end has some length i, from 1 to n. What remains is a rod of n − i metres, and that should be cut in the best way too. So if R(n) is the most a rod of n metres can earn, and p[i] is the price of a piece of length i,</p>
+ </div>
+ <p class="eq">R(n) = max over 1 ≤ i ≤ n of (p[i] + R(n − i)), with R(0) = 0</p>
+ <div class="text">
+  <p>Each R(n) reads only smaller lengths, so fill the lengths in increasing order. With the prices of GATE 2021:</p>
+ </div>
+<pre class="calc">length n   1  2  3  4  5  6  7
+price p    1  5  8  9 10 17 18
+best R     1  5  8 10 13 17 18</pre>
+ <div class="text">
+  <p>For example, R(4) = 10 from two pieces of 2 m (5 + 5), better than selling it whole for 9, and R(5) = 13 from 2 + 3 (5 + 8). There are n cells and cell n tries n first pieces, so the time is <b>Θ(n²)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>R<sub>n</sub> is the most you can earn by cutting a rod of n metres into one or more pieces of whole-metre lengths and selling them, where p[i] is the price of a piece of length i: p[1] to p[7] are 1, 5, 8, 9, 10, 17 and 18. Which are correct about R<sub>7</sub>: (A) R<sub>7</sub> = 18; (B) R<sub>7</sub> = 19; (C) R<sub>7</sub> is achieved by three different solutions; (D) R<sub>7</sub> cannot be achieved by a solution with three pieces?</p></div>
+ <div class="text">
+  <p>Work out the last cell from the table:</p>
+ </div>
+<pre class="calc">R(7) is the largest of
+ p[1] + R(6) =  1 + 17 = 18
+ p[2] + R(5) =  5 + 13 = 18
+ p[3] + R(4) =  8 + 10 = 18
+ p[4] + R(3) =  9 +  8 = 17
+ p[5] + R(2) = 10 +  5 = 15
+ p[6] + R(1) = 17 +  1 = 18
+ p[7] + R(0) = 18 +  0 = 18</pre>
+ <div class="text">
+  <p>So R<sub>7</sub> = 18 and (B) is wrong. Five lines reach 18, but they describe only three different sets of pieces: 1 + 6 (twice, as p[1] + R(6) and p[6] + R(1)), 2 + 2 + 3 (as p[2] + R(5), with R(5) from 2 + 3, and as p[3] + R(4), with R(4) from 2 + 2), and the uncut rod. Three different solutions, one of them with three pieces, so (C) is correct and (D) is wrong. The answer is <b>(A) and (C)</b>.</p>
+ </div>
+ <figure>
+  <div id="fig-rod"></div>
+  <figcaption>The three best ways to sell a 7 m rod at GATE 2021’s prices. Each earns ₹ 18: uncut, as 6 m and 1 m, or as 2 m, 2 m and 3 m.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Rod cutting is the <b>unbounded knapsack</b> of Chapter 3 in disguise: a piece of length i is an item that weighs i kg and is worth p[i], and you may take as many copies of it as fit.</p>
+ </div>
+
+ <h3>The fewest coins</h3>
+ <div class="text">
+  <p>Coins come in 1, 3 and 4, as many of each as you like. What is the fewest coins that pay exactly x? Taking the biggest coin first fails: for 6 it gives 4 + 1 + 1, three coins, while 3 + 3 needs only two. Instead ask about the <b>last coin</b>: it is a 1, a 3 or a 4, and before it you paid x − 1, x − 3 or x − 4 in as few coins as possible. So with C(0) = 0,</p>
+ </div>
+ <p class="eq">C(x) = 1 + min over coins c ≤ x of C(x − c)</p>
+<pre class="calc">amount x  0 1 2 3 4 5 6 7 8 9 10
+coins     0 1 2 1 1 2 2 2 2 3  3</pre>
+ <div class="text">
+  <p>With k kinds of coin and amounts up to W, there are W + 1 cells and each tries k coins: Θ(kW) time. If some amount cannot be paid at all, for example 2 with coins of 3 and 5 only, its cell is ∞.</p>
+ </div>
+
+ <h3>How many ways to pay?</h3>
+ <div class="text">
+  <p>In how many ways can you pay ₹ 10 with coins of ₹ 1, ₹ 2 and ₹ 5? Here 5 + 2 + 2 + 1 and 1 + 2 + 2 + 5 are the same way: only the number of coins of each kind matters. To count each set of coins once, deal with the kinds of coin one at a time. After the 1s alone, every amount can be paid in 1 way; adding the 2s and then the 5s updates the counts:</p>
+ </div>
+<pre class="calc">ways[0] = 1;
+for (each coin c)
+  for (x = c; x &lt;= W; x++)
+    ways[x] += ways[x - c];</pre>
+ <div class="text">
+  <p>For amounts 0 to 10 this gives 1, 1, 2, 2, 3, 4, 5, 6, 7, 8 and 10: there are <b>10</b> ways to pay ₹ 10. Each way is counted once, because its 1s are added first, then its 2s, then its 5s, in only one order.</p>
+  <p>If the order of the coins matters, as when you count the sequences of steps up a staircase in Chapter 2, put the amount loop outside:</p>
+ </div>
+<pre class="calc">seq[0] = 1;
+for (x = 1; x &lt;= W; x++)
+  for (each coin c &lt;= x)
+    seq[x] += seq[x - c];</pre>
+ <div class="text">
+  <p>Now every order is a different way, and seq[10] = 128. The two programs have the same lines in a different order and answer different questions: 10 sets of coins against 128 sequences.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Rod cutting, the fewest coins and the unbounded knapsack are one kind of table: one cell for each size, and each cell tries every possible last piece. Only max, min or + changes.</p></div>
+ <div class="box trap"><b>Trap</b><p>When counting ways to pay, coins outside and amounts inside counts each <b>set</b> of coins once; amounts outside and coins inside counts every <b>order</b> separately. Read the question to see which one it wants.</p></div>
+</div></section>
+
+<!-- ============ 5 LCS ============ -->
+<section id="lcs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>The longest common subsequence</h2>
+ <div class="text">
+  <p>A <b>subsequence</b> of a string keeps some of its letters, in their order, but not necessarily next to each other. ACE is a subsequence of ABCDE; AEC is not, because the order changed. A <b>substring</b> must keep its letters next to each other: BCD is a substring of ABCDE, ACE is not.</p>
+  <p>A <b>common subsequence</b> of two strings is a subsequence of both, and the <b>longest common subsequence</b> (LCS) is the longest one. Comparing two versions of a file, or two DNA strands, comes down to this. For GATE 2014’s strings qpqrr and pqprqrp, qpqr is common: its letters q, p, q, r appear in this order in both.</p>
+ </div>
+
+ <h3>The rule</h3>
+ <div class="text">
+  <p>Let l(i, j) be the length of an LCS of the first i letters of X and the first j letters of Y. With the strings indexed from 0, as GATE writes them, the last letters of these two pieces are X[i − 1] and Y[j − 1]. Ask about them:</p>
+  <ul>
+   <li><b>If they are the same letter</b>, use it as the last letter of the common subsequence, after an LCS of the two shorter pieces: l(i, j) = l(i − 1, j − 1) + 1. This never loses: if a best common subsequence does not end with this letter, changing its last letter to this one keeps it common and just as long.</li>
+   <li><b>If they differ</b>, they cannot both be the last letter of a common subsequence, so at least one of them is not used: l(i, j) = max(l(i − 1, j), l(i, j − 1)).</li>
+   <li>If either piece is empty, l(i, 0) = l(0, j) = 0.</li>
+  </ul>
+ </div>
+ <p class="eq">l(i, j) = l(i − 1, j − 1) + 1 if X[i − 1] = Y[j − 1], else max(l(i − 1, j), l(i, j − 1))</p>
+ <div class="text">
+  <p>Each cell reads the cell above it, the cell to its left and the cell diagonally up-left, so filling row by row works. For X = qpqrr down the side and Y = pqprqrp along the top:</p>
+ </div>
+<pre class="calc">      p q p r q r p
+    0 0 0 0 0 0 0 0
+  q 0 0 1 1 1 1 1 1
+  p 0 1 1 2 2 2 2 2
+  q 0 1 2 2 2 3 3 3
+  r 0 1 2 2 3 3 4 4
+  r 0 1 2 2 3 3 4 4</pre>
+ <div class="text">
+  <p>The bottom-right cell says the LCS has length 4. To find one, walk back from that corner. Where the two letters match, record the letter and move diagonally up-left. Where they differ, move to the neighbour above or to the left that holds the same number. Stop at the edge. From the corner: r and p differ, go up; r and p differ, go left; r matches r, record it and go diagonally; q matches q, record it; p and r differ, go left; p matches p; q matches q. The letters were recorded backwards, so the LCS is qpqr.</p>
+ </div>
+ <figure>
+  <div id="fig-lcs"></div>
+  <figcaption>The LCS table for qpqrr and pqprqrp. A gold cell is a match, filled from the cell diagonally above it plus 1; every other cell copies the larger of the cells above it and to its left. The walk back from the corner (blue) spells qpqr. Following the other branches gives qprr and pqrr.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2009</b><p>The LCS length of X[m] and Y[n], indexed from 0, is l(m, n), where l(i, j) = 0 if i = 0 or j = 0, expr1 if i, j &gt; 0 and X[i − 1] = Y[j − 1], and expr2 if i, j &gt; 0 and X[i − 1] ≠ Y[j − 1]. Which is correct: (A) expr1 ≡ l(i − 1, j) + 1; (B) expr1 ≡ l(i, j − 1); (C) expr2 ≡ max(l(i − 1, j), l(i, j − 1)); (D) expr2 ≡ max(l(i − 1, j − 1), l(i, j))?</p></div>
+ <div class="text">
+  <p>expr2 is the case of different letters, max(l(i − 1, j), l(i, j − 1)): option <b>(C)</b>. The correct expr1 is l(i − 1, j − 1) + 1. (A) can use one letter of Y twice: for X = aa and Y = a it gives 2. (B) ignores the match, and (D) defines l(i, j) using l(i, j) itself.</p>
+ </div>
+ <div class="box key"><b>GATE 2014</b><p>A = qpqrr and B = pqprqrp. x is the length of their longest common subsequence and y is the number of such longest common subsequences. What is x + 10y?</p></div>
+ <div class="text">
+  <p>The table gives x = 4. To find every LCS, walk back from the corner and, wherever both neighbours hold the same number as the cell, follow both. The walks spell qpqr, qprr and pqrr, so y = 3 and x + 10y = 4 + 30 = <b>34</b>.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>y counts different strings, not walks through the table. For GATE 2014’s strings there are 4 walks but only 3 different LCSs: qpqr is spelled twice, because its last r can be either r at the end of qpqrr. Counting walks gives 44, which is wrong.</p></div>
+
+ <h3>Cost, and saving space</h3>
+ <div class="text">
+  <p>The table has (m + 1)(n + 1) cells, each filled in O(1), so the time is <b>Θ(mn)</b> and so is the space. If only the length is wanted, each row needs just the row above it: keep two rows, with the shorter string along the top, and the space falls to Θ(min(m, n)). To print the LCS itself you need the whole table to walk back through (there are cleverer methods, but GATE does not ask for them).</p>
+ </div>
+
+ <h3>Three cousins</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Problem</th><th>How to get it</th><th>For qpqrr and pqprqrp</th></tr></thead>
+  <tbody>
+   <tr><td>Longest common substring (letters next to each other)</td><td>S(i, j) = S(i − 1, j − 1) + 1 if the letters match, else 0; the answer is the largest cell</td><td>2 (qp, pq and qr)</td></tr>
+   <tr><td>Shortest common supersequence (shortest string with both as subsequences)</td><td>m + n − LCS</td><td>5 + 7 − 4 = 8</td></tr>
+   <tr><td>Fewest insertions and deletions to turn X into Y</td><td>m + n − 2 × LCS: delete what X has outside the LCS, insert what Y has outside it</td><td>12 − 8 = 4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>For short strings, first look for a long common subsequence by eye, then confirm its length with the table. A substring breaks off at the first mismatch, so its cell restarts at 0; a subsequence just skips the letter, so its cell carries the larger neighbour forward.</p></div>
+</div></section>
+
+<!-- ============ 6 ORDER AND SPACE ============ -->
+<section id="order" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Filling the table in the right order</h2>
+ <div class="text">
+  <p>A table can be filled in <b>any</b> order in which each cell comes after all the cells it reads. To check an order, draw arrows from one cell to the cells it reads, and make sure the order never reaches a cell before the cells its arrows point to.</p>
+  <p>In the LCS table, cell (i, j) reads three cells: the one above, the one to its left, and the one diagonally up-left. Several orders respect these arrows:</p>
+  <ul>
+   <li><b>row by row</b>, each row from left to right (row-major order);</li>
+   <li><b>column by column</b>, each column from top to bottom (column-major order);</li>
+   <li><b>by anti-diagonals</b>: first every cell with i + j = 2, then every cell with i + j = 3, and so on, since each cell reads only cells with a smaller i + j.</li>
+  </ul>
+  <p>Other orders fail. Row by row from right to left reads the left neighbour before it is filled; row by row from the bottom reads the row above before it is filled.</p>
+ </div>
+ <figure>
+  <div id="fig-order"></div>
+  <figcaption>Two orders for a table whose cell reads the cell above it and the cell to its left (arrows). Left, row by row: cells numbered in the order they are filled. Right, by anti-diagonals: all cells with the same i + j are filled in the same round. In both, each cell is filled after the two cells it reads.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2009</b><p>The LCS values l(i, j) of Chapter 5 are stored in an array L[M, N], with M = m + 1, N = n + 1 and L[i, j] = l(i, j). Which is true: (A) all elements of L should be set to 0 first for the values to be computed properly; (B) the values may be computed in row-major or column-major order of L; (C) they cannot be computed in either row-major or column-major order; (D) L[p, q] must be computed before L[r, s] if either p &lt; r or q &lt; s?</p></div>
+ <div class="text">
+  <p>Both row-major and column-major order respect the arrows, so <b>(B)</b> is true and (C) is false. (A) is false: only row 0 and column 0 need to start at 0; every other cell is written before anything reads it. (D) demands too much: by (D), L[1, 5] would have to come before L[2, 1] because 1 &lt; 2, yet column-major order fills L[2, 1] first and is still correct. L[p, q] is needed before L[r, s] only when p ≤ r and q ≤ s.</p>
+ </div>
+ <div class="box key"><b>GATE 2026</b><p>A table has T[0][k] = T[k][0] = 1 for k = 0 to n and T[i][j] = 2T[i − 1][j] + 3T[i][j − 1] for 1 ≤ i, j ≤ n, and every entry starts at 1. Algorithm B1 runs i from 1 to n and, inside that, j from 1 to n, computing T[i][j]. Algorithm B2 runs s from 2 to 2n and, for each s, goes through every i and j from 1 to n, computing T[i][j] only when i + j = s. Which is true: (A) both are correct; (B) only B1 is correct; (C) only B2 is correct; (D) neither is correct?</p></div>
+ <div class="text">
+  <p>T[i][j] reads the cell above it and the cell to its left. B1 goes row by row, left to right, so both are ready. B2 goes by anti-diagonals: both cells it reads have i + j = s − 1, so they were filled in the round before, or lie in row 0 or column 0, which hold 1 from the start. Both algorithms are correct: option <b>(A)</b>. B2 is slower, Θ(n³) instead of Θ(n²), because it scans all n² cells for every s, but slow is not wrong. The first few values:</p>
+ </div>
+<pre class="calc">T      j=0   1   2
+i=0      1   1   1
+i=1      1   5  17
+i=2      1  13  73</pre>
+ <div class="text">
+  <p>For example T[2][2] = 2 × 17 + 3 × 13 = 34 + 39 = 73.</p>
+ </div>
+
+ <h3>Tables that run the other way</h3>
+ <div class="text">
+  <p>When a cell reads cells below it or to its right, the order turns round. GATE 2014’s T(k), in Chapter 2, reads T(k + 1) and the cell a shortcut lands on, both to its right, so it is filled from right to left. The matrix-chain and search-tree tables of Chapters 9 and 10 read shorter pieces inside the piece from i to j; they are filled by the length of the piece, shortest first, or with i running from n down to 1 and j from i up to n.</p>
+  <p>Memoization never has this worry: the recursion works out whatever a cell needs at the moment it needs it. That is its great convenience, and the reason to try it first when the order is hard to see.</p>
+ </div>
+
+ <h3>Keeping only what is needed</h3>
+ <div class="text">
+  <p>If later cells read only the last row or two, the earlier rows can be thrown away. Fibonacci needs two numbers, the LCS length two rows, the 0/1 knapsack one row run downward (Chapter 3), and Floyd–Warshall a single matrix updated in place (Chapter 12). The price is that the choices can no longer be read back: to print the LCS or the items in the knapsack, keep the whole table.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>When a question offers several loop orders, draw the arrows from one cell to the cells it reads and test each order against them. An order is correct if it never follows an arrow into a cell that is not yet filled, however slow or odd it looks.</p></div>
+ <div class="box trap"><b>Trap</b><p>Row by row from the top is not always right. If a cell reads the cell below it or to its right, the table must be filled from the bottom or from the right.</p></div>
+</div></section>
+
+<!-- ============ 7 EDIT DISTANCE ============ -->
+<section id="edit" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Edit distance and palindromes</h2>
+ <div class="text">
+  <p>You type GATE and the spell checker suggests GRADE. How far apart are two words? Their <b>edit distance</b> is the fewest single-letter changes that turn one into the other, where a change is <b>inserting</b> a letter, <b>deleting</b> one, or <b>replacing</b> one by another.</p>
+  <p>Let D(i, j) be the edit distance between the first i letters of X and the first j letters of Y. Ask what happens to the last letter of each piece. There are three choices:</p>
+  <ul>
+   <li><b>delete</b> X’s last letter, and turn the rest of X into Y: D(i − 1, j) + 1;</li>
+   <li><b>insert</b> Y’s last letter at the end, after turning X into the rest of Y: D(i, j − 1) + 1;</li>
+   <li><b>keep</b> X’s last letter if it equals Y’s, or <b>replace</b> it by Y’s: D(i − 1, j − 1) + 0 if they are equal, + 1 if not.</li>
+  </ul>
+  <p>D(i, j) is the smallest of the three. Turning a piece into nothing takes all its letters deleted, so D(i, 0) = i, and D(0, j) = j. Like the LCS, each cell reads the cells above, to the left and up-left, so the table is filled row by row. For X = GATE and Y = GRADE:</p>
+ </div>
+<pre class="calc">      G R A D E
+    0 1 2 3 4 5
+  G 1 0 1 2 3 4
+  A 2 1 1 1 2 3
+  T 3 2 2 2 2 3
+  E 4 3 3 3 3 2</pre>
+ <div class="text">
+  <p>The edit distance is 2: keep G, insert R, keep A, replace T by D, keep E. Walking back from the corner along cells that gave each minimum finds these changes.</p>
+ </div>
+ <figure>
+  <div id="fig-edit"></div>
+  <figcaption>The edit-distance table from GATE to GRADE. Each cell is the smallest of: the cell above plus 1 (delete), the cell to the left plus 1 (insert), and the cell up-left plus 0 for a matching letter or plus 1 for a replacement. The gold path from the corner shows the two changes: R inserted and T replaced by D.</figcaption>
+ </figure>
+ <div class="text">
+  <p>The time and space are Θ(mn), and two rows are enough for the distance alone. If only insertions and deletions are allowed, the answer is m + n − 2 × LCS, as in Chapter 5. For GATE and GRADE the LCS is GAE, so that gives 4 + 5 − 6 = 3: one more than with replacements, because a replacement does the work of a deletion and an insertion in one change.</p>
+ </div>
+
+ <h3>Palindromes</h3>
+ <div class="text">
+  <p>A <b>palindrome</b> reads the same both ways, like RADAR or MALAYALAM. The longest palindromic subsequence of a string s is just the LCS of s and s reversed: a common subsequence of the two reads the same forwards and backwards. For AGBDBA, reversed ABDBGA, it is ABDBA, of length 5.</p>
+  <p>It can also be found directly on pieces of s. Let P(i, j) be the answer for the letters from i to j. If the two end letters match, they can be the two ends of the palindrome: P(i, j) = P(i + 1, j − 1) + 2. If not, one end is dropped: P(i, j) = max(P(i + 1, j), P(i, j − 1)). A single letter is a palindrome, P(i, i) = 1. The table is filled by the length of the piece, shortest first.</p>
+  <p>The fewest letters to <b>insert</b> to turn s into a palindrome is n minus the length of its longest palindromic subsequence: each letter outside it needs a partner. AGBDBA needs 6 − 5 = 1 insertion, giving AGBDBGA. The fewest letters to <b>delete</b> is the same number.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Edit distance lies between the difference of the two lengths and the longer length: you need at least |m − n| insertions or deletions, and replacing letter by letter and then adding or removing the rest never takes more than the longer length.</p></div>
+ <div class="box trap"><b>Trap</b><p>m + n − 2 × LCS is the distance when only insertions and deletions are allowed. With replacements allowed the answer can be smaller, so check which changes the question permits.</p></div>
+</div></section>
+
+<!-- ============ 8 LIS AND SUBARRAYS ============ -->
+<section id="lis" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Increasing subsequences and the best subarray</h2>
+ <div class="text">
+  <p>In the list 5, 2, 8, 6, 3, 6, 9, 7, what is the longest <b>increasing subsequence</b> (LIS), each number larger than the one before it, keeping the list’s order but not necessarily neighbours?</p>
+  <p>The useful cell is: L(i) is the length of the longest increasing subsequence that <b>ends</b> at A[i]. Such a subsequence is A[i] alone, or it comes after a shorter one ending at some earlier A[j] that is smaller than A[i]. So</p>
+ </div>
+ <p class="eq">L(i) = 1 + max{ L(j) : j &lt; i and A[j] &lt; A[i] }, or 1 if there is no such j</p>
+<pre class="calc">i      0 1 2 3 4 5 6 7
+A[i]   5 2 8 6 3 6 9 7
+L(i)   1 1 2 2 2 3 4 4</pre>
+ <div class="text">
+  <p>For example L(5) = 3: before A[5] = 6 the smaller values are 5 (L = 1), 2 (L = 1) and 3 (L = 2), so L(5) = 1 + 2. The answer is the <b>largest</b> L(i), not the last one: here 4, from 2, 3, 6, 9 or 2, 3, 6, 7. Each cell looks at every earlier cell, so the time is <b>Θ(n²)</b>.</p>
+  <p>A faster method takes Θ(n log n). It keeps, for each length, the smallest number that can end an increasing subsequence of that length. Each new number replaces the first kept number that is not smaller than it (found by binary search), or goes on the end if it is larger than all of them. For the list above the kept numbers grow as 5; 2; 2 8; 2 6; 2 3; 2 3 6; 2 3 6 9; 2 3 6 7. The final count, 4, is the LIS length.</p>
+ </div>
+ <figure>
+  <div id="fig-lis"></div>
+  <figcaption>The list 5, 2, 8, 6, 3, 6, 9, 7 with L(i), the longest increasing subsequence ending at each number, written below it. The gold path is one longest increasing subsequence, 2, 3, 6, 9.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2011</b><p>To find the length of the longest monotonically increasing sequence in an array A[0 : n − 1], set L<sub>n−1</sub> = 1, and for i from n − 2 down to 0 set L<sub>i</sub> = 1 + L<sub>i+1</sub> if A[i] &lt; A[i + 1], and L<sub>i</sub> = 1 otherwise. The answer is the largest L<sub>i</sub>. Which is true: (A) the algorithm uses dynamic programming; (B) it is linear and uses branch and bound; (C) it is polynomial but not linear, and uses branch and bound; (D) it uses divide and conquer?</p></div>
+ <div class="text">
+  <p>Each L<sub>i</sub> is computed once from the stored L<sub>i+1</sub>, the answer to a smaller problem: that is dynamic programming, option <b>(A)</b>. It runs in linear time, but branch and bound prunes a search through many choices, and nothing here splits the array. Notice what it finds: the longest run of <b>neighbours</b> that increase, A[i] &lt; A[i + 1] &lt; …. On 5, 2, 8, 6, 3, 6, 9, 7 it gives 3, from 3, 6, 9, while the longest increasing subsequence has length 4.</p>
+ </div>
+ <div class="box key"><b>GATE 2024</b><p>The distance of an array is the fewest elements that must be replaced by other integers to make the array sorted in non-decreasing order. What is the distance of [2, 5, 3, 1, 4, 2, 6]?</p></div>
+ <div class="text">
+  <p>The elements that are kept must already be in non-decreasing order, so keep as many as possible: a longest non-decreasing subsequence. Every other element can then be replaced, for example by a copy of the kept value just before it, and the array is sorted. With ≤ in place of &lt;, the cells are L = 1, 2, 2, 1, 3, 2, 4, so the longest such subsequence has 4 elements, such as 2, 3, 4, 6. The distance is 7 − 4 = <b>3</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>The weight of a sequence a<sub>0</sub>, a<sub>1</sub>, …, a<sub>n−1</sub> of real numbers is a<sub>0</sub> + a<sub>1</sub>/2 + … + a<sub>n−1</sub>/2<sup>n−1</sup>. X is the largest weight of a subsequence of a<sub>0</sub>, …, a<sub>n−1</sub>, and Y the largest weight of a subsequence of a<sub>1</sub>, …, a<sub>n−1</sub>. X equals (A) max(Y, a<sub>0</sub> + Y); (B) max(Y, a<sub>0</sub> + Y/2); (C) max(Y, a<sub>0</sub> + 2Y); (D) a<sub>0</sub> + Y/2?</p></div>
+ <div class="text">
+  <p>A best subsequence either leaves a<sub>0</sub> out, and then it is a subsequence of a<sub>1</sub>, …, a<sub>n−1</sub>, worth at most Y; or it starts with a<sub>0</sub>. In the second case the rest is some subsequence b of a<sub>1</sub>, …, a<sub>n−1</sub>, but each term of b now stands one place later than it does in b alone, so each of its weights is halved: the total is a<sub>0</sub> + weight(b)/2, at most a<sub>0</sub> + Y/2. So X = max(Y, a<sub>0</sub> + Y/2), option <b>(B)</b>. (D) forgets that leaving a<sub>0</sub> out is better when a<sub>0</sub> is negative.</p>
+ </div>
+
+ <h3>The best stretch of an array</h3>
+ <div class="box key"><b>GATE 2019</b><p>A = [−5, −10, 6, 3, −1, −2, 13, 4, −9, −1, 4, 12, −3, 0], at indices 0 to 13, and S(i, j) is the sum of A[i..j]. What is the largest S(i, j) over 0 ≤ i ≤ j &lt; 14?</p></div>
+ <div class="text">
+  <p>Use the same kind of cell: E(i) is the best sum of a stretch that <b>ends</b> at A[i]. Such a stretch is A[i] alone, or A[i] added to the best stretch ending at A[i − 1], whichever is larger: E(i) = max(A[i], A[i] + E(i − 1)). The answer is the largest E(i). This one pass is often called Kadane’s algorithm: Θ(n) time and, keeping only the last E and the best so far, Θ(1) space.</p>
+ </div>
+<pre class="calc">i   0   1  2  3  4  5  6
+A  −5 −10  6  3 −1 −2 13
+E  −5 −10  6  9  8  6 19
+i   7   8  9 10 11 12 13
+A   4  −9 −1  4 12 −3  0
+E  23  14 13 17 29 26 26</pre>
+ <div class="text">
+  <p>The largest is E(11) = 29, from the stretch A[2..11]. The answer is <b>29</b>.</p>
+ </div>
+
+ <h3>No two neighbours</h3>
+ <div class="text">
+  <p>From a row of numbers, pick some with no two next to each other, to make the largest sum. Let B(i) be the best using only the first i + 1 numbers. Either A[i] is not picked, giving B(i − 1), or it is picked, and then A[i − 1] is not, giving A[i] + B(i − 2):</p>
+ </div>
+ <p class="eq">B(i) = max(B(i − 1), A[i] + B(i − 2))</p>
+ <div class="text">
+  <p>For 6, 7, 1, 3, 8, 2, 4 the cells are 6, 7, 7, 10, 15, 15, 19: the best sum is 19, for example 7 + 8 + 4.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>For subsequence and subarray problems, the standard cell is “the best that <b>ends exactly at</b> position i”. The answer is then the best over all i, not the value in the last cell.</p></div>
+ <div class="box trap"><b>Trap</b><p>Increasing means strictly increasing unless the question says otherwise. GATE 2024’s sorted order is non-decreasing, so the kept elements may repeat a value, and its cells use ≤.</p></div>
+</div></section>
+
+<!-- ============ 9 MATRIX CHAINS ============ -->
+<section id="chain" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Matrix chain multiplication</h2>
+ <div class="text">
+  <p>Multiplying a p × q matrix by a q × r matrix in the basic way takes <b>pqr</b> scalar multiplications and gives a p × r matrix. For a chain such as ABC the result is the same however you bracket it, since (AB)C = A(BC), but the cost is not. With A of size 10 × 100, B of size 100 × 5 and C of size 5 × 50:</p>
+ </div>
+<pre class="calc">(AB)C  AB:    10·100·5     5000
+       then:  10·5·50      2500
+       total               7500
+A(BC)  BC:    100·5·50   25 000
+       then:  10·100·50  50 000
+       total             75 000</pre>
+ <div class="text">
+  <p>The second order costs ten times as much. A chain of n matrices can be bracketed in many ways: 1, 1, 2, 5, 14, 42 and 132 ways for n = 1 to 7. These are the <b>Catalan numbers</b>, and they grow roughly like 4<sup>n</sup>, so trying every bracketing is hopeless for long chains.</p>
+ </div>
+
+ <h3>The table</h3>
+ <div class="text">
+  <p>Write the sizes as p<sub>0</sub>, p<sub>1</sub>, …, p<sub>n</sub>, so that A<sub>i</sub> is p<sub>i−1</sub> × p<sub>i</sub>, and let m[i, j] be the fewest multiplications needed for A<sub>i</sub> … A<sub>j</sub>. Ask about the <b>last</b> multiplication. It joins A<sub>i</sub> … A<sub>k</sub> and A<sub>k+1</sub> … A<sub>j</sub> for some k with i ≤ k &lt; j. The left product is p<sub>i−1</sub> × p<sub>k</sub> and the right one is p<sub>k</sub> × p<sub>j</sub>, so the last step costs p<sub>i−1</sub>p<sub>k</sub>p<sub>j</sub>, and each side should be done in the cheapest way:</p>
+ </div>
+ <p class="eq">m[i, j] = min over i ≤ k &lt; j of (m[i, k] + m[k + 1, j] + p<sub>i−1</sub>p<sub>k</sub>p<sub>j</sub>), with m[i, i] = 0</p>
+ <div class="text">
+  <p>Each cell reads shorter chains inside it, so fill the table by chain length: all chains of 2 matrices, then of 3, and so on up to n. Store the best k for each cell as s[i, j], to rebuild the bracketing at the end. There are about n²/2 cells and each tries up to n − 1 splits, so the time is <b>Θ(n³)</b> and the space Θ(n²).</p>
+ </div>
+ <div class="box key"><b>GATE 2016</b><p>A<sub>1</sub>, A<sub>2</sub>, A<sub>3</sub> and A<sub>4</sub> are of sizes 10 × 5, 5 × 20, 20 × 10 and 10 × 5. What is the fewest scalar multiplications needed to compute A<sub>1</sub>A<sub>2</sub>A<sub>3</sub>A<sub>4</sub> by the basic method?</p></div>
+ <div class="text">
+  <p>The sizes are p = 10, 5, 20, 10, 5. Filling by length:</p>
+ </div>
+<pre class="calc">m[1,2] = 10·5·20  = 1000
+m[2,3] = 5·20·10  = 1000
+m[3,4] = 20·10·5  = 1000
+m[1,3] = min(k=1: 0 + 1000 + 500,
+             k=2: 1000 + 0 + 2000)
+       = 1500
+m[2,4] = min(k=2: 0 + 1000 + 500,
+             k=3: 1000 + 0 + 250)
+       = 1250
+m[1,4] = min(k=1: 0 + 1250 + 250,
+             k=2: 1000 + 1000 + 1000,
+             k=3: 1500 + 0 + 500)
+       = 1500</pre>
+ <div class="text">
+  <p>The answer is <b>1500</b>. The splits rebuild the order: m[1, 4] splits after A<sub>1</sub>, and m[2, 4] after A<sub>3</sub>, so the best order is A<sub>1</sub>((A<sub>2</sub>A<sub>3</sub>)A<sub>4</sub>): A<sub>2</sub>A<sub>3</sub> costs 1000 and gives 5 × 10, times A<sub>4</sub> costs 250 and gives 5 × 5, and A<sub>1</sub> times that costs 250.</p>
+ </div>
+ <figure>
+  <div id="fig-chain"></div>
+  <figcaption>The matrix-chain table for GATE 2016, drawn as a triangle: the bottom row holds single matrices (cost 0), and each row above holds chains one matrix longer. Each cell shows its cost and its best split. The top cell, 1500, splits after A1, and the tree beside it shows the order of the multiplications.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2011</b><p>M<sub>1</sub>, M<sub>2</sub>, M<sub>3</sub> and M<sub>4</sub> are p × q, q × r, r × s and s × t. ((M<sub>1</sub> × M<sub>2</sub>) × (M<sub>3</sub> × M<sub>4</sub>)) takes pqr + rst + prt scalar multiplications, and (((M<sub>1</sub> × M<sub>2</sub>) × M<sub>3</sub>) × M<sub>4</sub>) takes pqr + prs + pst. With p = 10, q = 100, r = 20, s = 5 and t = 80, what is the fewest needed: (A) 248 000, (B) 44 000, (C) 19 000, (D) 25 000?</p></div>
+ <div class="text">
+  <p>The sizes are 10, 100, 20, 5, 80. Chains of two: m[1, 2] = 20 000, m[2, 3] = 10 000, m[3, 4] = 8000. Chains of three: m[1, 3] = min(0 + 10 000 + 5000, 20 000 + 0 + 1000) = 15 000, and m[2, 4] = min(0 + 8000 + 160 000, 10 000 + 0 + 40 000) = 50 000. The whole chain:</p>
+ </div>
+<pre class="calc">m[1,4]: k=1  0 + 50 000 + 80 000
+             = 130 000
+        k=2  20 000 + 8000 + 16 000
+             = 44 000
+        k=3  15 000 + 0 + 4000
+             = 19 000</pre>
+ <div class="text">
+  <p>The answer is <b>(C)</b>, from ((M<sub>1</sub>(M<sub>2</sub>M<sub>3</sub>))M<sub>4</sub>). The five bracketings cost 19 000, 25 000, 44 000, 130 000 and 248 000, and three of the others are the wrong options.</p>
+ </div>
+ <div class="box key"><b>GATE 2018</b><p>Multiplying a p × q matrix by a q × r one costs pqr. In a bracketing of a chain, G<sub>i</sub>G<sub>i+1</sub> is an explicitly computed pair if the two are multiplied directly with each other; in (G<sub>1</sub>(G<sub>2</sub>G<sub>3</sub>))(G<sub>4</sub>(G<sub>5</sub>G<sub>6</sub>)) the only ones are G<sub>2</sub>G<sub>3</sub> and G<sub>5</sub>G<sub>6</sub>. F<sub>1</sub> to F<sub>5</sub> are 2 × 25, 25 × 3, 3 × 16, 16 × 1 and 1 × 1000. In the cheapest bracketing of F<sub>1</sub>F<sub>2</sub>F<sub>3</sub>F<sub>4</sub>F<sub>5</sub>, which pairs are explicitly computed: (A) F<sub>1</sub>F<sub>2</sub> and F<sub>3</sub>F<sub>4</sub> only; (B) F<sub>2</sub>F<sub>3</sub> only; (C) F<sub>3</sub>F<sub>4</sub> only; (D) F<sub>1</sub>F<sub>2</sub> and F<sub>4</sub>F<sub>5</sub> only?</p></div>
+ <div class="text">
+  <p>The sizes are 2, 25, 3, 16, 1, 1000. F<sub>5</sub> is 1 × 1000, so it should be multiplied last, when everything before it has shrunk to 2 × 1: that step then costs only 2 × 1 × 1000 = 2000. Inside F<sub>1</sub> … F<sub>4</sub>, the 1 at its right end makes it cheapest to work from the right: F<sub>3</sub>F<sub>4</sub> costs 3 · 16 · 1 = 48 and gives 3 × 1, then F<sub>2</sub>(F<sub>3</sub>F<sub>4</sub>) costs 25 · 3 · 1 = 75, and F<sub>1</sub> times that costs 2 · 25 · 1 = 50. The total, 48 + 75 + 50 + 2000 = 2173, is the table’s m[1, 5], for the bracketing ((F<sub>1</sub>(F<sub>2</sub>(F<sub>3</sub>F<sub>4</sub>)))F<sub>5</sub>). The only two neighbours multiplied directly are F<sub>3</sub> and F<sub>4</sub>: option <b>(C)</b>.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>A very small size p<sub>k</sub> usually marks the best place for a split, because every product p<sub>i−1</sub>p<sub>k</sub>p<sub>j</sub> through it is small. Use it to guess the order quickly, then confirm with the table.</p></div>
+ <div class="box trap"><b>Trap</b><p>The cost of the last multiplication uses the outer sizes of the whole piece, p<sub>i−1</sub> and p<sub>j</sub>, and the size p<sub>k</sub> where it splits; not the two sizes of the k-th matrix.</p></div>
+</div></section>
+
+<!-- ============ 10 OPTIMAL BSTS ============ -->
+<section id="obst" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Optimal binary search trees</h2>
+ <div class="text">
+  <p>A binary search tree keeps its keys in order: smaller keys in the left subtree, larger ones in the right. Looking up a key that sits at level L, with the root at level 1, takes L comparisons. If every key is looked up equally often, a balanced tree is best. But lookups are rarely even: a dictionary app looks up some words far more often than others.</p>
+  <p>If key k<sub>i</sub> is looked up f<sub>i</sub> times, a tree costs f<sub>1</sub> × level(k<sub>1</sub>) + … + f<sub>n</sub> × level(k<sub>n</sub>) comparisons in all. An <b>optimal binary search tree</b> is one with the smallest cost. Take five keys A &lt; B &lt; C &lt; D &lt; E, looked up 4, 2, 1, 3 and 6 times. Two guesses come to mind, and both miss:</p>
+  <ul>
+   <li><b>The middle key at the root</b>, as in a balanced tree: with C at the root, the best tree costs 36.</li>
+   <li><b>The most looked-up key at the root</b>, and the same on each side (a greedy rule): E goes at the root, and the tree costs 36.</li>
+  </ul>
+  <p>The best tree costs 33, with D at the root. It is not even balanced: its height is 4, while the best tree of height 3 costs 34.</p>
+ </div>
+ <figure>
+  <div id="fig-obst"></div>
+  <figcaption>Three binary search trees on A to E, looked up 4, 2, 1, 3 and 6 times (small numbers). Each key costs its count times its level. Middle key at the root: 36. Most looked-up key at the root: 36. The optimal tree, found by the table: 33.</figcaption>
+ </figure>
+ <div class="text">
+  <p>Five keys already make 42 different search trees, and n keys make the n-th Catalan number of them: 1, 2, 5, 14, 42, 132, … So again we want a table.</p>
+ </div>
+
+ <h3>The table</h3>
+ <div class="text">
+  <p>Let C[i, j] be the least cost of a search tree holding keys i to j. Ask which key is the <b>root</b>. If it is key r, the left subtree holds keys i to r − 1 and the right subtree keys r + 1 to j, and each should be as cheap as possible. Hanging the two subtrees under r puts every key in them one level lower than it was in its own subtree, which adds its count once more; the root adds its own count once. So every key from i to j adds its count exactly once, and with W(i, j) = f<sub>i</sub> + … + f<sub>j</sub>,</p>
+ </div>
+ <p class="eq">C[i, j] = min over i ≤ r ≤ j of (C[i, r − 1] + C[r + 1, j]) + W(i, j)</p>
+ <div class="text">
+  <p>An empty tree costs 0. Each cell reads shorter ranges, so the table is filled by length, as in Chapter 9. For our five keys, with the best root after each cost (row = first key, column = last key):</p>
+ </div>
+<pre class="calc">        A    B    C    D    E
+A     4/A  8/A 11/A 19/B 33/D
+B          2/B  4/B 10/D 22/D
+C               1/C  5/D 15/E
+D                    3/D 12/E
+E                         6/E</pre>
+ <div class="text">
+  <p>The top-right cell is worked out from the others:</p>
+ </div>
+<pre class="calc">W(A..E) = 4 + 2 + 1 + 3 + 6 = 16
+root   left + right + W
+A        0  +  22  + 16 = 38
+B        4  +  15  + 16 = 35
+C        8  +  12  + 16 = 36
+D       11  +   6  + 16 = 33
+E       19  +   0  + 16 = 35</pre>
+ <div class="text">
+  <p>So D is the root and the least cost is <b>33</b>. The table rebuilds the rest: the keys A to C have root A, whose right side B to C has root B, and E sits alone on the right of D. Check: D at level 1 costs 3, A and E at level 2 cost 8 and 12, B at level 3 costs 6, and C at level 4 costs 4; 3 + 8 + 12 + 6 + 4 = 33.</p>
+  <p><b>Cost.</b> There are about n²/2 cells and each tries up to n roots, so the time is <b>Θ(n³)</b> and the space Θ(n²). Knuth showed that the best root of keys i to j lies between the best roots of keys i to j − 1 and of keys i + 1 to j, and trying only those roots brings the time down to Θ(n²).</p>
+ </div>
+ <div class="box key"><b>GATE 2007</b><p>What is the largest number of binary trees that can be formed with three unlabelled nodes: 1, 5, 4 or 3?</p></div>
+ <div class="text">
+  <p>The root has 0, 1 or 2 of the other nodes on its left. With 0 on the left, the two on the right are a node with one child, which hangs to its left or to its right: 2 shapes. With 2 on the left there are 2 shapes in the same way, and with one node on each side there is 1. That is 2 + 1 + 2 = <b>5</b>, option (B), the third Catalan number. Three keys in a search tree make the same five shapes, because a shape holds the sorted keys in only one way.</p>
+ </div>
+ <figure>
+  <div id="fig-five"></div>
+  <figcaption>The five search trees on keys A &lt; B &lt; C, looked up 5, 1 and 3 times, with their costs. The balanced one, B at the root, costs 17. The best, 14, has A at the root and C below it, with B under C.</figcaption>
+ </figure>
+
+ <h3>When searches can fail</h3>
+ <div class="text">
+  <p>Some lookups are for words that are not in the dictionary. Such a search ends in one of the n + 1 <b>gaps</b>: before k<sub>1</sub>, between two neighbouring keys, or after k<sub>n</sub>. Each gap is an empty place at the bottom of the tree, and a failed search costs the level of the empty place where it ends. If key k<sub>i</sub> is found with probability p<sub>i</sub> and a search ends in gap i with probability q<sub>i</sub>, the expected cost follows the same rule with two changes: W(i, j) also adds the probabilities of the gaps i − 1 to j, and an empty tree, a single gap i − 1, costs q<sub>i−1</sub> instead of 0.</p>
+  <p>For two keys with p<sub>1</sub> = 0.4 and p<sub>2</sub> = 0.2, and gaps q<sub>0</sub> = 0.1, q<sub>1</sub> = 0.1 and q<sub>2</sub> = 0.2: with k<sub>1</sub> at the root, k<sub>1</sub> costs 0.4 × 1, gap 0 below it 0.1 × 2, k<sub>2</sub> 0.2 × 2, and gaps 1 and 2 below k<sub>2</sub> (0.1 + 0.2) × 3, in all 0.4 + 0.2 + 0.4 + 0.9 = 1.9. With k<sub>2</sub> at the root the cost is 2.0, so k<sub>1</sub> is the better root.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Hanging a subtree under a new root moves every key in it one level down, which adds the subtree’s total count once. So the cost of any search tree is the cost of its two subtrees plus the total count of all its keys: that is the whole rule.</p></div>
+ <div class="box trap"><b>Trap</b><p>The most looked-up key need not be the root, and the balanced tree need not be best: in this chapter’s example both cost 36 against the optimal 33. Only the table, or trying every root, is safe.</p></div>
+</div></section>
+
+<!-- ============ 11 SHORTEST PATHS ============ -->
+<section id="paths" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Shortest paths, one edge at a time</h2>
+ <div class="text">
+  <p>Dijkstra’s algorithm is greedy, and a negative edge can fool it. Dynamic programming copes with negative edges by counting edges. Let d<sub>k</sub>(v) be the weight of the lightest path from the source s to v that uses <b>at most k edges</b>, or ∞ if there is none. A path with at most k edges either has at most k − 1 edges, or its last edge is some u → v, after a path to u with at most k − 1 edges:</p>
+ </div>
+ <p class="eq">d<sub>k</sub>(v) = min(d<sub>k−1</sub>(v), min over edges u → v of d<sub>k−1</sub>(u) + w(u, v))</p>
+ <div class="text">
+  <p>with d<sub>0</sub>(s) = 0 and d<sub>0</sub>(v) = ∞ for every other v. If no negative cycle can be reached from s, every vertex has a shortest path with no repeated vertex, so with at most n − 1 edges, and d<sub>n−1</sub> holds the shortest distances. Each round looks at every edge once, so n − 1 rounds of m edges take <b>Θ(nm)</b> time. This is the <b>Bellman–Ford algorithm</b>. One more round finds trouble: if some distance still drops in round n, a negative cycle can be reached from s.</p>
+ </div>
+ <div class="box key"><b>GATE 2010</b><p>A complete undirected graph on the vertices 0 to 4 has edge weights given by the rows 0 1 8 1 4, 1 0 12 4 9, 8 12 0 7 3, 1 4 7 0 2 and 4 9 3 2 0 of a matrix W. What is the least weight of a path from vertex 1 to vertex 2 that has at most 3 edges: 7, 8, 9 or 10?</p></div>
+ <div class="text">
+  <p>Fill the rounds with the source 1:</p>
+ </div>
+<pre class="calc">vertex    0   1   2   3   4
+k = 0     ∞   0   ∞   ∞   ∞
+k = 1     1   0  12   4   9
+k = 2     1   0   9   2   5
+k = 3     1   0   8   2   4</pre>
+ <div class="text">
+  <p>For example d<sub>2</sub>(4) = min(9, d<sub>1</sub>(0) + 4, d<sub>1</sub>(3) + 2) = min(9, 5, 6) = 5, and d<sub>3</sub>(2) = d<sub>2</sub>(4) + 3 = 8, from the path 1, 0, 4, 2 of weight 1 + 4 + 3. The answer is 8, option <b>(B)</b>. A fourth edge would help: 1, 0, 3, 4, 2 weighs 1 + 1 + 2 + 3 = 7, which is why 7 is among the options, but it breaks the limit of 3 edges.</p>
+ </div>
+ <figure>
+  <div id="fig-bf"></div>
+  <figcaption>GATE 2010’s graph. With at most 3 edges, the lightest path from 1 to 2 is 1, 0, 4, 2, of weight 8 (gold). With a fourth edge allowed, 1, 0, 3, 4, 2 weighs 7 (dashed). The number beside each vertex is d<sub>3</sub>, its lightest weight from 1 with at most 3 edges.</figcaption>
+ </figure>
+ <div class="box key"><b>GATE 2026</b><p>G is an undirected graph with integer edge weights and s is one of its vertices. d<sub>k</sub>(u) is the weight of a lightest path from s to u with at most k edges, or ∞ if there is none. S1: for every k ≥ 0 and u, d<sub>k+1</sub>(u) ≤ d<sub>k</sub>(u). S2: for every edge (u, v) that is part of a shortest path from s to v, d<sub>k</sub>(u) ≤ d<sub>k</sub>(v) for every k ≥ 0. Which is correct: only S1, only S2, both, or neither?</p></div>
+ <div class="text">
+  <p>S1 is true: a path with at most k edges also has at most k + 1 edges, so allowing one more edge can only help. S2 is false. Take edges s–a, a–u and u–v of weight 1, and s–v of weight 5. The shortest path to v is s, a, u, v, of weight 3, and it uses the edge (u, v). But for k = 1, d<sub>1</sub>(u) = ∞, since u is two edges from s, while d<sub>1</sub>(v) = 5. The answer is <b>(A)</b>, only S1.</p>
+ </div>
+ <div class="box key"><b>GATE 2009</b><p>Which is correct about the Bellman–Ford shortest path algorithm? P: it always finds a negative weighted cycle, if one exists. Q: it finds whether any negative weighted cycle is reachable from the source. P only, Q only, both, or neither?</p></div>
+ <div class="text">
+  <p>The rounds only ever change vertices that can be reached from s, so a negative cycle somewhere else never shows; P is false. A negative cycle that can be reached always lowers some distance in the extra round; Q is true. The answer is <b>(B)</b>, Q only.</p>
+ </div>
+ <div class="box key"><b>GATE 2013</b><p>What is the time complexity of the Bellman–Ford single-source shortest path algorithm on a complete graph of n vertices: Θ(n²), Θ(n² log n), Θ(n³) or Θ(n³ log n)?</p></div>
+ <div class="text">
+  <p>Θ(nm) with m = n(n − 1)/2 edges is Θ(n · n²) = Θ(n³), option <b>(C)</b>.</p>
+ </div>
+
+ <h3>Paths in a DAG</h3>
+ <div class="text">
+  <p>A directed acyclic graph (DAG) can be put in <b>topological order</b>, with every edge going forward. Take the vertices in that order: when a vertex’s turn comes, every edge into it starts at a vertex already finished, so one pass is enough. With d(s) = 0, d(v) = min over edges u → v of d(u) + w(u, v), in <b>Θ(n + m)</b> time, for any weights. The same pass with max gives <b>longest</b> paths, and with + it counts paths: P(s) = 1 and P(v) = the sum of P(u) over the edges u → v.</p>
+ </div>
+ <div class="box key"><b>GATE 2021</b><p>In a DAG with source s, the quality score of a path is the product of the weights of its edges, and the quality score of a vertex v other than s is the largest quality score of a path from s to v; s itself scores 1. The edges are s→a 9, a→b 1, s→c 1, a→d 1, b→e 1, c→d 1, d→e 9, c→f 9, d→g 9, e→t 9, f→g 1 and g→t 1. What is the sum of the quality scores of all the vertices?</p></div>
+ <div class="text">
+  <p>In the topological order s, a, b, c, d, e, f, g, t, each score is the largest of (score of u) × w(u, v) over the edges into v:</p>
+ </div>
+<pre class="calc">s  1          a  1·9 = 9
+b  9·1 = 9    c  1·1 = 1
+d  max(9·1, 1·1)   = 9
+e  max(9·1, 9·9)   = 81
+f  1·9             = 9
+g  max(9·9, 9·1)   = 81
+t  max(81·9, 81·1) = 729</pre>
+ <div class="text">
+  <p>The sum is 1 + 9 + 9 + 1 + 9 + 81 + 9 + 81 + 729 = <b>929</b>. Taking the largest product one vertex at a time is safe because every weight is positive: multiplying by a positive number keeps the order. The same pass with + finds 6 different paths from s to t.</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>In a DAG every shortest-path, longest-path and path-counting question is one pass in topological order: min, max or + over the edges coming in.</p></div>
+ <div class="box trap"><b>Trap</b><p>Longest paths are easy only in a DAG. In a graph with cycles, the longest path without repeated vertices is NP-hard to find: the best way to continue a path depends on which vertices it has already used, so no small table works.</p></div>
+</div></section>
+
+<!-- ============ 12 FLOYD-WARSHALL ============ -->
+<section id="floyd" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>All pairs at once: Floyd–Warshall</h2>
+ <div class="text">
+  <p>To find the shortest distance between <b>every</b> pair of vertices, number the vertices 1 to n, and let D<sub>k</sub>(i, j) be the weight of the shortest path from i to j whose <b>middle</b> vertices, all except the two ends, are among 1, …, k. For k = 0 no middle vertex is allowed, so D<sub>0</sub> is the table of edge weights, with 0 on the diagonal and ∞ where there is no edge. Going from k − 1 to k, a shortest path either avoids vertex k, or passes through it once, and then splits into a path from i to k and a path from k to j, each with middle vertices among 1 to k − 1:</p>
+ </div>
+ <p class="eq">D<sub>k</sub>(i, j) = min(D<sub>k−1</sub>(i, j), D<sub>k−1</sub>(i, k) + D<sub>k−1</sub>(k, j))</p>
+ <div class="text">
+  <p>After round n every vertex is allowed in the middle, and D<sub>n</sub> holds all the shortest distances. Negative edges are fine, as long as there is no negative cycle.</p>
+ </div>
+<pre class="calc">for (k = 1; k &lt;= n; k++)
+  for (i = 1; i &lt;= n; i++)
+    for (j = 1; j &lt;= n; j++) {
+      int t = d[i][k] + d[k][j];
+      if (t &lt; d[i][j]) d[i][j] = t;
+    }</pre>
+ <div class="text">
+  <p>Three loops of n give <b>Θ(n³)</b> time. The k loop must be the <b>outermost</b>: round k uses the finished table of round k − 1. One matrix is enough, updated in place, because in round k the row and the column of vertex k do not change (a path from i to k gains nothing by passing through k again), so the space is Θ(n²). If ∞ is stored as a large number, pick it so that adding two of them cannot overflow.</p>
+  <p>Take the graph with edges 1 → 2 of weight 3, 1 → 3 of 6, 2 → 3 of −2, 2 → 4 of 5, 3 → 4 of 1 and 4 → 1 of 2. Each round improves a few entries:</p>
+ </div>
+<pre class="calc">k=1  4→2 = 2+3 = 5,  4→3 = 2+6 = 8
+k=2  1→3 = 3−2 = 1,  1→4 = 3+5 = 8,
+     4→3 = 5−2 = 3
+k=3  1→4 = 1+1 = 2,  2→4 = −2+1 = −1
+k=4  2→1 = −1+2 = 1, 3→1 = 1+2 = 3,
+     3→2 = 1+5 = 6</pre>
+ <div class="text">
+  <p>Every entry of D<sub>4</sub> is now a shortest distance:</p>
+ </div>
+<pre class="calc">D4    1   2   3   4
+1     0   3   1   2
+2     1   0  −2  −1
+3     3   6   0   1
+4     2   5   3   0</pre>
+ <figure>
+  <div id="fig-floyd"></div>
+  <figcaption>The graph, and its distance table after Floyd–Warshall. Each entry is shaded by the round in which it last improved: blank for an edge that was already shortest, and 1 to 4 for the vertex that was newly allowed in the middle. The negative edge 2 → 3 makes 1 → 3 shorter through 2 (1, not 6).</figcaption>
+ </figure>
+ <div class="text">
+  <p><b>Negative cycles.</b> If vertex i lies on a negative cycle, then at the end D(i, i) &lt; 0: a negative number on the diagonal is the test.</p>
+  <p><b>Reachability.</b> To know only whether j can be reached from i, use TRUE and FALSE: t[i][j] = t[i][j] ∨ (t[i][k] ∧ t[k][j]). This is <b>Warshall’s algorithm</b> for the transitive closure, also Θ(n³).</p>
+ </div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>All pairs by</th><th>Time</th><th>Negative edges?</th></tr></thead>
+  <tbody>
+   <tr><td>Floyd–Warshall</td><td>Θ(n³)</td><td>Yes, with no negative cycle</td></tr>
+   <tr><td>Dijkstra from every vertex, binary heap</td><td>O(nm log n)</td><td>No</td></tr>
+   <tr><td>Bellman–Ford from every vertex</td><td>Θ(n²m)</td><td>Yes</td></tr>
+   <tr><td>BFS from every vertex (all edges weigh the same)</td><td>Θ(n(n + m))</td><td>No weights at all</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Which method is it?</h3>
+ <div class="box key"><b>GATE 2016</b><p>The Floyd–Warshall algorithm for all-pairs shortest paths is based on the greedy method, divide and conquer, dynamic programming, or none of these?</p></div>
+ <div class="text">
+  <p>Each table D<sub>k</sub> is built from the stored table D<sub>k−1</sub>, and every entry of D<sub>k−1</sub> is read many times: dynamic programming, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2017</b><p>Match (P) Kruskal, (Q) Quicksort and (R) Floyd–Warshall with the design methods (i) divide and conquer, (ii) greedy and (iii) dynamic programming.</p></div>
+ <div class="text">
+  <p>Kruskal adds the lightest edge that closes no cycle, one fixed choice at a time: greedy. Quicksort splits around a pivot into two parts that do not overlap: divide and conquer. Floyd–Warshall reuses its tables: dynamic programming. P–(ii), Q–(i), R–(iii), option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match (P) Prim’s algorithm, (Q) Floyd–Warshall, (R) mergesort and (S) Hamiltonian circuit with (i) backtracking, (ii) greedy method, (iii) dynamic programming and (iv) divide and conquer.</p></div>
+ <div class="text">
+  <p>Prim grows a tree by the lightest edge leaving it: greedy. Floyd–Warshall: dynamic programming. Mergesort: divide and conquer. A Hamiltonian circuit is searched for by extending a path and backing up when it is stuck: backtracking. P–ii, Q–iii, R–iv, S–i, option <b>(C)</b>.</p>
+ </div>
+ <div class="box key"><b>GATE 2015</b><p>Match 1. Dijkstra’s shortest path, 2. Floyd–Warshall, 3. binary search on a sorted array and 4. backtracking search on a graph with i. divide and conquer, ii. dynamic programming, iii. greedy design, iv. depth-first search and v. breadth-first search.</p></div>
+ <div class="text">
+  <p>Dijkstra finishes the nearest vertex each time: greedy, iii. Floyd–Warshall: ii. Binary search keeps one half: i. Backtracking goes as deep as it can and backs up, which is depth-first search: iv. That is 1–iii, 2–ii, 3–i, 4–iv, option <b>(C)</b>.</p>
+ </div>
+ <div class="box trap"><b>Trap</b><p>Swapping the loops breaks Floyd–Warshall. With k innermost, d[i][j] is settled before all the middle vertices have been tried, and some distances come out too large.</p></div>
+</div></section>
+
+<!-- ============ 13 SPOTTING A DP ============ -->
+<section id="spot" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Spotting a DP and working out its cost</h2>
+ <div class="text">
+  <p>A problem is likely to need dynamic programming when:</p>
+  <ul>
+   <li>it asks for a <b>count</b>, a <b>best value</b> or a <b>yes or no</b> over a huge number of combinations;</li>
+   <li>the choices interact, so that no single choice is always safe (otherwise greedy would do);</li>
+   <li>the answer for a big input can be written in terms of answers for smaller inputs of the <b>same kind</b>, and those smaller inputs repeat.</li>
+  </ul>
+  <p>Its cost is always the number of cells times the work for one cell. Matrix chain: about n²/2 cells, each trying up to n splits, so Θ(n³). LCS: (m + 1)(n + 1) cells, each O(1), so Θ(mn). Memoization does not change this count; it only skips cells that are never needed.</p>
+ </div>
+ <figure>
+  <div id="fig-shapes"></div>
+  <figcaption>Four shapes of table. A row, filled left to right (Fibonacci, rods, coins, LIS). A grid, filled row by row (LCS, edit distance, knapsack). A triangle, filled by the length of the piece (matrix chain, search trees). A graph, filled in topological order (paths in a DAG).</figcaption>
+ </figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Problem</th><th>One cell</th><th>Time</th><th>Space for the value</th></tr></thead>
+  <tbody>
+   <tr><td>Fibonacci, stairs, tilings</td><td>F(i)</td><td>Θ(n)</td><td>Θ(1)</td></tr>
+   <tr><td>Routes through an r × c grid</td><td>N(r, c)</td><td>Θ(rc)</td><td>Θ(c)</td></tr>
+   <tr><td>0/1 knapsack, subset sum</td><td>K[i][c]</td><td>Θ(nW)</td><td>Θ(W)</td></tr>
+   <tr><td>Rod cutting; coins (k kinds)</td><td>R(x)</td><td>Θ(n²); Θ(kW)</td><td>Θ(n); Θ(W)</td></tr>
+   <tr><td>LCS, edit distance</td><td>L[i][j]</td><td>Θ(mn)</td><td>Θ(min(m, n))</td></tr>
+   <tr><td>Longest increasing subsequence</td><td>L(i)</td><td>Θ(n²), or Θ(n log n)</td><td>Θ(n)</td></tr>
+   <tr><td>Best stretch (Kadane)</td><td>E(i)</td><td>Θ(n)</td><td>Θ(1)</td></tr>
+   <tr><td>Matrix chain, optimal search tree</td><td>m[i, j]</td><td>Θ(n³); search tree Θ(n²) with Knuth’s rule</td><td>Θ(n²)</td></tr>
+   <tr><td>Bellman–Ford</td><td>d<sub>k</sub>(v)</td><td>Θ(nm)</td><td>Θ(n)</td></tr>
+   <tr><td>Paths in a DAG</td><td>d(v)</td><td>Θ(n + m)</td><td>Θ(n)</td></tr>
+   <tr><td>Floyd–Warshall</td><td>D<sub>k</sub>(i, j)</td><td>Θ(n³)</td><td>Θ(n²)</td></tr>
+   <tr><td>Travelling salesman (Held–Karp)</td><td>C(S, v)</td><td>Θ(n²2<sup>n</sup>)</td><td>Θ(n2<sup>n</sup>)</td></tr>
+  </tbody>
+ </table></div>
+
+ <h3>Not always polynomial</h3>
+ <div class="text">
+  <p>Dynamic programming can still be exponential. For the travelling salesman problem, let C(S, v) be the cheapest route that starts at city 1, visits exactly the cities in the set S and ends at v. Its last step comes from some other city u of S, so C(S, v) = min over u of C(S − {v}, u) + dist(u, v). There are about n · 2<sup>n</sup> cells, each trying up to n cities u: Θ(n²2<sup>n</sup>) time. For 20 cities that is about 4 × 10<sup>8</sup> steps, against 19!, about 1.2 × 10<sup>17</sup>, orders of the cities to try one by one; much better, but still exponential. The knapsack’s Θ(nW) is the other warning: polynomial in the values of the numbers, not in the length of the input (Chapter 3).</p>
+ </div>
+
+ <h3>Memoization or a table?</h3>
+ <div class="text">
+  <p>Memoization is quicker to write, straight from the rule, and works out only the cells the question needs. A table avoids deep recursion and makes it easy to throw away rows that are no longer needed. Both take the same time in the worst case.</p>
+ </div>
+
+ <h3>Greedy or dynamic programming?</h3>
+ <div class="text">
+  <p>If some best answer can always start with one safe choice, greedy is enough and faster; if not, dynamic programming tries every choice. The pairs to remember: fractional knapsack (greedy) and 0/1 knapsack (DP); coins of 1, 2, 5 and 10 (greedy works) and coins of 1, 3 and 4 (DP needed); Dijkstra for weights that are never negative (greedy) and Bellman–Ford when they can be (DP).</p>
+ </div>
+ <div class="box trick"><b>Trick</b><p>Before computing anything, say in words what one cell means and which cell holds the answer. Most wrong answers in this chapter come from a cell that means something slightly different from what the rule assumes.</p></div>
+ <div class="box trap"><b>Trap</b><p>The traps of this book in one place: count different strings, not walks (Chapter 5); run the one-row knapsack the right way (Chapter 3); sets of coins or orders of coins (Chapter 4); the starting values (Chapter 2); an order that fills each cell after the cells it reads (Chapter 6); and Θ(nW) is not polynomial (Chapter 3).</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Dynamic programming</td><td>Solve each smaller problem once, write its answer in a table, and build bigger answers from the table.</td></tr>
+   <tr><td>When it works</td><td>Optimal substructure (a best answer is made of best answers to smaller problems) and overlapping subproblems (the same smaller problems come up again and again).</td></tr>
+   <tr><td>Plain recursive fib</td><td>2F(n + 1) − 1 calls: 15 for fib(5), 41 for fib(7), 331 160 281 for fib(40).</td></tr>
+   <tr><td>Memoization (top-down)</td><td>The recursion plus a table: 2n − 1 calls for fib(n). Works out only the cells it needs, with no order to plan.</td></tr>
+   <tr><td>Tabulation (bottom-up)</td><td>Loops fill the table from the smallest case up. No recursion, and old rows are easy to throw away.</td></tr>
+   <tr><td>Time of a DP</td><td>Number of cells × work for one cell.</td></tr>
+   <tr><td>Five steps</td><td>Say what one cell means; write the rule from the last choice; set the starting cells; choose an order; read the answer.</td></tr>
+   <tr><td>DP, divide and conquer, greedy</td><td>Divide and conquer: the pieces do not overlap. DP: the pieces repeat, and every choice is tried. Greedy: one safe choice, never undone.</td></tr>
+   <tr><td>Stairs of 1 or 2</td><td>W(n) = W(n − 1) + W(n − 2), W(0) = W(1) = 1: 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89.</td></tr>
+   <tr><td>Stairs of 1, 2 or 3</td><td>Add three cells: 1, 1, 2, 4, 7, 13, 24, 44, 81, 149, 274.</td></tr>
+   <tr><td>Grid routes</td><td>N(r, c) = N(r − 1, c) + N(r, c − 1); a closed point holds 0. With nothing closed, C(r + c, r).</td></tr>
+   <tr><td>Bit strings with no 11</td><td>S(n) = S(n − 1) + S(n − 2) = F(n + 2): 2, 3, 5, 8, 13, …</td></tr>
+   <tr><td>A rule about the past</td><td>Add a state to the cell: A(k) ends with a 1-step, B(k) with a 2-step. No two 2-steps in a row: 41 ways for 10 steps.</td></tr>
+   <tr><td>Tables that run backwards</td><td>T(k) = min(T(k + 1), …) is filled from the right (GATE 2014: yz = 150).</td></tr>
+   <tr><td>0/1 knapsack</td><td>K[i][c] = max(K[i − 1][c], v<sub>i</sub> + K[i − 1][c − w<sub>i</sub>]). Θ(nW).</td></tr>
+   <tr><td>One-row knapsack</td><td>Run c downward from W. Upward lets an item be used again: unlimited copies.</td></tr>
+   <tr><td>Which items?</td><td>If K[i][c] ≠ K[i − 1][c], item i is in; go on from c − w<sub>i</sub>.</td></tr>
+   <tr><td>Greedy on the 0/1 knapsack</td><td>Every greedy rule can fail. GATE 2018: 60 − 44 = 16.</td></tr>
+   <tr><td>Subset sum</td><td>X[i][s] = X[i − 1][s] ∨ X[i − 1][s − a<sub>i</sub>]; the answer is X[n][W] (GATE 2008).</td></tr>
+   <tr><td>Counting subsets</td><td>The same table with + in place of ∨.</td></tr>
+   <tr><td>Pseudo-polynomial</td><td>Θ(nW) is polynomial in the value of W but exponential in its number of bits.</td></tr>
+   <tr><td>Rod cutting</td><td>R(n) = max over the first piece i of p<sub>i</sub> + R(n − i). Θ(n²).</td></tr>
+   <tr><td>Fewest coins</td><td>F(a) = 1 + min F(a − c) over the coins c ≤ a; ∞ if no coin fits. Coins 1, 3 and 4 for 6: greedy 4 + 1 + 1, best 3 + 3.</td></tr>
+   <tr><td>Ways to pay, as sets</td><td>Coins in the outer loop, amounts inside: each set once. ₹ 10 with 1, 2 and 5: 10 ways.</td></tr>
+   <tr><td>Ways to pay, as orders</td><td>Amounts outside, coins inside: every order counts. ₹ 10 with 1, 2 and 5: 128 orders.</td></tr>
+   <tr><td>LCS</td><td>Equal letters: up-left + 1. Different letters: the larger of above and left. Θ(mn).</td></tr>
+   <tr><td>Reading an LCS back</td><td>From the corner: diagonal on a match, else towards the larger neighbour.</td></tr>
+   <tr><td>Counting LCS strings</td><td>Different walks can spell the same string: count strings, not walks (GATE 2014: x + 10y = 34).</td></tr>
+   <tr><td>Relatives of the LCS</td><td>Shortest common supersequence m + n − LCS. Insertions and deletions only: m + n − 2 × LCS. Longest common substring: reset to 0 on a mismatch.</td></tr>
+   <tr><td>Order of filling</td><td>Any order that fills each cell after the cells it reads. LCS: row-major, column-major or anti-diagonals (GATE 2009, GATE 2026).</td></tr>
+   <tr><td>A correct but slow order</td><td>Scanning all n² cells for each anti-diagonal is Θ(n³), and still correct.</td></tr>
+   <tr><td>Tables on pieces</td><td>Fill by length, shortest first: matrix chain, search trees, palindromes.</td></tr>
+   <tr><td>Saving space</td><td>Keep only the rows still being read; the choices can then no longer be read back.</td></tr>
+   <tr><td>Edit distance</td><td>min(above + 1, left + 1, up-left + 0 or 1), with D(i, 0) = i and D(0, j) = j. GATE → GRADE: 2.</td></tr>
+   <tr><td>Edit distance bounds</td><td>Between |m − n| and the longer length.</td></tr>
+   <tr><td>Longest palindromic subsequence</td><td>LCS of s and s reversed; or P(i, j) = P(i + 1, j − 1) + 2 when the end letters match.</td></tr>
+   <tr><td>Fewest insertions for a palindrome</td><td>n − the longest palindromic subsequence: AGBDBA needs 6 − 5 = 1.</td></tr>
+   <tr><td>LIS</td><td>L(i) = 1 + the largest L(j) over earlier smaller A[j]; the answer is the largest L(i). Θ(n²), or Θ(n log n) with binary search.</td></tr>
+   <tr><td>Fewest replacements to sort</td><td>n − the longest non-decreasing subsequence (GATE 2024: 7 − 4 = 3).</td></tr>
+   <tr><td>Best subarray (Kadane)</td><td>E(i) = max(A[i], A[i] + E(i − 1)); the answer is the largest E(i). Θ(n) (GATE 2019: 29).</td></tr>
+   <tr><td>No two neighbours</td><td>B(i) = max(B(i − 1), A[i] + B(i − 2)).</td></tr>
+   <tr><td>Halved weights</td><td>X = max(Y, a<sub>0</sub> + Y/2): leave a<sub>0</sub> out, or put it first and halve the rest (GATE 2010).</td></tr>
+   <tr><td>Multiplying p × q by q × r</td><td>pqr multiplications, giving p × r.</td></tr>
+   <tr><td>Matrix chain</td><td>m[i, j] = min over k of m[i, k] + m[k + 1, j] + p<sub>i−1</sub>p<sub>k</sub>p<sub>j</sub>. Θ(n³) time, Θ(n²) space.</td></tr>
+   <tr><td>Bracketings and binary trees</td><td>Catalan numbers: 1, 1, 2, 5, 14, 42, 132. 5 trees on 3 nodes (GATE 2007).</td></tr>
+   <tr><td>Chain answers</td><td>GATE 2016: 1500. GATE 2011: 19 000. GATE 2018: 2173, with F<sub>3</sub>F<sub>4</sub> the only pair multiplied directly.</td></tr>
+   <tr><td>A tiny size</td><td>Split where p<sub>k</sub> is small: every product through it is cheap.</td></tr>
+   <tr><td>Cost of a search tree</td><td>Sum of count × level, with the root at level 1.</td></tr>
+   <tr><td>Optimal search tree</td><td>C[i, j] = min over roots r of C[i, r − 1] + C[r + 1, j] + W(i, j). Θ(n³), or Θ(n²) with Knuth’s rule.</td></tr>
+   <tr><td>Search tree traps</td><td>The most looked-up key need not be the root, and the best tree need not be balanced.</td></tr>
+   <tr><td>Failed searches</td><td>W also adds the gaps’ probabilities, and an empty tree costs its gap’s probability.</td></tr>
+   <tr><td>At most k edges</td><td>d<sub>k</sub>(v) = min(d<sub>k−1</sub>(v), d<sub>k−1</sub>(u) + w(u, v)). d<sub>k</sub> never rises as k grows (GATE 2026).</td></tr>
+   <tr><td>Bellman–Ford</td><td>n − 1 rounds over every edge: Θ(nm), and Θ(n³) on a complete graph (GATE 2013). Finds only the negative cycles reachable from the source (GATE 2009).</td></tr>
+   <tr><td>DAG</td><td>One pass in topological order, Θ(n + m): min for shortest paths, max for longest, + for counting paths.</td></tr>
+   <tr><td>Products of weights</td><td>The largest product goes like a longest path when every weight is positive (GATE 2021: 929).</td></tr>
+   <tr><td>Floyd–Warshall</td><td>D<sub>k</sub>(i, j) = min(D<sub>k−1</sub>(i, j), D<sub>k−1</sub>(i, k) + D<sub>k−1</sub>(k, j)). Θ(n³), with k as the outermost loop.</td></tr>
+   <tr><td>One matrix is enough</td><td>Row k and column k do not change in round k.</td></tr>
+   <tr><td>Negative cycle test</td><td>A negative number on the diagonal at the end.</td></tr>
+   <tr><td>Warshall</td><td>t[i][j] = t[i][j] ∨ (t[i][k] ∧ t[k][j]): the transitive closure in Θ(n³).</td></tr>
+   <tr><td>Which method</td><td>DP: Floyd–Warshall, Bellman–Ford, knapsack, LCS, matrix chain. Greedy: Kruskal, Prim, Dijkstra, Huffman. Divide and conquer: merge sort, quicksort, binary search. Backtracking: Hamiltonian circuit.</td></tr>
+   <tr><td>Travelling salesman</td><td>C(S, v) over sets: Θ(n²2<sup>n</sup>). Far better than n!, still exponential.</td></tr>
+   <tr><td>Longest simple path</td><td>Easy in a DAG, NP-hard in a graph with cycles.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Calls without a table <span class="meta">NAT · 1 mark</span></h3>
+  <p>The plain recursive fib of Chapter 1 returns n when n &lt; 2, and fib(n − 1) + fib(n − 2) otherwise. How many calls does fib(7) make in all, counting the first one?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 41</p>
+<pre class="calc">n      0 1 2 3 4  5  6  7
+calls  1 1 3 5 9 15 25 41</pre>
+  <p>C(n) = 1 + C(n − 1) + C(n − 2), with C(0) = C(1) = 1. As a check, C(n) = 2F(n + 1) − 1 = 2 × 21 − 1 = 41.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Calls with a table <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The memoized fib of Chapter 1 checks its table at the start of every call. How many calls does fib(12) make in all, counting the first one?</p>
+  <ol class="op"><li>(A) 12</li><li>(B) 23</li><li>(C) 24</li><li>(D) 465</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The calls down the left edge, fib(12), fib(11), …, fib(1), are 12 calls. Each of fib(12) down to fib(2) also makes a second call, on n − 2, which returns at once from the table or as a base case: 11 more. In all 2 × 12 − 1 = 23. (D) is the count without the table, 2F(13) − 1 = 465.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · What a DP needs <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which two properties together make a problem a good fit for dynamic programming?</p>
+  <ol class="op"><li>(A) Optimal substructure and overlapping subproblems</li><li>(B) Optimal substructure and a safe greedy choice</li><li>(C) Subproblems that never repeat, and a sorted input</li><li>(D) Overlapping subproblems and a split into equal halves</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A best answer must be built from best answers to smaller problems, and those smaller problems must come up again and again, so that writing each answer down saves work. A safe greedy choice makes greedy enough, and subproblems that never repeat are the mark of divide and conquer.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Filling a row <span class="meta">NAT · 1 mark</span></h3>
+  <p>t(0) = 0, t(1) = 1 and t(n) = t(n − 1) + 2t(n − 2) for n ≥ 2. What is t(10)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 341</p>
+<pre class="calc">n     0 1 2 3 4  5  6
+t(n)  0 1 1 3 5 11 21
+n      7   8   9  10
+t(n)  43  85 171 341</pre>
+  <p>Fill the row from the left; each cell needs only the two before it. For example t(10) = 171 + 2 × 85 = 341.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Stairs with three step sizes <span class="meta">NAT · 1 mark</span></h3>
+  <p>A staircase has 8 steps, and you climb 1, 2 or 3 steps at a time. In how many ways can you reach the top?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 81</p>
+<pre class="calc">n     0 1 2 3 4  5  6  7  8
+W(n)  1 1 2 4 7 13 24 44 81</pre>
+  <p>The last move is 1, 2 or 3 steps, so W(n) = W(n − 1) + W(n − 2) + W(n − 3), and W(8) = 44 + 24 + 13 = 81.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Routes around a closed point <span class="meta">NAT · 2 marks</span></h3>
+  <p>A grid has the points (x, y) with x and y from 0 to 4. A route starts at (0, 0), moves one unit right or one unit up at each step, and ends at (4, 4). The point (2, 2) is closed. How many routes avoid it?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 34</p>
+<pre class="calc">     x=0  1  2  3  4
+y=0    1  1  1  1  1
+y=1    1  2  3  4  5
+y=2    1  3  0  4  9
+y=3    1  4  4  8 17
+y=4    1  5  9 17 34</pre>
+  <p>Each point adds the counts of the point to its left and the point below it, and the closed point holds 0. Check: there are C(8, 4) = 70 routes in all, and 6 × 6 = 36 of them pass through (2, 2); 70 − 36 = 34.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Bit strings with no 11 <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many strings of 9 bits have no two 1s next to each other?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 89</p>
+  <p>A good string ends in 0, after any good string one bit shorter, or in 01, after any good string two bits shorter: S(n) = S(n − 1) + S(n − 2), with S(1) = 2 and S(2) = 3. The row runs 2, 3, 5, 8, 13, 21, 34, 55, 89, so S(9) = 89.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · No two long steps in a row <span class="meta">NAT · 2 marks</span></h3>
+  <p>A staircase has 9 steps. You climb 1 or 2 steps at a time, but never make two 2-steps one right after the other. In how many ways can you reach the top?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+<pre class="calc">k     0 1 2 3 4 5 6 7  8  9
+A(k)  1 1 1 2 3 4 6 9 13 19
+B(k)  0 0 1 1 1 2 3 4  6  9</pre>
+  <p>As in Chapter 2, A(k) counts the ways whose last move was a 1-step (with A(0) = 1 for the start) and B(k) the ways whose last move was a 2-step: A(k) = A(k − 1) + B(k − 1) and B(k) = A(k − 2). The answer is A(9) + B(9) = 19 + 9 = 28.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · A small knapsack <span class="meta">NAT · 2 marks</span></h3>
+  <p>Four items weigh 2, 3, 4 and 5 kg and are worth ₹ 3, ₹ 4, ₹ 5 and ₹ 6. Each can be taken at most once, and the bag holds 9 kg. What is the largest total value, in rupees?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">kg         0 1 2 3 4 5 6 7  8  9
++2 kg ₹ 3  0 0 3 3 3 3 3 3  3  3
++3 kg ₹ 4  0 0 3 4 4 7 7 7  7  7
++4 kg ₹ 5  0 0 3 4 5 7 8 9  9 12
++5 kg ₹ 6  0 0 3 4 5 7 8 9 10 12</pre>
+  <p>The corner is 12, from the first three items: 2 + 3 + 4 = 9 kg, worth 3 + 4 + 5 = ₹ 12. The items of 4 and 5 kg also fill the bag, but are worth only ₹ 11.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · One cell of the table <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the table of Q9, K[i][c] is the best value from the first i items with c kg of room. What is K[3][6]?</p>
+  <ol class="op"><li>(A) 7</li><li>(B) 8</li><li>(C) 9</li><li>(D) 12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>K[3][6] = max(K[2][6], 5 + K[2][2]) = max(7, 5 + 3) = 8: with the items of 2, 3 and 4 kg and 6 kg of room, the best is 2 + 4 kg, worth 3 + 5.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Which totals? <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these totals can be made by adding some of the numbers 3, 5 and 9, each used at most once?</p>
+  <ol class="op"><li>(A) 8</li><li>(B) 12</li><li>(C) 13</li><li>(D) 17</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>The totals that can be made are 0, 3, 5, 8, 9, 12, 14 and 17: 8 = 3 + 5, 12 = 3 + 9 and 17 = 3 + 5 + 9. 13 cannot: with the 9 the rest would have to be 4, and without it the most is 3 + 5 = 8.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Pseudo-polynomial time <span class="meta">MSQ · 1 mark</span></h3>
+  <p>The 0/1 knapsack table takes Θ(nW) time for n items and a bag of capacity W, where W is written in binary in the input. Which statements are true?</p>
+  <ol class="op"><li>(A) The time is polynomial in the length of the input.</li><li>(B) If W is at most n², the time is polynomial in n.</li><li>(C) Making W one bit longer can double the time.</li><li>(D) The table shows that the 0/1 knapsack problem can always be solved in polynomial time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>A W written with b bits can be as large as 2<sup>b</sup> − 1, so Θ(nW) can be exponential in the length of the input: (A) and (D) are false. If W ≤ n², the time is O(n³), polynomial (B). One more bit can double W, and with it the number of columns (C). Such a time is called pseudo-polynomial.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Cutting a rod <span class="meta">NAT · 2 marks</span></h3>
+  <p>A rod 8 m long can be sold whole or cut into pieces of whole metres. A piece of 1, 2, 3, 4, 5, 6, 7 or 8 m sells for ₹ 2, 5, 9, 10, 13, 16, 18 or 22. What is the most the rod can earn, in rupees?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 23</p>
+<pre class="calc">n     1 2 3  4  5  6  7  8
+p     2 5 9 10 13 16 18 22
+R(n)  2 5 9 11 14 18 20 23</pre>
+  <p>R(n) = max over the first piece i of p<sub>i</sub> + R(n − i). R(8) = p<sub>3</sub> + R(5) = 9 + 14 = 23, from pieces of 3, 3 and 2 m (9 + 9 + 5). Selling it whole earns only 22.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Greedy change against the table <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The coins are worth 1, 5, 6 and 9. The greedy rule pays by taking the largest coin that fits, again and again. To pay 11, how many coins does the greedy rule use, and what is the fewest possible?</p>
+  <ol class="op"><li>(A) 3 and 3</li><li>(B) 3 and 2</li><li>(C) 2 and 2</li><li>(D) 4 and 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">a     0 1 2 3 4 5 6 7 8 9 10 11
+F(a)  0 1 2 3 4 1 1 2 3 1  2  2</pre>
+  <p>Greedy pays 9 + 1 + 1, three coins. The table F(a) = 1 + min F(a − c) gives F(11) = 2, from 5 + 6.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Ways to pay <span class="meta">NAT · 2 marks</span></h3>
+  <p>In how many ways can 12 be paid with coins of 1, 2 and 5, if only the number of coins of each kind matters, not their order?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+<pre class="calc">5s  rest  ways with 1s and 2s
+0    12   7  (0 to 6 twos)
+1     7   4  (0 to 3 twos)
+2     2   2  (0 or 1 two)
+total     13</pre>
+  <p>Group the ways by the number of 5s; the rest is paid with 1s and 2s, and the number of 2s fixes the way. The table of Chapter 4, coins outside and amounts inside, ends with the same 13.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Copies without limit <span class="meta">NAT · 2 marks</span></h3>
+  <p>Items weigh 2, 3 and 4 kg and are worth ₹ 3, ₹ 5 and ₹ 7, and any number of copies of each may be taken. What is the largest value, in rupees, that fits in a bag of 10 kg?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17</p>
+<pre class="calc">kg    0 1 2 3 4 5  6  7  8  9 10
+U     0 0 3 5 7 8 10 12 14 15 17</pre>
+  <p>U(c) = max over the items that fit of v + U(c − w): the one-row knapsack run upward. U(10) = 7 + U(6) = 7 + 10 = 17, for example 4 + 4 + 2 kg (7 + 7 + 3) or 4 + 3 + 3 kg (7 + 5 + 5).</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · An LCS length <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the length of a longest common subsequence of ALGORITHM and LOGARITHM?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>Both words end in RITHM, and none of its letters appears in the parts before it, ALGO and LOGA. So the answer is 5 plus the LCS of ALGO and LOGA. That one is 2, L and G or L and O: the O comes before the G in LOGA but after it in ALGO, and the A stands first in one word and last in the other. 5 + 2 = 7, for example LGRITHM or LORITHM.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · How many LCS strings? <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many different strings are longest common subsequences of LISTEN and SILENT?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>LISTEN has L, I and S in that order and SILENT has them in the reverse order, so a common subsequence holds at most one of the three. T comes before E and N in LISTEN but after them in SILENT, so T cannot go with E or N. The longest common subsequences are therefore one of L, I or S followed by E and N: LEN, IEN and SEN, three strings of length 3. Count different strings, not walks through the table.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Shortest common supersequence <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What is the length of the shortest string that has both ALGORITHM and LOGARITHM as subsequences?</p>
+  <ol class="op"><li>(A) 9</li><li>(B) 11</li><li>(C) 14</li><li>(D) 18</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>m + n − LCS = 9 + 9 − 7 = 11. For example ALOGOARITHM contains both: the letters of the LCS are written once, and the others of each word are added in their places.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Orders that work <span class="meta">MSQ · 2 marks</span></h3>
+  <p>For 1 ≤ i, j ≤ n, T[i][j] is computed from T[i + 1][j] and T[i][j − 1]. Row n + 1 and column 0 are filled in advance. Which loop orders compute every T[i][j] correctly?</p>
+  <ol class="op"><li>(A) i from 1 up to n, and inside it j from 1 up to n</li><li>(B) i from n down to 1, and inside it j from 1 up to n</li><li>(C) j from 1 up to n, and inside it i from n down to 1</li><li>(D) i from n down to 1, and inside it j from n down to 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>Each cell needs the cell below it and the cell to its left. (B) fills the rows from the bottom, each from left to right, so both are ready. (C) fills the columns from the left, each from the bottom up: the column to the left is done, and the cell below was just filled. (A) reads row i + 1 before it is filled, and (D) reads the cell to the left before it is filled.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · A table by hand <span class="meta">NAT · 1 mark</span></h3>
+  <p>T[i][0] = T[0][j] = 1 for all i and j, and T[i][j] = T[i − 1][j] + T[i][j − 1] + T[i − 1][j − 1] for i, j ≥ 1. What is T[3][3]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 63</p>
+<pre class="calc">T     j=0  1  2  3
+i=0     1  1  1  1
+i=1     1  3  5  7
+i=2     1  5 13 25
+i=3     1  7 25 63</pre>
+  <p>Each cell adds the cells above it, to its left and up-left, so the table is filled row by row: T[3][3] = 25 + 25 + 13 = 63.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Space for the LCS length <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Only the length of an LCS of two strings of lengths m and n, with m ≤ n, is wanted. What is the least extra space the table method needs?</p>
+  <ol class="op"><li>(A) Θ(1)</li><li>(B) Θ(m)</li><li>(C) Θ(n)</li><li>(D) Θ(mn)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Each row reads only the row before it, so two rows are enough. Let the columns follow the shorter string: each row has m + 1 cells, and the space is Θ(m). The time stays Θ(mn).</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · An edit distance <span class="meta">NAT · 2 marks</span></h3>
+  <p>Inserting, deleting or replacing one letter counts as one change. What is the fewest number of changes that turn GRAPH into GIRAFFE?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">     G I R A F F E
+   0 1 2 3 4 5 6 7
+ G 1 0 1 2 3 4 5 6
+ R 2 1 1 1 2 3 4 5
+ A 3 2 2 2 1 2 3 4
+ P 4 3 3 3 2 2 3 4
+ H 5 4 4 4 3 3 3 4</pre>
+  <p>The corner is 4: keep G, insert I, keep R and A, replace P and H by F and F, and insert E.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Making a palindrome <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the fewest number of letters that must be inserted into STRATEGY to make it a palindrome?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The only letter that appears twice in STRATEGY is T, so its longest palindromic subsequence is a T, one letter, and a T: TRT or TAT, 3 letters. Each of the other 8 − 3 = 5 letters needs a partner, so 5 insertions, for example YGESTRARTSEGY.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Longest increasing subsequence <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the length of a longest strictly increasing subsequence of 3, 1, 8, 2, 5, 9, 4, 6?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">A     3 1 8 2 5 9 4 6
+L(i)  1 1 2 2 3 4 3 4</pre>
+  <p>L(i) is the length of the longest one ending at A[i]. The largest is 4, for example 1, 2, 5, 9.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · How many longest? <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many different longest strictly increasing subsequences does the list of Q25 have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">A      3 1 8 2 5 9 4 6
+L(i)   1 1 2 2 3 4 3 4
+count  1 1 2 1 1 1 1 2</pre>
+  <p>Beside each L(i), count the subsequences of that length ending at A[i]: add the counts of the earlier, smaller A[j] with L(j) = L(i) − 1. The two cells with L = 4 have counts 1 and 2: 1, 2, 5, 9; 1, 2, 5, 6; and 1, 2, 4, 6. That is 3.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · No two neighbours <span class="meta">MCQ · 1 mark</span></h3>
+  <p>From the row 5, 1, 4, 9, 3, 2, 7, 8, some numbers are picked, no two of them next to each other. What is the largest possible sum?</p>
+  <ol class="op"><li>(A) 19</li><li>(B) 20</li><li>(C) 24</li><li>(D) 25</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">A     5 1 4  9  3  2  7  8
+B(i)  5 5 9 14 14 16 21 24</pre>
+  <p>B(i) = max(B(i − 1), A[i] + B(i − 2)). The best is 24 = 5 + 9 + 2 + 8. Taking every other number gives only 19 or 20.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · The best stretch <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the largest sum of a stretch of neighbouring elements of 4, −6, 3, −1, 5, −9, 2, 6, −3, 4?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">A   4 −6  3 −1  5 −9  2  6 −3  4
+E   4 −2  3  2  7 −2  2  8  5  9</pre>
+  <p>E(i) = max(A[i], A[i] + E(i − 1)). The largest E is 9, for the last four elements: 2 + 6 − 3 + 4. The stretch 3, −1, 5 gives only 7.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A chain of four <span class="meta">NAT · 2 marks</span></h3>
+  <p>A<sub>1</sub>, A<sub>2</sub>, A<sub>3</sub> and A<sub>4</sub> are 5 × 4, 4 × 6, 6 × 2 and 2 × 7. What is the fewest scalar multiplications needed to compute A<sub>1</sub>A<sub>2</sub>A<sub>3</sub>A<sub>4</sub>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 158</p>
+<pre class="calc">p = 5, 4, 6, 2, 7
+m[1,2] = 120  m[2,3] = 48
+m[3,4] = 84
+m[1,3]: k=1  0 + 48 + 40 = 88
+        k=2  120 + 0 + 60 = 180
+m[2,4]: k=2  0 + 84 + 168 = 252
+        k=3  48 + 0 + 56 = 104
+m[1,4]: k=1  0 + 104 + 140 = 244
+        k=2  120 + 84 + 210 = 414
+        k=3  88 + 0 + 70 = 158</pre>
+  <p>The best is 158, splitting after A<sub>3</sub>, with m[1, 3] splitting after A<sub>1</sub>: ((A<sub>1</sub>(A<sub>2</sub>A<sub>3</sub>))A<sub>4</sub>).</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Ways to bracket <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In how many ways can a product of 6 matrices be fully bracketed?</p>
+  <ol class="op"><li>(A) 14</li><li>(B) 42</li><li>(C) 120</li><li>(D) 132</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The last multiplication splits the 6 matrices as 1 + 5, 2 + 4, 3 + 3, 4 + 2 or 5 + 1. With P(1) = P(2) = 1, P(3) = 2, P(4) = 5 and P(5) = 14 ways for the shorter chains, P(6) = 14 + 5 + 4 + 5 + 14 = 42, a Catalan number. 14 is the count for 5 matrices and 132 for 7.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · The cheapest order <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A<sub>1</sub>, A<sub>2</sub>, A<sub>3</sub> and A<sub>4</sub> are 3 × 5, 5 × 2, 2 × 8 and 8 × 4. Which order needs the fewest scalar multiplications?</p>
+  <ol class="op"><li>(A) ((A<sub>1</sub>A<sub>2</sub>)A<sub>3</sub>)A<sub>4</sub></li><li>(B) (A<sub>1</sub>A<sub>2</sub>)(A<sub>3</sub>A<sub>4</sub>)</li><li>(C) A<sub>1</sub>((A<sub>2</sub>A<sub>3</sub>)A<sub>4</sub>)</li><li>(D) A<sub>1</sub>(A<sub>2</sub>(A<sub>3</sub>A<sub>4</sub>))</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">(A)  30 + 48 + 96   = 174
+(B)  30 + 64 + 24   = 118
+(C)  80 + 160 + 60  = 300
+(D)  64 + 40 + 60   = 164</pre>
+  <p>(B) costs 118. The small size 2 sits between A<sub>2</sub> and A<sub>3</sub>, and splitting there makes the last step only 3 × 2 × 4 = 24.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · An optimal search tree <span class="meta">NAT · 2 marks</span></h3>
+  <p>Keys k<sub>1</sub> &lt; k<sub>2</sub> &lt; k<sub>3</sub> &lt; k<sub>4</sub> are looked up 4, 2, 6 and 3 times. A lookup of a key at level L costs L comparisons, the root being at level 1. What is the least total number of comparisons over all binary search trees on these keys?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 26</p>
+<pre class="calc">      k1   k2   k3   k4
+k1   4/1  8/1 20/3 26/3
+k2        2/2 10/3 16/3
+k3             6/3 12/3
+k4                  3/4</pre>
+  <p>Each cell shows the least cost of the keys from its row to its column, and the best root. For all four keys the roots k<sub>1</sub> to k<sub>4</sub> give 16 + 15, 16 + 15, 11 + 15 and 20 + 15, so k<sub>3</sub> wins with 26. Check: k<sub>3</sub> at the root, k<sub>1</sub> and k<sub>4</sub> below it, and k<sub>2</sub> under k<sub>1</sub>: 6 × 1 + (4 + 3) × 2 + 2 × 3 = 6 + 14 + 6 = 26.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Which key is the root? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Keys k<sub>1</sub> &lt; k<sub>2</sub> &lt; k<sub>3</sub> &lt; k<sub>4</sub> are looked up 2, 1, 3 and 5 times. Which key is the root of the optimal binary search tree?</p>
+  <ol class="op"><li>(A) k<sub>1</sub></li><li>(B) k<sub>2</sub></li><li>(C) k<sub>3</sub></li><li>(D) k<sub>4</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>With the best subtrees under it, the root k<sub>1</sub> costs 25, k<sub>2</sub> 24, k<sub>3</sub> 20 and k<sub>4</sub> 21. With k<sub>3</sub> at the root, k<sub>1</sub> and k<sub>4</sub> below it and k<sub>2</sub> under k<sub>1</sub>: 3 × 1 + (2 + 5) × 2 + 1 × 3 = 20. The most looked-up key, k<sub>4</sub>, is not the root.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Facts about optimal search trees <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about optimal binary search trees are true?</p>
+  <ol class="op"><li>(A) The most looked-up key is always the root.</li><li>(B) Every subtree of an optimal tree is an optimal tree for the keys it holds.</li><li>(C) The table method takes Θ(n³) time, and Θ(n²) with Knuth’s rule on the roots.</li><li>(D) An optimal tree always has the smallest possible height.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>(A) fails in Q33. (D) fails in Chapter 10, where the optimal tree has height 4 although height 3 is possible. (B) is true: a cheaper subtree would make the whole tree cheaper, which is why the table’s rule works. (C) is the cost found in Chapter 10.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Searches that fail <span class="meta">NAT · 2 marks</span></h3>
+  <p>Keys k<sub>1</sub> &lt; k<sub>2</sub> &lt; k<sub>3</sub> are searched for with probabilities 0.3, 0.2 and 0.1. With probability 0.1 each, a search is for a missing value in one of the four gaps: below k<sub>1</sub>, between two neighbouring keys, or above k<sub>3</sub>. A search costs the level of the node, or of the empty place, where it ends, the root being at level 1. What is the least expected cost of a binary search tree on these keys, to one decimal place?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2.2</p>
+  <p>With k<sub>2</sub> at the root, k<sub>1</sub> and k<sub>3</sub> are at level 2 and all four gaps at level 3: 0.2 × 1 + (0.3 + 0.1) × 2 + 0.4 × 3 = 0.2 + 0.8 + 1.2 = 2.2. Putting k<sub>1</sub>, the most likely key, at the root costs at least 2.3, and k<sub>3</sub> at the root 2.6.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · At most three edges <span class="meta">NAT · 2 marks</span></h3>
+  <p>A directed graph has the edges s→a of weight 5, s→b 2, b→a 1, a→c 1, b→c 6, a→t 6, b→t 9 and c→t 2. What is the least weight of a path from s to t that uses at most 3 edges?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">k    a   b   c   t
+0    ∞   ∞   ∞   ∞
+1    5   2   ∞   ∞
+2    3   2   6  11
+3    3   2   4   8</pre>
+  <p>Each round uses only the values of the round before. d<sub>3</sub>(t) = min(11, d<sub>2</sub>(c) + 2, d<sub>2</sub>(a) + 6, d<sub>2</sub>(b) + 9) = min(11, 8, 9, 11) = 8, along s, a, c, t (5 + 1 + 2). The shortest path of all, s, b, a, c, t of weight 6, has 4 edges.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Counting paths in a DAG <span class="meta">NAT · 1 mark</span></h3>
+  <p>A directed acyclic graph has the edges s→a, s→b, s→c, a→b, a→d, b→c, b→d, b→e, c→e, d→e, d→t and e→t. How many different paths go from s to t?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+<pre class="calc">s  1
+a  1           (from s)
+b  1 + 1 = 2   (s, a)
+c  1 + 2 = 3   (s, b)
+d  1 + 2 = 3   (a, b)
+e  2 + 3 + 3 = 8   (b, c, d)
+t  3 + 8 = 11  (d, e)</pre>
+  <p>In the topological order s, a, b, c, d, e, t, each count is the sum of the counts of the vertices with an edge into it.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Floyd–Warshall’s loops <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Floyd–Warshall’s update d[i][j] = min(d[i][j], d[i][k] + d[k][j]) runs inside three nested loops over k, i and j, on a single matrix. Which nestings, outermost loop first, always give the correct distances?</p>
+  <ol class="op"><li>(A) k, i, j</li><li>(B) k, j, i</li><li>(C) i, k, j</li><li>(D) i, j, k</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>With k outermost, round k works on the finished round k − 1, whatever the order of i and j inside it. With i outermost, a row is finished before the rows it depends on. Take the path 3→4→2→1, each edge of weight 1, so the distance from 3 to 1 is 3. Row 3 is worked on before row 4. Going on from 4 needs d[4][1], which row 4 has not yet worked out; going on from 2 needs d[3][2] + d[2][1], which is tried before d[3][2] is known. So d[3][1] stays ∞, with i, k, j and with i, j, k alike.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · A Floyd–Warshall entry <span class="meta">NAT · 2 marks</span></h3>
+  <p>A directed graph on the vertices 1 to 4 has the edges 1→2 of weight 3, 1→3 of 9, 2→3 of 4, 2→4 of 7, 3→4 of −2, 4→1 of 5 and 4→2 of 6. Floyd–Warshall runs only the rounds k = 1 and k = 2. What is then the entry for the pair (1, 4)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>There is no edge 1→4, so the entry starts at ∞. Round 1 allows vertex 1 in the middle, which cannot help a path that starts at 1. Round 2 allows vertex 2: D(1, 2) + D(2, 4) = 3 + 7 = 10. The true distance is 5, along 1, 2, 3, 4 (3 + 4 − 2), but that path needs vertex 3 in the middle, which only round 3 allows.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · An exact travelling salesman <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A dynamic program for the travelling salesman problem keeps C(S, v), the cheapest route that starts at city 1, visits exactly the cities of the set S and ends at the city v of S. For n cities, what is its running time?</p>
+  <ol class="op"><li>(A) Θ(n³)</li><li>(B) Θ(n²2<sup>n</sup>)</li><li>(C) Θ(n!)</li><li>(D) Θ(2<sup>n</sup>)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>There are about n · 2<sup>n</sup> cells, one for each set S and city v in it, and each tries up to n cities for the stop before v. That is far faster than trying all the orders, about n! of them, but still exponential.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by running the code: each table and trace was computed again, the C code shown was compiled and run, and each “best” answer was confirmed by trying all the possibilities.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+/* hero: every call plain recursion makes for fib(5), first calls gold and repeats faded, above a table of 6 cells */
+{const g='#ffd166',W='rgba(255,255,255,.42)';
+ const T={a:[5,'bc'],b:[4,'de'],c:[3,'lm'],d:[3,'fg'],e:[2,'jk'],f:[2,'hi'],g:[1,''],h:[1,''],i:[0,''],j:[1,''],k:[0,''],l:[2,'no'],m:[1,''],n:[1,''],o:[0,'']};
+ const LX={h:24,i:76,g:128,j:186,k:238,n:300,o:352,m:410};
+ const P={},seen=new Set(),first=new Set();
+ const place=(id,d)=>{const [n,ch]=T[id];if(!seen.has(n)){seen.add(n);first.add(id);}
+  for(const c of ch)place(c,d+1);
+  P[id]=[ch?(P[ch[0]][0]+P[ch[1]][0])/2:LX[id],34+d*46];};
+ place('a',0);
+ let b='';
+ for(const id in T)for(const c of T[id][1])b+=ed(P[id],P[c],first.has(c)?`stroke:${g};stroke-width:2.6`:`stroke:${W};stroke-width:1.4`,15);
+ for(const id in T){const p=P[id],on=first.has(id);
+  b+=`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="15" style="${on?`fill:rgba(255,209,102,.22);stroke:${g};stroke-width:2.2`:`fill:rgba(255,255,255,.06);stroke:${W};stroke-width:1.4`}"/>`;
+  b+=tx(p[0],p[1]+5.5,String(T[id][0]),'middle','lab',`${mono};fill:${on?'#fff':'rgba(255,255,255,.6)'}`);}
+ b+=tx(8,16,'fib(5) without a table: 15 calls','start','sm','opacity:1;fill:#fff');
+ b+=`<circle cx="306" cy="12" r="6" style="fill:rgba(255,209,102,.22);stroke:${g};stroke-width:2"/>`+tx(318,16,'first call of each n','start','sm','opacity:1;fill:#fff');
+ b+=`<circle cx="306" cy="32" r="6" style="fill:rgba(255,255,255,.06);stroke:${W};stroke-width:1.4"/>`+tx(318,36,'repeated call','start','sm','opacity:1;fill:#fff');
+ const F=[0,1,1,2,3,5],X0=129;
+ b+=tx(X0-10,271,'F(n)','end','sm',`${mono};opacity:1;fill:#fff`);
+ F.forEach((v,i)=>{b+=tx(X0+i*40+20,247,String(i),'middle','sm',`${mono};opacity:.85;fill:#fff`);
+  b+=rect(X0+i*40,252,40,28,'fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.65);stroke-width:1.2');
+  b+=tx(X0+i*40+20,271,String(v),'middle','lab',`${mono};fill:${g}`);});
+ b+=line(X0,293,X0+234,293,`stroke:${g};stroke-width:2`)+head(X0+240,293,0,g);
+ b+=tx(X0+250,297,'once each','start','sm','opacity:1;fill:#fff');
+ put('hero',svg('0 0 450 304','The calls made by plain recursion for fib(5), drawn as a tree of 15 circles, each labelled with its n. The first call for each value, fib(5), fib(4), fib(3), fib(2), fib(1) and fib(0), is gold; the other 9 calls repeat work already done and are faded. Below, a table of 6 cells holds F(0) to F(5): 0, 1, 1, 2, 3 and 5, filled once each from left to right.',b));
+ centre('hero');}
+
+/* chapter 1: the calls of fib(6) with memoization */
+{const C={6:[330,30],5:[270,76],4:[210,122],3:[150,168],2:[90,214],1:[30,260]};
+ const N=[];/* [label, position, kind, parent position] */
+ const go=(n,p,par,kind)=>{N.push([n,p,kind,par]);
+  if(kind!=='work')return;
+  const L=n-1===1?[C[1],'base']:[C[n-1],'work'];go(n-1,L[0],p,L[1]);
+  go(n-2,[p[0]+60,p[1]+46],p,n-2<2?'base':'table');};
+ go(6,C[6],null,'work');
+ const ST={work:'fill:var(--bm);stroke:var(--gold);stroke-width:2',table:'fill:var(--bg);stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 4',base:'fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.4'};
+ const WHY={work:'works out its value from two calls',table:'finds its value in the table',base:'a base case'};
+ let b='';
+ for(const [n,p,k,par] of N)if(par)b+=line(par[0],par[1]+13,p[0],p[1]-13,'stroke:currentColor;stroke-opacity:.45;stroke-width:1.5');
+ N.forEach(([n,p,k],i)=>{b+=pill(p[0],p[1],58,26,`fib(${n})`,ST[k],k==='work'?'font-weight:700':'');
+  b+=sm(p[0]+34,p[1]+5,String(i+1),'start','opacity:.8');
+  b+=hit(p[0]-29,p[1]-13,58,26,`call ${i+1}: fib(${n}), ${WHY[k]}`);});
+ const lg=(x,k,t)=>rect(x,289,24,14,ST[k],7)+sm(x+30,300,t,'start','opacity:1');
+ b+=lg(4,'work','works out its value')+lg(170,'table','found in the table')+lg(330,'base','base case');
+ put('fig-memo',svg('0 0 450 312',`The 11 calls made by fib(6) with memoization, numbered in order. Down the left edge fib(6), fib(5), fib(4), fib(3) and fib(2) work out their values (gold), ending at fib(1). On the right, fib(4), fib(3) and fib(2) find their values in the table (dashed), and fib(1) and fib(0) are base cases.`,b,450));
+ centre('fig-memo');}
+
+/* chapter 2: routes through a grid with one closed crossing */
+{const X0=70,DX=80,Y0=44,DY=62,N=[[1,1,1,1,1],[1,2,0,1,2],[1,3,3,4,6],[1,4,7,11,17]];
+ const P=(r,c)=>[X0+c*DX,Y0+r*DY];
+ let b='';
+ const road='stroke:currentColor;stroke-opacity:.16;stroke-width:8;stroke-linecap:round';
+ for(let r=0;r<4;r++)b+=line(X0,Y0+r*DY,X0+4*DX,Y0+r*DY,road);
+ for(let c=0;c<5;c++)b+=line(X0+c*DX,Y0,X0+c*DX,Y0+3*DY,road);
+ b+=ar(P(2,4),P(3,4),GOLD,2.6)+ar(P(3,3),P(3,4),GOLD,2.6);
+ for(let r=0;r<4;r++)for(let c=0;c<5;c++){const p=P(r,c),shut=r===1&&c===2,end=r===3&&c===4;
+  b+=`<circle cx="${p[0]}" cy="${p[1]}" r="16" style="fill:${end?'var(--bm)':'var(--bg)'};stroke:${shut?'var(--red)':end?'var(--gold)':'currentColor'};stroke-width:${shut||end?2.2:1.5}${shut?';stroke-dasharray:4 3':''}"/>`;
+  b+=num(p[0],p[1]+5,String(N[r][c]),'middle',shut?'var(--red)':'currentColor');
+  b+=vhit(p,`crossing (${r}, ${c}): ${shut?'closed, 0 routes':N[r][c]+(N[r][c]===1?' route':' routes')}`,18);}
+ b+=sm(P(1,2)[0]+22,P(1,2)[1]-14,'closed','start',`opacity:1;fill:var(--red);font-weight:700`);
+ b+=sm(X0-24,Y0+5,'start','end','opacity:1');
+ b+=sm(X0+3*DX+40,Y0+3*DY+40,'6 + 11 = 17 routes','middle',strong('var(--gold)'));
+ put('fig-grid',svg('0 0 450 290','A grid of streets with 4 rows and 5 columns of crossings. Each crossing shows the number of routes to it from the top-left crossing, moving right or down. Crossing (1, 2) is closed and counts 0. Rows: 1 1 1 1 1; 1 2 0 1 2; 1 3 3 4 6; 1 4 7 11 17. The far corner gets 6 from above plus 11 from the left: 17 routes.',b,450));
+ centre('fig-grid');}
+
+/* chapter 3: the knapsack table and the way back from its corner */
+{const X0=136,CW=36,Y0=30,RH=30,LB=['no items','+A 1 kg ₹ 1','+B 3 kg ₹ 4','+C 4 kg ₹ 5','+D 5 kg ₹ 7'];
+ const K=[[0,0,0,0,0,0,0,0],[0,1,1,1,1,1,1,1],[0,1,1,4,5,5,5,5],[0,1,1,4,5,6,6,9],[0,1,1,4,5,7,8,9]];
+ const path=[[4,7],[3,7],[2,3],[1,0]],on=(i,c)=>path.some(q=>q[0]===i&&q[1]===c);
+ const ctr=(i,c)=>[X0+c*CW+CW/2,Y0+i*RH+RH/2];
+ let b=sm(X0-8,20,'room (kg)','end','opacity:.85');
+ for(let c=0;c<8;c++)b+=sm(ctr(0,c)[0],20,String(c),'middle','opacity:.85');
+ K.forEach((row,i)=>{b+=sm(X0-8,Y0+i*RH+RH/2+5,LB[i],'end','opacity:1');
+  row.forEach((v,c)=>{b+=cell(X0+c*CW,Y0+i*RH,CW,RH,v,on(i,c)?{f:'var(--bm)',c:'var(--gold)',so:1,sw:2,b:1}:{});
+   b+=hit(X0+c*CW,Y0+i*RH,CW,RH,`K[${i}][${c}] = ${v}`);});});
+ for(let k=0;k+1<path.length;k++){const p=ctr(...path[k]),q=ctr(...path[k+1]);b+=ar(p,q,'var(--gold)',2.2,11);}
+ b+=sm(20,Y0+5*RH+24,'Back from the corner: 9 = 9 above, so D is out;','start','opacity:1')+sm(20,Y0+5*RH+42,'9 ≠ 5, so C is in; 4 ≠ 1, so B is in.','start','opacity:1');
+ put('fig-knap',svg('0 0 450 232','The knapsack table: rows for no items, then items A, B, C and D added one at a time, columns for 0 to 7 kg of room. Rows: 0 0 0 0 0 0 0 0; 0 1 1 1 1 1 1 1; 0 1 1 4 5 5 5 5; 0 1 1 4 5 6 6 9; 0 1 1 4 5 7 8 9. Gold cells mark the way back from the corner, 9: up to 9 (D left out), then to 4 in row B at 3 kg (C taken), then to 0 in row A at 0 kg (B taken).',b,450));
+ centre('fig-knap');}
+
+/* chapter 4: the three best ways to sell a 7 m rod */
+{const X0=104,U=40,P={1:1,2:5,3:8,6:17,7:18},rows=[['uncut',[7]],['6 + 1',[6,1]],['2 + 2 + 3',[2,2,3]]];
+ let b='';
+ for(let i=0;i<=7;i++)b+=line(X0+i*U,24,X0+i*U,184,'stroke:currentColor;stroke-opacity:.12;stroke-width:1')+sm(X0+i*U,18,String(i),'middle','opacity:.7');
+ b+=sm(X0-10,18,'m','end','opacity:.7');
+ rows.forEach(([lab,ps],r)=>{const y=30+r*54;let x=X0;
+  b+=tx(X0-10,y+25,lab,'end','lab');
+  for(const n of ps){b+=rect(x+1,y,n*U-2,40,'fill:var(--bm);stroke:var(--gold);stroke-width:1.4',6);
+   b+=tx(x+n*U/2,y+17,`${n} m`,'middle','sm','opacity:1;font-weight:700')+tx(x+n*U/2,y+33,`₹ ${P[n]}`,'middle','sm','opacity:1');
+   b+=hit(x,y,n*U,40,`a ${n} m piece sells for ₹ ${P[n]}`);x+=n*U;}
+  b+=tx(X0+7*U+10,y+25,'₹ 18','start','sm',strong('var(--gold)'));});
+ put('fig-rod',svg('0 0 450 192','Three bars, each 7 m long. Uncut: one piece of 7 m for ₹ 18. Cut as 6 m and 1 m: ₹ 17 + ₹ 1 = ₹ 18. Cut as 2 m, 2 m and 3 m: ₹ 5 + ₹ 5 + ₹ 8 = ₹ 18.',b,450));
+ centre('fig-rod');}
+
+/* chapter 5: the LCS table and the walk back */
+{const X='qpqrr',Y='pqprqrp',X0=78,CW=42,Y0=34,RH=30;
+ const L=[...Array(6)].map(()=>Array(8).fill(0));
+ for(let i=1;i<=5;i++)for(let j=1;j<=7;j++)L[i][j]=X[i-1]===Y[j-1]?L[i-1][j-1]+1:Math.max(L[i-1][j],L[i][j-1]);
+ const walk=[];{let i=5,j=7;walk.push([i,j]);while(i>0&&j>0){if(X[i-1]===Y[j-1]){i--;j--;}else if(L[i-1][j]>=L[i][j-1])i--;else j--;walk.push([i,j]);}}
+ const ctr=(i,j)=>[X0+j*CW+CW/2,Y0+i*RH+RH/2];
+ let b='';
+ for(let j=1;j<=7;j++)b+=tx(ctr(0,j)[0],24,Y[j-1],'middle','lab',mono);
+ for(let i=1;i<=5;i++)b+=tx(X0-12,ctr(i,0)[1]+5,X[i-1],'end','lab',mono);
+ for(let i=0;i<=5;i++)for(let j=0;j<=7;j++){const m=i&&j&&X[i-1]===Y[j-1];
+  b+=cell(X0+j*CW,Y0+i*RH,CW,RH,'',m?{f:'var(--bm)',c:'var(--gold)',so:.9}:{});}
+ b+=`<polyline points="${walk.map(q=>ctr(...q).map(r1).join(',')).join(' ')}" style="fill:none;stroke:var(--blue);stroke-opacity:.32;stroke-width:14;stroke-linejoin:round;stroke-linecap:round"/>`;
+ for(let i=0;i<=5;i++)for(let j=0;j<=7;j++){const p=ctr(i,j),m=i&&j&&X[i-1]===Y[j-1];
+  b+=tx(p[0],p[1]+5,String(L[i][j]),'middle','sm',`${mono};font-size:14px;opacity:1;${m?'font-weight:700':''}`);
+  b+=hit(X0+j*CW,Y0+i*RH,CW,RH,`l(${i}, ${j}) = ${L[i][j]}${m?`, a match of ${X[i-1]}`:''}`);}
+ const rec=walk.filter(([i,j])=>i&&j&&X[i-1]===Y[j-1]).map(([i])=>X[i-1]).reverse();
+ b+=sm(X0,Y0+6*RH+24,`Matches on the walk, read from the top: ${rec.join(' ')}`,'start','opacity:1;font-weight:700');
+ put('fig-lcs',svg('0 0 450 248',`The LCS table for qpqrr down the side and pqprqrp along the top. Rows: 0 0 0 0 0 0 0 0; 0 0 1 1 1 1 1 1; 0 1 1 2 2 2 2 2; 0 1 2 2 2 3 3 3; 0 1 2 2 3 3 4 4; 0 1 2 2 3 3 4 4. Gold cells are matches. A blue band walks back from the bottom-right 4 to the top edge, through the matches r, q, p and q, which read from the top spell ${rec.join('')}.`,b,450));
+ centre('fig-lcs');}
+
+/* chapter 6: two orders that respect the arrows */
+{const S=36,G=[[20,40,'row by row'],[250,40,'by anti-diagonals']];
+ let b='';
+ G.forEach(([x0,y0,t],gi)=>{b+=tx(x0+2.5*S,y0-14,t,'middle','lab');
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){const x=x0+j*S,y=y0+i*S,edge=!i||!j;
+   const v=edge?'':gi?i+j-1:(i-1)*4+j;
+   const tgt=gi?i===3&&j===2:i===2&&j===3,src=gi?(i===2&&j===2)||(i===3&&j===1):(i===1&&j===3)||(i===2&&j===2);
+   const f=edge?'currentColor':tgt?'var(--bm)':src?'var(--be)':gi&&(i+j)%2?'var(--tb)':'var(--bg)';
+   b+=rect(x,y,S,S,`fill:${f};${edge?'fill-opacity:.08;':''}stroke:currentColor;stroke-opacity:.3;stroke-width:1`);
+   if(v!=='')b+=tx(x+S/2,y+S/2+5,String(v),'middle','sm',`${mono};font-size:14px;opacity:1;${tgt?'font-weight:700':''}`);
+   if(v!=='')b+=hit(x,y,S,S,gi?`cell (${i}, ${j}): round ${v}, since i + j = ${i+j}`:`cell (${i}, ${j}): filled ${ord(v)}`);}
+  const [ti,tj]=gi?[3,2]:[2,3],c=(i,j)=>[x0+j*S+S/2,y0+i*S+S/2];
+  b+=ar(c(ti-1,tj),c(ti,tj),'var(--gold)',2.2,9)+ar(c(ti,tj-1),c(ti,tj),'var(--gold)',2.2,9);});
+ b+=sm(20,40+5*S+24,'Grey: row 0 and column 0, given at the start.','start','opacity:.85');
+ put('fig-order',svg('0 0 450 252','Two 5 by 5 tables whose row 0 and column 0 are given. Left, filled row by row: the 16 inner cells are numbered 1 to 16 along each row; cell 7 reads cell 3 above it and cell 6 to its left. Right, filled by anti-diagonals: each inner cell holds its round, i + j − 1, from 1 to 7; a cell in round 4 reads two cells of round 3. Gold arrows show the two reads.',b,450));
+ centre('fig-order');}
+
+/* chapter 7: edit distance from GATE to GRADE */
+{const X='GATE',Y='GRADE',X0=96,CW=52,Y0=36,RH=32;
+ const D=[...Array(5)].map((_,i)=>[...Array(6)].map((_,j)=>i?(j?0:i):j));
+ for(let i=1;i<=4;i++)for(let j=1;j<=5;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(X[i-1]===Y[j-1]?0:1));
+ const path=[[0,0],[1,1],[1,2],[2,3],[3,4],[4,5]],onp=(i,j)=>path.some(q=>q[0]===i&&q[1]===j);
+ const ctr=(i,j)=>[X0+j*CW+CW/2,Y0+i*RH+RH/2];
+ let b='';
+ for(let j=1;j<=5;j++)b+=tx(ctr(0,j)[0],26,Y[j-1],'middle','lab',mono);
+ for(let i=1;i<=4;i++)b+=tx(X0-12,ctr(i,0)[1]+5,X[i-1],'end','lab',mono);
+ for(let i=0;i<=4;i++)for(let j=0;j<=5;j++)b+=cell(X0+j*CW,Y0+i*RH,CW,RH,'',onp(i,j)?{f:'var(--bm)',c:'var(--gold)',so:.9}:{});
+ b+=`<polyline points="${path.map(q=>ctr(...q).map(r1).join(',')).join(' ')}" style="fill:none;stroke:var(--gold);stroke-opacity:.5;stroke-width:5;stroke-linejoin:round;stroke-linecap:round"/>`;
+ for(let i=0;i<=4;i++)for(let j=0;j<=5;j++){const p=ctr(i,j);
+  b+=tx(p[0],p[1]+5,String(D[i][j]),'middle','sm',`${mono};font-size:14px;opacity:1;${onp(i,j)?'font-weight:700':''};paint-order:stroke;stroke:var(--bg);stroke-width:4px`);
+  b+=hit(X0+j*CW,Y0+i*RH,CW,RH,`D(${i}, ${j}) = ${D[i][j]}: ${X.slice(0,i)||'nothing'} to ${Y.slice(0,j)||'nothing'}`);}
+ const a=ctr(1,1),c=ctr(1,2),d=ctr(2,3),e=ctr(3,4);
+ b+=pill((a[0]+c[0])/2,a[1],30,18,'+R','fill:var(--bg);stroke:var(--gold);stroke-width:1.4','font-weight:700;fill:var(--gold)');
+ b+=pill((d[0]+e[0])/2,(d[1]+e[1])/2,40,18,'T→D','fill:var(--bg);stroke:var(--gold);stroke-width:1.4','font-weight:700;fill:var(--gold)');
+ b+=sm(X0,Y0+5*RH+24,'keep G, insert R, keep A, replace T by D, keep E','start','opacity:1');
+ put('fig-edit',svg('0 0 450 232','The edit-distance table from GATE, down the side, to GRADE, along the top. Rows: 0 1 2 3 4 5; 1 0 1 2 3 4; 2 1 1 1 2 3; 3 2 2 2 2 3; 4 3 3 3 3 2. A gold path runs from the top-left 0 to the bottom-right 2: keep G, insert R, keep A, replace T by D, keep E.',b,450));
+ centre('fig-edit');}
+
+/* chapter 8: L(i) for each number, and one longest increasing subsequence */
+{const A=[5,2,8,6,3,6,9,7],L=A.map(()=>1);
+ A.forEach((v,i)=>{for(let j=0;j<i;j++)if(A[j]<v)L[i]=Math.max(L[i],L[j]+1);});
+ const G=[1,4,5,6],X0=78,DX=46,Y=96;
+ let b=sm(X0-19,30,'one longest: '+G.map(i=>A[i]).join(', '),'start',strong('var(--gold)'));
+ for(let k=0;k+1<G.length;k++){const x1=X0+G[k]*DX,x2=X0+G[k+1]*DX,h=12+7*(G[k+1]-G[k]);
+  const cx=(x1+x2)/2,cy=Y-2-2*h,a=Math.atan2(Y-2-cy,x2-cx);
+  b+=`<path d="M${x1} ${Y-2}Q${cx} ${cy} ${r1(x2-6*Math.cos(a))} ${r1(Y-2-6*Math.sin(a))}" style="fill:none;stroke:var(--gold);stroke-width:2.2"/>`+head(x2,Y-2,a,'var(--gold)');}
+ b+=tx(X0-30,Y+22,'A[i]','end','sm',`${mono};opacity:1`)+tx(X0-30,Y+64,'L(i)','end','sm',`${mono};opacity:1`);
+ A.forEach((v,i)=>{const x=X0+i*DX,on=G.includes(i);
+  b+=cell(x-19,Y,38,34,v,on?{f:'var(--bm)',c:'var(--gold)',so:1,sw:2,b:1,rx:6}:{rx:6,so:.5});
+  b+=tx(x,Y+64,String(L[i]),'middle','sm',`${mono};font-size:14px;opacity:1;${on?'font-weight:700;fill:var(--gold)':''}`);
+  b+=hit(x-21,Y,42,74,`A[${i}] = ${v}: the longest increasing subsequence ending here has length ${L[i]}`);});
+ put('fig-lis',svg('0 0 450 172',`The list 5, 2, 8, 6, 3, 6, 9, 7 in boxes, with L(i) below each: ${L.join(', ')}. Gold arcs join 2, 3, 6 and 9, one longest increasing subsequence, of length 4.`,b,450));
+ centre('fig-lis');}
+
+/* chapter 9: the matrix-chain triangle for GATE 2016, and the order it finds */
+{const p=[10,5,20,10,5],n=4,m={},s={};
+ for(let i=1;i<=n;i++)m[i+','+i]=0;
+ for(let len=2;len<=n;len++)for(let i=1;i+len-1<=n;i++){const j=i+len-1;m[i+','+j]=Infinity;
+  for(let k=i;k<j;k++){const v=m[i+','+k]+m[(k+1)+','+j]+p[i-1]*p[k]*p[j];if(v<m[i+','+j]){m[i+','+j]=v;s[i+','+j]=k;}}}
+ const used=new Set();const mark=(i,j)=>{if(i===j)return;used.add(i+','+j);mark(i,s[i+','+j]);mark(s[i+','+j]+1,j);};mark(1,n);
+ const W=62,H=40,cx=(i,j)=>44+66*(i-1)+33*(j-i),cy=(i,j)=>196-50*(j-i);
+ let b='';
+ for(let len=1;len<=n;len++)for(let i=1;i+len-1<=n;i++){const j=i+len-1,x=cx(i,j),y=cy(i,j),on=used.has(i+','+j);
+  b+=rect(x-W/2,y-H/2,W,H,`fill:${on?'var(--bm)':'var(--bg)'};stroke:${on?'var(--gold)':'currentColor'};stroke-opacity:${on?1:.4};stroke-width:${on?2:1.2}`,6);
+  if(i===j)b+=tx(x,y-1,`A${i}`,'middle','lab')+sm(x,y+14,'0','middle','opacity:.85');
+  else b+=tx(x,y-1,String(m[i+','+j]),'middle','lab',mono)+sm(x,y+14,`split ${s[i+','+j]}`,'middle','opacity:.85');
+  b+=hit(x-W/2,y-H/2,W,H,i===j?`A${i}, ${p[i-1]} × ${p[i]}: cost 0`:`A${i} to A${j}: least cost ${m[i+','+j]}, best split after A${s[i+','+j]}`);}
+ b+=line(290,24,290,250,'stroke:currentColor;stroke-opacity:.2;stroke-width:1');
+ const T={r:[360,46],a1:[318,106],x:[398,106],y:[360,166],a4:[432,166],a2:[330,226],a3:[390,226]};
+ const E=[['r','a1'],['r','x'],['x','y'],['x','a4'],['y','a2'],['y','a3']];
+ for(const [u,v] of E)b+=line(...T[u],...T[v],'stroke:currentColor;stroke-opacity:.5;stroke-width:1.6');
+ for(const [k,t] of [['a1','A1'],['a2','A2'],['a3','A3'],['a4','A4']]){const [x,y]=T[k];b+=rect(x-15,y-11,30,22,'fill:var(--bg);stroke:currentColor;stroke-width:1.4',5)+sm(x,y+4.5,t,'middle','opacity:1;font-weight:700');}
+ for(const [k,c,dx,an] of [['r',250,-20,'end'],['x',250,20,'start'],['y',1000,-20,'end']]){const [x,y]=T[k];
+  b+=`<circle cx="${x}" cy="${y}" r="13" style="fill:var(--bm);stroke:var(--gold);stroke-width:1.8"/>`+tx(x,y+5,'×','middle','lab');
+  b+=sm(x+dx,y+5,String(c),an,strong('var(--gold)'));}
+ b+=sm(370,262,'1000 + 250 + 250 = 1500','middle','opacity:1;font-weight:700');
+ put('fig-chain',svg('0 0 450 272','Left, a triangle of cells. Bottom row: A1, A2, A3 and A4, cost 0 each. Above them, the chains of two: 1000 (split after A1), 1000 (after A2), 1000 (after A3). Chains of three: 1500 (after A1) and 1250 (after A3). Top: 1500, split after A1. Gold cells are the pieces of the best order. Right, its tree: A2 times A3 costs 1000, times A4 costs 250, and A1 times that costs 250: 1500 in all.',b,450));
+ centre('fig-chain');}
+
+/* chapter 10: three search trees on A to E */
+{const F={A:4,B:2,C:1,D:3,E:6},R={A:0,B:1,C:2,D:3,E:4};
+ const TR=[[76,'C at the root','middle key',{C:[1],A:[2,'C'],E:[2,'C'],B:[3,'A'],D:[3,'E']}],
+  [225,'E at the root','most looked up',{E:[1],A:[2,'E'],D:[3,'A'],B:[4,'D'],C:[5,'B']}],
+  [374,'D at the root','optimal',{D:[1],A:[2,'D'],E:[2,'D'],B:[3,'A'],C:[4,'B']}]];
+ let b='';
+ for(const [c,t1,t2,T] of TR){const P=k=>[c-44+R[k]*22,64+(T[k][0]-1)*40],best=t2==='optimal',nb=k=>Object.keys(T).filter(o=>o===T[k][1]||T[o][1]===k).map(P);
+  for(const k in T)if(T[k][1])b+=ed(P(T[k][1]),P(k),'stroke:currentColor;stroke-opacity:.55;stroke-width:1.6',13);
+  let cost=0;const parts=[];
+  for(const k in T){const p=P(k);cost+=F[k]*T[k][0];parts.push(`${k} ${F[k]} × ${T[k][0]}`);
+   b+=`<circle cx="${p[0]}" cy="${p[1]}" r="13" style="fill:${best?'var(--bm)':'var(--bg)'};stroke:${best?'var(--gold)':'currentColor'};stroke-width:1.6"/>`+tx(p[0],p[1]+5,k,'middle','lab');
+   const q=freeSpot(p,nb(k));b+=tx(q[0],q[1]+4,String(F[k]),'middle','ix','opacity:.9;font-weight:700');
+   b+=vhit(p,`${k}, looked up ${F[k]} times, at level ${T[k][0]}: ${F[k]*T[k][0]}`,14);}
+  b+=tx(c,18,t1,'middle','lab')+sm(c,36,t2,'middle','opacity:.85');
+  b+=tx(c,258,`cost ${cost}`,'middle','sm',best?strong('var(--gold)'):'opacity:1;font-weight:700');
+  b+=hit(c-60,244,120,20,`${parts.join(', ')}: ${cost}`);}
+ put('fig-obst',svg('0 0 450 268','Three binary search trees on A to E, looked up 4, 2, 1, 3 and 6 times. Left, C at the root, A and E below it, B under A and D under E: cost 36. Middle, E at the root, then A, D, B and C one below the other: cost 36. Right, the optimal tree: D at the root, A and E below it, B under A and C under B: cost 33.',b,450));
+ centre('fig-obst');}
+
+/* chapter 10: the five search trees on three keys */
+{const F={A:5,B:1,C:3},R={A:0,B:1,C:2};
+ const TS=[{A:[1],B:[2,'A'],C:[3,'B']},{A:[1],C:[2,'A'],B:[3,'C']},{B:[1],A:[2,'B'],C:[2,'B']},{C:[1],A:[2,'C'],B:[3,'A']},{C:[1],B:[2,'C'],A:[3,'B']}];
+ let b='';
+ TS.forEach((T,ti)=>{const c=47+ti*89,P=k=>[c-24+R[k]*24,44+(T[k][0]-1)*40],nb=k=>Object.keys(T).filter(o=>o===T[k][1]||T[o][1]===k).map(P);let cost=0;
+  for(const k in T)cost+=F[k]*T[k][0];
+  const best=cost===14;
+  for(const k in T)if(T[k][1])b+=ed(P(T[k][1]),P(k),'stroke:currentColor;stroke-opacity:.55;stroke-width:1.6',12);
+  for(const k in T){const p=P(k);
+   b+=`<circle cx="${p[0]}" cy="${p[1]}" r="12" style="fill:${best?'var(--bm)':'var(--bg)'};stroke:${best?'var(--gold)':'currentColor'};stroke-width:1.6"/>`+tx(p[0],p[1]+5,k,'middle','sm','opacity:1;font-weight:700');
+   const q=freeSpot(p,nb(k),18);b+=tx(q[0],q[1]+4,String(F[k]),'middle','ix','opacity:.9;font-weight:700');}
+  b+=tx(c,160,`cost ${cost}`,'middle','sm',best?strong('var(--gold)'):'opacity:1;font-weight:700');
+  b+=hit(c-44,20,88,150,Object.keys(T).map(k=>`${k} ${F[k]} × ${T[k][0]}`).join(', ')+`: ${cost}`);});
+ put('fig-five',svg('0 0 450 170','The five binary search trees on A, B and C, looked up 5, 1 and 3 times. A, then B, then C one below the other: 16. A, then C, with B under C: 14, the best. B at the root with A and C below: 17. C, then A, with B under A: 16. C, then B, then A: 20.',b,450));
+ centre('fig-five');}
+
+/* chapter 11: GATE 2010's graph and its lightest paths from vertex 1 */
+{const ORD=[1,0,4,2,3],P={};
+ ORD.forEach((v,k)=>{const a=(-90+72*k)*Math.PI/180;P[v]=[225+108*Math.cos(a),160+108*Math.sin(a)];});
+ const W=[[0,1,8,1,4],[1,0,12,4,9],[8,12,0,7,3],[1,4,7,0,2],[4,9,3,2,0]];
+ const GP=['10','04','42'],DP=['03','34'],has=(L,u,v)=>L.includes(''+u+v)||L.includes(''+v+u);
+ const d3=[1,0,8,2,4];
+ let b='';
+ for(let u=0;u<5;u++)for(let v=u+1;v<5;v++){const st=has(GP,u,v)?TREE:has(DP,u,v)?'stroke:var(--blue);stroke-width:2.4;stroke-dasharray:7 5':FAINT;
+  b+=ed(P[u],P[v],st)+ehit(P[u],P[v],`edge ${u}–${v}, weight ${W[u][v]}`);}
+ for(let u=0;u<5;u++)for(let v=u+1;v<5;v++){const [x,y]=mid(P[u],P[v]);b+=wl(x,y,W[u][v],has(GP,u,v)?'var(--gold)':has(DP,u,v)?'var(--blue)':'currentColor');}
+ for(let v=0;v<5;v++){b+=nd(P[v],String(v),v===1?{c:'var(--gold)',sw:2.6}:{});
+  const a=Math.atan2(P[v][1]-160,P[v][0]-225),q=[225+142*Math.cos(a),160+142*Math.sin(a)];
+  b+=dbox(q[0],q[1],d3[v],'var(--gold)')+vhit(P[v],`vertex ${v}: lightest weight from 1 with at most 3 edges is ${d3[v]}`);}
+ b+=key(16,312,TREE,'at most 3 edges: 1, 0, 4, 2 = 8')+key(250,312,'stroke:var(--blue);stroke-width:2.4;stroke-dasharray:7 5','4 edges: 7');
+ put('fig-bf',svg('0 0 450 322','Five vertices, 0 to 4, every pair joined. Weights: 0–1 is 1, 0–2 is 8, 0–3 is 1, 0–4 is 4, 1–2 is 12, 1–3 is 4, 1–4 is 9, 2–3 is 7, 2–4 is 3, 3–4 is 2. Gold: the path 1, 0, 4, 2 of weight 8, the lightest with at most 3 edges. Dashed: the detour 0, 3, 4, which makes 1, 0, 3, 4, 2 of weight 7 with 4 edges. Beside each vertex, its lightest weight from 1 with at most 3 edges: vertex 0 is 1, vertex 1 is 0, vertex 2 is 8, vertex 3 is 2, vertex 4 is 4.',b,450));
+ centre('fig-bf');}
+
+/* chapter 12: the graph and its distance table, shaded by the round that last improved each entry */
+{const P={1:[40,130],2:[120,50],3:[200,130],4:[120,210]};
+ const E=[[1,2,3,.5],[1,3,6,.3],[2,3,-2,.5],[2,4,5,.3],[3,4,1,.5],[4,1,2,.5]];
+ let b='';
+ for(const [u,v,w] of E)b+=ar(P[u],P[v],w<0?'var(--red)':'currentColor',w<0?2.4:1.6)+ehit(P[u],P[v],`edge ${u} → ${v}, weight ${String(w).replace('-','−')}`);
+ for(const [u,v,w,t] of E){const [x,y]=mid(P[u],P[v],t);b+=wl(x,y,String(w).replace('-','−'),w<0?'var(--red)':'currentColor');}
+ for(const k in P)b+=nd(P[k],k);
+ const D=[[0,3,1,2],[1,0,-2,-1],[3,6,0,1],[2,5,3,0]],RD=[[0,0,2,3],[4,0,0,3],[4,4,0,0],[0,1,2,0]];
+ const X0=272,CW=42,Y0=56,RH=36;
+ for(let j=0;j<4;j++)b+=tx(X0+j*CW+CW/2,46,String(j+1),'middle','lab');
+ for(let i=0;i<4;i++){b+=tx(X0-12,Y0+i*RH+RH/2+5,String(i+1),'end','lab');
+  for(let j=0;j<4;j++){const k=RD[i][j],x=X0+j*CW,y=Y0+i*RH,v=String(D[i][j]).replace('-','−');
+   b+=rect(x,y,CW,RH,`fill:${k?'var(--blue)':'var(--bg)'};${k?`fill-opacity:${(.1+.12*k).toFixed(2)};`:''}stroke:currentColor;stroke-opacity:.3;stroke-width:1`);
+   b+=tx(x+CW/2,y+RH/2+5,v,'middle','sm',`${mono};font-size:14px;opacity:1;font-weight:700`);
+   if(k)b+=tx(x+CW-4,y+11,String(k),'end','ix','opacity:.95');
+   b+=hit(x,y,CW,RH,`from ${i+1} to ${j+1}: ${v}${i===j?'':k?`, last improved in round ${k}`:', the edge itself, never improved'}`);}}
+ b+=sm(X0,232,'last improved in round','start','opacity:.85');
+ for(let k=1;k<=4;k++)b+=rect(X0+(k-1)*CW,240,CW-6,18,`fill:var(--blue);fill-opacity:${(.1+.12*k).toFixed(2)};stroke:currentColor;stroke-opacity:.3;stroke-width:1`,3)+tx(X0+(k-1)*CW+(CW-6)/2,254,String(k),'middle','sm',`${mono};opacity:1;font-weight:700`);
+ put('fig-floyd',svg('0 0 450 266','Left, four vertices with the directed edges 1 to 2 of weight 3, 1 to 3 of 6, 2 to 3 of −2 (in red), 2 to 4 of 5, 3 to 4 of 1 and 4 to 1 of 2. Right, the table of shortest distances, rows from and columns to: row 1 is 0, 3, 1, 2; row 2 is 1, 0, −2, −1; row 3 is 3, 6, 0, 1; row 4 is 2, 5, 3, 0. Shading and a small number give the round that last improved each entry: 1 to 3 in round 2, 1 to 4 in round 3, 2 to 1 in round 4, 2 to 4 in round 3, 3 to 1 and 3 to 2 in round 4, 4 to 2 in round 1 and 4 to 3 in round 2.',b,450));
+ centre('fig-floyd');}
+
+/* chapter 13: the four shapes of table */
+{let b='';const sq=(x,y,s=14,f='var(--bg)')=>rect(x,y,s,s,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1`);
+ for(let i=0;i<6;i++)b+=sq(14+i*14,52,14,i<4?'var(--be)':'var(--bg)');
+ b+=line(14,82,90,82,'stroke:var(--gold);stroke-width:2')+head(98,82,0,'var(--gold)');
+ for(let i=0;i<5;i++)for(let j=0;j<5;j++)b+=sq(133+j*14,30+i*14,14,i<2||(i===2&&j<3)?'var(--be)':'var(--bg)');
+ b+=line(133,22,195,22,'stroke:var(--gold);stroke-width:2')+head(203,22,0,'var(--gold)');
+ b+=line(125,30,125,92,'stroke:var(--gold);stroke-width:2')+head(125,100,Math.PI/2,'var(--gold)');
+ for(let i=0;i<5;i++)for(let j=i;j<5;j++)b+=sq(245+j*14,30+i*14,14,j-i<2?'var(--be)':'var(--bg)');
+ b+=line(246,96,268,74,'stroke:var(--gold);stroke-width:2')+head(274,68,-Math.PI/4,'var(--gold)');
+ const V=[[356,64],[380,38],[380,90],[406,64],[432,90]],EV=[[0,1],[0,2],[1,3],[2,3],[3,4],[2,4]];
+ for(const [u,v] of EV)b+=ar(V[u],V[v],'currentColor',1.4,9);
+ V.forEach((p,i)=>{b+=`<circle cx="${p[0]}" cy="${p[1]}" r="9" style="fill:var(--be);stroke:currentColor;stroke-width:1.2"/>`+tx(p[0],p[1]+4,String(i+1),'middle','ix','opacity:1;font-weight:700');});
+ [[56,'a row','left to right'],[168,'a grid','row by row'],[280,'a triangle','by length'],[392,'a graph','topological order']].forEach(([x,t,s])=>{b+=tx(x,126,t,'middle','lab')+sm(x,144,s,'middle','opacity:.85');});
+ put('fig-shapes',svg('0 0 450 154','Four small drawings. A row of cells filled from left to right. A grid filled row by row, each row from left to right. A triangle of cells filled by the length of the piece, from the diagonal outwards. A graph of five vertices numbered in topological order, every edge going forward.',b,450));
+ centre('fig-shapes');}
+}
+</script>
+</body>
+</html>
