@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Routers and routing algorithms for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: what a router does, forwarding and routing, least-cost paths and sink trees, Dijkstra’s algorithm by hand, link state routing and flooding, the Bellman–Ford equation and distance vector routing in rounds, links that carry no traffic, count to infinity, split horizon and poisoned reverse, link state against distance vector, RIP, OSPF and BGP, hierarchical routing, and the leaky bucket and token bucket, with the past GATE questions worked in full, a revision sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>Routers and routing algorithms, made simple</h1>
+   <p class="lead">A packet crosses the Internet one router at a time, and each router decides on its own where to send it next. This book shows how routers fill in the tables behind those decisions: by learning the whole map and running Dijkstra’s algorithm, or by trading distance vectors with their neighbours. It shows what goes wrong when a link fails, how RIP, OSPF and BGP put the ideas to work, and how a token bucket keeps a sender’s bursts in check. Each idea comes in short, plain steps, with worked examples and the past GATE questions on it.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 19 past questions on this chapter, in 12 of the 20 years from 2007 to 2026. This book works 13 of them in full. The other 6 are about forwarding tables and the IP header; the third networks book works them, and Chapter 1 lists them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">The least-cost paths from A form a tree. D–F is never used: D reaches F more cheaply through E.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#routing">Routing</a><a href="#paths">Least-cost paths</a><a href="#dijkstra">Dijkstra</a><a href="#ls">Link state</a><a href="#flood">Flooding</a><a href="#dv">Distance vectors</a><a href="#rounds">Rounds</a><a href="#links">Unused links</a><a href="#cti">Count to infinity</a><a href="#split">Split horizon</a><a href="#compare">LS or DV</a><a href="#internet">RIP, OSPF, BGP</a><a href="#bucket">Token bucket</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 ROUTERS AND ROUTING ============ -->
+<section id="routing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Routers and routing: finding the way</h2>
+ <div class="text">
+  <p>The network layer carries each packet from the host that sends it to the host that should get it, across many links. The machines in the middle that pass packets on are <strong>routers</strong>. A router does two different jobs, and GATE likes to check that you keep them apart.</p>
+  <ul class="pts">
+   <li><strong>Forwarding</strong>: a packet arrives, and the router looks up its destination address in its <strong>forwarding table</strong> and sends it out on the right link. This happens for every packet, in hardware, in a few nanoseconds. The lookup is the longest prefix match of the third networks book (its Chapter 7).</li>
+   <li><strong>Routing</strong>: deciding what the forwarding table should say, that is, which way is best to each destination. A <strong>routing algorithm</strong> does this in software, by exchanging messages with other routers, every few seconds or whenever something changes.</li>
+  </ul>
+ </div>
+ <div class="box key"><b>Remember</b><p>Forwarding is local and fast: one packet, one table lookup, one link out. Routing is network-wide and slow: it builds the tables that forwarding reads. Forwarding is the turn you take at a junction; routing is planning the trip on a map.</p></div>
+ <h3>Inside a router</h3>
+ <figure><div id="fig-router"></div><figcaption>A router with three input ports and three output ports. Packets cross the switching fabric from an input port to an output port, and wait in the output queue for their link. The routing processor computes the forwarding table and gives each input port a copy.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li><strong>Input ports</strong> take packets off their links, look up each destination in their copy of the forwarding table, and pass the packet to the switching fabric.</li>
+  <li>The <strong>switching fabric</strong> moves each packet to its output port: through shared memory, over a shared bus, or across a crossbar, a grid of paths that can carry several packets at once.</li>
+  <li><strong>Output ports</strong> hold a queue of packets waiting for their link. If packets come in for one link faster than it can send them, its queue grows, and once the queue is full, new packets are dropped. This is where congestion turns into lost packets.</li>
+  <li>The <strong>routing processor</strong> runs the routing protocol, computes the forwarding table and copies it to the input ports.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>Packets can wait at an input port too. If the packet at the head of an input queue waits for a busy output port, every packet behind it waits as well, even one going to an idle output. This is <strong>head-of-line blocking</strong>.</p></div>
+ <h3>The network as a graph</h3>
+ <div class="text"><p>A routing algorithm sees the network as a graph.</p><ul class="pts">
+  <li>Each router is a node, and each link between two routers is an edge.</li>
+  <li>Each link has a <strong>cost</strong>, set by the network’s operator: for example its delay, or a smaller number for a faster link. The cost of a path is the sum of the costs of its links.</li>
+  <li>The routing algorithm finds the <strong>least-cost path</strong> between routers. When every link costs 1, the least-cost path is simply the one with the fewest links, or <strong>hops</strong>.</li>
+ </ul></div>
+ <h3>Kinds of routing</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Static</strong> routing: an operator types the routes in by hand. It suits a small network that rarely changes. <strong>Dynamic</strong>, or adaptive, routing: the routers work the routes out themselves and redo them when a link fails or a cost changes.</li>
+  <li><strong>Global</strong> routing: every router learns the whole map, then computes its own routes. This is <strong>link state</strong> routing (Chapter 4), and the computation is Dijkstra’s algorithm (Chapter 3).</li>
+  <li><strong>Decentralized</strong> routing: a router knows only its own links and what its neighbours tell it. This is <strong>distance vector</strong> routing (Chapter 6).</li>
+ </ul></div>
+ <h3>Six questions the third book works</h3>
+ <div class="text"><p>Six of the 19 past questions on this chapter are really about forwarding tables and the IP header, and the third networks book, “IP addresses and the IP header, made simple”, works them in full.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td>2015</td><td>The next hops for four addresses, from a table of /23 and /22 rows and a default route</td><td>i-a, ii-c, iii-e, iv-d: option (A)</td><td>The third book, Chapter 7</td></tr>
+   <tr><td>2022</td><td>Which prefixes together aggregate the four subnets of a routing table</td><td>12.20.164.0/22 and 12.20.168.0/22: options (B) and (D)</td><td>The third book, Chapter 6</td></tr>
+   <tr><td>2023</td><td>The interface for 200.150.68.118, from rows /16, /19, /24 and /27 and a default route</td><td>Interface 3</td><td>The third book, Chapter 7</td></tr>
+   <tr><td>2024</td><td>The packets forwarded via R2 when five hosts get 20 packets each</td><td>40</td><td>The third book, Chapter 7</td></tr>
+   <tr><td>2025</td><td>The interface for 145.36.109.70, from rows /16, /17, /18 and /24 and a default route</td><td>E3, option (A)</td><td>The third book, Chapter 7</td></tr>
+   <tr><td>2025</td><td>Which protocol cannot be the one named in an IPv4 header’s protocol field</td><td>RIP, option (D): its messages ride inside UDP</td><td>The third book, Chapter 9</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 2 LEAST-COST PATHS ============ -->
+<section id="paths" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Least-cost paths and sink trees</h2>
+ <div class="text">
+  <p>This book uses one network again and again: six routers, A to F, joined by eight links. It is drawn at the top of the book, with the cost of each link written on it.</p>
+  <ul class="pts">
+   <li>Links and costs: A–B 2, A–C 1, B–C 2, B–D 2, C–E 4, D–E 2, D–F 5 and E–F 2.</li>
+   <li>Links work both ways, at the same cost in each direction.</li>
+  </ul>
+ </div>
+ <h3>Adding up a path</h3>
+ <div class="text"><p>The cost of a path is the sum of its link costs. For a small network you can list the paths that never visit a router twice and compare them. From A to F:</p></div>
+<pre class="calc">A–C–E–F   = 1 + 4 + 2 = 7       best
+A–B–D–E–F = 2 + 2 + 2 + 2 = 8
+A–B–D–F   = 2 + 2 + 5 = 9</pre>
+ <div class="text"><p>The best path is not always the one with the fewest hops. From D to F the direct link costs more than the way round through E:</p></div>
+<pre class="calc">D–F   = 5           1 hop
+D–E–F = 2 + 2 = 4   2 hops, best</pre>
+ <div class="box trap"><b>Trap</b><p>“Shortest” in routing means least cost, not fewest hops. Only when every link costs 1 are the two the same.</p></div>
+ <h3>The optimality principle</h3>
+ <div class="text"><p>Every piece of a best path is itself a best path. The best path from A to F is A–C–E–F, so the best path from C to F is C–E–F, and the best path from E to F is E–F.</p><ul class="pts">
+  <li>Why: if C had a cheaper way to F, A could go to C and then take that cheaper way, and A–C–E–F would not have been the best.</li>
+  <li>So the best paths from every router to one destination never cross or loop. Together they form a tree with the destination at its root: the <strong>sink tree</strong> of that destination.</li>
+ </ul></div>
+ <figure><div id="fig-sink"></div><figcaption>The sink tree of F. Each arrow points from a router to its next hop on its best path to F, with that path’s cost beside the router. Every best path ends with the link E–F, and the link D–F is not in the tree.</figcaption></figure>
+ <h3>A router needs only the next hop</h3>
+ <div class="text"><p>Because best paths are made of best paths, a router does not have to store whole paths. For each destination it keeps the cost and the <strong>next hop</strong>, the first router on the way. The next router does the same, and the packet follows the best path one hop at a time. Here is A’s table:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Destination</th><th>Cost</th><th>Next hop</th><th>Best path</th></tr></thead>
+  <tbody>
+   <tr><td>B</td><td>2</td><td>B</td><td>A–B</td></tr>
+   <tr><td>C</td><td>1</td><td>C</td><td>A–C</td></tr>
+   <tr><td>D</td><td>4</td><td>B</td><td>A–B–D</td></tr>
+   <tr><td>E</td><td>5</td><td>C</td><td>A–C–E</td></tr>
+   <tr><td>F</td><td>7</td><td>C</td><td>A–C–E–F</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>To read a sink tree, start at any router and follow the arrows: you walk its best path to the destination, and the first arrow is its next hop. Every router has exactly one arrow leaving it, except the destination.</p></div>
+</div></section>
+
+<!-- ============ 3 DIJKSTRA ============ -->
+<section id="dijkstra" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Dijkstra’s algorithm, by hand</h2>
+ <div class="text">
+  <p>Dijkstra’s algorithm finds the least-cost paths from one router, the source, to all the others. In link state routing every router runs it on the whole map, with itself as the source. It keeps three things:</p>
+  <ul class="pts">
+   <li><strong>D(v)</strong>: the cost of the best path to v found so far.</li>
+   <li><strong>p(v)</strong>: the router just before v on that path.</li>
+   <li><strong>N′</strong>: the set of routers whose cost is final.</li>
+  </ul>
+ </div>
+ <h3>The steps</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Start</strong>: N′ holds only the source. Each neighbour v of the source gets D(v) = the cost of its link and p(v) = the source. Every other router gets D(v) = ∞.</li>
+  <li><strong>Pick</strong>: among the routers not in N′, take the one with the smallest D; call it w. Add w to N′. Its cost is now final.</li>
+  <li><strong>Update</strong>: for each neighbour v of w that is not in N′, if D(w) + c(w, v) is less than D(v), set D(v) = D(w) + c(w, v) and p(v) = w.</li>
+  <li>Repeat Pick and Update until N′ holds every router.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>Why the picked cost is final: any other path to w must leave N′ through some router whose D is already at least D(w), and no link cost is negative, so that path cannot end up cheaper. “Greedy algorithms, made simple” proves this in its Chapter 11, and its Chapter 12 shows the Bellman–Ford algorithm that distance vector routing grows from.</p></div>
+ <h3>Worked example: Dijkstra from A</h3>
+ <div class="text"><p>On the network of Chapter 2, starting from A:</p></div>
+<pre class="calc">start: B 2 (A), C 1 (A)
+pick C (1): B: 1 + 2 = 3 &gt; 2, keep
+            E = 1 + 4 = 5 (C)
+pick B (2): D = 2 + 2 = 4 (B)
+pick D (4): E: 4 + 2 = 6 &gt; 5, keep
+            F = 4 + 5 = 9 (D)
+pick E (5): F: 5 + 2 = 7 &lt; 9 (E)
+pick F (7): done</pre>
+ <div class="text"><p>The same run as a table. Each row shows D and p after the router named in bold has joined N′.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>N′</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>A</td><td>2, A</td><td>1, A</td><td>∞</td><td>∞</td><td>∞</td></tr>
+   <tr><td>1</td><td>A, C</td><td>2, A</td><td><strong>1, A</strong></td><td>∞</td><td>5, C</td><td>∞</td></tr>
+   <tr><td>2</td><td>A, C, B</td><td><strong>2, A</strong></td><td>1, A</td><td>4, B</td><td>5, C</td><td>∞</td></tr>
+   <tr><td>3</td><td>A, C, B, D</td><td>2, A</td><td>1, A</td><td><strong>4, B</strong></td><td>5, C</td><td>9, D</td></tr>
+   <tr><td>4</td><td>A, C, B, D, E</td><td>2, A</td><td>1, A</td><td>4, B</td><td><strong>5, C</strong></td><td>7, E</td></tr>
+   <tr><td>5</td><td>A, C, B, D, E, F</td><td>2, A</td><td>1, A</td><td>4, B</td><td>5, C</td><td><strong>7, E</strong></td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-dijkstra"></div><figcaption>The result of the run. The blue links form the tree of best paths from A. Each router shows its final cost, and its badge the step at which it became final: C, B, D, E, then F.</figcaption></figure>
+ <h3>Reading the answer</h3>
+ <div class="text"><p>To get a path, follow p back from the destination to the source. The router that comes right after the source is the next hop.</p></div>
+<pre class="calc">F: p = E, E: p = C, C: p = A
+path A–C–E–F, cost 7, next hop C
+D: p = B, B: p = A
+path A–B–D, cost 4, next hop B</pre>
+ <div class="box trick"><b>Trick</b><p>Routers become final in order of their least cost: C (1), B (2), D (4), E (5), F (7). If a question asks in what order routers join N′, find the final costs and sort them.</p></div>
+ <div class="box trap"><b>Trap</b><p>A cost in the middle of the run is not the answer. After step 3, F shows 9; its final cost is 7. A router’s D is final only from the step at which it joins N′.</p></div>
+ <h3>How much work</h3>
+ <div class="text"><ul class="pts">
+  <li>Each step makes exactly one router final, so a network of n routers needs n − 1 steps after the start.</li>
+  <li>Each step looks at every router not yet final, so a run takes time of order n<sup>2</sup> (less with a heap). In link state routing, every router repeats the run after every change.</li>
+  <li>If two routers tie for the smallest D, either may go first. The costs come out the same; only the paths may differ, so GATE either avoids ties or says how to break them.</li>
+ </ul></div>
+</div></section>
+
+<!-- ============ 4 LINK STATE ============ -->
+<section id="ls" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Link state routing: everyone gets the map</h2>
+ <div class="text">
+  <p>In link state routing every router builds a complete map of the network, then runs Dijkstra’s algorithm on it. Each router does five things:</p>
+  <ul class="pts">
+   <li><strong>Meet the neighbours</strong>: send a HELLO packet on each link; the router at the other end answers with its name.</li>
+   <li><strong>Learn the cost of each link</strong>: set by the operator, or measured, for example from the delay.</li>
+   <li><strong>Build a link state packet</strong> (LSP; OSPF calls it a link state advertisement): the router’s name, a sequence number, an age, and the list of its neighbours with the cost of each link.</li>
+   <li><strong>Flood the LSP</strong> to every other router (Chapter 5).</li>
+   <li><strong>Compute</strong>: with an LSP from every router, it has the whole map. It runs Dijkstra with itself as the source and fills in its forwarding table.</li>
+  </ul>
+ </div>
+ <h3>The LSPs of the example network</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>From</th><th>Neighbours and link costs</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>B 2, C 1</td></tr>
+   <tr><td>B</td><td>A 2, C 2, D 2</td></tr>
+   <tr><td>C</td><td>A 1, B 2, E 4</td></tr>
+   <tr><td>D</td><td>B 2, E 2, F 5</td></tr>
+   <tr><td>E</td><td>C 4, D 2, F 2</td></tr>
+   <tr><td>F</td><td>D 5, E 2</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Each link shows up in two LSPs, once from each end: 8 links give 16 entries. Any router holding all six LSPs can draw the network of Chapter 2 and run the Dijkstra table of Chapter 3.</p></div>
+ <div class="box key"><b>Remember</b><p>In link state routing every router knows the whole map and computes its own table. In distance vector routing (Chapter 6) a router never sees the map: it only hears costs from its neighbours.</p></div>
+ <div class="box trap"><b>Trap</b><p>An LSP is not a list of costs to every destination. It holds only the sender’s own links and their costs. An option that says an LSP carries the sender’s costs to all routers is describing a distance vector.</p></div>
+ <h3>Sequence numbers and age</h3>
+ <div class="text"><ul class="pts">
+  <li>Every new LSP from a router carries a higher <strong>sequence number</strong> than the one before. A router keeps only the newest LSP from each router. An LSP that is older than, or the same as, the one it holds is dropped and not flooded again.</li>
+  <li>Sequence numbers are 32 bits long, so they do not run out in practice.</li>
+  <li>The <strong>age</strong> field counts down as the LSP is kept and passed on. An LSP whose age reaches 0 is thrown away. This clears out the LSP of a router that has died, and lets a router that restarts, with its sequence numbers back at 0, be heard again once its old LSPs have aged out.</li>
+ </ul></div>
+ <h3>When a link changes</h3>
+ <div class="text"><p>The routers at the two ends of the link send new LSPs at once. They flood through the network, and every router runs Dijkstra again. So link state routing settles quickly after a change: one flood, then one computation.</p></div>
+ <h3>What it costs</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Messages</strong>: every LSP must reach every router. When each router floods an LSP only the first time it sees it, one LSP takes 2E − (n − 1) link transmissions in a network of n routers and E links (Chapter 5).</li>
+  <li><strong>Memory</strong>: every router stores all n LSPs, the whole map.</li>
+  <li><strong>Computation</strong>: every router runs Dijkstra on the whole map after every change.</li>
+ </ul></div>
+<pre class="calc">n = 6 routers, E = 8 links
+one LSP: 2E − (n − 1)
+       = 2 × 8 − 5 = 11 sends
+all six: 6 × 11 = 66 sends</pre>
+</div></section>
+
+<!-- ============ 5 FLOODING ============ -->
+<section id="flood" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Flooding: send it everywhere</h2>
+ <div class="text">
+  <p><strong>Flooding</strong> needs no table at all: a router sends every packet it receives out on every link except the one it came in on. The source sends it on all its links. Link state routing uses flooding to spread its LSPs, since a router cannot route anything before it has the map.</p>
+  <p>Left alone, flooding never stops: in a network with loops, copies go round and round and multiply. Two fixes:</p>
+  <ul class="pts">
+   <li><strong>A hop counter</strong>: the source puts a counter in the packet, each router lowers it by 1, and a packet whose counter reaches 0 is not passed on. The source sets it to the network’s <strong>diameter</strong>, the most hops between any two routers, or to n − 1 if it does not know the diameter.</li>
+   <li><strong>Sequence numbers</strong>: the source puts its name and a sequence number in the packet, and each router remembers which ones it has already flooded. A router floods each packet only the first time it sees it and drops any copy that comes later.</li>
+  </ul>
+ </div>
+ <h3>Counting copies with a hop counter</h3>
+ <div class="text"><p>A floods a packet on the example network with the hop counter set to 3, the diameter (F is 3 hops from A), and no check for repeats. Every router of the network has 3 links, except A and F, which have 2.</p></div>
+<pre class="calc">hop 1: A sends on its 2 links    2
+hop 2: B and C, 2 links each     4
+hop 3: 4 copies, 2 links each    8
+total, hop counter 3:           14</pre>
+ <div class="text"><p>At hop 3 the four copies are at B, C, D and E, each with 3 links, so each goes out on 2 more. Every router got the packet, but 14 sends for 6 routers is wasteful, and a hop counter of 4 would add 12 sends more.</p></div>
+ <div class="box trick"><b>Trick</b><p>When every router has d links, plain flooding sends d copies at hop 1, then d(d − 1), then d(d − 1)<sup>2</sup>, and so on: each copy turns into d − 1 new ones at every hop. For 4 routers all joined to each other, d = 3: 3, 6 and 12.</p></div>
+ <div class="box trap"><b>Trap</b><p>A router passes a copy on to all its links except the one the copy came in on: d − 1 links, not d. Only the source uses all of its links.</p></div>
+ <h3>Flooding each packet once</h3>
+ <div class="text"><p>With sequence numbers, every router floods the packet exactly once. The source sends it on all its links, and every other router on all its links but one. Adding up, each link is used twice, once from each end, except the n − 1 links on which some router got its first copy:</p></div>
+<pre class="calc">source A: all 2 of its links      2
+B, C, D, E: 3 − 1 = 2 links each  8
+F: 2 − 1 = 1 link                 1
+total = 11 = 2 × 8 − (6 − 1)</pre>
+ <figure><div id="fig-flood"></div><figcaption>Flooding from A, each router passing the packet on only once. The numbers give the hop at which each copy is sent. Solid blue arrows bring a router its first copy; dashed red ones bring a repeat, which is dropped. F’s copies from D and E arrive together, and F takes D’s. That makes 5 first copies and 6 repeats: 11 sends.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>Flooding a packet once to every router takes 2E − (n − 1) sends in a network of n routers and E links. Plain flooding with a hop counter takes more, and the count grows quickly with each extra hop.</p></div>
+ <h3>Where flooding is useful</h3>
+ <div class="text"><ul class="pts">
+  <li>Spreading LSPs in link state routing, and broadcasting a packet to every router.</li>
+  <li>It always finds a way through if one exists, even when many routers are down, so it is very robust.</li>
+  <li>It tries every path at once, so the first copy to arrive has come by the quickest path. This makes flooding a yardstick for other algorithms, though too wasteful for everyday traffic.</li>
+ </ul></div>
+</div></section>
+
+<!-- ============ 6 DISTANCE VECTORS ============ -->
+<section id="dv" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Distance vectors: ask the neighbours</h2>
+ <div class="text">
+  <p>In distance vector routing no router ever sees the whole map. Each router keeps a <strong>distance vector</strong>: its best known cost to every destination, with the next hop for each. It knows the cost of its own links, and from time to time every neighbour sends it that neighbour’s distance vector.</p>
+ </div>
+ <h3>The Bellman–Ford equation</h3>
+ <div class="text"><p>To reach a destination y, router x must first go to one of its neighbours v, and from there v’s best route is the best x can do through v. So x tries every neighbour and keeps the cheapest:</p></div>
+<pre class="calc">D<sub>x</sub>(y) = min over neighbours v of
+        c(x, v) + D<sub>v</sub>(y)</pre>
+ <div class="text"><ul class="pts">
+  <li>c(x, v) is the cost of x’s own link to v. D<sub>v</sub>(y) is v’s cost to y, as v last reported it.</li>
+  <li>The neighbour that gives the minimum is the next hop for y.</li>
+  <li>x needs nothing else: no map, no paths, just its link costs and its neighbours’ vectors.</li>
+ </ul></div>
+ <h3>Worked example: one update</h3>
+ <div class="text"><p>Router K has three neighbours: L at cost 2, M at cost 5 and N at cost 1. Their vectors say that T is 9 from L, 4 from M and 11 from N, and that U is 3 from L, 8 from M and 6 from N.</p></div>
+ <figure><div id="fig-bf"></div><figcaption>Router K and its three neighbours. For destination T, K adds the cost of each link to the cost that neighbour reports. Through M costs 5 + 4 = 9, the least, so M is K’s next hop for T, even though N is K’s nearest neighbour and M’s link is K’s dearest.</figcaption></figure>
+<pre class="calc">to T: via L 2 + 9 = 11
+      via M 5 + 4 = 9     best
+      via N 1 + 11 = 12
+to U: via L 2 + 3 = 5     best
+      via M 5 + 8 = 13
+      via N 1 + 6 = 7</pre>
+ <div class="text"><p>K stores T at 9 through M, and U at 5 through L.</p></div>
+ <div class="box trap"><b>Trap</b><p>Add first, then compare: neither the cheapest link nor the smallest report decides on its own. N is K’s nearest neighbour, yet T costs 12 through N, the most. M’s link is K’s dearest, yet T costs the least through M.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A network uses distance vector routing. Router R has three neighbours, X, Y and Z, at distances 3, 2 and 5. Their routing vectors say that router P is 7, 6 and 5 away from X, Y and Z, and that router Q is 4, 6 and 8 away. Which statements about R’s new routing table are correct? (A) The distance from R to P is stored as 10. (B) The distance from R to Q is stored as 7. (C) The next hop from R to P is Y. (D) The next hop from R to Q is Z.</p></div>
+<pre class="calc">to P: via X 3 + 7 = 10
+      via Y 2 + 6 = 8     best
+      via Z 5 + 5 = 10
+to Q: via X 3 + 4 = 7     best
+      via Y 2 + 6 = 8
+      via Z 5 + 8 = 13</pre>
+ <div class="text"><p>Options (B) and (C). R stores P at 8 through Y, and Q at 7 through X.</p></div>
+ <div class="box trap"><b>Trap</b><p>Option (A)’s 10 is the cost through X or through Z, not the least. Option (D) picks the worst route to Q: through Z it costs 5 + 8 = 13.</p></div>
+</div></section>
+
+<!-- ============ 7 ROUNDS ============ -->
+<section id="rounds" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Distance vectors in rounds: good news travels fast</h2>
+ <div class="text">
+  <p>At the start a router knows only its own links. Its first vector has cost 0 to itself, the link cost to each neighbour and ∞ to everyone else. Then the routers work in <strong>rounds</strong>, the way GATE questions describe them:</p>
+  <ul class="pts">
+   <li>Every router sends its vector to its neighbours.</li>
+   <li>Every router then recomputes its vector with the Bellman–Ford equation, using the vectors its neighbours sent at the start of the round.</li>
+  </ul>
+ </div>
+ <h3>Worked example: four routers</h3>
+ <div class="text"><p>Routers A, B, C and D sit in a line, A–B, B–C and C–D, each link at cost 1. There is also a long direct link A–D at cost 9. Each vector below lists the costs to A, B, C and D, in that order.</p></div>
+ <figure><div id="fig-rounds"></div><figcaption>The four routers and A’s vector after each round. In round 1, A learns of C through B. In round 2, B passes on its new route to D, and A’s cost to D drops from 9, the direct link, to 3 through B.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Round</th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+  <tbody>
+   <tr><td>0 (start)</td><td>0, 1, ∞, 9</td><td>1, 0, 1, ∞</td><td>∞, 1, 0, 1</td><td>9, ∞, 1, 0</td></tr>
+   <tr><td>1</td><td>0, 1, 2, 9</td><td>1, 0, 1, 2</td><td>2, 1, 0, 1</td><td>9, 2, 1, 0</td></tr>
+   <tr><td>2</td><td>0, 1, 2, 3</td><td>1, 0, 1, 2</td><td>2, 1, 0, 1</td><td>3, 2, 1, 0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>A round 3 changes nothing, so the tables are final after round 2. Look at A’s cost to D. In round 1 it stays 9: B’s starting vector had ∞ for D, so the way through B was not yet known. In round 2 B reports D at 2:</p></div>
+<pre class="calc">A to D in round 2:
+via B: 1 + 2 = 3    best
+via D: 9 + 0 = 9</pre>
+ <div class="box key"><b>Remember</b><p>After round k, every router knows the best route that uses at most k + 1 links: the starting vectors hold the 1-link routes, and each round adds one more link. So if the longest best path has L links, the tables are final after L − 1 rounds. Here A–B–C–D has 3 links: 2 rounds.</p></div>
+ <div class="box trick"><b>Trick</b><p>Good news, a cheaper link or a new route, spreads one link per round. To find when a router learns of it, count the links between that router and the change.</p></div>
+ <h3>A cost that drops</h3>
+ <div class="box key"><b>GATE 2011</b><p>Five nodes use distance vector routing over the links N1–N2 (cost 1), N2–N3 (6), N2–N5 (3), N3–N4 (2) and N4–N5 (4). Once the routes have settled, the vectors, giving the costs to N1 to N5, are N1 (0, 1, 7, 8, 4), N2 (1, 0, 6, 7, 3), N3 (7, 6, 0, 2, 6), N4 (8, 7, 2, 0, 4) and N5 (4, 3, 6, 4, 0). In each round all nodes send their vectors to their neighbours and then all update. Between rounds, a change in a link’s cost makes its two end nodes change only that entry of their vectors. The cost of N2–N3 drops to 2. After the next round, what is N3’s vector? (A) (3, 2, 0, 2, 5) (B) (3, 2, 0, 2, 6) (C) (7, 2, 0, 2, 5) (D) (7, 2, 0, 2, 6)</p></div>
+ <figure><div id="fig-2011"></div><figcaption>The network of GATE 2011. The link N2–N3 drops from 6 to 2. Next to each node, its vector once the routes have settled, before the drop.</figcaption></figure>
+<pre class="calc">before the round:
+N2: (1, 0, 2, 7, 3)
+N4: (8, 7, 2, 0, 4)
+to N1: min(2 + 1, 2 + 8) = 3
+to N2: min(2 + 0, 2 + 7) = 2
+to N4: min(2 + 7, 2 + 0) = 2
+to N5: min(2 + 3, 2 + 4) = 5
+N3 = (3, 2, 0, 2, 5)</pre>
+ <div class="text"><p>(3, 2, 0, 2, 5), option (A). Before the round, N2 and N3 change only their entries for each other, so N2 sends (1, 0, 2, 7, 3). N3’s neighbours are N2 and N4, both at cost 2, and for each destination N3 takes the better of the two.</p></div>
+ <div class="box trap"><b>Trap</b><p>Options (B) and (D) keep 6 for N5, and options (C) and (D) keep 7 for N1: both miss the new, cheaper routes through N2.</p></div>
+</div></section>
+
+<!-- ============ 8 UNUSED LINKS ============ -->
+<section id="links" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Which links carry traffic?</h2>
+ <div class="text">
+  <p>Once the routing tables have settled, every packet follows a least-cost path. A link that lies on no least-cost path carries no data at all. It does not matter whether the routers use distance vector or link state routing: once the tables settle, both give the least-cost paths.</p>
+  <p>There is a quick test, link by link, as long as no two paths tie for least cost:</p>
+  <ul class="pts">
+   <li>Find the cheapest way between the two ends of the link that does not use the link itself.</li>
+   <li>If that way costs less than the link, the link is never used. Any path through the link could take the cheaper way between its two ends instead.</li>
+   <li>If it costs more, the link is used: it is the best path between its own two ends.</li>
+  </ul>
+ </div>
+<pre class="calc">running example, link D–F (5):
+other way D–E–F = 2 + 2 = 4 &lt; 5
+so D–F is never used
+link C–E (4):
+other way C–B–D–E = 2 + 2 + 2 = 6 &gt; 4
+so C–E is used</pre>
+ <div class="text"><p>Checking all eight links the same way, D–F is the only one never used. This is why D–F is dashed at the top of the book.</p></div>
+ <div class="box trick"><b>Trick</b><p>A link is used if and only if it is the cheapest way between its own two ends. You never need to work out all the routing tables: test each link against the best way round it.</p></div>
+ <div class="box trap"><b>Trap</b><p>If the way round costs exactly the same as the link, there is a tie, and whether the link is used depends on how routers break ties. GATE sets its numbers so that this does not happen.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Six routers, R1 to R6, use distance vector routing over the links R1–R2 (cost 6), R1–R3 (3), R2–R3 (2), R2–R4 (7), R3–R5 (9), R4–R5 (1), R4–R6 (8) and R5–R6 (4). After the routing tables settle, how many links are never used to carry data? (A) 4 (B) 3 (C) 2 (D) 1. In a second question, the costs of the unused links are all changed to 2 and the tables settle again: how many links are now unused? (A) 0 (B) 1 (C) 2 (D) 3</p></div>
+ <figure><div id="fig-2010"></div><figcaption>The network of GATE 2010. Top: the costs as set, with the two unused links dashed in red; each is dearer than the way round it, shown in blue. Bottom: those two links now cost 2, and only R5–R6 is unused, since R5–R4–R6 costs 3.</figcaption></figure>
+<pre class="calc">R1–R2 (6): R1–R3–R2 = 5    unused
+R4–R6 (8): R4–R5–R6 = 5    unused
+R2–R4 (7): R2–R3–R5–R4 = 12 used
+R3–R5 (9): R3–R2–R4–R5 = 10 used</pre>
+ <div class="text"><p>The other four links, R1–R3, R2–R3, R4–R5 and R5–R6, cost less than any way round them. So 2 links are never used: option (C).</p></div>
+ <div class="text"><p>For the second question, set R1–R2 and R4–R6 to 2 and test again:</p></div>
+<pre class="calc">R1–R2 (2): R1–R3–R2 = 5    used
+R4–R6 (2): R4–R5–R6 = 5    used
+R5–R6 (4): R5–R4–R6 = 3    unused
+R1–R3 (3): R1–R2–R3 = 4    used</pre>
+ <div class="text"><p>Only R5–R6 is unused now: option (B). Making a link cheaper can push another link out of use.</p></div>
+ <div class="box trap"><b>Trap</b><p>Do not count the links with high costs. R3–R5 costs 9, the most of all, yet it is used: the way round it, R3–R2–R4–R5, costs 10.</p></div>
+</div></section>
+
+<!-- ============ 9 COUNT TO INFINITY ============ -->
+<section id="cti" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Bad news travels slowly: count to infinity</h2>
+ <div class="text">
+  <p>Good news spreads one link per round. Bad news, a link that fails or gets dearer, can take far longer, because routers keep believing old reports that were built on the link that just failed.</p>
+  <p>Take three routers in a line, A–B–C, each link at cost 1. Once the tables have settled, B reaches A directly at cost 1, and C reaches A through B at cost 2. Now the link A–B fails:</p>
+  <ul class="pts">
+   <li>B notices at once and sets its cost to A to ∞.</li>
+   <li>Before B can tell C, C sends its usual update: “A at 2”. C does not say that its route goes through B, and B cannot tell. B takes it: through C, 1 + 2 = 3.</li>
+   <li>Now B sends packets for A to C, and C sends them back to B. This is a <strong>routing loop</strong>.</li>
+   <li>B tells C “A at 3”. C’s route to A goes through B, and a router always takes its next hop’s latest report, even a worse one: C’s cost becomes 1 + 3 = 4.</li>
+   <li>C tells B “A at 4”, and B’s cost becomes 5. And so on: each message adds 1, and the two routers <strong>count to infinity</strong>.</li>
+  </ul>
+ </div>
+ <figure><div id="fig-cti"></div><figcaption>Count to infinity on the line A–B–C after A–B fails. B and C keep each other’s hopes up: each new report is built on the other’s old one, and each message adds 1 to the cost. With RIP the counting stops at 16, which RIP treats as infinity.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>A router always believes its current next hop, even when the news gets worse. That is what keeps the counting going: B uses C, and C uses B. Counting stops only at “infinity”, so distance vector protocols set infinity low. RIP counts hops, allows at most 15, and treats 16 as infinity.</p></div>
+ <h3>When there is another way</h3>
+ <div class="text"><p>Back to the four routers of Chapter 7: A–B, B–C and C–D at cost 1, and A–D at cost 9. The tables have settled, and then the link A–B fails. The only way to A is now the long link A–D, so the right costs are 9 for D, 10 for C and 11 for B. In rounds, the costs to A go:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Round</th><th>B</th><th>C</th><th>D</th></tr></thead>
+  <tbody>
+   <tr><td>0 (A–B fails)</td><td>∞</td><td>2</td><td>3</td></tr>
+   <tr><td>1</td><td>3</td><td>4</td><td>3</td></tr>
+   <tr><td>2</td><td>5</td><td>4</td><td>5</td></tr>
+   <tr><td>3</td><td>5</td><td>6</td><td>5</td></tr>
+   <tr><td>4</td><td>7</td><td>6</td><td>7</td></tr>
+   <tr><td>5</td><td>7</td><td>8</td><td>7</td></tr>
+   <tr><td>6</td><td>9</td><td>8</td><td>9</td></tr>
+   <tr><td>7</td><td>9</td><td>10</td><td>9</td></tr>
+   <tr><td>8</td><td>11</td><td>10</td><td>9</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The costs creep up by 2 every two rounds. Only when they pass 9 does D’s own link to A win, and from round 8 on nothing changes. Good news took 2 rounds on this network; bad news takes 8.</p></div>
+ <div class="box trick"><b>Trick</b><p>After a failure, the counting stops at the cost of the best route that is left. If no route is left, it stops only at infinity: 16 in RIP.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>This follows the question in Chapter 7. After that round of updates, the link N1–N2 goes down, and N2 at once sets its cost to N1 to ∞. After the next round, what is the cost to N1 in N3’s vector? (A) 3 (B) 9 (C) 10 (D) ∞</p></div>
+<pre class="calc">before the round:
+N2: (∞, 0, 2, 4, 3)
+N4: (8, 4, 2, 0, 4)
+N3 to N1: via N2 = 2 + ∞ = ∞
+          via N4 = 2 + 8 = 10</pre>
+ <div class="text"><p>10, option (C). N1 is now cut off from everyone, yet N3 picks a route to it through N4. N4’s 8 is stale: N4 reached N1 through N5 and N2, over the link that just failed.</p></div>
+ <div class="box trap"><b>Trap</b><p>Option (D) is the right answer for the network but not for the protocol. One round is not enough to spread the bad news: after the round N2 has 5, N4 has 5 and N5 has 12, and the costs keep climbing round after round.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Three routers sit in a line, P–Q–R, every link at cost 1. They use distance vector routing and their tables have settled. Then the link Q–R fails. P and Q send their routing updates at random times, at the same average rate. What is the probability that a routing loop forms between P and Q, leading to count to infinity?</p></div>
+ <div class="text"><p>Q knows at once that R is now out of reach. Everything depends on who speaks first:</p><ul class="pts">
+  <li><strong>Q sends first</strong>: Q tells P “R at ∞”. P’s route to R went through Q, so P sets R to ∞ as well. No loop.</li>
+  <li><strong>P sends first</strong>: P still says “R at 2”. Q takes it, 1 + 2 = 3 through P, and now P sends R’s packets to Q and Q sends them back to P. A loop, and they count to infinity.</li>
+ </ul></div>
+<pre class="calc">P first or Q first: equally likely
+P(loop) = P(P sends first) = 0.5</pre>
+ <div class="text"><p>The answer is 0.5.</p></div>
+</div></section>
+
+<!-- ============ 10 SPLIT HORIZON ============ -->
+<section id="split" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Split horizon and poisoned reverse</h2>
+ <div class="text">
+  <p>In the loop of Chapter 9, C told B about a route to A that went through B itself. B could never use that route: it leads straight back to B. Telling it did harm and no good. Two rules stop it:</p>
+  <ul class="pts">
+   <li><strong>Split horizon</strong>: a router does not tell a neighbour about any route that goes through that neighbour. C reaches A through B, so C’s updates to B say nothing about A.</li>
+   <li><strong>Split horizon with poisoned reverse</strong>: the router does tell that neighbour about the route, but with cost ∞. C tells B “A at ∞”, so B knows at once that C is no way to A, and need not wait for an old route to time out.</li>
+  </ul>
+ </div>
+ <figure><div id="fig-split"></div><figcaption>What C tells B about A after the link A–B fails, under each rule. With no rule, C’s stale “A at 2” sends B round a loop. Split horizon leaves A out, and poisoned reverse reports A as ∞; either way B keeps ∞, and tells C so.</figcaption></figure>
+ <div class="text"><p>With poisoned reverse, the line A–B–C settles in two messages: C has told B “A at ∞”, so when A–B fails B has no other route and stays at ∞. B tells C “A at ∞”, and C, whose route went through B, sets A to ∞ as well. No loop, no counting.</p></div>
+ <div class="box key"><b>Remember</b><p>RIP uses split horizon with poisoned reverse. It also sends a <strong>triggered update</strong> as soon as a route changes, instead of waiting for its next regular update, so bad news spreads sooner.</p></div>
+ <h3>Where split horizon fails</h3>
+ <div class="text"><p>Split horizon stops loops between two routers. It cannot stop a loop through three or more, because a router can still hear a stale route from a neighbour that does not route through it.</p><p>Take three routers X, Y and Z in a triangle, every link at cost 1, and a fourth router T joined only to Z, also at cost 1. Once the tables settle, Z reaches T directly at cost 1, and X and Y each reach it through Z at cost 2. X’s route does not go through Y, so X tells Y “T at 2”, and Y tells X the same. Then the link Z–T fails:</p><ul class="pts">
+  <li>Z sets T to ∞ and tells X and Y. The message to Y is lost.</li>
+  <li>X now has: through Z, ∞; through Y, 1 + 2 = 3. X switches to Y and tells Z “T at 3”.</li>
+  <li>Z takes it: through X, 1 + 3 = 4. Z tells Y “T at 4”.</li>
+  <li>Y’s route goes through Z, so Y takes Z’s latest report: 1 + 4 = 5. Y tells X “T at 5”, and X, whose route now goes through Y, goes up to 6.</li>
+ </ul></div>
+ <figure><div id="fig-tri"></div><figcaption>A loop that split horizon cannot stop. Each router sends T’s packets to the next one round the triangle, X to Y, Y to Z and Z to X, and each report adds 1: the costs count to infinity around the loop.</figcaption></figure>
+ <div class="box trap"><b>Trap</b><p>Split horizon, with or without poisoned reverse, stops only two-router loops. A statement that it removes all routing loops, or all count to infinity, is false. Only a small infinity, such as RIP’s 16, puts an end to such a loop.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find what a router X tells its neighbour V under split horizon, take X’s table and remove every row whose next hop is V. With poisoned reverse, keep those rows but write ∞ as their cost.</p></div>
+</div></section>
+
+<!-- ============ 11 COMPARE ============ -->
+<section id="compare" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Link state or distance vector?</h2>
+ <div class="text"><p>The two families solve the same problem in opposite ways. Link state tells everyone about my neighbours; distance vector tells my neighbours about everyone.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Point</th><th>Link state</th><th>Distance vector</th></tr></thead>
+  <tbody>
+   <tr><td>What a router knows</td><td>The whole map: every router and link</td><td>Only its own links and its neighbours’ vectors</td></tr>
+   <tr><td>What it sends</td><td>Its own links and their costs (an LSP)</td><td>Its costs to every destination (its vector)</td></tr>
+   <tr><td>Who gets it</td><td>Every router, by flooding</td><td>Only its neighbours</td></tr>
+   <tr><td>How routes are computed</td><td>Dijkstra’s algorithm</td><td>The Bellman–Ford equation</td></tr>
+   <tr><td>Computation</td><td>Higher: Dijkstra on the whole map at every router</td><td>Lower: one minimum per destination</td></tr>
+   <tr><td>After a change</td><td>Fast: one flood, then every router recomputes</td><td>Slow for bad news: can count to infinity</td></tr>
+   <tr><td>Routing loops</td><td>Only brief ones, while new LSPs spread</td><td>Can last a long time; split horizon stops only two-router loops</td></tr>
+   <tr><td>A wrong report</td><td>Only spoils that router’s own links</td><td>Spreads to everyone through others’ vectors</td></tr>
+   <tr><td>Example</td><td>OSPF, IS-IS</td><td>RIP</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>In a statement question, first spot the family from its words. Whole map, LSP, flooding, Dijkstra, OSPF: link state. Neighbours only, vector, Bellman–Ford, count to infinity, split horizon, RIP: distance vector. Then check the statement against the row of the table it is about.</p></div>
+ <div class="box key"><b>Remember</b><p>Link state means Dijkstra; distance vector means Bellman–Ford. Link state does more work in every router and settles faster; distance vector does little work and can settle slowly.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Match each routing protocol with the algorithm it uses. (i) Distance vector routing, (ii) Link state routing; (a) Bellman–Ford, (b) Dijkstra. (A) (i)–(a), (ii)–(b) (B) (i)–(a), (ii)–(a) (C) (i)–(b), (ii)–(a) (D) (i)–(b), (ii)–(b)</p></div>
+ <div class="text"><p>Option (A). Distance vector routing is the Bellman–Ford equation worked out by many routers together; link state routing gives each router the whole map to run Dijkstra’s algorithm on.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A large network has 500 routers and 4000 links. S1: the computing overhead is higher in link state protocols than in distance vector protocols. S2: a distance vector protocol with split horizon avoids lasting routing loops, but a link state protocol does not. S3: after the network changes, a link state protocol settles faster than a distance vector protocol. (A) All three are true. (B) All three are false. (C) S1 and S2 are true, S3 false. (D) S1 and S3 are true, S2 false.</p></div>
+ <div class="text"><ul class="pts">
+  <li><strong>S1 is true</strong>: each router runs Dijkstra over all 500 routers and 4000 links, against one minimum per destination for distance vector.</li>
+  <li><strong>S2 is false</strong>, both ways round. Split horizon stops only two-router loops (Chapter 10), and link state routing has only short loops: once the LSPs have spread, every router computes on the same map.</li>
+  <li><strong>S3 is true</strong>: a flood and a recomputation, against bad news crawling one round at a time.</li>
+ </ul></div>
+ <div class="text"><p>Option (D).</p></div>
+</div></section>
+
+<!-- ============ 12 RIP, OSPF, BGP ============ -->
+<section id="internet" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Routing in the Internet: RIP, OSPF and BGP</h2>
+ <h3>Hierarchical routing</h3>
+ <div class="text"><p>A network of a million routers cannot give every router a row for every other router, or flood every LSP to all of them. So routers are grouped into <strong>regions</strong>. A router knows the details of its own region only, and keeps one row for each other region: the best way into that region.</p></div>
+<pre class="calc">1000 routers, one level: 1000 rows
+20 regions of 50 routers:
+  50 + 19 = 69 rows
+10 groups of 10 regions of 10:
+  10 + 9 + 9 = 28 rows</pre>
+ <div class="text"><ul class="pts">
+  <li>With two levels, a router keeps a row for each router of its own region, itself included, and one for each of the other regions.</li>
+  <li>Each extra level shrinks the tables further.</li>
+  <li>The price: all traffic into a region follows one row, so a path to some router in that region can be longer than the true best path.</li>
+ </ul></div>
+ <h3>Autonomous systems</h3>
+ <div class="text"><p>The Internet is built from networks that are each run by one organisation, such as an ISP, a university or a large company. Each one is an <strong>autonomous system</strong> (AS), and routing in the Internet has two levels:</p><ul class="pts">
+  <li><strong>Intra-domain</strong> routing, inside one AS: each AS chooses its own protocol, usually RIP or OSPF. These are also called interior gateway protocols. The aim is the least-cost path.</li>
+  <li><strong>Inter-domain</strong> routing, between ASes: every AS uses the same protocol, BGP. Here the rules of each AS, its <strong>policy</strong>, come before cost: an AS may refuse to carry other ASes’ traffic, or prefer the neighbour it pays less.</li>
+ </ul></div>
+ <figure><div id="fig-as"></div><figcaption>Two autonomous systems. AS 1 runs OSPF and is split into areas, each joined to the backbone, area 0, through an area border router. AS 2 runs RIP. Their border routers exchange routes with BGP, over a TCP connection.</figcaption></figure>
+ <h3>The three protocols</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Kind</th><th>Used</th><th>Cost of a route</th><th>Carried in</th></tr></thead>
+  <tbody>
+   <tr><td>RIP</td><td>Distance vector</td><td>Inside an AS</td><td>Hops: at most 15, 16 is infinity</td><td>UDP, port 520</td></tr>
+   <tr><td>OSPF</td><td>Link state (Dijkstra)</td><td>Inside an AS</td><td>Link costs set by the operator</td><td>IP directly, protocol number 89</td></tr>
+   <tr><td>BGP</td><td>Path vector</td><td>Between ASes</td><td>Policy first, then fewer ASes on the path</td><td>TCP, port 179</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><ul class="pts">
+  <li><strong>RIP</strong>: every link costs 1, so a route’s cost is its number of hops. Each router sends its whole vector to its neighbours every 30 seconds, with split horizon and poisoned reverse; a route not refreshed for 180 seconds is dropped. The limit of 15 hops keeps RIP to small networks.</li>
+  <li><strong>OSPF</strong>: each router floods its link state advertisements and runs Dijkstra. An AS can be split into <strong>areas</strong>: a router knows the map of its own area only, and every area joins the backbone area, area 0. So OSPF does hierarchical routing. Its messages can be authenticated, and traffic can be shared between paths of equal cost.</li>
+  <li><strong>BGP</strong>: a router tells its neighbours the whole list of ASes each route passes through, so BGP is called a <strong>path vector</strong> protocol. A router drops any route whose list already holds its own AS, which keeps loops out.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>OSPF does not use TCP or UDP: its messages go straight into IP datagrams, with 89 in the protocol field. RIP uses UDP, and BGP uses TCP, because it needs its long exchanges delivered reliably and in order.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Which is true of the interior gateway protocols RIP and OSPF? (A) RIP uses distance vector routing and OSPF uses link state routing. (B) OSPF uses distance vector routing and RIP uses link state routing. (C) Both use link state routing. (D) Both use distance vector routing.</p></div>
+ <div class="text"><p>Option (A).</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Which of these statements about RIP and OSPF in an IPv4 network are correct? I: RIP uses distance vector routing. II: RIP packets are sent using UDP. III: OSPF packets are sent using TCP. IV: OSPF works by link state routing. (A) I and IV only (B) I, II and III only (C) I, II and IV only (D) II, III and IV only</p></div>
+ <div class="text"><p>I, II and IV are correct; III is wrong, since OSPF runs directly on IP. Option (C).</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Which statements about OSPF are INCORRECT? (A) OSPF uses the Bellman–Ford algorithm to find shortest paths. (B) OSPF uses Dijkstra’s algorithm for least-cost path routing. (C) OSPF is used as an inter-domain routing protocol. (D) OSPF does hierarchical routing.</p></div>
+ <div class="text"><p>(A) and (C) are incorrect. OSPF is link state, so it uses Dijkstra, not Bellman–Ford; and it works inside one AS, while BGP is the inter-domain protocol. (B) and (D) are correct: areas make OSPF hierarchical.</p></div>
+ <div class="box trap"><b>Trap</b><p>The question asks for the INCORRECT statements. Read the question’s last word before marking the true ones.</p></div>
+</div></section>
+
+<!-- ============ 13 TOKEN BUCKET ============ -->
+<section id="bucket" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The leaky bucket and the token bucket</h2>
+ <div class="text">
+  <p>Routers drop packets when too many arrive at once. A network can ask each host to send in a steady, agreed way, and the host can <strong>shape</strong> its traffic to keep that promise. Two classic shapers are the leaky bucket and the token bucket.</p>
+ </div>
+ <h3>The leaky bucket</h3>
+ <div class="text"><p>Think of a bucket with a small hole in the bottom. However fast water is poured in, it drips out at the same steady rate, and if the bucket overflows, the extra water is lost.</p><ul class="pts">
+  <li>Packets from the host go into a queue, the bucket, which holds at most a set amount of data.</li>
+  <li>Data leaves the bucket onto the network at a fixed rate r, never faster.</li>
+  <li>A packet that arrives when the bucket is full is dropped.</li>
+ </ul></div>
+ <div class="text"><p>So a burst of 3 Mb poured into a leaky bucket that drains at 1 Mbps leaves over 3 seconds, at 1 Mbps all the way. The output is always smooth, but a host that has been quiet for an hour gets no credit for it: it still sends at r.</p></div>
+ <figure><div id="fig-buckets"></div><figcaption>Left, the leaky bucket: packets wait in the bucket and leave at the fixed rate r; when it is full, new packets are dropped. Right, the token bucket: tokens drip in at rate r and the bucket keeps at most C; each piece of data needs a token to leave, so saved tokens allow a burst at the line speed M.</figcaption></figure>
+ <h3>The token bucket</h3>
+ <div class="text"><p>The token bucket lets a host save up for a burst:</p><ul class="pts">
+  <li>Tokens drop into the bucket at rate r. The bucket holds at most C tokens; when it is full, new tokens are thrown away.</li>
+  <li>To send data, the host must take tokens out of the bucket: one token per byte, or per bit, as the question says.</li>
+  <li>With tokens in the bucket, the host can send at the full speed of its line, M. With the bucket empty, it can send only as fast as tokens arrive, r.</li>
+ </ul></div>
+ <h3>How long a burst lasts</h3>
+ <div class="text"><p>Start with a full bucket and send at the full speed M. Tokens leave at rate M and keep arriving at rate r, so the bucket empties at rate M − r:</p></div>
+<pre class="calc">burst time S = C / (M − r)
+burst data   = M × S = C + r × S</pre>
+ <div class="text"><p>After that the host sends at rate r, as tokens arrive. In any time t, a token bucket lets out at most C + r × t, however long the host saved up.</p></div>
+ <div class="box key"><b>Remember</b><p>The burst does not last C / M: tokens keep arriving while the host sends, so it lasts C / (M − r), a little longer. The data sent in the burst is the full bucket, C, plus the tokens that dripped in during it, r × S.</p></div>
+ <h3>Worked example</h3>
+ <div class="text"><p>A host on a 4 Mbps line uses a token bucket that holds 6 Mb, filled at 1 Mbps. The bucket is full. How long does the host take to send 20 Mb? And to send 5 Mb?</p></div>
+<pre class="calc">S = 6 / (4 − 1) = 2 s
+burst data = 4 × 2 = 8 Mb
+20 Mb: 2 + (20 − 8) / 1 = 14 s
+5 Mb: 5 ≤ 8, all at 4 Mbps
+      5 / 4 = 1.25 s</pre>
+ <div class="box trick"><b>Trick</b><p>To find the time to send D: first find the burst data M × S. If D fits in the burst, the time is D / M. If not, it is S, plus the rest of the data at the token rate: S + (D − M × S) / r.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>A computer on a 10 Mbps network is controlled by a token bucket, filled at 2 Mbps, and holding 16 megabits when full. The bucket starts full. What is the longest time for which the computer can send at the full 10 Mbps? (A) 1.6 seconds (B) 2 seconds (C) 5 seconds (D) 8 seconds</p></div>
+<pre class="calc">S = C / (M − r)
+  = 16 / (10 − 2) = 2 s</pre>
+ <div class="text"><p>Option (B). In those 2 seconds the computer sends 10 × 2 = 20 megabits: the 16 in the bucket and 4 more that dripped in.</p></div>
+ <div class="box trap"><b>Trap</b><p>16 / 10 = 1.6 s, option (A), forgets the tokens that arrive during the burst. 16 / 2 = 8 s, option (D), is how long an empty bucket takes to fill.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A host uses a token bucket that holds 1 megabyte, and its highest output rate is 20 megabytes per second. Tokens arrive fast enough to keep up an output of 10 megabytes per second. The bucket is full, and the host must send 12 megabytes. What is the least time this takes, in seconds?</p></div>
+ <figure><div id="fig-token"></div><figcaption>The host’s output rate over time in GATE 2016. The area of each block is the data sent: 2 MB in the burst at 20 MB/s, then 10 MB at the token rate, 10 MB/s. The total, 12 MB, takes 1.1 seconds.</figcaption></figure>
+<pre class="calc">S = 1 / (20 − 10) = 0.1 s
+burst data = 20 × 0.1 = 2 MB
+rest: (12 − 2) / 10 = 1 s
+total = 0.1 + 1 = 1.1 s</pre>
+ <div class="text"><p>The answer is 1.1 seconds.</p></div>
+ <div class="box trap"><b>Trap</b><p>Watch the units. GATE 2016 gives everything in megabytes, so no change is needed; GATE 2008 gives megabits. When a question mixes bytes and bits, change one into the other first: 1 byte is 8 bits.</p></div>
+ <h3>Leaky bucket or token bucket?</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Point</th><th>Leaky bucket</th><th>Token bucket</th></tr></thead>
+  <tbody>
+   <tr><td>Output rate</td><td>Never above the fixed rate r</td><td>Up to the line speed M while tokens last, then r</td></tr>
+   <tr><td>Bursts</td><td>Smoothed out completely</td><td>Allowed, up to C + r × S of data</td></tr>
+   <tr><td>When the bucket is full</td><td>New packets are dropped</td><td>New tokens are thrown away; no packet is lost</td></tr>
+   <tr><td>A host that was quiet</td><td>Gains nothing</td><td>Has saved up tokens, at most C, for a burst</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Forwarding or routing</td><td>Forwarding: one packet, one table lookup, one link out, in nanoseconds. Routing: building the table, network-wide, in seconds.</td></tr>
+   <tr><td>Inside a router</td><td>Input ports look up the table; the switching fabric moves packets; output ports queue them and drop when full; the routing processor builds the table.</td></tr>
+   <tr><td>Head-of-line blocking</td><td>The packet at the front of an input queue waits for a busy output, and holds up the packets behind it.</td></tr>
+   <tr><td>Static or dynamic</td><td>Static: typed in by hand. Dynamic: worked out by the routers, and redone when the network changes.</td></tr>
+   <tr><td>Global or decentralized</td><td>Global: every router has the whole map (link state). Decentralized: a router hears only its neighbours (distance vector).</td></tr>
+   <tr><td>Path cost</td><td>The sum of its link costs. Shortest means least cost, not fewest hops, unless every link costs 1.</td></tr>
+   <tr><td>Optimality principle</td><td>Every piece of a best path is a best path. The best paths to one destination form its sink tree.</td></tr>
+   <tr><td>What a router stores</td><td>For each destination, the cost and the next hop only, not the whole path.</td></tr>
+   <tr><td>Dijkstra</td><td>Pick the router with the least D that is not yet final, make it final, then update its neighbours: D(v) = min(D(v), D(w) + c(w, v)).</td></tr>
+   <tr><td>Dijkstra’s order</td><td>Routers become final in order of their least cost.</td></tr>
+   <tr><td>Dijkstra’s cost</td><td>n − 1 steps after the start, order n<sup>2</sup> work (less with a heap). No negative link costs.</td></tr>
+   <tr><td>Reading a path</td><td>Follow p back from the destination. The router just after the source is the next hop.</td></tr>
+   <tr><td>A value mid-run</td><td>D(v) is final only once v joins N′; before that it can still drop.</td></tr>
+   <tr><td>Link state steps</td><td>Meet the neighbours, learn the link costs, build an LSP, flood it, run Dijkstra.</td></tr>
+   <tr><td>An LSP</td><td>Sender, sequence number, age, and its neighbours with link costs. Each link appears in two LSPs: 2E entries in all.</td></tr>
+   <tr><td>Sequence number</td><td>Keep and pass on only the newest LSP from each router; drop older or repeated ones.</td></tr>
+   <tr><td>Age</td><td>Counts down; at 0 the LSP is thrown away. Clears dead routers’ LSPs.</td></tr>
+   <tr><td>Flooding</td><td>Send on every link except the one the packet came in on. The source uses all its links.</td></tr>
+   <tr><td>Plain flooding</td><td>d copies, then d(d − 1), then d(d − 1)<sup>2</sup>: each copy makes d − 1 more at every hop.</td></tr>
+   <tr><td>Hop counter</td><td>Lowered by 1 at each hop; at 0 the packet stops. Set it to the diameter, or n − 1.</td></tr>
+   <tr><td>Flooding once</td><td>With sequence numbers: 2E − (n − 1) sends for n routers and E links.</td></tr>
+   <tr><td>Bellman–Ford equation</td><td>D<sub>x</sub>(y) = min over neighbours v of c(x, v) + D<sub>v</sub>(y). The v that gives the minimum is the next hop.</td></tr>
+   <tr><td>Add, then compare</td><td>Neither the cheapest link nor the smallest report decides on its own: compare the sums.</td></tr>
+   <tr><td>A round</td><td>Every router sends its vector, then every router updates from the vectors sent at the start of the round.</td></tr>
+   <tr><td>Good news</td><td>Spreads one link per round. After round k, routes of up to k + 1 links are known.</td></tr>
+   <tr><td>Rounds to settle</td><td>L − 1, if the longest best path has L links and the routers start from their link costs.</td></tr>
+   <tr><td>Unused links</td><td>A link is used if and only if it is the cheapest way between its own two ends (no ties).</td></tr>
+   <tr><td>Count to infinity</td><td>After a failure, routers build on each other’s stale reports and count up: bad news travels slowly.</td></tr>
+   <tr><td>The next-hop rule</td><td>A router always takes its next hop’s latest report, even a worse one.</td></tr>
+   <tr><td>Where counting stops</td><td>At the cost of the best route that is left, or at infinity: 16 in RIP.</td></tr>
+   <tr><td>Who speaks first</td><td>P–Q–R, Q–R fails: Q first, no loop; P first, a loop. Equally likely: probability 0.5.</td></tr>
+   <tr><td>Split horizon</td><td>Do not tell a neighbour about routes that go through it: drop the rows whose next hop is that neighbour.</td></tr>
+   <tr><td>Poisoned reverse</td><td>Tell that neighbour those routes, but at ∞.</td></tr>
+   <tr><td>Split horizon’s limit</td><td>Stops two-router loops only. Loops of three or more routers can still count to infinity.</td></tr>
+   <tr><td>Triggered update</td><td>Send at once when a route changes, instead of at the next regular update.</td></tr>
+   <tr><td>LS or DV</td><td>LS: whole map, Dijkstra, more work, settles fast. DV: neighbours only, Bellman–Ford, less work, can count to infinity.</td></tr>
+   <tr><td>Loops in LS</td><td>Only brief ones, while new LSPs spread. A wrong LSP spoils only its sender’s links.</td></tr>
+   <tr><td>Hierarchical routing</td><td>Rows for your own region’s routers, plus one per other region: 20 regions of 50 give 50 + 19 = 69.</td></tr>
+   <tr><td>Price of hierarchy</td><td>Some paths come out longer than the true best path.</td></tr>
+   <tr><td>Autonomous systems</td><td>Inside an AS: RIP or OSPF (intra-domain). Between ASes: BGP (inter-domain), policy before cost.</td></tr>
+   <tr><td>RIP</td><td>Distance vector; cost in hops, at most 15, 16 is infinity; every 30 s; UDP port 520; split horizon with poisoned reverse.</td></tr>
+   <tr><td>OSPF</td><td>Link state with Dijkstra; areas joined by the backbone, area 0; directly on IP, protocol 89; inside one AS.</td></tr>
+   <tr><td>BGP</td><td>Path vector between ASes; TCP port 179; drops any route whose AS list holds its own AS.</td></tr>
+   <tr><td>Leaky bucket</td><td>Output never above r; a full bucket drops new packets; bursts are smoothed away.</td></tr>
+   <tr><td>Token bucket</td><td>Tokens at rate r, at most C kept. Data needs tokens. A full bucket throws away tokens, not packets.</td></tr>
+   <tr><td>Burst time</td><td>S = C / (M − r), not C / M: tokens keep arriving during the burst.</td></tr>
+   <tr><td>Burst data</td><td>M × S = C + r × S. In any time t, at most C + r × t.</td></tr>
+   <tr><td>Time to send D</td><td>If D ≤ M × S: D / M. Otherwise S + (D − M × S) / r.</td></tr>
+   <tr><td>Units</td><td>MB or Mb? 1 byte = 8 bits; change one into the other before dividing.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Forwarding or routing <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these is a forwarding job, not a routing job?</p>
+  <ol class="op"><li>(A) Running Dijkstra’s algorithm on the map of the network</li><li>(B) Sending a distance vector to the neighbours</li><li>(C) Looking up a packet’s destination in the table and sending the packet out on a link</li><li>(D) Building a link state packet</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Forwarding is what happens to each packet as it passes through: one lookup, one link out. The other three are how routers build the table that forwarding reads.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · A blocked queue <span class="meta">MCQ · 1 mark</span></h3>
+  <p>At an input port of a router, the packet at the front of the queue waits for output port 2, which is busy. The packet behind it is for output port 3, which is idle, yet it has to wait as well. What is this called?</p>
+  <ol class="op"><li>(A) Head-of-line blocking</li><li>(B) Count to infinity</li><li>(C) Split horizon</li><li>(D) Flooding</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The packet at the head of the line blocks every packet behind it, even those going to an idle output.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Kinds of routing <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) Static routes are entered by hand.</li><li>(B) Dynamic routing works out new routes when a link fails.</li><li>(C) In link state routing, a router knows only its own links and what its neighbours tell it.</li><li>(D) A least-cost path always has the fewest hops.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>(C) describes distance vector routing: in link state routing every router has the whole map. (D) holds only when every link costs 1. In this book’s network, D–E–F costs 4 and beats the single link D–F, which costs 5.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Least cost <span class="meta">NAT · 1 mark</span></h3>
+  <p>Six routers, U, V, W, X, Y and Z, are joined by links with these costs: U–V 3, U–W 1, V–W 1, V–X 5, W–X 8, W–Y 4, X–Y 3, X–Z 3 and Y–Z 7. What is the least cost of a path from U to Z?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">U–W–V–X–Z = 1 + 1 + 5 + 3 = 10
+U–V–X–Z = 3 + 5 + 3 = 11
+U–W–Y–X–Z = 1 + 4 + 3 + 3 = 11
+U–W–Y–Z = 1 + 4 + 7 = 12</pre>
+  <p>The best path reaches V through W, at 1 + 1 = 2, instead of taking the link U–V, which costs 3.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The order of Dijkstra <span class="meta">MCQ · 2 marks</span></h3>
+  <p>On the network of Q4, router U runs Dijkstra’s algorithm. In what order do the other routers join N′?</p>
+  <ol class="op"><li>(A) W, V, Y, X, Z</li><li>(B) W, V, X, Y, Z</li><li>(C) V, W, Y, X, Z</li><li>(D) W, Y, V, X, Z</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">start: V 3, W 1
+pick W (1): V 2, X 9, Y 5
+pick V (2): X 7
+pick Y (5): Z 12
+pick X (7): Z 10
+pick Z (10)</pre>
+  <p>Each line shows only the costs that change. The routers join in order of their final costs: W 1, V 2, Y 5, X 7, Z 10.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · A cost in the middle of the run <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the run of Q5, what is D(Z) just after Y has joined N′?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>Y is the first router in N′ with a link to Z, so D(Z) becomes 5 + 7 = 12 through Y. One step later X joins, and D(Z) drops to 7 + 3 = 10. A cost is final only once its router joins N′.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Pieces of a best path <span class="meta">MSQ · 2 marks</span></h3>
+  <p>On the network of Q4, the best path from U to Z is U–W–V–X–Z. Which of these statements are true?</p>
+  <ol class="op"><li>(A) The best path from W to Z is W–V–X–Z.</li><li>(B) The best path from U to X is U–W–V–X.</li><li>(C) V’s next hop towards Z is X.</li><li>(D) The best path from V to Y goes through X.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(A), (B) and (C) are pieces of the best path, so by the optimality principle they are best paths too. (D) is not a piece of it, and it is false:</p>
+<pre class="calc">V–W–Y = 1 + 4 = 5    best
+V–X–Y = 5 + 3 = 8</pre></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · When Dijkstra goes wrong <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Dijkstra’s algorithm can give wrong costs when:</p>
+  <ol class="op"><li>(A) some link costs are negative</li><li>(B) two paths tie for the least cost</li><li>(C) the network has loops</li><li>(D) some link costs are not whole numbers</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A router’s cost is made final because no path found later can be cheaper, and that needs every link cost to be 0 or more. A negative link found later could undercut a final cost. A tie only changes which of the equally cheap paths is found.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Entries in the LSPs <span class="meta">NAT · 1 mark</span></h3>
+  <p>A network has 9 routers and 14 links. Each router builds a link state packet listing its neighbours. How many neighbour entries do the 9 LSPs hold in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+<pre class="calc">each link: in 2 LSPs
+2 × 14 = 28</pre>
+  <p>A link is listed by the routers at both of its ends. The number of routers does not matter.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Old news <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Router R holds an LSP from router X with sequence number 41. Three more LSPs from X then arrive, numbered 39, 41 and 42, in that order. Which of them does R flood on?</p>
+  <ol class="op"><li>(A) Only the one numbered 42</li><li>(B) The ones numbered 41 and 42</li><li>(C) All three</li><li>(D) None of them</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>39 is older than the LSP R holds, and 41 is the one it already has: both are dropped. Only 42 is new, so R keeps it and floods it on.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Link state facts <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about link state routing are true?</p>
+  <ol class="op"><li>(A) Each router floods its LSP to every router in the network.</li><li>(B) Each router ends up with the whole map of the network.</li><li>(C) Each router computes its routes with the Bellman–Ford equation, from its neighbours’ vectors.</li><li>(D) An LSP holds the sender’s costs to every destination.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>(C) and (D) describe distance vector routing. An LSP lists only the sender’s own links, and each router runs Dijkstra on the map that all the LSPs make together.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Plain flooding <span class="meta">NAT · 2 marks</span></h3>
+  <p>Five routers are each joined to all four of the others. One router floods a packet with its hop counter set to 3, so the packet makes at most 3 hops. Routers do not check for repeats: each sends every copy it gets out on all its links except the one it came in on. How many times is the packet sent over a link in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 52</p>
+<pre class="calc">d = 4 links per router
+hop 1: 4
+hop 2: 4 × 3 = 12
+hop 3: 12 × 3 = 36
+total 4 + 12 + 36 = 52</pre>
+  <p>The source uses all 4 of its links; after that, each copy goes out on 3 links.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Flooding once <span class="meta">NAT · 1 mark</span></h3>
+  <p>A network has 10 routers and 17 links. One router floods a packet, and every router passes it on only the first time it gets it. How many times is the packet sent over a link in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 25</p>
+<pre class="calc">2E − (n − 1)
+= 2 × 17 − 9 = 25</pre>
+  <p>Every link carries the packet both ways, except the 9 links over which a router got its first copy.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · A ring <span class="meta">NAT · 2 marks</span></h3>
+  <p>Eight routers form a ring: each is joined to the next, and the last to the first. Router R1 floods a packet without checking for repeats, with the hop counter set to the smallest value that still reaches every router. How many times is the packet sent over a link in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">farthest router: 4 hops away
+hop counter = 4
+each copy goes on 1 link
+2 copies × 4 hops = 8</pre>
+  <p>R1 sends one copy each way round. Every router has 2 links, so it passes a copy on along its other link. The two copies reach the far router after 4 hops and stop there.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · One update <span class="meta">NAT · 1 mark</span></h3>
+  <p>Router H has three neighbours: J at cost 4, K at cost 2 and L at cost 7. Their vectors give their costs to router Z as 5, 9 and 1. What is H’s new cost to Z?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">via J: 4 + 5 = 9
+via K: 2 + 9 = 11
+via L: 7 + 1 = 8     best</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · The next hop <span class="meta">MCQ · 1 mark</span></h3>
+  <p>For the router H of Q15, the neighbours’ costs to router Y are 3 from J, 4 from K and 2 from L. Which neighbour does H choose as its next hop for Y?</p>
+  <ol class="op"><li>(A) J</li><li>(B) K</li><li>(C) L</li><li>(D) H cannot tell without the whole map</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">via J: 4 + 3 = 7
+via K: 2 + 4 = 6     best
+via L: 7 + 2 = 9</pre>
+  <p>L reports the smallest cost, but its link costs 7. The Bellman–Ford equation needs only the neighbours’ vectors, so (D) is wrong.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · A new table <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Router M has three neighbours: N at cost 2, P at cost 6 and S at cost 3. Their vectors give their costs to router X as 9, 4 and 6, and to router Y as 1, 2 and 5. Which of these statements about M’s new table are true?</p>
+  <ol class="op"><li>(A) M’s cost to X is 9.</li><li>(B) M’s next hop for X is P.</li><li>(C) M’s cost to Y is 3.</li><li>(D) M’s next hop for Y is S.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+<pre class="calc">to X: via N 2 + 9 = 11
+      via P 6 + 4 = 10
+      via S 3 + 6 = 9   best
+to Y: via N 2 + 1 = 3   best
+      via P 6 + 2 = 8
+      via S 3 + 5 = 8</pre>
+  <p>(B) picks the neighbour with the smallest report, 4, but its link is the dearest. The next hop for Y is N.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Rounds to settle <span class="meta">NAT · 2 marks</span></h3>
+  <p>Six routers sit in a line, each link at cost 1. They start knowing only their own link costs, and run distance vector routing in rounds. After how many rounds are all the tables final?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">longest best path: 5 links
+start: 1-link routes
+round k: (k + 1)-link routes
+k + 1 = 5, so k = 4</pre>
+  <p>The two routers at the ends learn of each other in round 4. A fifth round would change nothing.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · After one round <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Four routers, W, X, Y and Z, are joined by links W–X 2, X–Y 3, Y–Z 1, W–Z 7 and X–Z 6. They start knowing only their own link costs. After one round of distance vector routing, what is W’s vector of costs to W, X, Y and Z?</p>
+  <ol class="op"><li>(A) (0, 2, 5, 7)</li><li>(B) (0, 2, 5, 6)</li><li>(C) (0, 2, ∞, 7)</li><li>(D) (0, 2, 8, 7)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">X starts with (2, 0, 3, 6)
+Z starts with (7, 6, 1, 0)
+to Y: min(2 + 3, 7 + 1) = 5
+to Z: min(2 + 6, 7 + 0) = 7</pre>
+  <p>(B) is W’s final vector: its best way to Z, W–X–Y–Z at 6, has 3 links, so W learns it only in round 2. (D) takes the way to Y through Z.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · A link gets cheaper <span class="meta">NAT · 2 marks</span></h3>
+  <p>The routers of Q19 have settled, with the vectors W (0, 2, 5, 6), X (2, 0, 3, 4), Y (5, 3, 0, 1) and Z (6, 4, 1, 0). Then the cost of W–Z drops to 1. Between rounds, W and Z change only their entries for each other. After the next round, what is X’s cost to Z?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">W now says (0, 2, 5, 1)
+via W: 2 + 1 = 3     best
+via Y: 3 + 1 = 4
+via Z: 6 + 0 = 6</pre>
+  <p>Good news reaches X in a single round: W tells X about the cheap link straight away.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Links never used <span class="meta">NAT · 2 marks</span></h3>
+  <p>Six routers, H, J, K, L, M and N, are joined by links with these costs: H–J 4, H–K 2, J–K 1, J–L 6, K–L 4, K–M 9, L–M 3, L–N 8 and M–N 2. Once the routing tables have settled, how many links are never used to carry data?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">H–J 4: H–K–J = 3    unused
+J–L 6: J–K–L = 5    unused
+K–M 9: K–L–M = 7    unused
+L–N 8: L–M–N = 5    unused</pre>
+  <p>Each of the other five links is the cheapest way between its own two ends, so each is used.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · A cheaper link <span class="meta">MSQ · 2 marks</span></h3>
+  <p>In the network of Q21, the cost of K–M drops to 5. Which links are now never used?</p>
+  <ol class="op"><li>(A) H–J</li><li>(B) K–M</li><li>(C) L–N</li><li>(D) J–L</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+<pre class="calc">K–M 5: K–L–M = 7    used now
+L–M 3: L–K–M = 9    still used
+L–N 8: L–M–N = 5    still unused</pre>
+  <p>H–J and J–L do not touch the change, so they stay unused. K–M is now cheaper than the way round it.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · How the loop starts <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Three routers sit in a line, A–B–C, and use distance vector routing with no split horizon. The link A–B fails, and C’s usual update reaches B before B can tell C. Why does B take C’s route to A?</p>
+  <ol class="op"><li>(A) C’s update gives only a cost, so B cannot see that C’s route goes through B.</li><li>(B) C has a second link to A.</li><li>(C) B’s table still holds its direct link to A.</li><li>(D) C reports A at ∞.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A distance vector holds costs, not paths. C’s “A at 2” was built on the link that just failed, but nothing in it says so. (D) is what poisoned reverse would make C send, and it would stop the loop.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Counting up <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the line A–B–C each link costs 1, and the link A–B fails. B sets its cost to A to ∞. Then C and B send their costs to A to each other in turn, C first, and each takes the other’s report. What is B’s cost to A after it has heard from C three times?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">C says 2: B = 1 + 2 = 3
+B says 3: C = 1 + 3 = 4
+C says 4: B = 1 + 4 = 5
+B says 5: C = 1 + 5 = 6
+C says 6: B = 1 + 6 = 7</pre>
+  <p>Each message adds 1. Both routers keep counting until the cost reaches infinity.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · RIP’s limit <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In RIP, what is the largest number of hops at which a destination can still be reached?</p>
+  <ol class="op"><li>(A) 15</li><li>(B) 16</li><li>(C) 255</li><li>(D) There is no limit</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>RIP treats a cost of 16 as infinity, which keeps count to infinity short. So 15 hops is the farthest a route can reach.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A link fails <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The routers of Q19 have settled, with the vectors W (0, 2, 5, 6), X (2, 0, 3, 4), Y (5, 3, 0, 1) and Z (6, 4, 1, 0). Then the link W–X fails, and W and X at once set their costs to each other to ∞. After the next round, what is X’s cost to W?</p>
+  <ol class="op"><li>(A) 8</li><li>(B) 11</li><li>(C) 12</li><li>(D) ∞</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">X’s links: Y 3, Z 6
+via Y: 3 + 5 = 8     best
+via Z: 6 + 6 = 12
+true cost: X–Y–Z–W = 11</pre>
+  <p>Y’s 5 was its route through X, over the link that just failed: X builds on stale news. Only after more rounds does X settle at the true cost, 11.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · What split horizon leaves out <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Router K has three neighbours, L, M and N, and this routing table:</p>
+  <div class="scroll tbl"><table class="stack">
+   <thead><tr><th>Destination</th><th>Cost</th><th>Next hop</th></tr></thead>
+   <tbody>
+    <tr><td>L</td><td>2</td><td>L</td></tr>
+    <tr><td>M</td><td>3</td><td>N</td></tr>
+    <tr><td>N</td><td>1</td><td>N</td></tr>
+    <tr><td>P</td><td>6</td><td>M</td></tr>
+    <tr><td>S</td><td>4</td><td>N</td></tr>
+    <tr><td>T</td><td>9</td><td>L</td></tr>
+   </tbody>
+  </table></div>
+  <p>K uses split horizon. Which destinations does K’s update to N tell N about?</p>
+  <ol class="op"><li>(A) L, P and T</li><li>(B) M, N and S</li><li>(C) All six</li><li>(D) L and T only</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Remove every row whose next hop is N: M, N and S. The rows left are L, P and T. (B) lists exactly the rows that must be left out.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Poisoned reverse <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Router K, with the table of Q27, uses split horizon with poisoned reverse. What does K’s update to M say about P and T?</p>
+  <ol class="op"><li>(A) P at ∞, T at 9</li><li>(B) P at 6, T at 9</li><li>(C) P at ∞, T at ∞</li><li>(D) Nothing about P, and T at 9</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>K reaches P through M, so K tells M that P is at ∞. K reaches T through L, so T goes to M as usual, at 9. (D) is plain split horizon.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · What split horizon can do <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about split horizon are true?</p>
+  <ol class="op"><li>(A) It stops a routing loop between two neighbouring routers.</li><li>(B) It stops every count to infinity.</li><li>(C) With poisoned reverse, the routes it would leave out are sent with cost ∞.</li><li>(D) RIP uses it.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) is false: a loop through three or more routers can still count to infinity, as the triangle of Chapter 10 shows.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Link state or distance vector <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) A link state router keeps the whole map of the network.</li><li>(B) Distance vector routers settle faster than link state routers after a link fails.</li><li>(C) A distance vector router sends its vector only to its neighbours.</li><li>(D) Link state routing uses the Bellman–Ford equation.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>(B) is the wrong way round: after a failure distance vector routers can count to infinity. (D) is wrong too: link state routing uses Dijkstra’s algorithm.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · A wrong report <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A router is set up wrongly and reports a cost of 0 to every destination. In which kind of routing can this draw traffic from all over the network towards it?</p>
+  <ol class="op"><li>(A) Distance vector routing</li><li>(B) Link state routing</li><li>(C) Both, equally</li><li>(D) Neither</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>In distance vector routing, the neighbours build their own vectors on the false costs and pass them on, so the error spreads everywhere. An LSP lists only the sender’s own links, so a wrong one spoils only routes over those links.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · How RIP travels <span class="meta">MCQ · 1 mark</span></h3>
+  <p>RIP messages are carried in:</p>
+  <ol class="op"><li>(A) TCP segments</li><li>(B) UDP datagrams</li><li>(C) IP datagrams directly, with a protocol number of their own</li><li>(D) Ethernet frames, with no IP header</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>RIP uses UDP port 520. (C) describes OSPF, protocol number 89; BGP uses TCP.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · BGP <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about BGP are true?</p>
+  <ol class="op"><li>(A) BGP routes traffic between autonomous systems.</li><li>(B) BGP runs over TCP.</li><li>(C) BGP chooses routes by hop count alone, as RIP does.</li><li>(D) A BGP router drops any route whose list of ASes already holds its own AS.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>BGP is a path vector protocol: each route carries its whole list of ASes, which is how (D) keeps loops out. It chooses by each AS’s policy first, so (C) is false.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Rows in a table <span class="meta">NAT · 1 mark</span></h3>
+  <p>A network of 960 routers is split into 24 regions of 40 routers each. With two-level hierarchical routing, how many rows does each router’s table have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 63</p>
+<pre class="calc">own region: 40 rows
+other regions: 24 − 1 = 23
+total 40 + 23 = 63</pre>
+  <p>Without the regions, each table would need 960 rows.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · OSPF <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about OSPF are true?</p>
+  <ol class="op"><li>(A) OSPF can split an AS into areas, all joined to the backbone, area 0.</li><li>(B) OSPF messages go directly in IP datagrams, with protocol number 89.</li><li>(C) OSPF messages travel over TCP.</li><li>(D) OSPF treats a cost of 16 as infinity.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>(C) mixes OSPF up with BGP, and (D) with RIP.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Burst time <span class="meta">NAT · 1 mark</span></h3>
+  <p>A token bucket holds 4 MB and is filled at 5 MB/s. The host’s line runs at 25 MB/s, and the bucket is full. For how many seconds can the host send at 25 MB/s?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.2</p>
+<pre class="calc">S = C / (M − r)
+  = 4 / (25 − 5) = 0.2 s</pre>
+  <p>4 / 25 = 0.16 s forgets the tokens that arrive during the burst.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The most in one second <span class="meta">NAT · 2 marks</span></h3>
+  <p>With the token bucket of Q36, starting full, what is the most data, in MB, that the host can send in 1 second?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">burst: 25 × 0.2 = 5 MB
+then 0.8 s at 5 MB/s = 4 MB
+total 5 + 4 = 9 MB
+check: C + r × t = 4 + 5 = 9</pre>
+  <p>Sending at full speed for the whole second would need 25 MB of tokens.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Time to send <span class="meta">NAT · 2 marks</span></h3>
+  <p>A host on an 8 Mbps line uses a token bucket that holds 3 megabits and is filled at 2 Mbps. The bucket is full. How many seconds does the host take to send 10 megabits?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.5</p>
+<pre class="calc">S = 3 / (8 − 2) = 0.5 s
+burst: 8 × 0.5 = 4 Mb
+rest: (10 − 4) / 2 = 3 s
+total 0.5 + 3 = 3.5 s</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · A leaky bucket overflows <span class="meta">NAT · 2 marks</span></h3>
+  <p>A leaky bucket holds 4 MB and drains at 2 MB/s. It starts empty, and a burst arrives at 12 MB/s for 0.5 seconds. How many MB are dropped?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+<pre class="calc">fills at 12 − 2 = 10 MB/s
+full after 4 / 10 = 0.4 s
+then 12 in, 2 out: 10 MB/s lost
+for 0.1 s: 10 × 0.1 = 1 MB</pre>
+  <p>Check: of the 6 MB that arrived, 1 MB has left, 4 MB wait in the bucket and 1 MB was dropped.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Two buckets <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) A token bucket lets a host that has been quiet send a burst faster than its token rate.</li><li>(B) A leaky bucket’s output rate never goes above its fixed rate.</li><li>(C) A full token bucket drops arriving packets.</li><li>(D) Over a long time, a token bucket’s average output rate is at most its token rate.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(C) is false: a full token bucket throws away new tokens, not packets. A full leaky bucket is the one that drops packets.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each least-cost path and Dijkstra table was worked out again, the distance vectors were run round by round, before and after each change, the unused links were found from all the best paths, the flooding counts were found by sending every copy, the token and leaky buckets were simulated, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* the book's running example: six routers and eight links */
+const NET=[['A','B',2],['A','C',1],['B','C',2],['B','D',2],['C','E',4],['D','E',2],['D','F',5],['E','F',2]];
+const NP={A:[44,112],B:[152,50],C:[152,174],D:[292,50],E:[292,174],F:[400,112]};
+const nbr=(n,E=NET,P=NP)=>E.filter(e=>e[0]===n||e[1]===n).map(e=>P[e[0]===n?e[1]:e[0]]);
+/* a small box holding a cost, in colour c, on fill f */
+const cbox=(x,y,t,c,f='var(--bg)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:${f};stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+/* the free direction around p, away from its edges (other ends nb) and any angles in av; one of 12 directions */
+const freeAng=(p,nb,av=[])=>{const A=[...nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0])),...av];let best=0,bs=-1;
+ for(let k=0;k<12;k++){const c=-Math.PI/2+k*Math.PI/6,m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}return best;};
+const at=(p,a,d)=>[p[0]+d*Math.cos(a),p[1]+d*Math.sin(a)];
+const inTree=(e,T)=>T.some(t=>(t[0]===e[0]&&t[1]===e[1])||(t[0]===e[1]&&t[1]===e[0]));
+
+/* hero: the running example, with the tree of best paths from A */
+{const W='#fff',g='#ffd166',BG='var(--band)',T=[['A','B'],['A','C'],['B','D'],['C','E'],['E','F']],cost={A:0,B:2,C:1,D:4,E:5,F:7};
+ let b='';
+ for(const e of NET){const p=NP[e[0]],q=NP[e[1]];
+  b+=inTree(e,T)?ed(p,q,`stroke:${g};stroke-width:3.6;stroke-linecap:round`):e[0]==='D'&&e[1]==='F'?ed(p,q,`stroke:${W};stroke-width:1.8;stroke-dasharray:7 5;opacity:.85`):ed(p,q,`stroke:${W};stroke-width:1.6;opacity:.55`);}
+ for(const e of NET){const m=mid(NP[e[0]],NP[e[1]]);b+=wl(m[0],m[1],e[2],W,BG);}
+ for(const n of 'ABCDEF')b+=nd(NP[n],n,n==='A'?{c:g,sw:3}:{});
+ for(const n of 'BCDEF'){const s=freeSpot(NP[n],nbr(n),33);b+=cbox(s[0],s[1],cost[n],g,BG);}
+ b+=tx(NP.A[0],NP.A[1]+40,'source','middle','sm',`opacity:1;fill:${g}`);
+ b+=line(24,236,54,236,`stroke:${g};stroke-width:3.6;stroke-linecap:round`)+tx(62,241,'best paths from A','start','sm',`opacity:1;fill:${W}`);
+ b+=line(236,236,266,236,`stroke:${W};stroke-width:1.8;stroke-dasharray:7 5`)+tx(274,241,'never used','start','sm',`opacity:1;fill:${W}`);
+ put('hero',svg('0 0 444 252','Six routers, A to F, joined by eight links with costs: A–B 2, A–C 1, B–C 2, B–D 2, C–E 4, D–E 2, D–F 5 and E–F 2. The best paths from A are drawn thick: A–B, A–C, B–D, C–E and E–F. The least costs from A are B 2, C 1, D 4, E 5 and F 7. The link D–F is dashed: no best path uses it.',b));
+ centre('hero');}
+
+/* chapter 1: inside a router */
+{const ys=[104,172,240],xi=14,wi=96,xf=150,wf=120,xo=310,wo=134,h=48,yf=72,hf=200,G2='var(--gold)';
+ let b=rect(180,8,160,34,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',6)+tx(260,30,'routing processor','middle','lab');
+ b+=`<path d="M180 25H${xi+wi/2}V${ys[0]-h/2-8}" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 4;opacity:.8"/>`+head(xi+wi/2,ys[0]-h/2,Math.PI/2);
+ b+=tx(122,18,'forwarding table','middle','sm','opacity:1');
+ b+=rect(xf,yf,wf,hf,`fill:${TB};stroke:currentColor;stroke-width:1.8`,8)+tx(xf+wf/2,yf+hf-12,'switching fabric','middle','sm','opacity:1');
+ const nq=[2,5,3];
+ ys.forEach((y,i)=>{
+  b+=line(0,y,xi-6,y,'stroke:currentColor;stroke-width:1.8')+head(xi,y,0);
+  b+=rect(xi,y-h/2,wi,h,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',6)+tx(xi+wi/2,y-3,`input ${i+1}`,'middle','lab')+tx(xi+wi/2,y+15,'lookup','middle','ix','opacity:.75');
+  b+=line(xi+wi,y,xf,y,'stroke:currentColor;stroke-width:1.6;opacity:.6')+line(xf+wf,y,xo,y,'stroke:currentColor;stroke-width:1.6;opacity:.6');
+  b+=rect(xo,y-h/2,wo,h,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',6)+tx(xo+10,y-5,`output ${i+1}`,'start','lab');
+  if(i===1)b+=tx(xo+wo-8,y-5,'full','end','sm','opacity:1;font-weight:700;fill:var(--red)');
+  for(let k=0;k<nq[i];k++)b+=rect(xo+wo-22-k*16,y+3,13,14,`fill:${i===1?TR:TB};stroke:${i===1?BAD:'var(--blue)'};stroke-width:1.2`,2);
+  b+=line(xo+wo,y,460-6,y,'stroke:currentColor;stroke-width:1.8')+head(460,y,0);
+ });
+ b+=`<path d="M${xi+wi} ${ys[0]}H${xf+8}C${xf+64} ${ys[0]} ${xf+50} ${ys[2]} ${xf+wf-8} ${ys[2]}H${xo-8}" style="fill:none;stroke:${G2};stroke-width:3;stroke-linecap:round"/>`+head(xo,ys[2],0,G2);
+ b+=rect(xf+wf+13.5,ys[1]-7,13,14,`fill:${TR};stroke:${BAD};stroke-width:1.2`,2)+lost(xf+wf+20,ys[1]);
+ b+=hit(xi,ys[0]-h/2,wi,ys[2]-ys[0]+h,'Input ports: each looks up the destination of every packet in its copy of the forwarding table.')+hit(xf,yf,wf,hf,'Switching fabric: moves each packet from its input port to its output port.')+hit(xo,ys[0]-h/2,wo,ys[2]-ys[0]+h,'Output ports: packets queue for the link; a full queue drops new packets.');
+ put('fig-router',svg('0 0 460 284','A router. On the left, three input ports, each doing a table lookup; in the middle, the switching fabric; on the right, three output ports, each with a queue of packets waiting for its link. A packet from input 1 crosses the fabric to output 3. Output 2’s queue is full, so a new packet for it is dropped. The routing processor at the top sends the forwarding table to the input ports.',b,460));
+ centre('fig-router');}
+
+/* chapter 2: the sink tree of F */
+{const T=[['A','C'],['B','D'],['C','E'],['D','E'],['E','F']],hop={A:'C',B:'D',C:'E',D:'E',E:'F'},cost={A:7,B:6,C:6,D:4,E:2};
+ let b='';
+ for(const e of NET)if(!inTree(e,T))b+=ed(NP[e[0]],NP[e[1]],e[0]==='D'&&e[1]==='F'?DASH:FAINT);
+ for(const [n,h] of Object.entries(hop))b+=ar(NP[n],NP[h],'var(--gold)',3.2);
+ for(const e of NET){const m=mid(NP[e[0]],NP[e[1]]);b+=wl(m[0],m[1],e[2]);}
+ for(const n of 'ABCDEF')b+=nd(NP[n],n,n==='F'?{c:'var(--gold)',sw:3}:{});
+ for(const n of 'ABCDE'){const s=freeSpot(NP[n],nbr(n),33);b+=dbox(s[0],s[1],cost[n],'var(--gold)');}
+ b+=tx(NP.F[0],NP.F[1]+40,'destination','middle','sm','opacity:1');
+ put('fig-sink',svg('0 0 444 226','The sink tree of F. Arrows point from each router to its next hop towards F: A to C, B to D, C to E, D to E and E to F. The costs of the best paths to F are A 7, B 6, C 6, D 4 and E 2. The links A–B, B–C and D–F are not in the tree.',b,444));
+ centre('fig-sink');}
+
+/* chapter 3: the result of Dijkstra from A */
+{const T=[['A','B'],['A','C'],['B','D'],['C','E'],['E','F']],cost={B:2,C:1,D:4,E:5,F:7},step={C:1,B:2,D:3,E:4,F:5};
+ let b='';
+ for(const e of NET)b+=ed(NP[e[0]],NP[e[1]],inTree(e,T)?BLUE+';stroke-width:3.4':FAINT);
+ for(const e of NET){const m=mid(NP[e[0]],NP[e[1]]);b+=wl(m[0],m[1],e[2]);}
+ for(const n of 'ABCDEF')b+=nd(NP[n],n,n==='A'?{c:'var(--blue)',sw:3}:{});
+ for(const n of 'BCDEF'){const p=NP[n],s=at(p,freeAng(p,nbr(n)),36);b+=dbox(s[0],s[1],cost[n]);
+  const a1=Math.atan2(s[1]-p[1],s[0]-p[0]),a2=freeAng(p,nbr(n),[a1]),q=at(p,a2,30);b+=badge(q[0],q[1],step[n],'var(--gold)');}
+ b+=tx(NP.A[0],NP.A[1]+40,'source','middle','sm','opacity:1');
+ b+=line(24,250,54,250,BLUE+';stroke-width:3.4')+tx(62,255,'tree of best paths','start','sm','opacity:1')+badge(232,250,'n','var(--gold)')+tx(248,255,'step that made it final','start','sm','opacity:1');
+ put('fig-dijkstra',svg('0 0 460 264','The network after Dijkstra’s algorithm from A. The links of the tree of best paths are blue: A–B, A–C, B–D, C–E and E–F. The final costs are B 2, C 1, D 4, E 5 and F 7. Badges give the step at which each router became final: C 1, B 2, D 3, E 4 and F 5.',b,460));
+ centre('fig-dijkstra');}
+
+/* chapter 5: flooding once from A */
+{const first=[['A','B',1],['A','C',1],['B','D',2],['C','E',2],['D','F',3]],rep=[['B','C',2],['C','B',2],['D','E',3],['E','D',3],['E','F',3],['F','E',4]];
+ const two=(a,b)=>rep.some(r=>r[0]===a&&r[1]===b)&&(rep.some(r=>r[0]===b&&r[1]===a)||first.some(r=>r[0]===b&&r[1]===a));
+ const lab=(x,y,t,c)=>rect(x-9,y-9,18,18,`fill:var(--bg);stroke:${c};stroke-width:1.3`,9)+tx(x,y+4.5,String(t),'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+ let b='';
+ for(const e of NET)b+=ed(NP[e[0]],NP[e[1]],'stroke:currentColor;stroke-opacity:.18;stroke-width:1.4');
+ const send=([u,v,h],c,st)=>{const p=NP[u],q=NP[v];
+  if(two(u,v)||two(v,u)){const k=24,dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),m=mid(p,q),ap=[m[0]+dy/L*k/2,m[1]-dx/L*k/2];
+   return bow(p,q,k,c,st)+lab(ap[0]+dy/L*11,ap[1]-dx/L*11,h,c);}
+  const [x1,y1,x2,y2,a]=trim(p,q);const m=mid(p,q);
+  return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:1.8${st?';'+st:''}`)+head(x2,y2,a,c)+lab(m[0],m[1],h,c);};
+ for(const s of first)b+=send(s,'var(--blue)','stroke-width:2.6');
+ for(const s of rep)b+=send(s,'var(--red)','stroke-dasharray:5 4');
+ for(const n of 'ABCDEF')b+=nd(NP[n],n,n==='A'?{c:'var(--blue)',sw:3}:{});
+ b+=tx(NP.A[0],NP.A[1]+40,'source','middle','sm','opacity:1');
+ b+=key(24,236,'stroke:var(--blue);stroke-width:2.6','first copy')+key(196,236,'stroke:var(--red);stroke-width:1.8;stroke-dasharray:5 4','repeat, dropped')+lab(374,232,'n','currentColor')+tx(388,236,'hop','start','sm','opacity:1');
+ put('fig-flood',svg('0 0 444 248','Flooding from A, each router passing the packet on only once. At hop 1, A sends to B and C: first copies. At hop 2, B sends to D and C sends to E, both first copies, and B and C send to each other: repeats. At hop 3, D sends to F, a first copy; D and E send to each other, and E sends to F, all repeats. At hop 4, F sends to E: a repeat. 5 first copies and 6 repeats make 11 sends.',b,444));
+ centre('fig-flood');}
+
+/* chapter 6: one Bellman–Ford update at K */
+{const K=[52,124],N={L:[186,46],M:[186,124],N:[186,202]},T=[316,124],c={L:2,M:5,N:1},rep={L:9,M:4,N:11},best='M',ys={L:62,M:128,N:194};
+ let b='';
+ for(const n of 'LMN'){const bt=n===best;
+  b+=ed(K,N[n],bt?BLUE+';stroke-width:3.2':SOLID);
+  b+=ed(N[n],T,bt?'stroke:var(--blue);stroke-width:2.6;stroke-dasharray:6 4':DASH);}
+ for(const n of 'LMN'){const m=mid(K,N[n]);b+=wl(m[0],m[1],c[n],n===best?'var(--blue)':'currentColor');
+  const r=mid(N[n],T);b+=cbox(r[0],r[1],rep[n],n===best?'var(--blue)':'var(--mute)');}
+ b+=nd(K,'K',{c:'var(--blue)',sw:3});for(const n of 'LMN')b+=nd(N[n],n);b+=nd(T,'T');
+ for(const n of 'LMN'){const bt=n===best;b+=tx(348,ys[n],`${n}: ${c[n]} + ${rep[n]} = ${c[n]+rep[n]}`,'start','sm',`${mono};opacity:1;${bt?'font-weight:700;fill:var(--blue)':''}`);}
+ b+=tx(348,ys.M+20,'best','start','ix','opacity:1;font-weight:700;fill:var(--blue)');
+ b+=tx(120,236,'link costs','middle','sm','opacity:1')+tx(252,236,'reported costs to T','middle','sm','opacity:1');
+ put('fig-bf',svg('0 0 460 246','Router K is joined to L at cost 2, to M at cost 5 and to N at cost 1. L, M and N report their costs to T as 9, 4 and 11. Through L the cost is 2 + 9 = 11, through M 5 + 4 = 9 and through N 1 + 11 = 12. Through M is the least, so M is the next hop.',b,460));
+ centre('fig-bf');}
+
+/* chapter 7: four routers, and A’s vector round by round */
+{const P={A:[58,76],B:[168,76],C:[278,76],D:[388,76]},R=[['start',[0,1,'∞',9],[]],['round 1',[0,1,2,9],[2]],['round 2',[0,1,2,3],[3]]],note={1:'via B: 1 + 1 = 2',2:'via B: 1 + 2 = 3'};
+ let b=bow(P.A,P.D,84,'currentColor','',true);
+ b+=wl(223,34,9);
+ for(const [u,v] of [['A','B'],['B','C'],['C','D']]){b+=ed(P[u],P[v]);const m=mid(P[u],P[v]);b+=wl(m[0],m[1],1);}
+ for(const n of 'ABCD')b+=nd(P[n],n,n==='A'?{c:'var(--blue)',sw:3}:{});
+ const x0=100,cw=54,ch=28,y0=150;
+ b+=tx(x0-12,y0-10,'A’s costs to','end','sm','opacity:1');
+ 'ABCD'.split('').forEach((n,j)=>b+=tx(x0+j*cw+cw/2,y0-10,n,'middle','sm','opacity:1;font-weight:700'));
+ R.forEach(([lab,v,ch1],i)=>{const y=y0+i*(ch+6);
+  b+=tx(x0-12,y+ch/2+5,lab,'end','sm','opacity:1');
+  v.forEach((t,j)=>b+=cell(x0+j*cw,y,cw,ch,t,ch1.includes(j)?{f:TB,c:'var(--blue)',so:1,sw:1.6,tc:'var(--blue)',b:1}:{}));
+  if(note[i])b+=tx(x0+4*cw+12,y+ch/2+5,note[i],'start','sm',`${mono};opacity:1;fill:var(--blue)`);});
+ put('fig-rounds',svg('0 0 460 254','Four routers in a line, A–B, B–C and C–D, each link at cost 1, with a long link A–D at cost 9. A’s costs to A, B, C and D: at the start 0, 1, ∞ and 9; after round 1, 0, 1, 2 and 9, since C is reached through B at 1 + 1 = 2; after round 2, 0, 1, 2 and 3, since D is reached through B at 1 + 2 = 3.',b,460));
+ centre('fig-rounds');}
+
+/* chapter 7: the network of GATE 2011 */
+{const P={N1:[68,86],N2:[184,86],N3:[334,86],N4:[334,198],N5:[184,198]},E=[['N1','N2',1],['N2','N3','6 → 2'],['N2','N5',3],['N5','N4',4],['N4','N3',2]];
+ const V={N1:'(0, 1, 7, 8, 4)',N2:'(1, 0, 6, 7, 3)',N3:'(7, 6, 0, 2, 6)',N4:'(8, 7, 2, 0, 4)',N5:'(4, 3, 6, 4, 0)'},VP={N1:[68,126],N2:[184,52],N3:[334,52],N4:[334,240],N5:[184,240]};
+ let b='';
+ for(const [u,v,w] of E){const hot=u==='N2'&&v==='N3';b+=ed(P[u],P[v],hot?BLUE+';stroke-width:3.2':SOLID);const m=mid(P[u],P[v]);b+=wl(m[0],m[1],w,hot?'var(--blue)':'currentColor');}
+ for(const n in P)b+=nd(P[n],n,{r:19,st:'font-size:13px'});
+ for(const n in V)b+=tx(VP[n][0],VP[n][1],V[n],'middle','sm',`${mono};opacity:1`);
+ put('fig-2011',svg('0 0 460 256','Five nodes: N1–N2 at cost 1, N2–N3 at cost 6, which drops to 2, N2–N5 at 3, N5–N4 at 4 and N4–N3 at 2. The settled vectors, giving the costs to N1 to N5: N1 (0, 1, 7, 8, 4), N2 (1, 0, 6, 7, 3), N3 (7, 6, 0, 2, 6), N4 (8, 7, 2, 0, 4) and N5 (4, 3, 6, 4, 0).',b,460));
+ centre('fig-2011');}
+
+/* chapter 8: GATE 2010, before and after */
+{const at0=oy=>({R1:[40,oy+70],R2:[152,oy+20],R3:[152,oy+120],R4:[292,oy+20],R5:[292,oy+120],R6:[404,oy+70]});
+ const panel=(oy,E,un,round,title,chg)=>{const P=at0(oy);let b=tx(8,oy-14,title,'start','lab');
+  for(const [u,v] of E.map(e=>[e[0],e[1]])){const k=u+'-'+v;b+=ed(P[u],P[v],un.includes(k)?REDD:round.includes(k)?BLUE+';stroke-width:3':SOLID);}
+  for(const [u,v,w] of E){const m=mid(P[u],P[v]),k=u+'-'+v;b+=wl(m[0],m[1],w,un.includes(k)?'var(--red)':chg.includes(k)?'var(--gold)':'currentColor');}
+  for(const n in P)b+=nd(P[n],n,{r:17,st:'font-size:14px'});return b;};
+ const E1=[['R1','R2',6],['R1','R3',3],['R2','R3',2],['R2','R4',7],['R3','R5',9],['R4','R5',1],['R4','R6',8],['R5','R6',4]];
+ const E2=E1.map(e=>e[0]+'-'+e[1]==='R1-R2'||e[0]+'-'+e[1]==='R4-R6'?[e[0],e[1],2]:e);
+ let b=panel(36,E1,['R1-R2','R4-R6'],['R1-R3','R2-R3','R4-R5','R5-R6'],'Costs as set: 2 links never used',[]);
+ b+=panel(232,E2,['R5-R6'],['R4-R5','R4-R6'],'R1–R2 and R4–R6 now cost 2: 1 link never used',['R1-R2','R4-R6']);
+ b+=key(24,392,REDD,'never used')+key(196,392,BLUE+';stroke-width:3','the cheaper way round');
+ put('fig-2010',svg('0 0 444 404','Top: the network of GATE 2010 with its costs: R1–R2 6, R1–R3 3, R2–R3 2, R2–R4 7, R3–R5 9, R4–R5 1, R4–R6 8 and R5–R6 4. R1–R2 is never used, since R1–R3–R2 costs 5; R4–R6 is never used, since R4–R5–R6 costs 5. Bottom: R1–R2 and R4–R6 now cost 2. Only R5–R6 is never used, since R5–R4–R6 costs 3.',b,444));
+ centre('fig-2010');}
+
+/* chapter 9: count to infinity on the line A–B–C */
+{const xa=56,xb=196,xc=340,y0=38,dy=48;
+ let b=ed([xa,y0],[xb,y0],'stroke:currentColor;stroke-width:1.8;opacity:.5')+lost((xa+xb)/2,y0)+ed([xb,y0],[xc,y0]);
+ b+=wl((xb+xc)/2,y0,1)+tx((xa+xb)/2,y0+26,'fails','middle','sm','opacity:1;fill:var(--red)');
+ b+=nd([xa,y0],'A')+nd([xb,y0],'B')+nd([xc,y0],'C');
+ b+=tline(xb,y0+22,350)+tline(xc,y0+22,350);
+ b+=tx(xb-10,88,'B: ∞','end','sm',`${mono};opacity:1;font-weight:700`)+tx(xc+10,88,'C: 2','start','sm',`${mono};opacity:1;font-weight:700`);
+ const seq=[2,3,4,5,6];
+ seq.forEach((v,k)=>{const fromC=k%2===0,y1=106+k*dy,y2=y1+30,x1=fromC?xc:xb,x2=fromC?xb:xc;
+  b+=(()=>{const a=Math.atan2(y2-y1,x2-x1);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,'stroke:var(--gold);stroke-width:1.8')+head(x2,y2,a,'var(--gold)');})();
+  b+=wl((x1+x2)/2,(y1+y2)/2,`A at ${v}`,'currentColor');
+  b+=fromC?tx(xb-10,y2+5,`1 + ${v} = ${v+1}`,'end','sm',`${mono};opacity:1;font-weight:700;fill:var(--red)`):tx(xc+10,y2+5,`1 + ${v} = ${v+1}`,'start','sm',`${mono};opacity:1;font-weight:700;fill:var(--red)`);});
+ b+=tx((xb+xc)/2,372,'… and so on, up to 16: RIP’s infinity','middle','sm','opacity:1');
+ put('fig-cti',svg('0 0 444 384','Three routers in a line, A, B and C. The link A–B fails, and B sets its cost to A to ∞, while C still has 2. C tells B “A at 2”, so B’s cost becomes 1 + 2 = 3. B tells C “A at 3”, and C’s becomes 4. Then C tells B “A at 4”, and B’s becomes 5; B tells C 5, and C’s becomes 6; C tells B 6, and B’s becomes 7. And so on, up to 16, RIP’s infinity.',b,444));
+ centre('fig-cti');}
+
+/* chapter 10: what C tells B about A, under each rule */
+{const rows=[['No rule','A at 2',false,['B: 1 + 2 = 3','a loop'],BAD],['Split horizon','nothing on A',true,['B stays at ∞'],OK],['Poisoned reverse','A at ∞',false,['B stays at ∞'],OK]];
+ let b='';
+ rows.forEach(([title,msg,quiet,res,c],i)=>{const y=i*96+62,A=[40,y],B=[168,y],C=[296,y];
+  b+=tx(8,y-38,title,'start','lab');
+  b+=ed(A,B,'stroke:currentColor;stroke-width:1.8;opacity:.5')+lost(104,y)+ed(B,C);
+  const mc=quiet?'var(--mute)':'var(--gold)';
+  b+=line(C[0]-18,y-20,B[0]+24,y-20,`stroke:${mc};stroke-width:1.8${quiet?';stroke-dasharray:5 4':''}`)+head(B[0]+18,y-20,Math.PI,mc);
+  b+=tx(232,y-28,msg,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${quiet?'var(--mute)':'currentColor'}`);
+  b+=nd(A,'A')+nd(B,'B')+nd(C,'C');
+  res.forEach((t,j)=>b+=tx(330,y+5+(res.length>1?(j-0.5)*20:0),t,'start','sm',`opacity:1;font-weight:700;fill:${c}`));});
+ put('fig-split',svg('0 0 444 288','Three rows, each with the line A–B–C after A–B fails. No rule: C tells B “A at 2”, and B’s cost becomes 1 + 2 = 3: a loop. Split horizon: C’s update to B says nothing on A, and B stays at ∞. Poisoned reverse: C tells B “A at ∞”, and B stays at ∞.',b,444));
+ centre('fig-split');}
+
+/* chapter 10: a loop of three that split horizon cannot stop */
+{const X=[96,214],Y=[344,214],Z=[220,86],T=[388,58];
+ let b=ed(Z,T,'stroke:currentColor;stroke-width:1.8;opacity:.5')+lost(...mid(Z,T));
+ for(const [p,q] of [[X,Y],[Y,Z],[Z,X]]){b+=ed(p,q);const s=side(p,q,15);b+=tx(s[0],s[1]+5,'1','middle','sm',`${mono};opacity:1;font-weight:700`);}
+ for(const [p,q] of [[X,Y],[Y,Z],[Z,X]])b+=bow(p,q,34,'var(--gold)','stroke-width:2.4');
+ b+=nd(X,'X')+nd(Y,'Y')+nd(Z,'Z')+nd(T,'T');
+ b+=tx(X[0],X[1]+40,'3, via Y','middle','sm','opacity:1;font-weight:700;fill:var(--gold)')+tx(Y[0],Y[1]+40,'5, via Z','middle','sm','opacity:1;font-weight:700;fill:var(--gold)')+tx(Z[0]-30,Z[1]-26,'4, via X','end','sm','opacity:1;font-weight:700;fill:var(--gold)');
+ b+=tx((Z[0]+T[0])/2,(Z[1]+T[1])/2-16,'fails','middle','sm','opacity:1;fill:var(--red)');
+ b+=tx(220,174,'T’s packets','middle','ix','opacity:.9')+tx(220,188,'go round','middle','ix','opacity:.9');
+ put('fig-tri',svg('0 0 444 270','Three routers X, Y and Z in a triangle, every link at cost 1, and T joined to Z by a link that fails. Arrows show each router’s next hop for T: X sends to Y, Y to Z and Z to X, so T’s packets go round. Their costs to T: X 3 via Y, Z 4 via X and Y 5 via Z.',b,444));
+ centre('fig-tri');}
+
+/* chapter 12: two autonomous systems */
+{const r=10,ab='var(--gold)',bb='var(--blue)';
+ const R={a1:[48,88],a2:[96,120],a3:[48,198],a4:[96,226],x1:[140,98],x2:[140,208],b1:[206,96],b2:[232,212],g1:[278,154],h1:[352,154],h2:[414,104],h3:[418,206]};
+ const L=[['a1','a2'],['a2','x1'],['a1','x1'],['a3','a4'],['a4','x2'],['a3','x2'],['x1','b1'],['x2','b2'],['b1','b2'],['b1','g1'],['b2','g1'],['h1','h2'],['h1','h3'],['h2','h3']];
+ let b=rect(6,30,292,236,'fill:none;stroke:currentColor;stroke-width:1.8',12)+tx(14,22,'AS 1 · runs OSPF','start','lab');
+ b+=rect(330,62,122,184,'fill:none;stroke:currentColor;stroke-width:1.8',12)+tx(338,54,'AS 2 · runs RIP','start','lab');
+ const area=(x,y,w,h,t,f)=>rect(x,y,w,h,`fill:${f};stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4;stroke-opacity:.7`,8)+tx(x+8,y+16,t,'start','sm','opacity:1');
+ b+=area(16,40,108,104,'area 1','transparent')+area(16,152,108,106,'area 2','transparent')+area(156,40,134,218,'area 0, backbone',TB);
+ for(const [u,v] of L)b+=ed(R[u],R[v],SOLID,r);
+ b+=line(R.g1[0]+r,R.g1[1],R.h1[0]-r,R.h1[1],'stroke:var(--blue);stroke-width:3.4');
+ b+=tx((R.g1[0]+R.h1[0])/2,R.g1[1]-10,'BGP','middle','sm','opacity:1;font-weight:700;fill:var(--blue)');
+ for(const [k,p] of Object.entries(R)){const c=k[0]==='x'?ab:k==='g1'||k==='h1'?bb:'';b+=nd(p,'',{r,c:c||undefined,sw:c?3:1.8});}
+ b+=`<circle cx="24" cy="284" r="8" class="bl" style="stroke:${ab};stroke-width:3"/>`+tx(38,289,'area border router','start','sm','opacity:1');
+ b+=`<circle cx="214" cy="284" r="8" class="bl" style="stroke:${bb};stroke-width:3"/>`+tx(228,289,'AS border router','start','sm','opacity:1');
+ put('fig-as',svg('0 0 460 298','Two autonomous systems. AS 1 runs OSPF and is split into three areas: area 1 and area 2, each joined through an area border router to area 0, the backbone. AS 2 runs RIP. The border router of AS 1, in area 0, and the border router of AS 2 are joined by a BGP link.',b,460));
+ centre('fig-as');}
+
+/* chapter 13: the leaky bucket and the token bucket */
+{const bucket=(cx,top,bot,wt,wb)=>`<path d="M${cx-wt/2} ${top}L${cx-wb/2} ${bot}H${cx+wb/2}L${cx+wt/2} ${top}" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round"/>`;
+ const pk=(x,y,c='var(--blue)',f=TB)=>rect(x-6.5,y-7,13,14,`fill:${f};stroke:${c};stroke-width:1.3`,2);
+ const tk=(x,y)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="6" style="fill:var(--gold);stroke:var(--bg);stroke-width:1.5"/>`;
+ const top=86,bot=176,wt=124,wb=88;
+ /* left: leaky bucket */
+ let cx=112,b=tx(cx,18,'Leaky bucket','middle','lab');
+ for(const [x,y] of [[92,40],[108,40],[124,40],[100,58],[116,58]])b+=pk(x,y);
+ b+=line(cx,68,cx,78,'stroke:currentColor;stroke-width:1.6')+head(cx,84,Math.PI/2);
+ b+=`<path d="M${cx-wt/2+15.5} ${top+30}L${cx-wb/2} ${bot}H${cx+wb/2}L${cx+wt/2-15.5} ${top+30}Z" style="fill:${TB}"/>`;
+ for(const [x,y] of [[96,150],[112,150],[128,150],[104,132],[120,132]])b+=pk(x,y);
+ b+=bucket(cx,top,bot,wt,wb);
+ b+=pk(26,96,BAD,TR)+lost(26,96)+tx(26,122,'full:','middle','ix','opacity:1;fill:var(--red)')+tx(26,135,'dropped','middle','ix','opacity:1;fill:var(--red)');
+ b+=line(cx,bot,cx,bot+8,'stroke:currentColor;stroke-width:2.2');
+ for(const y of [196,222,248])b+=pk(cx,y);
+ b+=tx(cx+18,226,'steady,','start','sm','opacity:1')+tx(cx+18,242,'rate r','start','sm','opacity:1');
+ /* right: token bucket */
+ cx=332;b+=tx(cx,18,'Token bucket','middle','lab');
+ for(const y of [38,56,74])b+=tk(cx,y);
+ b+=tx(cx+14,52,'tokens,','start','sm','opacity:1')+tx(cx+14,68,'rate r','start','sm','opacity:1');
+ for(const [x,y] of [[312,164],[326,164],[340,164],[354,164],[319,152],[333,152],[347,152],[326,140]])b+=tk(x,y);
+ b+=bucket(cx,top,bot,wt,wb)+tx(cx,122,'at most C','middle','sm','opacity:1');
+ b+=line(cx,bot,cx,bot+20,'stroke:var(--gold);stroke-width:2;stroke-dasharray:3 3');
+ for(const x of [244,260,276,292])b+=pk(x,214);
+ b+=line(302,214,cx-12,214,'stroke:currentColor;stroke-width:1.6')+rect(cx-12,200,24,28,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',4)+tk(cx,214);
+ b+=line(cx+12,214,cx+66,214,'stroke:var(--blue);stroke-width:2.6')+head(cx+72,214,0,'var(--blue)');
+ b+=tx(268,244,'data waits','middle','sm','opacity:1')+tx(cx+48,244,'up to M','middle','sm','opacity:1');
+ b+=tx(cx+48,260,'while tokens last','middle','ix','opacity:.85');
+ put('fig-buckets',svg('0 0 444 272','Left, the leaky bucket: a burst of packets pours into the bucket and leaves through the hole at a steady rate r; a packet that arrives when the bucket is full is dropped. Right, the token bucket: tokens drip in at rate r and the bucket holds at most C. Data waits at the gate under the bucket, takes a token each, and leaves at up to the line speed M while tokens last.',b,444));
+ centre('fig-buckets');}
+
+/* chapter 13: the output of GATE 2016’s host over time */
+{const X=sc(0,1.2,66,430),Y=sc(0,20,214,72),t1=0.1,t2=1.1;
+ let b=line(X(0),Y(0),440,Y(0),'stroke:currentColor;stroke-width:1.4')+head(446,Y(0),0)+line(X(0),Y(0),X(0),54,'stroke:currentColor;stroke-width:1.4')+head(X(0),48,-Math.PI/2);
+ for(const v of [10,20])b+=line(X(0)-4,Y(v),X(0),Y(v),'stroke:currentColor;stroke-width:1.2')+tx(X(0)-8,Y(v)+4.5,String(v),'end','sm',`${mono};opacity:1`);
+ for(const [t,s] of [[0,'0'],[t1,'0.1'],[t2,'1.1']])b+=line(X(t),Y(0),X(t),Y(0)+4,'stroke:currentColor;stroke-width:1.2')+tx(X(t),Y(0)+20,s,'middle','sm',`${mono};opacity:1`);
+ b+=tx(X(0)-8,36,'rate (MB/s)','start','sm','opacity:1')+tx(440,Y(0)+40,'time (s)','end','sm','opacity:1');
+ b+=rect(X(0),Y(20),X(t1)-X(0)-1,Y(0)-Y(20),`fill:${TB};stroke:var(--blue);stroke-width:1.6`)+rect(X(t1)+1,Y(10),X(t2)-X(t1)-1,Y(0)-Y(10),`fill:${TG};stroke:var(--gold);stroke-width:1.6`);
+ b+=tx(X(t1)+10,Y(20)+14,'2 MB in the burst','start','sm','opacity:1;font-weight:700')+tx(X(t1)+10,Y(20)+32,'0.1 s at 20 MB/s','start','sm','opacity:1');
+ b+=tx((X(t1)+X(t2))/2,Y(5)-4,'10 MB at the token rate','middle','sm','opacity:1;font-weight:700')+tx((X(t1)+X(t2))/2,Y(5)+14,'1 s at 10 MB/s','middle','sm','opacity:1');
+ b+=hit(X(0),Y(20),X(t1)-X(0),Y(0)-Y(20),'Burst: 20 MB/s for 0.1 s = 2 MB')+hit(X(t1),Y(10),X(t2)-X(t1),Y(0)-Y(10),'Token rate: 10 MB/s for 1 s = 10 MB');
+ put('fig-token',svg('0 0 460 262','A chart of the host’s output rate against time. From 0 to 0.1 seconds the rate is 20 MB/s: 2 MB in the burst. From 0.1 to 1.1 seconds it is 10 MB/s, the token rate: 10 MB more. The 12 MB take 1.1 seconds in all.',b,460));
+ centre('fig-token');}
+}
+</script>
+</body>
+</html>
