@@ -253,5 +253,15 @@ export const BOOKS = [
     chapters: { 'TCP, UDP': '' },
     summary: 'Ports and sockets and how a host hands each segment to the right program, the UDP header and its checksum added by hand, the TCP header field by field, sequence and acknowledgement numbers counted byte by byte, the three-way handshake and how initial sequence numbers are chosen, closing a connection with FIN, half-close and TIME-WAIT, the state diagram, the socket calls of a client and a server, flow control with the receiver’s window and window scaling, round-trip estimates and timeouts with Karn’s rule and backoff, slow start and congestion avoidance round by round, timeouts and three duplicate ACKs in Tahoe and Reno, AIMD, and how a browser fetches a web page over TCP, with 32 of the 46 past GATE questions on the chapter worked in full and short answers for the other 14, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-app-security',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'The application layer and network security, made simple',
+    file: '/book-content/cs/networks/app-security.html',
+    chapters: { 'Application Layer': '', 'Network Security': 'crypto' },
+    summary: 'Client–server and peer-to-peer programs and the transport each protocol uses, stateful and stateless protocols, DNS names, zones, servers and resource records, iterative and recursive lookups with their query–response pairs counted, HTTP requests, responses and status codes, persistent, non-persistent and pipelined connections, the round trips and the time a web page takes, cookies, web caches and conditional GET, FTP’s control and data connections and TFTP, sending mail with SMTP, MIME and base64, reading it with POP3, IMAP and webmail, secret keys, public keys and RSA worked by hand, message digests, digital signatures and the birthday attack, and firewalls and what an eavesdropper can see, with 18 of the 30 past GATE questions on the two chapters worked in full and short answers for the other 12, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
