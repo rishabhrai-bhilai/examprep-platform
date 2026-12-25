@@ -273,5 +273,15 @@ export const BOOKS = [
     chapters: { 'Process Management I (processes, threads, scheduling)': '' },
     summary: 'Programs and processes, the address space and the PCB, the five process states and the queues between them, user mode, kernel mode, system calls and interrupts, context switches and what they cost, fork, exec, wait and exit, counting the processes and prints of fork programs, threads and what they share, user-level and kernel-level threads and the thread models, turnaround, waiting and response times, and the schedulers FCFS, SJF, HRRN, SRTF, round robin, priority, multilevel feedback queues and rate monotonic, each worked on the same four processes, with all 52 past GATE questions on the chapter worked in full, in plain words with diagrams.',
     stats: ['14 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-os-synchronization',
+    branch: 'CS',
+    subject: 'Operating Systems',
+    title: 'Synchronization, locks and semaphores, made simple',
+    file: '/book-content/cs/os/synchronization.html',
+    chapters: { 'Process Management II (synchronization)': '' },
+    summary: 'Race conditions and lost updates, finding every result a race can give, the critical-section problem and its three requirements, the early attempts and why they fail, Peterson’s solution and the changes that break it, the bakery algorithm, interrupts and atomic instructions, spinlocks, the bounded-waiting hand-over and the ticket lock, semaphores and how to count with them, semaphores around shared variables, ordering with semaphores, precedence graphs, rings, rendezvous and barriers, deadlock, starvation and priority inversion, the producer–consumer, readers–writers and dining-philosophers problems, and monitors with condition variables, with 24 of the 26 past GATE questions on the chapter worked in full and the other 2 answered, in plain words with diagrams.',
+    stats: ['14 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Synchronization, locks and semaphores for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: race conditions and how to count the results they can give, the critical-section problem and its three requirements, strict alternation and the other early attempts, Peterson’s solution, the bakery algorithm, test-and-set and the other atomic instructions, semaphores and how to count with them, ordering with semaphores, deadlock and priority inversion, the producer–consumer, readers–writers and dining philosophers problems, and monitors, with every past GATE question on them worked and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Operating Systems</p>
+   <h1>Synchro&shy;nization, locks and semaphores, made simple</h1>
+   <p class="lead">When two processes or threads share data, the order in which their steps happen to interleave can change the result. This book shows how that happens, what a correct solution must guarantee, and how locks, atomic instructions, semaphores and monitors provide it, with the classic problems GATE asks about.</p>
+   <div class="kpis"><div><b>14</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 26 past questions on this chapter, in 18 of the 20 years from 2007 to 2026. This book works 24 of them in full, each in the chapter it belongs to. The other 2 are about threads and are worked in the first Operating Systems book; Chapter 1 gives their answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Two threads each add 1 to a counter that holds 5. Both read 5, so the counter ends at 6, not 7.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#race">Races</a><a href="#cs">Critical section</a><a href="#attempts">First attempts</a><a href="#peterson">Peterson</a><a href="#bakery">Bakery</a><a href="#hw">Hardware</a><a href="#sem">Semaphores</a><a href="#count">Counting</a><a href="#order">Ordering</a><a href="#dead">Deadlock</a><a href="#pc">Producer–consumer</a><a href="#rw">Readers–writers</a><a href="#dining">Dining</a><a href="#monitor">Monitors</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 RACE CONDITIONS ============ -->
+<section id="race" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Race conditions</h2>
+ <div class="text"><p>The threads of a process share its global variables, its heap and its open files. Processes can share memory too, when they ask the operating system for a shared segment. Sharing is useful, but as soon as two of them change the same variable, a line as simple as <span class="m">counter++</span> can go wrong.</p>
+ <p>The reason is that <span class="m">counter++</span> is one line of C but three instructions for the CPU:</p></div>
+<pre class="calc">LOAD  R, counter   read memory
+ADD   R, 1         add in a register
+STORE counter, R   write memory</pre>
+ <div class="text"><p>A context switch can come between any two instructions, and on a machine with several CPUs two threads really run at the same moment. Each thread has its own registers, so each keeps its own copy of R. Start with counter = 5 and let threads T1 and T2 each run <span class="m">counter++</span> once:</p></div>
+<pre class="calc">T1  LOAD    T1’s R = 5
+T2  LOAD    T2’s R = 5
+T2  ADD     T2’s R = 6
+T2  STORE   counter = 6
+T1  ADD     T1’s R = 6
+T1  STORE   counter = 6</pre>
+ <div class="text"><p>Both threads added 1, yet the counter went from 5 to 6. T1 wrote back a value it had computed from the old 5, so T2’s update was overwritten: it is a <strong>lost update</strong>. Had one thread run all three instructions before the other started, the counter would have ended at 7.</p>
+ <p>A <strong>race condition</strong> is a situation in which the result depends on the order in which the steps of two or more processes happen to run. The bad orders may be rare, so a program can pass every test and still fail one day.</p></div>
+ <div class="box key"><b>Remember</b><p>A race needs three things: data that is shared, at least one process that writes it, and steps that can interleave. If every process only reads, every order gives the same result. A statement like x = x + 1 is a read, a change in a register and a write, and a switch can come between any two of them.</p></div>
+ <h3>Finding every possible result</h3>
+ <div class="text"><p>GATE often asks how many different values a shared variable can end with, or for the largest and the smallest. Split each statement into its read and its write. A statement such as x = x + 1 or x = 2 * x reads x once and writes it once. Then use two facts:</p><ul class="pts">
+  <li>The final value is whatever the <strong>last write</strong> stored.</li>
+  <li>That write stores what its process computed from the value it <strong>read</strong>, however long ago the read was.</li>
+ </ul><p>An update is lost when its write is overwritten by a process that read x before that write. So to lose an update, let some other process read x before it is written and write after it.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>The following two functions P1 and P2 that share a variable B with an initial value of 2 execute concurrently. The number of distinct values that B can possibly take after the execution is ________.</p></div>
+<pre class="calc">P1( ) {
+  C = B - 1;
+  B = 2 * C;
+}
+P2( ) {
+  D = 2 * B;
+  B = D - 1;
+}</pre>
+ <div class="text"><p>Call the four statements a: C = B − 1, b: B = 2C, c: D = 2B and d: B = D − 1. Each process keeps its own order, a before b and c before d, so there are 4!/(2! 2!) = 6 orders. Only a and c read B; C and D are private.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Order</th><th>What happens</th><th>B at the end</th></tr></thead>
+  <tbody>
+   <tr><td>a b c d</td><td>C = 1, B = 2, D = 4, B = 3</td><td>3</td></tr>
+   <tr><td>a c b d</td><td>C = 1, D = 4, B = 2, B = 3</td><td>3</td></tr>
+   <tr><td>a c d b</td><td>C = 1, D = 4, B = 3, B = 2</td><td>2</td></tr>
+   <tr><td>c a b d</td><td>D = 4, C = 1, B = 2, B = 3</td><td>3</td></tr>
+   <tr><td>c a d b</td><td>D = 4, C = 1, B = 3, B = 2</td><td>2</td></tr>
+   <tr><td>c d a b</td><td>D = 4, B = 3, C = 2, B = 4</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>B can end as 2, 3 or 4: 3 distinct values. The run one after the other gives 3 or 4; the value 2 appears when both read B = 2 and P1 writes last.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Consider three concurrent processes P1, P2 and P3, which access a shared variable D that has been initialized to 100. P1 executes D = D + 20, P2 executes D = D − 50 and P3 executes D = D + 10. The processes are executed on a uniprocessor system running a time-shared operating system. If the minimum and maximum possible values of D after the three processes have completed execution are X and Y respectively, then the value of Y − X is ________.</p></div>
+ <div class="text"><p>To make D as large as possible, lose the −50 and keep both additions. To make it as small as possible, keep the −50 and lose both additions.</p></div>
+<pre class="calc">largest:
+P1 reads 100
+P2 reads 100, writes 50
+P1 writes 120        −50 lost
+P3 reads 120, writes 130
+smallest:
+P2 reads 100
+P1 and P3 run: 120, then 130
+P2 writes 50         +30 lost
+Y − X = 130 − 50 = 80</pre>
+ <div class="text"><p>80. A time-shared uniprocessor still switches between instructions, so the reads and writes interleave just as on several CPUs.</p></div>
+ <figure><div id="fig-last"></div><figcaption>The largest and the smallest result of GATE 2019. A write that comes after another process’s read and write wipes out that process’s update.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>When each process makes one change x = x + c, with some changes positive and some negative, the largest final value keeps every positive change and loses every negative one, and the smallest keeps every negative change and loses every positive one. The last write always keeps its own change, so if all the changes are positive, the smallest result keeps only the smallest change.</p></div>
+ <div class="box trap"><b>Trap</b><p>A value loaded into a register is a private copy. A thread that was switched out after its LOAD will later store its old result, even though memory has changed meanwhile. That is how an update gets lost.</p></div>
+ <h3>Two questions worked in the first book</h3>
+ <div class="text"><p>GATE files two thread questions under this chapter as well. The first Operating Systems book works them in full where it explains threads; here are their answers.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td>GATE 2021: two processes each make two threads that add 1 to a global x under a lock and print a local y</td><td>(A) and (D)</td><td>“Processes, threads and CPU scheduling, made simple”, Chapter 7</td></tr>
+   <tr><td>GATE 2024: threads T1 and T2 update a and b, starting from a = b = 1; which pairs can result</td><td>(4, 4), (4, 3) and (3, 3): option (A)</td><td>“Processes, threads and CPU scheduling, made simple”, Chapter 7</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 2 THE CRITICAL-SECTION PROBLEM ============ -->
+<section id="cs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>The critical-section problem</h2>
+ <div class="text"><p>The part of a program that reads or writes shared data is its <strong>critical section</strong>. A race happens only when two processes are in their critical sections for the same data at the same time. So the cure is to make them take turns: while one process is inside, the others must wait outside.</p>
+ <p>Every solution has the same shape. Before the critical section, a process runs an <strong>entry section</strong>, which asks to go in and waits if it must. After it, an <strong>exit section</strong> tells the others that the way is clear. The rest of the program is the <strong>remainder section</strong>.</p></div>
+<pre class="calc">do {
+    entry section
+        critical section
+    exit section
+        remainder section
+} while (true);</pre>
+ <figure><div id="fig-sections"></div><figcaption>The four sections of a process. Only the entry and exit sections belong to the solution; the others are ordinary code.</figcaption></figure>
+ <h3>The three requirements</h3>
+ <div class="text"><p>A correct solution must satisfy three conditions, and it may assume nothing about how fast the processes run or how many CPUs there are.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Requirement</th><th>What it says</th><th>How a solution breaks it</th></tr></thead>
+  <tbody>
+   <tr><td>Mutual exclusion</td><td>At most one process is in its critical section at any time.</td><td>Two processes can pass the entry section together.</td></tr>
+   <tr><td>Progress</td><td>If nobody is inside and some processes want to enter, only those processes take part in choosing who goes next, and the choice cannot be put off for ever.</td><td>A process in its remainder section can stop the others from entering, or the waiting processes block each other for ever.</td></tr>
+   <tr><td>Bounded waiting</td><td>Once a process has asked to enter, there is a limit on how many times the others may enter before it does.</td><td>A process can lose the race again and again, for ever, while others keep going in.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Mutual exclusion is about safety: one bad interleaving is enough to break it. Progress and bounded waiting are about waiting: progress says that the critical section does not stay empty while someone wants it, and bounded waiting says that no single process waits for ever while others get in.</p></div>
+ <h3>Words GATE uses</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Deadlock</strong>: each process in a group waits for another one in the group, so none of them ever moves. A deadlock in the entry section breaks progress.</li>
+  <li><strong>Starvation</strong>: one process waits for ever while the others go on. It breaks bounded waiting, not progress, because someone still gets in.</li>
+  <li><strong>Livelock</strong>: the processes keep running, but only to give way to each other, and none gets in.</li>
+  <li><strong>Busy waiting</strong>: a process waits by testing a condition in a loop, using the CPU while it waits. A lock that works this way is a <strong>spinlock</strong>. The other way to wait is to <strong>block</strong>: the process sleeps in a queue and another process uses the CPU.</li>
+ </ul></div>
+ <h3>How to test a proposed solution</h3>
+ <div class="text"><p>GATE gives a piece of code and asks which requirements it meets. Try these four runs on it, with processes P<sub>0</sub> and P<sub>1</sub>:</p><ul class="pts">
+  <li><strong>Both arrive together.</strong> Run their entry sections one step each, in turn. If both get in, mutual exclusion fails. If both wait for ever, there is a deadlock, and progress fails.</li>
+  <li><strong>One never comes.</strong> Leave P<sub>1</sub> in its remainder section for good. If P<sub>0</sub> cannot enter as often as it likes, progress fails.</li>
+  <li><strong>One keeps coming back.</strong> Let P<sub>0</sub> wait while P<sub>1</sub> leaves and asks again. If P<sub>1</sub> can get in every time, bounded waiting fails.</li>
+  <li><strong>Look for a test and a set that are separate steps.</strong> If a process tests a variable and changes it in a later step, a switch between the two can let both processes see the way clear.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>Mutual exclusion: never two inside. Progress: when the critical section is free and someone wants it, someone gets in, and a process that is not interested cannot block the others. Bounded waiting: nobody waits for ever while others keep entering. A deadlock breaks progress; starvation breaks bounded waiting.</p></div>
+ <div class="box trap"><b>Trap</b><p>Progress is not about a process that never leaves its critical section, nor about a process that is slow. The requirements assume every critical section ends, and they hold for any speeds. A solution that works only if the processes run at similar speeds is not a solution.</p></div>
+</div></section>
+
+<!-- ============ 3 THE FIRST ATTEMPTS ============ -->
+<section id="attempts" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Two processes: the first attempts</h2>
+ <div class="text"><p>Before the correct solutions, look at the natural ideas that fail. Each is written for process P<sub>i</sub>, where j is the other one: j = 1 − i. GATE asks about these, often in disguise.</p></div>
+ <h3>Attempt 1: a lock variable</h3>
+<pre class="calc">while (lock == 1);    // wait
+lock = 1;
+    critical section
+lock = 0;</pre>
+ <div class="text"><p>It fails mutual exclusion. P<sub>0</sub> finds lock = 0 and leaves the loop; before it sets lock = 1, a switch lets P<sub>1</sub> find lock = 0 as well. Both set the lock and both go in. The test and the set are two separate steps.</p></div>
+ <h3>Attempt 2: strict alternation</h3>
+<pre class="calc">while (turn != i);    // wait
+    critical section
+turn = j;</pre>
+ <div class="text"><p>The shared variable turn says whose turn it is. Mutual exclusion holds, because turn has only one value at a time. But it fails progress: the processes must enter in turn, P<sub>0</sub>, P<sub>1</sub>, P<sub>0</sub>, P<sub>1</sub>. If P<sub>1</sub> stays in its remainder section, P<sub>0</sub> enters once and then waits for ever for a turn that P<sub>1</sub> will never hand back. Bounded waiting holds: a waiting process gets in after at most one entry of the other.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following two-process synchronization solution. The shared variable turn is initialized to zero. Which one of the following is TRUE? (A) This is a correct two-process synchronization solution. (B) This solution violates mutual exclusion requirement. (C) This solution violates progress requirement. (D) This solution violates bounded wait requirement.</p></div>
+<pre class="calc">Process 0:
+Entry: loop while (turn == 1);
+  (critical section)
+Exit:  turn = 1;
+Process 1:
+Entry: loop while (turn == 0);
+  (critical section)
+Exit:  turn = 0;</pre>
+ <div class="text"><p>Option (C). This is strict alternation: Process 0 can enter twice in a row only if Process 1 enters in between, so a process that stays in its remainder section blocks the other.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Consider the methods used by processes P1 and P2 for accessing their critical sections whenever needed, as given below. The initial values of shared boolean variables S1 and S2 are randomly assigned. Which one of the following statements describes the properties achieved? (A) Mutual exclusion but not progress (B) Progress but not mutual exclusion (C) Neither mutual exclusion nor progress (D) Both mutual exclusion and progress</p></div>
+<pre class="calc">P1:
+while (S1 == S2);
+Critical Section
+S1 = S2;
+P2:
+while (S1 != S2);
+Critical Section
+S2 = not(S1);</pre>
+ <div class="text"><p>Option (A). P1 may enter only when S1 ≠ S2, and on leaving makes them equal; P2 may enter only when they are equal, and on leaving makes them different. At any moment exactly one of the two may enter, so mutual exclusion holds. But each one’s exit hands the turn to the other: this is strict alternation in disguise, and progress fails.</p></div>
+ <h3>Attempt 3: set a flag, then test</h3>
+<pre class="calc">flag[i] = true;       // I want in
+while (flag[j]);      // wait
+    critical section
+flag[i] = false;</pre>
+ <div class="text"><p>Each process raises its flag and waits while the other’s flag is up. Mutual exclusion holds: whichever tests second sees the other’s flag. A process that is not interested has its flag down, so it never blocks the other. But if both raise their flags before either tests, each waits for the other for ever: a <strong>deadlock</strong>, so progress fails.</p></div>
+ <figure><div id="fig-fail"></div><figcaption>Left, the lock variable: both processes test before either sets, so both enter. Right, flags set first: both flags go up before either test, so both wait for ever.</figcaption></figure>
+ <div class="box key"><b>GATE 2007</b><p>Two processes, P1 and P2, need to access a critical section of code. Consider the following synchronization construct used by the processes. Here, wants1 and wants2 are shared variables, which are initialized to false. Which one of the following statements is TRUE about the above construct? (A) It does not ensure mutual exclusion. (B) It does not ensure bounded waiting. (C) It requires that processes enter the critical section in strict alternation. (D) It does not prevent deadlocks, but ensures mutual exclusion.</p></div>
+<pre class="calc">/* P1 */
+while (true) {
+    wants1 = true;
+    while (wants2==true);
+    /* Critical
+       Section */
+    wants1=false;
+}
+/* Remainder section */
+/* P2 */
+while (true) {
+    wants2 = true;
+    while (wants1==true);
+    /* Critical
+       Section */
+    wants2=false;
+}
+/* Remainder section */</pre>
+ <div class="text"><p>Option (D). This is attempt 3. If both set their flags before either tests, both loop for ever. Mutual exclusion holds. Bounded waiting holds in GATE’s sense: once P1 waits with its flag up, P2 cannot enter again before P1 (at worst the two deadlock). There is no strict alternation: a process can enter again and again while the other stays away.</p></div>
+ <h3>Attempt 4: test, then set a flag</h3>
+<pre class="calc">while (flag[j]);      // wait
+flag[i] = true;
+    critical section
+flag[i] = false;</pre>
+ <div class="text"><p>Swapping the two lines removes the deadlock but brings back the lock-variable problem: both can test before either sets its flag, and both go in. Mutual exclusion fails.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Two processes X and Y need to access a critical section. Consider the following synchronization construct used by both the processes. Here, varP and varQ are shared variables and both are initialized to false. Which one of the following statements is true? (A) The proposed solution prevents deadlock but fails to guarantee mutual exclusion (B) The proposed solution guarantees mutual exclusion but fails to prevent deadlock (C) The proposed solution guarantees mutual exclusion and prevents deadlock (D) The proposed solution fails to prevent deadlock and fails to guarantee mutual exclusion</p></div>
+<pre class="calc">Process X:
+/* other code for process X */
+while(true)
+{
+  varP = true;
+  while(varQ == true)
+  {
+    /* Critical  Section  */
+    varP =  false;
+  }
+}
+/* other code for process X */
+Process Y:
+/* other code for process Y */
+while(true)
+{
+  varQ = true;
+  while(varP == true)
+  {
+    /* Critical  Section  */
+    varQ =  false;
+  }
+}
+/* other code for process Y */</pre>
+ <div class="text"><p>Option (A). Read the code exactly as written: the critical section is inside the inner loop, so X enters it only while varQ is true. If X sets varP and Y sets varQ, X sees varQ true and enters; Y sees varP still true and enters too. Both are inside, so mutual exclusion fails. Nothing ever waits without moving, so there is no deadlock.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Attempt</th><th>What goes wrong</th></tr></thead>
+  <tbody>
+   <tr><td>Lock variable</td><td>Both see the lock free and enter: no mutual exclusion.</td></tr>
+   <tr><td>Strict alternation</td><td>A process outside blocks the other: no progress.</td></tr>
+   <tr><td>Set a flag, then test</td><td>Both raise flags and wait for ever: deadlock, so no progress.</td></tr>
+   <tr><td>Test, then set a flag</td><td>Both test before either sets: no mutual exclusion.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>A turn variable alone, or any pair of variables that each process flips so that the other may go, is strict alternation: mutual exclusion holds and progress fails. Flags alone give mutual exclusion with a deadlock if set first, and no mutual exclusion if set after the test.</p></div>
+ <div class="box key"><b>Remember</b><p>The test and the set of a lock must not be separable. If a switch can come between them, two processes can both find the way clear.</p></div>
+</div></section>
+
+<!-- ============ 4 PETERSON ============ -->
+<section id="peterson" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Peterson’s solution</h2>
+ <div class="text"><p>Peterson’s solution (1981) joins the two ideas of the last chapter. A flag says “I want to enter”; a turn variable settles the tie when both want to. Each process sets its own flag, then politely gives the turn to the other, and waits only if the other wants in and has the turn.</p></div>
+<pre class="calc">// shared: flag[0] = flag[1] = false
+//         turn
+flag[i] = true;
+turn = j;
+while (flag[j] &amp;&amp; turn == j);
+    critical section
+flag[i] = false;</pre>
+ <div class="text"><p>When both want to enter, both write turn, one after the other. The value that stays is the one written last, and it names the other process: so <strong>the process that wrote turn last waits</strong>, and the one that wrote it first goes in.</p></div>
+ <figure><div id="fig-peterson"></div><figcaption>Both processes raise their flags. P<sub>1</sub> writes turn last, so turn = 0: P<sub>1</sub> waits and P<sub>0</sub> enters. When P<sub>0</sub> lowers its flag, P<sub>1</sub> goes in.</figcaption></figure>
+ <h3>Why all three requirements hold</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Mutual exclusion.</strong> Suppose both were inside. Each set its flag before its test, so at the later of the two tests both flags were up, and the process that wrote turn last found turn naming the other one: it was still waiting. So both cannot be inside.</li>
+  <li><strong>Progress.</strong> If P<sub>j</sub> is not interested, its flag is down and P<sub>i</sub> walks straight in. If both are interested, turn has a value, and exactly one of them passes: no deadlock.</li>
+  <li><strong>Bounded waiting.</strong> Let P<sub>i</sub> wait while P<sub>j</sub> is inside. When P<sub>j</sub> leaves and asks again, it sets turn = i and so waits itself. P<sub>i</sub> waits for at most one entry of P<sub>j</sub>.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>Peterson: flag[i] = true; turn = j; while (flag[j] &amp;&amp; turn == j);. It gives mutual exclusion, progress and bounded waiting for two processes, by busy waiting. When both want in, the one that wrote turn last waits.</p></div>
+ <h3>Small changes that break it, and one that does not</h3>
+ <div class="text"><p>GATE likes to change one line and ask what still holds. These were all checked by trying every interleaving of the two processes:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Change</th><th>Result</th></tr></thead>
+  <tbody>
+   <tr><td>Write turn = j before flag[i] = true</td><td>Mutual exclusion fails</td></tr>
+   <tr><td>Wait while flag[j] || turn == j</td><td>Mutual exclusion holds, but both can wait for ever: deadlock</td></tr>
+   <tr><td>No turn: only the flags</td><td>Attempt 3: deadlock</td></tr>
+   <tr><td>No flags: only turn</td><td>Strict alternation: no progress, and a process alone cannot enter even once</td></tr>
+   <tr><td>Write turn = i and wait while flag[j] &amp;&amp; turn == i</td><td>Still correct: the last writer of turn still waits</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Why the first change breaks it: P<sub>0</sub> writes turn = 1, P<sub>1</sub> writes turn = 0, raises its flag and tests. P<sub>0</sub>’s flag is still down, so P<sub>1</sub> enters. Now P<sub>0</sub> raises its flag and tests: turn is 0, not 1, so P<sub>0</sub> enters too.</p></div>
+ <div class="box trap"><b>Trap</b><p>The order of the two writes matters: raise your own flag first, then give the turn away. And the wait needs both conditions joined by &amp;&amp;: the other wants in, and the other has the turn.</p></div>
+ <div class="text"><p>On real machines, compilers and CPUs may reorder independent reads and writes, which breaks Peterson’s solution unless memory barriers are added. GATE assumes that every statement runs in program order, one at a time.</p></div>
+</div></section>
+
+<!-- ============ 5 BAKERY ============ -->
+<section id="bakery" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Many processes: the bakery algorithm</h2>
+ <div class="text"><p>Peterson’s solution is for two processes. For n processes, Leslie Lamport’s <strong>bakery algorithm</strong> (1974) copies a shop counter: on arrival each customer takes a number, and the smallest number is served first. Two processes may pick the same number, so ties are broken by process number: the pair (number, i) decides, and (a, b) &lt; (c, d) means a &lt; c, or a = c and b &lt; d.</p></div>
+<pre class="calc">// shared: choosing[n], number[n],
+//         all false and 0
+choosing[i] = true;
+number[i] = 1 + max(number[0],
+                ..., number[n-1]);
+choosing[i] = false;
+for (j = 0; j &lt; n; j++) {
+  while (choosing[j]);
+  while (number[j] != 0 &amp;&amp;
+    (number[j], j) &lt; (number[i], i));
+}
+    critical section
+number[i] = 0;</pre>
+ <div class="text"><p>Number 0 means “not interested”. A process enters when every other process either is not interested or holds a larger pair than its own. When it leaves it sets its number back to 0.</p></div>
+ <figure><div id="fig-bakery"></div><figcaption>Five processes with their numbers. P<sub>0</sub> holds 0 and does not take part. The others are served in the order of their pairs: (3, 1), (3, 3), (4, 4), (5, 2).</figcaption></figure>
+ <h3>Why choosing is needed</h3>
+ <div class="text"><p>Picking a number takes several steps: read every number, find the largest, write one more. Without choosing[], a slow process can be caught half way. Say P<sub>0</sub> has read every number but not yet written its own, 1. P<sub>1</sub> reads number[0] = 0, takes 1, finds P<sub>0</sub> not interested and goes in. Then P<sub>0</sub> writes 1, compares (1, 0) with P<sub>1</sub>’s (1, 1), finds its own pair smaller, and goes in too. With choosing[], P<sub>1</sub> would have waited until P<sub>0</sub> had finished choosing, seen (1, 0) &lt; (1, 1), and let P<sub>0</sub> go first.</p></div>
+ <div class="box key"><b>Remember</b><p>Bakery: take a number one larger than every number you see, then wait for every process with a smaller (number, i) pair. It gives mutual exclusion, progress and bounded waiting for n processes, and serves them first come, first served. Its numbers can keep growing while the critical section stays busy.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following proposed solution for the critical section problem. There are n processes: P<sub>0</sub> … P<sub>n−1</sub>. In the code, function pmax returns an integer not smaller than any of its arguments. For all i, t[i] is initialized to zero. Which one of the following is TRUE about the above solution? (A) At most one process can be in the critical section at any time (B) The bounded wait condition is satisfied (C) The progress condition is satisfied (D) It cannot cause a deadlock</p></div>
+<pre class="calc">Code for Pi:
+do {
+  c[i]=1;
+  t[i] = pmax(t[0],...,t[n-1])+1;
+  c[i]=0;
+  for every j ≠ i in {0,...,n-1} {
+    while (c[j]);
+    while (t[j] != 0 &amp;&amp; t[j]&lt;=t[i]);
+  }
+  Critical Section;
+  t[i]=0;
+  Remainder Section;
+} while (true);</pre>
+ <div class="text"><p>Option (A). This is the bakery algorithm without its tie-break: P<sub>i</sub> waits while t[j] ≤ t[i]. Mutual exclusion still holds, for the same reason as in the bakery. But two processes that choose at the same time can get the same number, and then each waits for the other for ever. So it can deadlock, which also breaks progress and bounded waiting: (B), (C) and (D) are false.</p></div>
+ <div class="box trick"><b>Trick</b><p>Order the waiting processes by (number, process number): the smaller number first, and on a tie the smaller process number first. A version that waits on t[j] ≤ t[i] with no tie-break deadlocks on equal numbers.</p></div>
+</div></section>
+
+<!-- ============ 6 HARDWARE ============ -->
+<section id="hw" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Help from the hardware</h2>
+ <div class="text"><p>The software solutions are clever but slow, and they need care on modern machines. Real systems get help from the hardware, in two ways.</p></div>
+ <h3>Turning interrupts off</h3>
+ <div class="text"><p>On a machine with one CPU, a process is switched out only by an interrupt. So a process that turns interrupts off before its critical section and on again after it runs the critical section alone. This is how the kernel itself protects short pieces of code on a single CPU. It is no general answer:</p><ul class="pts">
+  <li>The instruction is privileged. A user process must not be able to stop the clock and keep the CPU for ever.</li>
+  <li>On several CPUs it does not help: it stops interrupts on one CPU only, and the other CPUs keep running.</li>
+  <li>While interrupts are off, the clock and the devices wait, so it suits only a few instructions.</li>
+ </ul></div>
+ <h3>Atomic instructions</h3>
+ <div class="text"><p>Modern CPUs offer instructions that read a memory word and write it in <strong>one indivisible step</strong>: no other CPU can touch that word in between, and no interrupt can split it. Written as C functions, with each whole function run atomically:</p></div>
+<pre class="calc">int test_and_set(int *lock) {
+    int old = *lock;
+    *lock = 1;
+    return old;
+}
+int compare_and_swap(int *v,
+        int expected, int new) {
+    int old = *v;
+    if (old == expected) *v = new;
+    return old;
+}
+void swap(int *a, int *b) {
+    int t = *a; *a = *b; *b = t;
+}
+int fetch_and_add(int *x, int i) {
+    int old = *x;
+    *x = old + i;
+    return old;
+}</pre>
+ <div class="text"><p>Each one closes the gap of the lock-variable attempt: the test and the set are now one step. A lock built on any of them, with lock = 0 meaning free:</p></div>
+<pre class="calc">while (test_and_set(&amp;lock));
+    critical section
+lock = 0;</pre>
+ <div class="text"><p>The first process to run test_and_set gets back 0 and goes in, leaving lock = 1; every later call gets back 1 and loops, until the holder sets lock = 0. compare_and_swap gives the same lock, since it sets lock to 1 only when it finds 0:</p></div>
+<pre class="calc">while (compare_and_swap(&amp;lock, 0, 1)
+       != 0);</pre>
+ <div class="text"><p>So does swap: a process sets a private key = 1 and swaps it with lock until key comes back 0.</p></div>
+ <figure><div id="fig-tas"></div><figcaption>A test-and-set lock. P<sub>2</sub> asks first and spins, but each time the lock is set free, another process’s test_and_set happens to come first. P<sub>2</sub> can wait for ever.</figcaption></figure>
+ <div class="text"><p>Such a lock gives mutual exclusion and progress: whenever the lock is free, the next test_and_set wins. It does <strong>not</strong> give bounded waiting: who wins depends only on who happens to run test_and_set first after the release, so an unlucky process can lose every time. Nor does it serve processes in the order they asked. And it busy-waits.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>The enter_CS() and leave_CS() functions to implement critical section of a process are realized using test-and-set instruction as follows. In the above solution, X is a memory location associated with the CS and is initialized to 0. Now consider the following statements: I. The above solution to CS problem is deadlock-free. II. The solution is starvation free. III. The processes enter CS in FIFO order. IV. More than one process can enter CS at the same time. Which of the above statements are TRUE? (A) I only (B) I and II (C) II and III (D) IV only</p></div>
+<pre class="calc">void enter_CS(X)
+{
+    while (test-and-set(X));
+}
+void leave_CS(X)
+{
+    X=0;
+}</pre>
+ <div class="text"><p>I only, option (A). When X = 0 some process gets in, so there is no deadlock. But a process can lose every race for X, so it can starve (II false), and the order of entry is not the order of asking (III false). Test-and-set gives mutual exclusion (IV false).</p></div>
+ <h3>Adding bounded waiting</h3>
+ <div class="text"><p>To stop starvation, the process that leaves hands the critical section straight to the next waiting process, looking at the others in a fixed cyclic order. A shared array waiting[n] records who is waiting.</p></div>
+<pre class="calc">waiting[i] = true;
+key = 1;
+while (waiting[i] &amp;&amp; key == 1)
+    key = test_and_set(&amp;lock);
+waiting[i] = false;
+    critical section
+j = (i + 1) % n;
+while (j != i &amp;&amp; !waiting[j])
+    j = (j + 1) % n;
+if (j == i) lock = 0;
+else waiting[j] = false;</pre>
+ <div class="text"><p>A process enters either by winning test_and_set or because the leaving process cleared its waiting flag; the lock stays set during a hand-over. The leaving process looks at i + 1, i + 2, … in turn, so a waiting process enters after at most n − 1 others.</p></div>
+ <h3>A ticket lock</h3>
+ <div class="text"><p>fetch_and_add gives a lock that serves processes in the order they ask, like the bakery but in two lines. next is the next ticket to hand out; serving is the ticket now allowed in.</p></div>
+<pre class="calc">my = fetch_and_add(&amp;next, 1);
+while (serving != my);
+    critical section
+serving = serving + 1;</pre>
+ <div class="text"><p>Because fetch_and_add is atomic, no two processes get the same ticket. Tickets are served in order, so the waiting is bounded and first come, first served.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Fetch_And_Add(X,i) is an atomic Read-Modify-Write instruction that reads the value of memory location X, increments it by the value i, and returns the old value of X. It is used in the pseudocode shown below to implement a busy-wait lock. L is an unsigned integer shared variable initialized to 0. The value of 0 corresponds to lock being available, while any non-zero value corresponds to the lock being not available. This implementation (A) fails as L can overflow (B) fails as L can take on a non-zero value when the lock is actually available (C) works correctly but may starve some processes (D) works correctly without starvation</p></div>
+<pre class="calc">AcquireLock(L){
+  while (Fetch_And_Add(L,1))
+    L = 1;
+}
+ReleaseLock(L){
+  L = 0;
+}</pre>
+ <div class="text"><p>Option (B). The trouble is the plain write L = 1 inside the loop:</p></div>
+<pre class="calc">P1 acquires: FAA returns 0, L = 1
+P2: FAA returns 1, L = 2
+P1 releases: L = 0
+P2 runs its loop body: L = 1</pre>
+ <div class="text"><p>Nobody holds the lock now, yet L = 1. Every later Fetch_And_Add returns a non-zero value, and only a release could set L back to 0, so no process ever gets in. L cannot overflow: each failed try sets it back to 1, so with n processes it never goes above n + 1.</p></div>
+ <div class="box key"><b>Remember</b><p>An atomic instruction reads and writes a word in one step. A spinlock on test_and_set, compare_and_swap or swap gives mutual exclusion and progress, but not bounded waiting, and it busy-waits. The waiting[] hand-over and the ticket lock add bounded waiting.</p></div>
+ <div class="box trap"><b>Trap</b><p>Busy waiting on one CPU can hang the system. Under strict priority scheduling, a high-priority process that spins on a lock held by a low-priority process never lets the holder run, so the lock is never released. Spinlocks suit only short critical sections on machines with several CPUs.</p></div>
+</div></section>
+
+<!-- ============ 7 SEMAPHORES ============ -->
+<section id="sem" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Semaphores</h2>
+ <div class="text"><p>A <strong>semaphore</strong>, invented by Edsger Dijkstra in 1965, is an integer S that processes touch only through two atomic operations: <strong>wait</strong>, also called P or down, and <strong>signal</strong>, also called V or up. In its simplest form:</p></div>
+<pre class="calc">wait(S) {
+    while (S &lt;= 0);   // busy wait
+    S--;
+}
+signal(S) {
+    S++;
+}</pre>
+ <div class="text"><p>The test and the decrement in wait happen as one atomic step. To avoid busy waiting, the operating system gives each semaphore a queue of blocked processes, and lets the value go below zero:</p></div>
+<pre class="calc">wait(S) {
+    S.value--;
+    if (S.value &lt; 0) {
+        add this process to S.list;
+        block();
+    }
+}
+signal(S) {
+    S.value++;
+    if (S.value &lt;= 0) {
+        take a process P off S.list;
+        wakeup(P);
+    }
+}</pre>
+ <div class="text"><p>Now a waiting process sleeps instead of spinning. The two operations still have to be atomic themselves, but they are only a few instructions long, so the kernel can protect them with a spinlock or by turning interrupts off.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Value of S</th><th>What it means</th></tr></thead>
+  <tbody>
+   <tr><td>k &gt; 0</td><td>k more waits can pass without blocking</td></tr>
+   <tr><td>0</td><td>nobody is blocked, but the next wait will block</td></tr>
+   <tr><td>−k</td><td>k processes are blocked on S</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-sem"></div><figcaption>A semaphore that starts at 1, used by three processes. Each wait lowers the value and each signal raises it; below zero, the value counts the processes in the queue.</figcaption></figure>
+ <h3>Binary and counting semaphores</h3>
+ <div class="text"><ul class="pts">
+  <li>A <strong>binary semaphore</strong> takes only the values 0 and 1. A signal on a binary semaphore that is already 1 leaves it at 1.</li>
+  <li>A <strong>counting semaphore</strong> can hold any value: it counts something, such as free buffers or printers.</li>
+ </ul><p>Three ways to use them:</p><ul class="pts">
+  <li><strong>Mutual exclusion</strong>: mutex = 1; each process runs wait(mutex), its critical section, signal(mutex).</li>
+  <li><strong>A pool of n identical resources</strong>: S = n; wait(S) takes one, signal(S) gives one back. At most n processes hold one at a time.</li>
+  <li><strong>Ordering</strong>: S = 0; one process runs signal(S) after its step, the other runs wait(S) before its own. Chapter 9 is about this.</li>
+ </ul></div>
+ <h3>Counting with semaphores</h3>
+ <div class="text"><p>With the blocking definition, every wait subtracts 1 and every signal adds 1, whether or not anyone blocks:</p></div>
+<pre class="calc">final S = initial − waits + signals
+S = 10, then 6 waits and 4 signals:
+10 − 6 + 4 = 8</pre>
+ <div class="text"><p>If the result is negative, its size is the number of processes still blocked. With the non-negative definition, where wait blocks at 0 without lowering S, the same count tells you how many waits are left blocked: a wait completes either on the initial value or on a signal, so at most initial + signals waits can complete.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider a non-negative counting semaphore S. The operation P(S) decrements S, and V(S) increments S. During an execution, 20 P(S) operations and 12 V(S) operations are issued in some order. The largest initial value of S for which at least one P(S) operation will remain blocked is ________.</p></div>
+<pre class="calc">P operations that can finish:
+at most S + 12
+some P stays blocked when
+S + 12 &lt; 20, so S &lt; 8
+largest S = 7</pre>
+ <div class="text"><p>7. Whatever the order, each completed P used up either one unit of the initial value or one V. With S = 7 at most 19 of the 20 P operations can finish. With S = 8, all 20 finish in every order, because each V that finds a blocked P wakes it.</p></div>
+ <h3>A counting semaphore from binary ones</h3>
+ <div class="box key"><b>GATE 2008</b><p>The P and V operations on counting semaphores, where s is a counting semaphore, are defined as follows. Assume that P<sub>b</sub> and V<sub>b</sub>, the wait and signal operations on binary semaphores are provided. Two binary semaphores x<sub>b</sub> and y<sub>b</sub> are used to implement the semaphore operations P(s) and V(s) as follows. The initial values of x<sub>b</sub> and y<sub>b</sub> are respectively (A) 0 and 0 (B) 0 and 1 (C) 1 and 0 (D) 1 and 1</p></div>
+<pre class="calc">P(s): s = s - 1;
+      if s &lt; 0 then wait;
+V(s): s = s + 1;
+      if s &lt;= 0 then wakeup a
+      process waiting on s;
+P(s) :  Pb(xb);
+        s = s - 1;
+        if (s &lt; 0) {
+            Vb(xb);
+            Pb(yb);
+        }
+        else Vb(xb);
+V(s) :  Pb(xb);
+        s = s + 1;
+        if (s &lt;= 0) Vb(yb);
+        Vb(xb);</pre>
+ <div class="text"><p>1 and 0, option (C). x<sub>b</sub> guards the shared integer s like a mutex, so it must start at 1; at 0, the first P<sub>b</sub>(x<sub>b</sub>) would block for ever, as in (A) and (B). y<sub>b</sub> is where processes sleep until a V wakes them, so it starts at 0; at 1, as in (D), the first process to find s &lt; 0 would pass P<sub>b</sub>(y<sub>b</sub>) at once, with no V to wake it, and join the critical section. (The construction has a known gap that the question does not ask about: if two V operations run while two processes are between V<sub>b</sub>(x<sub>b</sub>) and P<sub>b</sub>(y<sub>b</sub>), the second V<sub>b</sub>(y<sub>b</sub>) is lost, because y<sub>b</sub> is binary.)</p></div>
+ <h3>Semaphores and mutex locks</h3>
+ <div class="text"><p>A <strong>mutex lock</strong> works like a binary semaphore used for mutual exclusion, with one difference: it has an owner, and only the process that locked it may unlock it. A semaphore has no owner; any process may signal it. That is exactly what makes semaphores useful for making one process wait for another.</p></div>
+ <div class="box trick"><b>Trick</b><p>Count with the blocking definition: S = initial − waits + signals. If S ends negative, −S processes are blocked. For “at least one wait stays blocked whatever the order”, solve initial + signals &lt; waits.</p></div>
+ <div class="box trap"><b>Trap</b><p>A binary semaphore cannot count past 1. Two signals with nobody waiting leave it at 1, not 2, so the second signal is lost. Many GATE questions turn on this.</p></div>
+ <div class="box key"><b>Remember</b><p>wait: S−−, block if S &lt; 0. signal: S++, wake one if S ≤ 0. Both are atomic. mutex = 1 for mutual exclusion, S = n for n resources, S = 0 for ordering.</p></div>
+</div></section>
+
+<!-- ============ 8 SEMAPHORES AROUND SHARED VARIABLES ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Semaphores around shared variables</h2>
+ <div class="text"><p>A semaphore that starts at 1 lets one process at a time into the code it guards, so the updates inside run one after another and no update is lost. A semaphore that starts at k &gt; 1 lets up to k processes in together, and their updates race exactly as in Chapter 1. The semaphore only limits how many can overlap.</p>
+ <p>Think of k lanes. A process that has read the variable can sit in one lane, holding its old value, while other processes run to the end in the other lanes. When it finally writes, it wipes out everything they did.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>A shared variable x, initialized to zero, is operated on by four concurrent processes W, X, Y, Z as follows. Each of the processes W and X reads x from memory, increments by one, stores it to memory, and then terminates. Each of the processes Y and Z reads x from memory, decrements by two, stores it to memory, and then terminates. Each process before reading x invokes the P operation (i.e., wait) on a counting semaphore S and invokes the V operation (i.e., signal) on the semaphore S after storing x to memory. Semaphore S is initialized to two. What is the maximum possible value of x after all processes complete execution? (A) −2 (B) −1 (C) 1 (D) 2</p></div>
+ <div class="text"><p>With S = 2, two processes can be inside together. To get the largest x, keep both increments and lose both decrements.</p></div>
+<pre class="calc">W reads 0              (lane 1)
+Y reads 0, writes −2   (lane 2)
+Z reads −2, writes −4  (lane 2)
+W writes 0 + 1 = 1     both −2 lost
+X reads 1, writes 2
+x = 2</pre>
+ <div class="text"><p>Option (D), 2. It cannot be more, since only two increments exist.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the two functions incr and decr shown below. There are 5 threads each invoking incr once, and 3 threads each invoking decr once, on the same shared variable X. The initial value of X is 10. Suppose there are two implementations of the semaphore s, as follows: I-1: s is a binary semaphore initialized to 1. I-2: s is a counting semaphore initialized to 2. Let V1, V2 be the values of X at the end of execution of all the threads with implementations I-1, I-2, respectively. Which one of the following choices corresponds to the minimum possible values of V1, V2, respectively? (A) 15, 7 (B) 7, 7 (C) 12, 7 (D) 12, 8</p></div>
+<pre class="calc">incr(){
+ wait(s);
+ X = X+1;
+ signal(s);
+}
+decr(){
+ wait(s);
+ X = X-1;
+ signal(s);
+}</pre>
+ <div class="text"><p>With I-1 the threads go one at a time, so every update counts: V1 = 10 + 5 − 3 = 12, always. With I-2, two threads overlap. To make X small, lose all five increments:</p></div>
+<pre class="calc">decr 1 reads 10            (lane 1)
+5 incr, one by one: 11 … 15 (lane 2)
+decr 1 writes 10 − 1 = 9   +5 lost
+decr 2: 8, decr 3: 7
+V2 = 7</pre>
+ <div class="text"><p>12 and 7, option (C). V2 cannot go below 7: the last write keeps its own change, and 10 − 3 = 7 already loses every increment.</p></div>
+ <figure><div id="fig-overlap"></div><figcaption>The run that gives 7 in GATE 2023. One decr holds its old value 10 in lane 1 while all five increments run in lane 2; its write of 9 wipes them out.</figcaption></figure>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following pseudocode, where S is a semaphore initialized to 5 in line#2 and counter is a shared variable initialized to 0 in line#1. Assume that the increment operation in line#7 is not atomic. If five threads execute the function parop concurrently, which of the following program behavior(s) is/are possible? (A) The value of counter is 5 after all the threads successfully complete the execution of parop. (B) The value of counter is 1 after all the threads successfully complete the execution of parop. (C) The value of counter is 0 after all the threads successfully complete the execution of parop. (D) There is a deadlock involving all the threads.</p></div>
+<pre class="calc">1. int counter = 0;
+2. Semaphore S = init(5);
+3. void parop(void)
+4. {
+5.     wait(S);
+6.     wait(S);
+7.     counter++;
+8.     signal(S);
+9.     signal(S);
+10.}</pre>
+ <div class="text"><p>(A), (B) and (D). Each thread takes two units of S, so at most two threads can be at line 7 together.</p><ul class="pts">
+  <li>(A) If the threads go one after another, counter ends at 5.</li>
+  <li>(B) Thread 1 takes two units and reads counter = 0. The other four take turns with the remaining three units and add 1 each: counter goes to 4. Then thread 1 writes 0 + 1 = 1.</li>
+  <li>(C) Impossible: the last write stores the value its thread read plus 1, which is at least 1.</li>
+  <li>(D) Each thread does its first wait: S drops from 5 to 0. Now every thread blocks on its second wait, and none can signal: a deadlock of all five.</li>
+ </ul></div>
+ <div class="box trick"><b>Trick</b><p>With S = k, picture k lanes. To lose updates, start one process’s read in a lane, run the updates you want to lose in the other lanes, and then let the first process write. With S = 1, or a binary semaphore, nothing is lost and the result is exact.</p></div>
+ <div class="box trap"><b>Trap</b><p>A thread that waits twice on the same semaphore can deadlock with others doing the same: if each gets only its first unit, all wait for a second unit that nobody will give back.</p></div>
+ <div class="box key"><b>Remember</b><p>A semaphore that starts at k lets k processes in at once; inside, their reads and writes race. The extreme results come from a process that reads early and writes last.</p></div>
+</div></section>
+
+<!-- ============ 9 ORDERING WITH SEMAPHORES ============ -->
+<section id="order" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Ordering with semaphores</h2>
+ <div class="text"><p>A semaphore that starts at 0 makes one process wait for another. To make statement A of process P<sub>1</sub> run before statement B of process P<sub>2</sub>:</p></div>
+<pre class="calc">// S = 0
+P1:  A;  signal(S);
+P2:  wait(S);  B;</pre>
+ <div class="text"><p>If P<sub>2</sub> reaches wait(S) first, it blocks until P<sub>1</sub> has done A and signalled. If P<sub>1</sub> signals first, S becomes 1 and P<sub>2</sub> later passes without stopping. Either way, B runs after A.</p></div>
+ <h3>Precedence graphs</h3>
+ <div class="text"><p>A precedence graph draws an arrow from each statement to every statement that must wait for it. Give each arrow its own semaphore, starting at 0. A statement waits on every arrow that comes into it, runs, and then signals every arrow that leaves it.</p></div>
+ <figure><div id="fig-prec"></div><figcaption>S<sub>1</sub> must finish before S<sub>2</sub> and S<sub>3</sub>, and both before S<sub>4</sub>. Each arrow has its own semaphore a, b, c or d, starting at 0.</figcaption></figure>
+<pre class="calc">P1:  S1;  signal(a);  signal(b);
+P2:  wait(a);  S2;  signal(c);
+P3:  wait(b);  S3;  signal(d);
+P4:  wait(c);  wait(d);  S4;</pre>
+ <div class="text"><p>Arrows may share a semaphore only if the counts still match. P<sub>4</sub> could use one semaphore c for both its arrows, with P<sub>2</sub> and P<sub>3</sub> both signalling c, but then it must wait on c twice. Waiting once lets S<sub>4</sub> start after only one of S<sub>2</sub> and S<sub>3</sub>. And if S<sub>1</sub> signals one semaphore once while two processes wait on it, one of them waits for ever.</p></div>
+ <h3>A handshake between two processes</h3>
+ <div class="box key"><b>GATE 2013</b><p>A certain computation generates two arrays a and b such that a[i]=f(i) for 0 ≤ i &lt; n and b[i] = g(a[i]) for 0 ≤ i &lt; n. Suppose this computation is decomposed into two concurrent processes X and Y such that X computes the array a and Y computes the array b. The processes employ two binary semaphores R and S, both initialized to zero. The array a is shared by the two processes. The structures of the processes are shown below. Which one of the following represents the CORRECT implementations of ExitX and EntryY? (A) ExitX: P(R); V(S); EntryY: P(S); V(R); (B) ExitX: V(R); V(S); EntryY: P(R); P(S); (C) ExitX: P(S); V(R); EntryY: V(S); P(R); (D) ExitX: V(R); P(S); EntryY: V(S); P(R);</p></div>
+<pre class="calc">Process X:
+private i;
+for (i=0; i&lt;n; i++) {
+   a[i] = f(i);
+   ExitX(R, S);
+}
+Process Y:
+private i;
+for (i=0; i&lt;n; i++) {
+   EntryY(R, S);
+   b[i] = g(a[i]);
+}</pre>
+ <div class="text"><p>Option (C). Y must not compute b[i] before X has computed a[i], and since R and S are binary, no signal may be lost.</p><ul class="pts">
+  <li>(A) X’s first P(R) and Y’s first P(S) both find 0 and block: a deadlock at once.</li>
+  <li>(B) X can run all n rounds first, signalling R and S each time. Binary semaphores stop at 1, so the extra signals are lost, and Y gets stuck after b[0].</li>
+  <li>(D) X: a[0], V(R). Y: V(S). X: P(S), a[1], V(R), but R is still 1, so that signal is lost. Y ends one signal short and waits for ever before its last b[i].</li>
+  <li>(C) X waits for Y’s V(S) before it signals R, and Y signals S before it waits for R. So each semaphore is signalled only when it is 0: no signal is lost, and Y passes P(R) in round i only after X has computed a[i].</li>
+ </ul></div>
+ <h3>Taking turns in a ring</h3>
+ <div class="text"><p>To make threads run in a fixed cycle, give each thread a semaphore to wait on and let it signal the semaphore of the thread after it. The thread that must go first gets a semaphore that starts at 1; all the others start at 0.</p></div>
+ <figure><div id="fig-ring"></div><figcaption>The ring of GATE 2022. Only S<sub>1</sub> starts at 1, so T<sub>2</sub> prints B first and hands the turn on: B, C, A, B, C, A, …</figcaption></figure>
+ <div class="box key"><b>GATE 2022</b><p>Consider the following threads, T<sub>1</sub>, T<sub>2</sub>, and T<sub>3</sub> executing on a single processor, synchronized using three binary semaphore variables, S<sub>1</sub>, S<sub>2</sub>, and S<sub>3</sub>, operated upon using standard wait() and signal(). The threads can be context switched in any order and at any time. Which initialization of the semaphores would print the sequence BCABCABCA....? (A) S<sub>1</sub> = 1; S<sub>2</sub> = 1; S<sub>3</sub> = 1 (B) S<sub>1</sub> = 1; S<sub>2</sub> = 1; S<sub>3</sub> = 0 (C) S<sub>1</sub> = 1; S<sub>2</sub> = 0; S<sub>3</sub> = 0 (D) S<sub>1</sub> = 0; S<sub>2</sub> = 1; S<sub>3</sub> = 1</p></div>
+<pre class="calc">T1:
+while(true){
+   wait(S3);
+   print("C");
+   signal(S2); }
+T2:
+while(true){
+   wait(S1);
+   print("B");
+   signal(S3); }
+T3:
+while(true){
+   wait(S2);
+   print("A");
+   signal(S1); }</pre>
+ <div class="text"><p>Option (C). B must come first, and B is printed by T<sub>2</sub>, which waits on S<sub>1</sub>. So S<sub>1</sub> = 1 and the other two are 0. Each thread then hands the turn on: T<sub>2</sub> signals S<sub>3</sub> for T<sub>1</sub>, T<sub>1</sub> signals S<sub>2</sub> for T<sub>3</sub>, and T<sub>3</sub> signals S<sub>1</sub> for T<sub>2</sub>. With two or more semaphores at 1, two threads could start, and A or C could come first.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>The following program consists of 3 concurrent processes and 3 binary semaphores. The semaphores are initialized as S0=1, S1=0, S2=0. How many times will process P0 print ‘0’? (A) At least twice (B) Exactly twice (C) Exactly thrice (D) Exactly once</p></div>
+<pre class="calc">Process P0:
+while (true) {
+   wait (S0);
+    print '0';
+    release (S1);
+    release (S2);
+}
+Process P1:
+wait (S1);
+release (S0);
+Process P2:
+wait (S2)
+release (S0);</pre>
+ <div class="text"><p>Option (A). S<sub>0</sub> starts at 1, and P<sub>1</sub> and P<sub>2</sub> release it once each, so P<sub>0</sub> can print at most 3 times. Whether the third time happens depends on the order:</p></div>
+<pre class="calc">P0 prints, releases S1 and S2
+P1 and P2 both release S0:
+  S0 is binary, stays 1
+P0 prints a second time
+  then waits for ever: 2 prints
+P0 prints, releases S1 and S2
+P1 releases S0
+P0 prints again
+P2 releases S0
+P0 prints a third time: 3 prints</pre>
+ <div class="text"><p>P<sub>0</sub> prints 0 either twice or three times: at least twice.</p></div>
+ <h3>Rendezvous and barriers</h3>
+ <div class="text"><p>In a <strong>rendezvous</strong>, two processes must both reach a point before either goes on. Each signals its own arrival and then waits for the other’s, with both semaphores starting at 0:</p></div>
+<pre class="calc">A:  signal(aHere);  wait(bHere);
+B:  signal(bHere);  wait(aHere);</pre>
+ <div class="text"><p>If both wait first and signal after, each waits for a signal the other will never send: a deadlock. A <strong>barrier</strong> does the same for n processes: none goes past it until all have arrived.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Each of a set of n processes executes the following code using two semaphores a and b initialized to 1 and 0, respectively. Assume that count is a shared variable initialized to 0 and not used in CODE SECTION P. What does the code achieve? (A) It ensures that no process executes CODE SECTION Q before every process has finished CODE SECTION P. (B) It ensures that at most two processes are in CODE SECTION Q at any time. (C) It ensures that all processes execute CODE SECTION P mutually exclusively. (D) It ensures that at most n−1 processes are in CODE SECTION P at any time.</p></div>
+<pre class="calc">CODE SECTION P
+wait(a); count=count+1;
+if (count==n) signal(b);
+signal(a); wait(b); signal(b);
+CODE SECTION Q</pre>
+ <div class="text"><p>Option (A): it is a barrier. Semaphore a guards count. b starts at 0, so every process stops at wait(b) until the last one to finish P makes count equal to n and signals b. Then each process that passes wait(b) signals b again for the next one, so all n go through. Nothing limits how many are in P or in Q at once, so (B), (C) and (D) are false.</p></div>
+ <h3>Tracing a puzzle</h3>
+ <div class="box key"><b>GATE 2024</b><p>Consider a multi-threaded program with two threads T1 and T2. The threads share two semaphores: s1 (initialized to 1) and s2 (initialized to 0). The threads also share a global variable x (initialized to 0). The threads execute the code shown below. Which of the following outcomes is/are possible when threads T1 and T2 execute concurrently? (A) T1 runs first and prints 1, T2 runs next and prints 2 (B) T2 runs first and prints 1, T1 runs next and prints 2 (C) T1 runs first and prints 1, T2 does not print anything (deadlock) (D) T2 runs first and prints 1, T1 does not print anything (deadlock)</p></div>
+<pre class="calc">// code of T1
+wait(s1);
+x = x+1;
+print(x);
+wait(s2);
+signal(s1);
+// code of T2
+wait(s1);
+x = x+1;
+print(x);
+signal(s2);
+signal(s1);</pre>
+ <div class="text"><p>(B) and (C). T1 holds s1 while it waits for s2, and only T2 signals s2, after it gets s1.</p><ul class="pts">
+  <li>If T1 gets s1 first, it prints 1 and blocks on s2 while still holding s1. T2 blocks on s1: deadlock, so (C) can happen and (A) cannot.</li>
+  <li>If T2 gets s1 first, it prints 1, signals s2 and releases s1. T1 then prints 2 and passes wait(s2): (B). T2 always releases s1, so (D) cannot happen.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider three processes P1, P2, and P3 running identical code, as shown in the pseudocode below. A and B are two binary semaphores initialized to 1 and 0, respectively. X is a shared variable initialized to 0. Each line in the pseudocode is executed atomically. Assume that any of the three processes can start to execute first and context switching can happen between these processes at any arbitrary time and in any arbitrary order. Which of the following patterns is/are possible to be generated as an outcome of the execution of these three processes? (A) **$*### (B) **$#*## (C) **$##*# (D) ***$###</p></div>
+<pre class="calc">Wait(A);
+Print(*);
+X = X+1;
+If (X == 2)
+   {
+      Print($);
+      Signal(B);
+   }
+Signal(A);
+Wait(B);
+Print(#);
+Signal(B);</pre>
+ <div class="text"><p>(A), (B) and (C). A lets one process at a time through the first part. The first one prints * and makes X = 1. The second prints * and makes X = 2, so it prints $ and signals B before it releases A. So every output starts **$, and (D) is impossible. No # can come before $, because B starts at 0. After that each # takes B and gives it back, so all three # are printed. The third process prints its * whenever it gets A: before the first #, after one #, or after two, but always before its own #. That gives exactly **$*###, **$#*## and **$##*#.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find who goes first, look for the semaphore that starts at 1: only the process that waits on it can start. To check an order of steps, ask for each wait which signal lets it pass, and whether that signal can come before the step it guards.</p></div>
+ <div class="box trap"><b>Trap</b><p>When two processes each wait for the other, the order inside each one matters: signal first and wait second. A process that holds one semaphore while it waits on another, as T1 does in GATE 2024, can deadlock.</p></div>
+ <div class="box key"><b>Remember</b><p>A semaphore at 0 orders two steps: signal after the first, wait before the second. One semaphore per arrow of a precedence graph is always safe. A barrier: the last to arrive signals, and each process passes the signal on.</p></div>
+</div></section>
+
+<!-- ============ 10 DEADLOCK, STARVATION, PRIORITY INVERSION ============ -->
+<section id="dead" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Deadlock, starvation and priority inversion</h2>
+ <div class="text"><p>Locks and semaphores cure races, but used carelessly they bring problems of their own. The commonest is a <strong>deadlock</strong>: each process in a group holds something and waits for something that another process in the group holds.</p></div>
+<pre class="calc">// A = B = 1
+T1:  wait(A);  wait(B);  ...
+T2:  wait(B);  wait(A);  ...</pre>
+ <div class="text"><p>If T1 takes A and T2 takes B before either takes its second, T1 waits for B and T2 waits for A, for ever. In other runs one thread takes both before the other starts, and nothing goes wrong. So a deadlock is possible, not certain, which is what makes it hard to find by testing.</p></div>
+ <h3>The four conditions</h3>
+ <div class="text"><p>A deadlock can happen only when all four of these hold at once:</p><ul class="pts">
+  <li><strong>Mutual exclusion</strong>: a resource can be held by one process at a time.</li>
+  <li><strong>Hold and wait</strong>: a process holds one resource while it waits for another.</li>
+  <li><strong>No preemption</strong>: a resource cannot be taken away; its holder must release it.</li>
+  <li><strong>Circular wait</strong>: there is a cycle of processes, each waiting for a resource held by the next.</li>
+ </ul><p>Break any one and deadlock cannot happen. With locks, the easiest to break is circular wait: number the locks, and let every process take the locks it needs in increasing order. Then no process ever waits for a lower-numbered lock while holding a higher one, and no cycle can form.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>Three concurrent processes X, Y, and Z execute three different code segments that access and update certain shared variables. Process X executes the P operation (i.e., wait) on semaphores a, b and c; process Y executes the P operation on semaphores b, c and d; process Z executes the P operation on semaphores c, d, and a before entering the respective code segments. After completing the execution of its code segment, each process invokes the V operation (i.e., signal) on its three semaphores. All semaphores are binary semaphores initialized to one. Which one of the following represents a deadlock-free order of invoking the P operations by the processes? (A) X: P(a)P(b)P(c) Y: P(b)P(c)P(d) Z: P(c)P(d)P(a) (B) X: P(b)P(a)P(c) Y: P(b)P(c)P(d) Z: P(a)P(c)P(d) (C) X: P(b)P(a)P(c) Y: P(c)P(b)P(d) Z: P(a)P(c)P(d) (D) X: P(a)P(b)P(c) Y: P(c)P(b)P(d) Z: P(c)P(d)P(a)</p></div>
+ <div class="text"><p>Option (B). In (B) every process takes its semaphores in the one order b, a, c, d, so no cycle can form. Each of the others has a run that deadlocks:</p></div>
+<pre class="calc">(A) X: P(a)   Y: P(b)   Z: P(c) P(d)
+    X waits b, Y waits c, Z waits a
+(C) X: P(b) P(a)   Y: P(c)
+    X waits c, Y waits b
+(D) X: P(a) P(b)   Y: P(c)
+    X waits c, Y waits b</pre>
+ <figure><div id="fig-cycle"></div><figcaption>The deadlock of option (A). Each process holds a semaphore that the next one in the cycle is waiting for.</figcaption></figure>
+ <div class="text"><p>To test a set of orders quickly, look for two processes that take two common semaphores in opposite orders, as X and Y take b and c in (D), or for a longer cycle like the one in (A). If you can list all the semaphores in one order that every process follows, there is no deadlock.</p></div>
+ <h3>Deadlock with a single thread</h3>
+ <div class="text"><p>An ordinary lock is <strong>non-reentrant</strong>: a thread that already holds it and asks for it again blocks, waiting for itself to release it. It never will. A <strong>reentrant</strong> (recursive) lock instead remembers its owner and counts how many times the owner has taken it.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>A multithreaded program P executes with x number of threads and uses y number of locks for ensuring mutual exclusion while operating on shared memory locations. All locks in the program are non-reentrant, i.e., if a thread holds a lock l, then it cannot re-acquire lock l without releasing it. If a thread is unable to acquire a lock, it blocks until the lock becomes available. The minimum value of x and the minimum value of y together for which execution of P can result in a deadlock are: (A) x = 1, y = 2 (B) x = 2, y = 1 (C) x = 2, y = 2 (D) x = 1, y = 1</p></div>
+ <div class="text"><p>Option (D). One thread and one lock are enough: the thread takes l, then asks for l again and blocks for ever, because the only thread that could release l is itself.</p></div>
+ <h3>Starvation</h3>
+ <div class="text"><p>In <strong>starvation</strong> some process waits for ever although the system as a whole keeps going. It happens whenever the choice of who goes next can always fall against the same process: a test-and-set lock, a semaphore that wakes waiters in any order, or a rule that always prefers one kind of process, as in the readers–writers problem. A semaphore that wakes its waiters in first-in, first-out order cannot starve anyone waiting on it.</p></div>
+ <h3>Priority inversion</h3>
+ <div class="text"><p>Take three processes with priorities high (H), medium (M) and low (L), under preemptive priority scheduling. L holds a lock. H arrives, asks for the lock and blocks. Now M arrives: it does not need the lock, and it has a higher priority than L, so it runs. While M runs, L cannot run to release the lock, so H waits for M, a process of lower priority. That is <strong>priority inversion</strong>. In 1997 it kept resetting the computer of NASA’s Mars Pathfinder lander until engineers turned on the fix below.</p><ul class="pts">
+  <li><strong>Priority inheritance</strong>: while L holds a lock that H is waiting for, L runs with H’s priority, so M cannot preempt it. When L releases the lock, it drops back to its own priority.</li>
+  <li><strong>Priority ceiling</strong>: each lock has a ceiling, the highest priority of any process that uses it, and a process that holds the lock runs at that priority.</li>
+ </ul></div>
+ <div class="box trick"><b>Trick</b><p>For a set of lock orders: if you can write all the locks in one line that every process follows, no deadlock. If two processes take two locks in opposite orders, or the waits can go round a cycle, a deadlock is possible.</p></div>
+ <div class="box trap"><b>Trap</b><p>Deadlock needs no second process: one thread asking twice for a non-reentrant lock it already holds is enough. And starvation is not deadlock: in starvation the others keep running.</p></div>
+ <div class="box key"><b>Remember</b><p>The four conditions: mutual exclusion, hold and wait, no preemption, circular wait. Taking locks in one fixed order breaks circular wait. Priority inversion: a high-priority process waits for a low-priority one that holds its lock while a medium one runs; priority inheritance fixes it.</p></div>
+</div></section>
+
+<!-- ============ 11 PRODUCER-CONSUMER ============ -->
+<section id="pc" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>The producer–consumer problem</h2>
+ <div class="text"><p>A <strong>producer</strong> makes items and puts them in a buffer; a <strong>consumer</strong> takes them out and uses them. A print spooler, a keyboard driver and a pipe between two programs all work like this. With a buffer of N slots, three rules apply:</p><ul class="pts">
+  <li>The producer must wait when the buffer is full.</li>
+  <li>The consumer must wait when the buffer is empty.</li>
+  <li>Only one process at a time may change the buffer and its indexes.</li>
+ </ul><p>Each rule gets its own semaphore: <strong>empty</strong> counts the free slots and starts at N, <strong>full</strong> counts the filled slots and starts at 0, and <strong>mutex</strong> guards the buffer and starts at 1.</p></div>
+<pre class="calc">// empty = N, full = 0, mutex = 1
+producer:
+while (true) {
+    produce an item;
+    wait(empty);
+    wait(mutex);
+    add it to the buffer;
+    signal(mutex);
+    signal(full);
+}
+consumer:
+while (true) {
+    wait(full);
+    wait(mutex);
+    take an item out;
+    signal(mutex);
+    signal(empty);
+    consume it;
+}</pre>
+ <div class="text"><p>The producer waits for a free slot, then for the buffer; it fills the slot, releases the buffer and announces one more filled slot. The consumer does the mirror image. Whatever the interleaving, empty + full = N, apart from the moment when an item is being added or taken out.</p></div>
+ <figure><div id="fig-buffer"></div><figcaption>A buffer of N = 5 slots used as a ring. Three slots hold items, so full = 3 and empty = 2. The producer writes at in, the consumer reads at out, and both move one slot to the right, wrapping round.</figcaption></figure>
+ <h3>The order of the waits</h3>
+ <div class="text"><p>Swap the producer’s two waits, so that it takes mutex before empty, and the solution can deadlock. When the buffer is full, the producer takes mutex, then blocks on empty while still holding mutex. The consumer, which would free a slot, blocks on mutex. Neither moves again. The same happens to a consumer that takes mutex before full when the buffer is empty. The order of the two signals does not matter.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Consider the procedure below for the Producer-Consumer problem which uses semaphores. Which one of the following is TRUE? (A) The producer will be able to add an item to the buffer, but the consumer can never consume it. (B) The consumer will remove no more than one item from the buffer. (C) Deadlock occurs if the consumer succeeds in acquiring semaphore s when the buffer is empty. (D) The starting value for the semaphore n must be 1 and not 0 for deadlock-free operation.</p></div>
+<pre class="calc">semaphore n = 0;
+semaphore s = 1;
+void producer()
+{
+      while(true)
+      {
+       produce();
+       semWait(s);
+       addToBuffer();
+       semSignal(s);
+       semSignal(n);
+      }
+}
+void consumer()
+{
+      while(true)
+      {
+       semWait(s);
+       semWait(n);
+       removeFromBuffer();
+       semSignal(s);
+       consume();
+      }
+}</pre>
+ <div class="text"><p>Option (C). The buffer here has no limit, so there is no empty semaphore; n counts the items. The consumer takes s before n. If it takes s while the buffer is empty, it blocks on n holding s, and the producer blocks on s: a deadlock. (A) and (B) are false, because when the producer goes first the consumer can remove items one after another. (D) is false: n counts items and must start at 0; starting it at 1 would let the consumer take an item from an empty buffer, and the deadlock would still be possible later.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Consider the following solution to the producer-consumer synchronization problem. The shared buffer size is N. Three semaphores empty, full and mutex are defined with respective initial values of 0, N and 1. Semaphore empty denotes the number of available slots in the buffer, for the consumer to read from. Semaphore full denotes the number of available slots in the buffer, for the producer to write to. The placeholder variables, denoted by P, Q, R, and S, in the code below can be assigned either empty or full. The valid semaphore operations are: wait() and signal(). Which one of the following assignments to P, Q, R and S will yield the correct solution? (A) P: full, Q: full, R: empty, S: empty (B) P: empty, Q: empty, R: full, S: full (C) P: full, Q: empty, R: empty, S: full (D) P: empty, Q: full, R: full, S: empty</p></div>
+<pre class="calc">Producer:
+do{
+     wait(P);
+     wait(mutex);
+     //Add item to buffer
+     signal(mutex);
+     signal(Q);
+}while(1);
+Consumer:
+do{
+     wait(R);
+     wait(mutex);
+     //Consume item from buffer
+     signal(mutex);
+     signal(S);
+}while(1);</pre>
+ <div class="text"><p>Option (C). The names are swapped from the usual ones: here full starts at N and counts the free slots, and empty starts at 0 and counts the items. The producer must wait for a free slot, so P = full, and it then adds an item, so Q = empty. The consumer waits for an item, R = empty, and frees a slot, S = full.</p></div>
+ <div class="box trick"><b>Trick</b><p>Go by the starting values, not the names. The producer waits on the semaphore that starts at N and signals the one that starts at 0; the consumer does the opposite. After p items produced and c consumed, the free-slot count is N − p + c.</p></div>
+ <div class="box trap"><b>Trap</b><p>Always wait on the counting semaphore first and on mutex second. Taking mutex first and then blocking on a count holds the buffer shut while you sleep: a deadlock.</p></div>
+ <div class="box key"><b>Remember</b><p>Bounded buffer: empty = N, full = 0, mutex = 1. Producer: wait(empty), wait(mutex), add, signal(mutex), signal(full). Consumer: wait(full), wait(mutex), remove, signal(mutex), signal(empty).</p></div>
+</div></section>
+
+<!-- ============ 12 READERS-WRITERS ============ -->
+<section id="rw" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The readers–writers problem</h2>
+ <div class="text"><p>A database is shared by <strong>readers</strong>, which only look at it, and <strong>writers</strong>, which change it. Readers do no harm to each other, so any number may read at the same time. A writer must work alone: no other writer and no reader at the same time.</p>
+ <p>In the first solution, readers have priority. A count of readers decides who locks the writers out: the first reader to arrive takes rw_mutex for all the readers, and the last one to leave gives it back.</p></div>
+<pre class="calc">// rw_mutex = 1, mutex = 1
+// read_count = 0
+writer:
+    wait(rw_mutex);
+    write;
+    signal(rw_mutex);
+reader:
+    wait(mutex);
+    read_count++;
+    if (read_count == 1)
+        wait(rw_mutex);
+    signal(mutex);
+    read;
+    wait(mutex);
+    read_count--;
+    if (read_count == 0)
+        signal(rw_mutex);
+    signal(mutex);</pre>
+ <div class="text"><p>mutex only guards read_count. rw_mutex is held either by one writer or by the readers as a group.</p></div>
+ <figure><div id="fig-rw"></div><figcaption>Two readers read together. A writer that arrives meanwhile waits for the last reader to leave; while it writes, a new reader waits.</figcaption></figure>
+ <div class="text"><p>Follow a writer that is writing when three readers arrive. The first reader makes read_count = 1 and blocks on rw_mutex, still holding mutex. The other two block on mutex. When the writer leaves, the first reader gets rw_mutex and releases mutex, and the other two come in behind it.</p></div>
+ <h3>Who can starve</h3>
+ <div class="text"><ul class="pts">
+  <li>In this first solution, readers have priority: a new reader joins the readers already reading without waiting, even if a writer is waiting. If readers keep coming, the writer can starve.</li>
+  <li>In the second readers–writers problem, writers have priority: once a writer is waiting, no new reader may start. Now readers can starve.</li>
+ </ul><p>Many systems offer reader–writer locks, which a thread takes in read mode or in write mode. They pay off when reads are much more common than writes.</p></div>
+ <div class="box trick"><b>Trick</b><p>First reader in locks the writers out; last reader out lets them in. Everything about read_count happens under mutex.</p></div>
+ <div class="box trap"><b>Trap</b><p>In the readers-first solution, a waiting writer does not stop new readers from coming in, so the writer can starve. A solution that favours writers starves readers instead.</p></div>
+ <div class="box key"><b>Remember</b><p>Readers–writers: many readers together, or one writer alone. rw_mutex = 1 keeps writers apart from everyone; mutex = 1 guards read_count, the number of readers reading.</p></div>
+</div></section>
+
+<!-- ============ 13 DINING PHILOSOPHERS ============ -->
+<section id="dining" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The dining philosophers</h2>
+ <div class="text"><p>Five philosophers sit at a round table, alternately thinking and eating. There is one chopstick between each pair of neighbours, five in all, and a philosopher needs both the left and the right chopstick to eat. The problem, set by Dijkstra, stands for any set of processes that each need several shared resources at once.</p>
+ <p>The natural solution makes each chopstick a semaphore that starts at 1. Philosopher i picks up the left chopstick, then the right:</p></div>
+<pre class="calc">// chopstick[0..4] all = 1
+philosopher i:
+while (true) {
+    think;
+    wait(chopstick[i]);
+    wait(chopstick[(i+1) % 5]);
+    eat;
+    signal(chopstick[(i+1) % 5]);
+    signal(chopstick[i]);
+}</pre>
+ <div class="text"><p>Two neighbours can never eat together, because they share a chopstick. But if all five become hungry at the same moment and each picks up the left chopstick, every chopstick is taken and each philosopher waits for the right one for ever: a deadlock. Every philosopher holds one resource and waits for the next one round the table, a circular wait.</p></div>
+ <figure><div id="fig-dining"></div><figcaption>The deadlock. Each philosopher holds the chopstick on the left (filled) and waits for the one on the right, which the next philosopher holds.</figcaption></figure>
+ <h3>Ways out</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>At most four at the table.</strong> A counting semaphore seat = 4; each philosopher waits on it before picking up and signals it after putting down. Four philosophers share five chopsticks, so at least one of them gets two.</li>
+  <li><strong>Break the symmetry.</strong> Let one philosopher, or every odd-numbered one, pick up the right chopstick first. The waits can no longer go all the way round. If every philosopher picks up the right one first, it is the same deadlock the other way round.</li>
+  <li><strong>Both or none.</strong> Pick up the two chopsticks together, only when both are free, inside a critical section. Chapter 14 does this with a monitor.</li>
+ </ul><p>Each of these prevents deadlock, but a deadlock-free solution does not by itself rule out starvation: a philosopher can still be unlucky every time its neighbours eat.</p></div>
+ <h3>How many can eat at once</h3>
+ <div class="text"><p>Each eater uses 2 of the n chopsticks, and neighbours cannot eat together. So at most ⌊n/2⌋ philosophers eat at the same time: 2 of 5, 3 of 7, 3 of 6.</p></div>
+ <div class="box trick"><b>Trick</b><p>Any rule that stops all n from holding one chopstick each, or that makes at least one philosopher reach the other way, removes the deadlock. At most ⌊n/2⌋ philosophers eat at the same time.</p></div>
+ <div class="box trap"><b>Trap</b><p>Making every philosopher pick up the right chopstick first changes nothing: the table is still symmetric, and the same deadlock happens. Only some philosophers must be different.</p></div>
+ <div class="box key"><b>Remember</b><p>Dining philosophers: five chopsticks, each a semaphore at 1. All taking the left one first can deadlock. Fixes: at most four at the table, an odd one out that takes the right first, or both chopsticks or none.</p></div>
+</div></section>
+
+<!-- ============ 14 MONITORS ============ -->
+<section id="monitor" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>Monitors and condition variables</h2>
+ <div class="text"><p>Semaphores are powerful but easy to get wrong: one missing signal, or two waits in the wrong order, and the program hangs. A <strong>monitor</strong> puts the shared data and the procedures that use it together, like a class, and lets <strong>only one process at a time be active inside</strong>. The compiler adds the locking, so the programmer cannot forget it.</p></div>
+<pre class="calc">monitor Account {
+    int balance = 0;
+    void deposit(int x) {
+        balance = balance + x;
+    }
+    void withdraw(int x) {
+        balance = balance - x;
+    }
+}</pre>
+ <div class="text"><p>A process that calls deposit while another process is inside the monitor waits in the monitor’s entry queue. So the two updates of balance can never interleave.</p></div>
+ <h3>Condition variables</h3>
+ <div class="text"><p>Mutual exclusion alone is not enough: a process inside may have to wait for something, such as a free slot. For that a monitor has <strong>condition variables</strong>, each with two operations:</p><ul class="pts">
+  <li><strong>x.wait()</strong>: the caller is suspended on x and gives up the monitor, so that another process can come in.</li>
+  <li><strong>x.signal()</strong>: wakes exactly one process suspended on x. If none is suspended, it does nothing at all.</li>
+ </ul></div>
+ <figure><div id="fig-monitor"></div><figcaption>A monitor. Processes queue at the entry; one at a time runs inside. A process that waits on a condition sleeps in that condition’s queue until another process signals it.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operation</th><th>On a semaphore</th><th>On a condition variable</th></tr></thead>
+  <tbody>
+   <tr><td>signal with nobody waiting</td><td>The value goes up; a later wait passes</td><td>Nothing happens; the signal is lost</td></tr>
+   <tr><td>wait</td><td>Blocks only if the value is 0 or less</td><td>Always blocks, and releases the monitor</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Who runs after a signal</h3>
+ <div class="text"><p>When P signals a condition on which Q is waiting, both could go on inside the monitor, but only one may. There are two choices:</p><ul class="pts">
+  <li><strong>Signal and wait</strong> (Hoare’s monitors): Q runs at once, and P waits until Q leaves the monitor or waits again.</li>
+  <li><strong>Signal and continue</strong> (Mesa’s, and Java’s and POSIX threads’): P goes on, and Q runs later. By then another process may have changed the state, so Q must test its condition again: wait in a while loop, not after an if.</li>
+ </ul></div>
+<pre class="calc">monitor Buffer {
+  item buf[N];  int count = 0;
+  condition notFull, notEmpty;
+  void put(item v) {
+    while (count == N)
+        notFull.wait();
+    add v;  count++;
+    notEmpty.signal();
+  }
+  item get() {
+    while (count == 0)
+        notEmpty.wait();
+    take v;  count--;
+    notFull.signal();
+    return v;
+  }
+}</pre>
+ <h3>Dining philosophers with a monitor</h3>
+ <div class="text"><p>A monitor lets a philosopher pick up both chopsticks or none. Each philosopher is THINKING, HUNGRY or EATING, and may eat only when neither neighbour is eating.</p></div>
+<pre class="calc">monitor DP {
+  enum { THINKING, HUNGRY,
+         EATING } state[5];
+  condition self[5];
+  void pickup(int i) {
+    state[i] = HUNGRY;
+    test(i);
+    if (state[i] != EATING)
+        self[i].wait();
+  }
+  void putdown(int i) {
+    state[i] = THINKING;
+    test(L(i));
+    test(R(i));
+  }
+  void test(int i) {
+    if (state[L(i)] != EATING &amp;&amp;
+        state[i] == HUNGRY &amp;&amp;
+        state[R(i)] != EATING) {
+      state[i] = EATING;
+      self[i].signal();
+    }
+  }
+}
+// L(i) = (i+4)%5, R(i) = (i+1)%5</pre>
+ <div class="text"><p>A hungry philosopher eats at once if both neighbours are not eating; otherwise it waits on its own condition. A philosopher who puts down its chopsticks tests both neighbours and wakes any that can now eat. No philosopher ever holds one chopstick, so there is no deadlock. A philosopher can still starve, if its two neighbours take turns to eat for ever.</p>
+ <p>Monitors and semaphores are equally powerful: a monitor can be built from semaphores (one for the entry, one for each condition), and a semaphore can be written as a monitor.</p></div>
+ <div class="box trick"><b>Trick</b><p>A semaphore remembers a signal; a condition variable forgets it. If a question signals a condition before anyone waits on it, that signal does nothing.</p></div>
+ <div class="box trap"><b>Trap</b><p>With signal and continue, the woken process may find its condition false again by the time it runs. Always wait inside while (condition is false), never after a single if.</p></div>
+ <div class="box key"><b>Remember</b><p>Monitor: shared data and procedures, one process active inside at a time. x.wait() releases the monitor and sleeps; x.signal() wakes one sleeper, or does nothing if there is none.</p></div>
+</div></section>
+
+<!-- ============ 15 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Race condition</td><td>The result depends on the order in which the steps of processes interleave. It needs shared data, at least one writer, and steps that can interleave.</td></tr>
+   <tr><td>x = x + 1</td><td>Three instructions: load, add, store. A switch between them can lose an update.</td></tr>
+   <tr><td>The last write wins</td><td>The final value is the last write, which stores what its process computed from the value it read.</td></tr>
+   <tr><td>Largest and smallest result</td><td>One change each: the largest keeps every positive change and loses the negative ones; the smallest keeps every negative change and loses the positive ones. With only positive changes, the smallest keeps only the smallest change.</td></tr>
+   <tr><td>Orders of two processes</td><td>Two statements each, in program order: 4!/(2! 2!) = 6 orders.</td></tr>
+   <tr><td>Critical section</td><td>The code that touches shared data. Every solution: entry section, critical section, exit section, remainder section.</td></tr>
+   <tr><td>Mutual exclusion</td><td>Never two processes in their critical sections at once.</td></tr>
+   <tr><td>Progress</td><td>The critical section is free and someone wants it: someone gets in, chosen only among those that want in, and not put off for ever.</td></tr>
+   <tr><td>Bounded waiting</td><td>Once a process asks, the others can enter only a limited number of times before it does.</td></tr>
+   <tr><td>Deadlock and starvation</td><td>Deadlock: nobody moves, so progress fails. Starvation: one waits for ever while the others move, so bounded waiting fails.</td></tr>
+   <tr><td>Busy waiting</td><td>Waiting in a loop on the CPU, as in a spinlock. The other way is to block: sleep in a queue.</td></tr>
+   <tr><td>Lock variable</td><td>The test and the set are separate steps, so both can find the lock free: no mutual exclusion.</td></tr>
+   <tr><td>Strict alternation</td><td>A turn variable alone, or two variables flipped in turn: mutual exclusion and bounded waiting, but no progress.</td></tr>
+   <tr><td>Flags, set then test</td><td>Mutual exclusion, but both can raise their flags and wait for ever: deadlock.</td></tr>
+   <tr><td>Flags, test then set</td><td>Both can test before either sets: no mutual exclusion.</td></tr>
+   <tr><td>Peterson</td><td>flag[i] = true; turn = j; while (flag[j] &amp;&amp; turn == j);. All three requirements, for two processes.</td></tr>
+   <tr><td>Who waits in Peterson</td><td>When both want in, the one that wrote turn last.</td></tr>
+   <tr><td>Peterson changed</td><td>turn written before flag: no mutual exclusion. || in place of &amp;&amp;: deadlock. turn = i with the test turn == i: still correct.</td></tr>
+   <tr><td>Bakery</td><td>Take 1 + the largest number, wait for every smaller (number, i) pair. All three requirements for n processes, first come, first served.</td></tr>
+   <tr><td>Bakery changed</td><td>Without choosing[]: no mutual exclusion. Without the tie-break on i: equal numbers deadlock (GATE 2016).</td></tr>
+   <tr><td>Interrupts off</td><td>Works on one CPU, in the kernel, for a few instructions. Useless on several CPUs, and not allowed in user programs.</td></tr>
+   <tr><td>Atomic instructions</td><td>test_and_set, compare_and_swap, swap and fetch_and_add read and write a word in one indivisible step.</td></tr>
+   <tr><td>Spinlock on test_and_set</td><td>Mutual exclusion and progress; no bounded waiting, no first-come order; busy waits.</td></tr>
+   <tr><td>Bounded waiting with test_and_set</td><td>The leaving process hands over to the next waiting process in cyclic order, so a process waits for at most n − 1 others.</td></tr>
+   <tr><td>Ticket lock</td><td>my = fetch_and_add(&amp;next, 1); wait until serving == my; serving++ on leaving. First come, first served.</td></tr>
+   <tr><td>The GATE 2012 lock</td><td>while (Fetch_And_Add(L,1)) L = 1; can leave L non-zero while nobody holds the lock.</td></tr>
+   <tr><td>Semaphore</td><td>wait: S−−, block if S &lt; 0. signal: S++, wake one if S ≤ 0. Both atomic.</td></tr>
+   <tr><td>Negative value</td><td>S = −k means k processes are blocked on S.</td></tr>
+   <tr><td>Final value</td><td>initial − waits + signals.</td></tr>
+   <tr><td>Some wait stays blocked</td><td>Whatever the order, exactly when initial + signals &lt; waits.</td></tr>
+   <tr><td>Three uses</td><td>1 for mutual exclusion, n for n identical resources, 0 for ordering.</td></tr>
+   <tr><td>Binary semaphore</td><td>Only 0 and 1: a signal when it is already 1 is lost.</td></tr>
+   <tr><td>Mutex lock and semaphore</td><td>A mutex has an owner, who alone may unlock it; any process may signal a semaphore.</td></tr>
+   <tr><td>Counting from binary</td><td>GATE 2008: x<sub>b</sub> = 1 guards s, y<sub>b</sub> = 0 is where processes sleep.</td></tr>
+   <tr><td>Semaphore at k</td><td>Lets k in at once, and their updates race. Picture k lanes: read early in one, run the rest in the others, write last.</td></tr>
+   <tr><td>Waiting twice</td><td>Threads that each wait twice on one semaphore can deadlock, each holding one unit.</td></tr>
+   <tr><td>Ordering</td><td>S = 0: signal after the first step, wait before the second.</td></tr>
+   <tr><td>Precedence graph</td><td>One semaphore per arrow, at 0: wait on the arrows coming in, signal the arrows going out.</td></tr>
+   <tr><td>Ring of turns</td><td>The semaphore that starts at 1 picks who goes first; each thread signals the next one’s semaphore.</td></tr>
+   <tr><td>Rendezvous</td><td>Each signals first and waits second. If both wait first: deadlock.</td></tr>
+   <tr><td>Barrier</td><td>GATE 2020: the last to arrive signals b, and each process passes the signal on.</td></tr>
+   <tr><td>Four conditions</td><td>Mutual exclusion, hold and wait, no preemption, circular wait. All four are needed for a deadlock.</td></tr>
+   <tr><td>Lock order</td><td>If every process takes its locks in one fixed order, no cycle can form: no deadlock.</td></tr>
+   <tr><td>Non-reentrant lock</td><td>One thread taking it twice deadlocks: one thread and one lock are enough.</td></tr>
+   <tr><td>Priority inversion</td><td>High waits for low, and low is preempted by medium. Fix: priority inheritance or a priority ceiling.</td></tr>
+   <tr><td>Bounded buffer</td><td>empty = N, full = 0, mutex = 1. Wait on the count first, on mutex second.</td></tr>
+   <tr><td>Waits swapped</td><td>Producer takes mutex before empty: deadlock when the buffer is full. Consumer takes mutex before full: deadlock when it is empty.</td></tr>
+   <tr><td>Free slots</td><td>empty = N − produced + consumed.</td></tr>
+   <tr><td>Readers–writers</td><td>The first reader in takes rw_mutex, the last one out releases it; mutex guards read_count.</td></tr>
+   <tr><td>Who starves</td><td>Readers first: writers can starve. Writers first: readers can starve.</td></tr>
+   <tr><td>Dining philosophers</td><td>All take the left chopstick first: deadlock. Fixes: at most n − 1 at the table, an odd one out, or both chopsticks or none.</td></tr>
+   <tr><td>How many eat</td><td>At most ⌊n/2⌋ at a time.</td></tr>
+   <tr><td>Monitor</td><td>One process active inside at a time; the compiler adds the lock.</td></tr>
+   <tr><td>Condition variable</td><td>x.wait() always blocks and releases the monitor; x.signal() wakes one process, or does nothing.</td></tr>
+   <tr><td>Signal and continue</td><td>The woken process tests its condition again: while, not if.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 16 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 16</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Two increments each <span class="meta">NAT · 1 mark</span></h3>
+  <p>Two threads share x, which starts at 0. Each thread runs x = x + 1 twice, and each of these statements is a read of x followed by a write of x. What is the smallest value x can have after both threads finish?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>Every write stores a value read plus 1, so every write is at least 1. A thread’s second read comes after its own first write, so it reads at least 1 and writes at least 2. The last write of all is some thread’s second write, so x ends at least at 2. And 2 can happen:</p>
+<pre class="calc">T1 reads 0
+T2: x = 1, then x = 2
+T1 writes 1
+T1 reads 1, writes 2</pre></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Three updates <span class="meta">NAT · 2 marks</span></h3>
+  <p>x starts at 10. Three processes run concurrently: one runs x = x * 2, one x = x + 5 and one x = x − 3, each as a read of x followed by a write. By how much can the largest possible final value of x exceed the smallest?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 23</p>
+  <p>Largest: lose the −3 and apply +5 before ×2. Smallest: let the −3 process read 10 first and write last, losing the other two.</p>
+<pre class="calc">largest:
+−3 reads 10, +5 reads 10
+−3 writes 7, +5 writes 15
+×2 reads 15, writes 30
+smallest:
+−3 reads 10
+others run: 20, then 25
+−3 writes 7
+30 − 7 = 23</pre>
+  <p>Every value written is at least 7. The six steps can run in 6!/(2! 2! 2!) = 90 orders; trying them all gives 12 different results, from 7 to 30.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · What a race is <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these is a race condition?</p>
+  <ol class="op"><li>(A) Two threads read the same global variable at the same time, and neither writes it.</li><li>(B) The final value of a shared counter depends on the order in which two threads’ instructions happen to run.</li><li>(C) A process waits for a disk read to finish.</li><li>(D) Two processes write to two different files at the same time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A race needs shared data, at least one writer and a result that depends on the interleaving. In (A) nobody writes, and in (D) nothing is shared. (C) is ordinary blocking.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Progress <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these situations violates the progress requirement?</p>
+  <ol class="op"><li>(A) Two processes are in their critical sections at the same time.</li><li>(B) The critical section is free and P<sub>0</sub> wants to enter, but it cannot, because P<sub>1</sub>, which is in its remainder section, has not yet taken its turn.</li><li>(C) P<sub>0</sub> waits while P<sub>1</sub> enters its critical section a thousand times in a row.</li><li>(D) P<sub>0</sub> stays in its critical section for a long time while P<sub>1</sub> waits.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A process in its remainder section must not take part in deciding who enters; this is what strict alternation gets wrong. (A) breaks mutual exclusion and (C) breaks bounded waiting. (D) breaks nothing: the requirements only ask that every critical section ends.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The requirements <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) A solution whose entry section can deadlock violates progress.</li><li>(B) A solution in which one process can wait for ever while others keep entering violates bounded waiting.</li><li>(C) Strict alternation violates mutual exclusion.</li><li>(D) A correct solution may assume that the two processes run at the same speed.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>A deadlock leaves the critical section free for ever while processes want it, so progress fails; starvation is what bounded waiting forbids. Strict alternation keeps mutual exclusion and fails progress. A solution must work for any speeds.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Check, then set <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Two processes use this code, with flag[0] = flag[1] = false at the start, where j is the other process. Which one is true?</p>
+<pre class="calc">while (flag[j]);
+flag[i] = true;
+    critical section
+flag[i] = false;</pre>
+  <ol class="op"><li>(A) It satisfies all three requirements.</li><li>(B) It violates mutual exclusion.</li><li>(C) It satisfies mutual exclusion but can deadlock.</li><li>(D) It forces the processes to enter in strict alternation.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Both can find the other’s flag down before either raises its own:</p>
+<pre class="calc">P0 tests flag[1]: false
+P1 tests flag[0]: false
+both set their flags, both enter</pre></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Peterson with the lines swapped <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The first two lines of Peterson’s entry section are swapped, as below. turn starts at 0 and both flags at false. Which one is true?</p>
+<pre class="calc">turn = j;
+flag[i] = true;
+while (flag[j] &amp;&amp; turn == j);
+    critical section
+flag[i] = false;</pre>
+  <ol class="op"><li>(A) It is still a correct solution.</li><li>(B) It violates mutual exclusion.</li><li>(C) It satisfies mutual exclusion but can deadlock.</li><li>(D) It satisfies mutual exclusion and progress but not bounded waiting.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">P0: turn = 1
+P1: turn = 0, flag[1] = true
+P1 tests: flag[0] false, enters
+P0: flag[0] = true
+P0 tests: turn is 0, enters</pre>
+  <p>P<sub>0</sub> wrote turn first but raised its flag last, so P<sub>1</sub> saw the flag down and P<sub>0</sub> saw the turn in its favour.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · A variant that works <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Two processes use the code below, with both flags false at the start. Which of these statements are true?</p>
+<pre class="calc">flag[i] = true;
+turn = i;
+while (flag[j] &amp;&amp; turn == i);
+    critical section
+flag[i] = false;</pre>
+  <ol class="op"><li>(A) Mutual exclusion holds.</li><li>(B) Progress holds.</li><li>(C) Bounded waiting holds.</li><li>(D) Both processes can be in the critical section together.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>Here each process writes its own number into turn and waits while turn still holds it. When both want in, the one that wrote turn last finds its own number there and waits, just as in Peterson’s solution. A process that comes back while the other waits writes turn last and so lets the other in. Trying every interleaving confirms all three requirements.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Peterson with || <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Peterson’s solution is written with || in place of &amp;&amp;: while (flag[j] || turn == j);. Which one is true?</p>
+  <ol class="op"><li>(A) It is still a correct solution.</li><li>(B) It violates mutual exclusion.</li><li>(C) It satisfies mutual exclusion but can deadlock.</li><li>(D) It violates mutual exclusion and can deadlock.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A process passes here only when it would also pass in Peterson’s solution, so mutual exclusion still holds. But a process alone sets turn = j and then waits while turn == j for ever, and when both want in, each waits while the other’s flag is up: no one ever enters.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Turn given at the exit <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Two processes use the code below; turn starts at 0 and both flags at false. Which one is true?</p>
+<pre class="calc">flag[i] = true;
+while (flag[j] &amp;&amp; turn == j);
+    critical section
+turn = j;
+flag[i] = false;</pre>
+  <ol class="op"><li>(A) It is a correct solution.</li><li>(B) It violates mutual exclusion.</li><li>(C) It satisfies mutual exclusion but can deadlock.</li><li>(D) It satisfies mutual exclusion but forces strict alternation.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">P1: flag[1] = true
+P1 tests: flag[0] false, enters
+P0: flag[0] = true
+P0 tests: turn is 0, not 1,
+          so P0 enters too</pre>
+  <p>Nobody sets turn on the way in, so the test can pass on an old value of turn.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · A tie in the bakery <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the bakery algorithm, P<sub>2</sub> and P<sub>5</sub> both hold number 4, P<sub>3</sub> holds 5, and every other process holds 0. No one is choosing. In which order do they enter the critical section?</p>
+  <ol class="op"><li>(A) P<sub>2</sub>, P<sub>5</sub>, P<sub>3</sub></li><li>(B) P<sub>5</sub>, P<sub>2</sub>, P<sub>3</sub></li><li>(C) P<sub>3</sub>, P<sub>2</sub>, P<sub>5</sub></li><li>(D) P<sub>2</sub> and P<sub>5</sub> together, then P<sub>3</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Compare the pairs (number, i): (4, 2) &lt; (4, 5) &lt; (5, 3). The tie on 4 goes to the smaller process number.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Bakery without choosing <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The bakery algorithm is used without the choosing array: each process sets number[i] = 1 + max(number[0], …, number[n−1]) and then waits as usual. Which of these statements are true?</p>
+  <ol class="op"><li>(A) Two processes can be in the critical section together.</li><li>(B) Two processes can get the same number.</li><li>(C) The processes can deadlock.</li><li>(D) A process whose number is 0 can stop the others from entering.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>Two processes that read the numbers at the same time pick the same number, with or without choosing. Without it, a process can enter while another is still writing a smaller pair, and then both are inside (Chapter 5 shows the run). The tie-break on i still settles every tie, so there is no deadlock, and a number of 0 means “not interested”, which the others skip.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Turning interrupts off <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Why do user programs on a machine with several CPUs not protect their critical sections by turning interrupts off?</p>
+  <ol class="op"><li>(A) It does not stop the other CPUs from running processes that enter the same critical section, and user programs may not turn interrupts off.</li><li>(B) It is slower than a semaphore on a single CPU.</li><li>(C) It always causes priority inversion.</li><li>(D) It works only with counting semaphores.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Turning interrupts off stops switches on one CPU only, and the instruction is privileged. The kernel uses it on one CPU for very short pieces of code.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · A compare-and-swap lock <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A lock is built as below, where CAS is compare_and_swap and lock = 0 at the start. Which of these statements are true?</p>
+<pre class="calc">while (CAS(&amp;lock, 0, 1) != 0);
+    critical section
+lock = 0;</pre>
+  <ol class="op"><li>(A) Mutual exclusion holds.</li><li>(B) Progress holds.</li><li>(C) Bounded waiting holds.</li><li>(D) It uses busy waiting.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>compare_and_swap sets lock to 1 only if it was 0, in one atomic step, so one process at a time wins. Whenever the lock is free, the next try wins. But who wins after a release is luck, so one process can lose every time, and waiting processes spin.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · A ticket lock <span class="meta">NAT · 1 mark</span></h3>
+  <p>A ticket lock uses my = fetch_and_add(&amp;next, 1); while (serving != my); before the critical section and serving = serving + 1 after it, with next = serving = 0 at the start. At some moment next = 8 and serving = 5, and the process holding ticket 5 is in its critical section. How many processes are waiting for the lock?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>Tickets 0 to 7 have been handed out. Tickets 0 to 4 are done, 5 is inside, and 6 and 7 wait: next − serving − 1 = 8 − 5 − 1 = 2.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Handing over <span class="meta">NAT · 2 marks</span></h3>
+  <p>Six processes P<sub>0</sub> to P<sub>5</sub> use the bounded-waiting test-and-set algorithm of Chapter 6. P<sub>2</sub> leaves its critical section while P<sub>0</sub>, P<sub>4</sub> and P<sub>5</sub> are waiting. Which process enters next? Give its number.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The leaving process looks at j = 3, 4, 5, 0, 1 in turn and hands over to the first one that is waiting. P<sub>3</sub> is not waiting; P<sub>4</sub> is, so its waiting flag is cleared and it enters, while the lock stays set.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Counting <span class="meta">NAT · 1 mark</span></h3>
+  <p>A counting semaphore S starts at 10. Then 6 wait and 4 signal operations are performed on it. What is the value of S afterwards?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">10 − 6 + 4 = 8</pre></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Below zero <span class="meta">NAT · 1 mark</span></h3>
+  <p>A semaphore S starts at 4, and wait lowers it by 1 every time, blocking the caller when the result is negative. Then 10 wait and 3 signal operations are performed, in some order. What is the final value of S?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: −3</p>
+<pre class="calc">4 − 10 + 3 = −3</pre>
+  <p>Three processes are still blocked on S.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · A lost signal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A binary semaphore B is 0, and nobody waits on it. Process P signals B twice. Then processes Q and R, in that order, each run wait(B). What happens?</p>
+  <ol class="op"><li>(A) Q passes and R blocks.</li><li>(B) Both pass.</li><li>(C) Both block.</li><li>(D) Q blocks and R passes.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The first signal sets B to 1; the second finds it at 1 and is lost. Q takes the 1 and R blocks.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · The smallest start <span class="meta">NAT · 2 marks</span></h3>
+  <p>15 wait and 9 signal operations are performed on a counting semaphore S, in some order. What is the smallest initial value of S for which, whatever the order, no wait stays blocked at the end?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Each completed wait uses one unit of the initial value or one signal, and each signal that finds a process blocked wakes it. So all 15 complete exactly when S + 9 ≥ 15, that is S ≥ 6. With S = 5, one wait stays blocked.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Two lanes <span class="meta">NAT · 2 marks</span></h3>
+  <p>x starts at 0, and a counting semaphore S starts at 2. Four processes each run wait(S); x = x + c; signal(S);, where c is +3 for three of them and −1 for the fourth, and each update is a read of x followed by a write. By how much can the largest possible final value of x exceed the smallest?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>S = 2 lets two processes overlap. Largest: lose the −1. Smallest: lose all three +3.</p>
+<pre class="calc">largest:
+a +3 reads 0          (lane 1)
+−1 reads 0, writes −1 (lane 2)
+the +3 writes 3, the others
+  make it 6, then 9
+smallest:
+−1 reads 0            (lane 1)
+three +3: 3, 6, 9     (lane 2)
+−1 writes −1
+9 − (−1) = 10</pre></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Four up, four down <span class="meta">NAT · 2 marks</span></h3>
+  <p>X starts at 10, and a counting semaphore s starts at 2. Four threads each run wait(s); X = X + 1; signal(s); and four others each run wait(s); X = X − 1; signal(s);, where each update is a read followed by a write. What is the largest possible final value of X?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>Keep all four increments and lose all four decrements:</p>
+<pre class="calc">an incr reads 10      (lane 1)
+four decr: 9, 8, 7, 6 (lane 2)
+the incr writes 11
+three incr: 12, 13, 14</pre>
+  <p>It cannot be more, since there are only four increments.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Waiting twice <span class="meta">MSQ · 2 marks</span></h3>
+  <p>S is a counting semaphore that starts at 3, and counter starts at 0. Four threads each run the code below, where counter++ is a read followed by a write. Which of these are possible?</p>
+<pre class="calc">wait(S);
+wait(S);
+counter++;
+signal(S);
+signal(S);</pre>
+  <ol class="op"><li>(A) All four threads finish, and counter is 4.</li><li>(B) All four threads finish, and counter is 3.</li><li>(C) The threads deadlock.</li><li>(D) At no time are two threads at counter++ together.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>A thread at counter++ holds two of the three units, so no second thread can be there: (D) holds, no update is lost, and counter ends at 4 whenever all finish, so (B) is impossible. But if three threads each take one unit, S is 0 and all four threads block: a deadlock.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A precedence graph <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Statements S1 to S4 run in four processes, one each. S1 must finish before S2 and S3 start, and S4 may start only after both S2 and S3 have finished. All semaphores start at 0 and are counting semaphores. Which code is correct?</p>
+<pre class="calc">(A) S1; signal(a);
+    wait(a); S2; signal(c);
+    wait(a); S3; signal(c);
+    wait(c); wait(c); S4;
+(B) S1; signal(a); signal(a);
+    wait(a); S2; signal(c);
+    wait(a); S3; signal(c);
+    wait(c); S4;
+(C) S1; signal(a); signal(b);
+    wait(a); S2; signal(c);
+    wait(b); S3; signal(d);
+    wait(c); wait(d); S4;
+(D) S1; signal(a); signal(b);
+    wait(a); S2; signal(c);
+    wait(b); S3; signal(d);
+    wait(c); wait(c); S4;</pre>
+  <ol class="op"><li>(A) The first code</li><li>(B) The second code</li><li>(C) The third code</li><li>(D) The fourth code</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>(C) gives each arrow its own semaphore. In (A), S1 signals a once but two processes wait on it, so one of them waits for ever. In (B), S4 waits on c only once, so it can start when only one of S2 and S3 has finished. In (D), S4 waits on c twice, but S3 signals d, so the second wait is never answered.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Two letters each <span class="meta">NAT · 2 marks</span></h3>
+  <p>Process P runs wait(S); print A; print B; signal(S); and process Q runs wait(S); print C; print D; signal(S);. If S is a counting semaphore that starts at 2, how many different outputs are possible?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>With S = 2 both can be inside together, so any interleaving that keeps A before B and C before D can happen: choose the 2 places of A and B among 4, which gives 4!/(2! 2!) = 6. With S = 1 only ABCD and CDAB are possible.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Print AAB <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Process P runs the loop below 4 times, and process Q runs its loop 2 times; X and Y are counting semaphores. Which initial values make the output exactly AABAAB?</p>
+<pre class="calc">P:  wait(X);  print A;
+    signal(Y);
+Q:  wait(Y);  wait(Y);  print B;
+    signal(X);  signal(X);</pre>
+  <ol class="op"><li>(A) X = 2, Y = 0</li><li>(B) X = 1, Y = 0</li><li>(C) X = 0, Y = 2</li><li>(D) X = 1, Y = 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>With X = 2, P prints two A’s and gives Y two signals; Q then prints B and gives X two signals back, and so on. With (B), P prints one A and stops, while Q waits for a second signal on Y: a deadlock. (C) prints B first. With (D), Q can print B after a single A.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A rendezvous <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Processes A and B must meet: neither may go past this point until both have reached it. Semaphores x and y start at 0. Which code is correct?</p>
+  <ol class="op"><li>(A) A: signal(x); wait(y); B: signal(y); wait(x);</li><li>(B) A: wait(y); signal(x); B: wait(x); signal(y);</li><li>(C) A: signal(x); wait(x); B: signal(y); wait(y);</li><li>(D) A: wait(x); signal(y); B: wait(y); signal(x);</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>In (A) each announces its arrival and then waits for the other’s. In (B) and (D) both wait first, for signals that come only after the waits: a deadlock. In (C) each process passes on its own signal, without waiting for the other.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · GATE 2026, changed <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The code of GATE 2026 in Chapter 9 is changed so that the test reads If (X == 1). Three processes run it, with A = 1, B = 0 and X = 0. Which outputs are possible?</p>
+  <ol class="op"><li>(A) *$**###</li><li>(B) *$#*#*#</li><li>(C) **$#*##</li><li>(D) *$*###*</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>Now the first process through prints $ right after its *, so every output starts *$, and (C) is impossible. Each process prints its * before its #, so the last * cannot come after all three #: (D) is impossible. (A) and (B) both happen.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Opposite orders <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Thread T1 locks A and then B; thread T2 locks B and then A. Both locks are free at the start. Which one is true?</p>
+  <ol class="op"><li>(A) They always deadlock.</li><li>(B) They can deadlock, but need not.</li><li>(C) They can never deadlock, because each lock is held by one thread at a time.</li><li>(D) They can deadlock only on a machine with several CPUs.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>If T1 takes A and T2 takes B before either takes its second lock, they deadlock. If one thread takes both locks before the other starts, both finish. A switch at the wrong moment is enough, even on one CPU.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Which can deadlock <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Three threads X, Y and Z each take two locks in the order shown, use them, and release them. Which set of orders can deadlock?</p>
+  <ol class="op"><li>(A) X: m1, m2; Y: m2, m3; Z: m1, m3</li><li>(B) X: m2, m1; Y: m2, m3; Z: m1, m3</li><li>(C) X: m1, m2; Y: m2, m3; Z: m3, m1</li><li>(D) X: m2, m1; Y: m3, m2; Z: m3, m1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>In (C) X waits for m2 from Y, Y for m3 from Z, and Z for m1 from X: a cycle. Each of the others follows one order of all three locks: m1, m2, m3 in (A), m2, m1, m3 in (B), m3, m2, m1 in (D).</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Priority inversion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Under preemptive priority scheduling, a low-priority process L holds a lock. A high-priority process H asks for the lock and blocks. Then a medium-priority process M, which needs no lock, becomes ready. With no special protocol, what happens?</p>
+  <ol class="op"><li>(A) H runs at once, taking the lock from L.</li><li>(B) M runs, and H waits until M blocks or finishes and L releases the lock.</li><li>(C) L runs, because it holds the lock.</li><li>(D) The three processes deadlock.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>M has a higher priority than L, so M runs and L cannot release the lock: H waits for M. With priority inheritance, L would run at H’s priority until it released the lock.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · mutex first <span class="meta">MCQ · 2 marks</span></h3>
+  <p>In the bounded-buffer solution of Chapter 11, the producer is changed to wait(mutex); wait(empty); add; signal(mutex); signal(full);. The consumer is unchanged. Which one is true?</p>
+  <ol class="op"><li>(A) It still works correctly.</li><li>(B) It can deadlock when the buffer is full.</li><li>(C) It can deadlock when the buffer is empty.</li><li>(D) Two producers can add to the buffer at the same time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>When the buffer is full, the producer takes mutex and blocks on empty, and the consumer blocks on mutex. When it is empty, the consumer blocks on full without holding mutex, so the producer can still add.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Free slots <span class="meta">NAT · 1 mark</span></h3>
+  <p>A bounded buffer has N = 10 slots, with empty = 10 and full = 0 at the start. After 7 items have been produced and 3 consumed, with no operation left half done, what is the value of empty?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">10 − 7 + 3 = 6</pre>
+  <p>And full = 7 − 3 = 4, so empty + full = 10.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · The bounded buffer <span class="meta">MSQ · 2 marks</span></h3>
+  <p>In the bounded-buffer solution with empty = N, full = 0 and mutex = 1, which of these statements are true?</p>
+  <ol class="op"><li>(A) The producer blocks on empty when the buffer is full.</li><li>(B) The consumer blocks on full when the buffer is empty.</li><li>(C) Swapping signal(mutex) and signal(full) in the producer causes a deadlock.</li><li>(D) mutex can be removed safely when there are several producers.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>The order of two signals never causes a deadlock: signals do not block. Without mutex, two producers could write into the same slot.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Readers queued <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the first readers–writers solution of Chapter 12, a writer is writing. Then readers R1, R2 and R3 arrive, in that order. How many of the readers are blocked on mutex?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>R1 takes mutex, makes read_count = 1, and blocks on rw_mutex while still holding mutex. R2 and R3 block on mutex.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Readers first <span class="meta">MSQ · 2 marks</span></h3>
+  <p>In the first readers–writers solution, in which readers have priority, which of these statements are true?</p>
+  <ol class="op"><li>(A) Several readers can read at the same time.</li><li>(B) A writer can starve.</li><li>(C) A reader and a writer can be in the database at the same time.</li><li>(D) The last reader to leave signals rw_mutex.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Readers that keep arriving keep read_count above 0, so a waiting writer can wait for ever. A writer holds rw_mutex alone, so it never shares the database with a reader.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Seven at the table <span class="meta">NAT · 1 mark</span></h3>
+  <p>Seven philosophers sit at a round table with seven chopsticks, one between each pair of neighbours. What is the largest number of philosophers that can eat at the same time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>Each eater needs 2 of the 7 chopsticks, and neighbours cannot both eat: ⌊7/2⌋ = 3, for example philosophers 0, 2 and 4.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · A fix that is not <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which change to the five-philosopher semaphore solution does NOT remove the possibility of deadlock?</p>
+  <ol class="op"><li>(A) Allow at most four philosophers at the table at a time.</li><li>(B) Philosopher 0 picks up the right chopstick first; the others pick up the left first.</li><li>(C) Every philosopher picks up the right chopstick first.</li><li>(D) Odd-numbered philosophers pick up the right chopstick first, even-numbered ones the left.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>If all five pick up their right chopsticks together, each waits for the left one for ever: the same deadlock in a mirror. The other three changes break the circular wait.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · A signal nobody hears <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a monitor, process P calls x.signal() when no process is waiting on x. Later, process Q calls x.wait(). What happens to Q?</p>
+  <ol class="op"><li>(A) Q passes at once, because of P’s signal.</li><li>(B) Q blocks until some process calls x.signal() again.</li><li>(C) Q causes an error.</li><li>(D) Q leaves the monitor and enters it again at once.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A signal on a condition with no waiter does nothing, and x.wait() always blocks. A semaphore would have remembered the signal.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Monitors <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements about monitors are true?</p>
+  <ol class="op"><li>(A) At most one process is active inside a monitor at any time.</li><li>(B) x.wait() releases the monitor while the caller sleeps.</li><li>(C) Signalling a semaphore and signalling a condition variable have the same effect when nobody is waiting.</li><li>(D) With signal-and-continue semantics, a woken process should test its condition again in a loop.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>A semaphore’s signal raises its value even with nobody waiting; a condition’s signal is then lost, so (C) is false.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: each past GATE question and each solved question was written as a model of its processes and their semaphores, and every interleaving of their steps was tried, to find every possible result, every deadlock and every run that breaks mutual exclusion, progress or bounded waiting. The figures were drawn and measured too.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* the fill of each process, the same in every figure: first blue, second amber, third green, fourth red */
+const FILLS=['var(--be)','var(--bm)','var(--bx)','var(--bs)'];
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}`)+head(q[0],q[1],a,c);};
+/* the point d along the way from p to q */
+const toward=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]);return [p[0]+(q[0]-p[0])/L*d,p[1]+(q[1]-p[1])/L*d];};
+/* a dashed arrow from p to q, both ends pulled in by r */
+const dar=(p,q,c='var(--red)',r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:1.8;stroke-dasharray:5 4`)+head(x2,y2,a,c);};
+/* a bar from time a to time b on scale X: filled, or dashed when only waiting */
+const tbar=(X,a,b,y,h,f,wait,t,tip)=>(wait?rect(X(a)+1,y,X(b)-X(a)-2,h,`fill:${f};fill-opacity:.45;stroke:currentColor;stroke-opacity:.7;stroke-width:1.6;stroke-dasharray:5 4`,4)
+ :rect(X(a)+1,y,X(b)-X(a)-2,h,`fill:${f}`,4))+(t?tx((X(a)+X(b))/2,y+h/2+4.5,t,'middle','sm','opacity:1'):'')+hit(X(a),y,X(b)-X(a),h,tip);
+const tAxis=(X,y,ts)=>line(X(ts[0]),y,X(ts[ts.length-1]),y,'stroke:currentColor;stroke-width:1.2;stroke-opacity:.6')+ts.map(t=>line(X(t),y,X(t),y+5,'stroke:currentColor;stroke-width:1.2;stroke-opacity:.6')+tx(X(t),y+17,String(t),'middle','ix','opacity:.8')).join('');
+
+/* hero: two threads run counter++ and one update is lost */
+{const W='#fff',INK='#10131a',F={T1:'#cde2f7',T2:'#f5e2b0'};
+ const steps=[['T1','LOAD'],['T2','LOAD'],['T2','ADD'],['T2','STORE'],['T1','ADD'],['T1','STORE']];
+ let mem=5;const R={},vals=[],regs=[];
+ for(const [t,op] of steps){if(op==='LOAD')R[t]=mem;else if(op==='ADD')R[t]++;else mem=R[t];regs.push(R[t]);vals.push(mem);}
+ const X=i=>121+i*58,Y={T1:40,T2:100},yc=148,ch=28,pw=54,ph=36,last=steps.length-1;
+ let b=tx(70,Y.T1+5,'T1','end','lab',`fill:${W}`)+tx(70,Y.T2+5,'T2','end','lab',`fill:${W}`)+tx(70,yc+ch/2+4.5,'counter','end','sm',`opacity:1;fill:${W};font-weight:700`);
+ steps.forEach(([t,op],i)=>{const x=X(i),y=Y[t];
+  if(op==='LOAD')b+=line(x,yc-2,x,y+ph/2+7,`stroke:${W};stroke-width:1.6;stroke-opacity:.85`)+head(x,y+ph/2+1,-Math.PI/2,W);
+  if(op==='STORE')b+=line(x,y+ph/2+1,x,yc-8,`stroke:${W};stroke-width:1.6;stroke-opacity:.85`)+head(x,yc-2,Math.PI/2,W);
+  b+=rect(x-pw/2,y-ph/2,pw,ph,`fill:${F[t]}`,6)+tx(x,y-2,op,'middle','sm',`opacity:1;font-weight:700;fill:${INK}`)+tx(x,y+12,'R = '+regs[i],'middle','ix',`opacity:1;fill:${INK};${mono}`)
+   +hit(x-pw/2,y-ph/2,pw,ph,`${t}: ${op}; its R = ${regs[i]}; counter = ${vals[i]}`);
+  b+=rect(x-pw/2,yc,pw,ch,`fill:none;stroke:${i===last?'#ff6f79':W};stroke-width:${i===last?2.4:1.2};stroke-opacity:${i===last?1:.6}`,4)+tx(x,yc+ch/2+5,String(vals[i]),'middle','lab',`fill:${W};${mono}`);});
+ const ya=yc+ch+22;
+ b+=line(X(0)-pw/2,ya,X(last)+pw/2-6,ya,`stroke:${W};stroke-width:1.4;stroke-opacity:.8`)+head(X(last)+pw/2,ya,0,W)+tx(X(0)-pw/2-8,ya+4,'time','end','ix',`opacity:.85;fill:${W}`);
+ put('hero',svg(`0 0 460 ${ya+12}`,`Two threads each run counter++ as three instructions, LOAD, ADD and STORE, with the counter at 5. In time order: `+steps.map(([t,op],i)=>`${t} ${op} (its R = ${regs[i]}, counter = ${vals[i]})`).join(', ')+`. The counter ends at ${mem}, not 7: T2’s update is lost.`,b));
+ centre('hero');}
+
+/* chapter 1: GATE 2019, the largest and the smallest result */
+{const procs={P1:20,P2:-50,P3:10},names=Object.keys(procs),FILL={P1:FILLS[0],P2:FILLS[1],P3:FILLS[2]};
+ const runs=[['Largest',[['P1','r'],['P2','r'],['P2','w'],['P1','w'],['P3','r'],['P3','w']]],['Smallest',[['P2','r'],['P1','r'],['P1','w'],['P3','r'],['P3','w'],['P2','w']]]];
+ const X=i=>128+i*56,lh=30,pw=46,ph=22,sg=v=>v<0?'−'+(-v):'+'+v;let b='',y0=26;const said=[];
+ b+=rect(8,4,30,16,'fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2',8)+sm(44,16,'reads','start','opacity:1');
+ b+=rect(100,4,30,16,'fill:var(--tb);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2',8)+sm(136,16,'writes','start','opacity:1');
+ b+=line(200,12,230,12,'stroke:var(--red);stroke-width:2.4')+sm(238,16,'update lost','start','opacity:1');
+ for(const [title,st] of runs){let D=100;const rd={},at={},Ds=[];
+  st.forEach(([p,k],i)=>{if(k==='r'){rd[p]=D;at[p]=[i];}else{D=rd[p]+procs[p];at[p].push(i,D);}Ds.push(D);});
+  /* an update is lost when a later write was computed from a read made before it */
+  const lost=p=>names.some(q=>q!==p&&at[q][1]>at[p][1]&&at[q][0]<at[p][1]);
+  b+=tx(8,y0+18,`${title}: D ends at ${D}`,'start','sm','opacity:1;font-weight:700');
+  names.forEach((p,k)=>{const y=y0+40+k*lh,[ri,wi,v]=at[p];
+   b+=tx(96,y+4.5,`${p}: ${sg(procs[p])}`,'end','sm','opacity:1');
+   b+=line(X(ri)+pw/2,y,X(wi)-pw/2,y,`stroke:currentColor;stroke-opacity:.45;stroke-width:1.6`);
+   b+=rect(X(ri)-pw/2,y-ph/2,pw,ph,`fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2`,ph/2)+num(X(ri),y+4.5,String(rd[p]))+hit(X(ri)-pw/2,y-ph/2,pw,ph,`${p} reads ${rd[p]}`);
+   b+=rect(X(wi)-pw/2,y-ph/2,pw,ph,`fill:${FILL[p]};stroke:${lost(p)?'var(--red)':'currentColor'};stroke-opacity:${lost(p)?1:.6};stroke-width:${lost(p)?2:1.2}`,ph/2)+num(X(wi),y+4.5,String(v))
+    +(lost(p)?line(X(wi)-pw/2+6,y+7,X(wi)+pw/2-6,y-7,'stroke:var(--red);stroke-width:2.4'):'')+hit(X(wi)-pw/2,y-ph/2,pw,ph,`${p} writes ${v}${lost(p)?', and this update is lost':''}`);});
+  const yd=y0+40+3*lh;b+=tx(96,yd+4.5,'D','end','sm','opacity:1;font-weight:700');
+  Ds.forEach((v,i)=>{b+=cell(X(i)-pw/2,yd-12,pw,24,v,{b:i===5,so:.45});});
+  said.push(`${title}: `+st.map(([p,k])=>`${p} ${k==='r'?'reads':'writes'}`).join(', ')+`; D goes `+Ds.join(', ')+`, and ends at ${D}`+(names.filter(lost).length?`, with the update of ${and(names.filter(lost))} lost`:'')+'.');
+  y0+=170;}
+ put('fig-last',svg(`0 0 460 ${y0-14}`,'GATE 2019, with D starting at 100. '+said.join(' '),b,460));
+ centre('fig-last');}
+
+/* chapter 2: the sections of a process */
+{const xs=150,wd=180,H=36,ys=[40,100,160,220];
+ const S=[['remainder section','other work','var(--bg)','currentColor'],['entry section','ask to go in; wait if needed','var(--tb)','var(--blue)'],['critical section','use the shared data','var(--tg)','var(--gold)'],['exit section','let the others know','var(--tb)','var(--blue)']];
+ let b='';
+ S.forEach(([n,note,f,c],i)=>{b+=sbox(xs,ys[i],wd,H,n,`fill:${f};stroke:${c};stroke-width:1.8`,'opacity:1;font-weight:700')+tx(xs+wd/2+16,ys[i]+4.5,note,'start','sm','opacity:1');
+  if(i<3)b+=par([[xs,ys[i]+H/2],[xs,ys[i+1]-H/2]]);});
+ b+=par([[xs-wd/2,ys[3]],[28,ys[3]],[28,ys[0]],[xs-wd/2,ys[0]]]);
+ put('fig-sections',svg('0 0 460 248','A loop of four sections: the remainder section, other work; the entry section, which asks to go in and waits if needed; the critical section, which uses the shared data; and the exit section, which lets the others know. After the exit section the process goes back to its remainder section.',b,460));
+ centre('fig-sections');}
+
+/* chapter 3: two attempts that fail */
+{const pw=112,ph=26,Y=k=>62+k*32;
+ const panel=(title,cols,steps,last)=>{let b=tx((cols[0]+cols[1])/2,18,title,'middle','sm','opacity:1;font-weight:700');
+  cols.forEach((c,i)=>{b+=tx(c,42,'P'+i,'middle','lab');});
+  steps.forEach(([w,t],k)=>{b+=sbox(cols[w],Y(k),pw,ph,t,`fill:${FILLS[w]};stroke:none`,'opacity:1');});
+  const yl=Y(steps.length);b+=sbox((cols[0]+cols[1])/2,yl,cols[1]-cols[0]+pw,ph,last,'fill:var(--tr);stroke:var(--red);stroke-width:1.6','opacity:1;font-weight:700;fill:var(--red)');
+  return b;};
+ const L=[[0,'sees lock = 0'],[1,'sees lock = 0'],[0,'lock = 1'],[1,'lock = 1']],F=[[0,'flag[0] = true'],[1,'flag[1] = true'],[0,'waits: flag[1]'],[1,'waits: flag[0]']];
+ let b=panel('A lock variable',[62,170],L,'both in the critical section');
+ b+=line(231,8,231,Y(4)+14,'stroke:currentColor;stroke-opacity:.3;stroke-width:1.2;stroke-dasharray:4 4');
+ b+=panel('Flags set first',[292,400],F,'both wait for ever');
+ const say=s=>s.map(([w,t])=>`P${w} ${t}`).join(', ');
+ put('fig-fail',svg(`0 0 460 ${Y(4)+20}`,`Two runs, time going down. A lock variable: ${say(L)}; both are in the critical section. Flags set first: ${say(F)}; both wait for ever.`,b,460));
+ centre('fig-fail');}
+
+/* chapter 4: Peterson’s solution when both want in */
+{const C=[80,215],xt=325,pw=124,ph=26,Y=k=>52+k*32;
+ const steps=[[[0,'flag[0] = true']],[[1,'flag[1] = true']],[[0,'turn = 1']],[[1,'turn = 0']],[[0,'enters'],[1,'waits']],[[0,'flag[0] = false']],[[1,'enters']]];
+ let b=tx(C[0],26,'P0','middle','lab')+tx(C[1],26,'P1','middle','lab')+tx(xt,26,'turn','middle','sm','opacity:1;font-weight:700');
+ let turn=null,lastW=null;const said=[];
+ steps.forEach((row,k)=>{for(const [w,t] of row){const m=t.match(/^turn = (\d)$/);if(m){turn=+m[1];lastW=w;}
+   const st=t==='enters'?'fill:var(--tn);stroke:var(--green);stroke-width:1.8':t==='waits'?'fill:none;stroke:var(--red);stroke-width:1.6;stroke-dasharray:5 4':`fill:${FILLS[w]};stroke:none`;
+   b+=sbox(C[w],Y(k),pw,ph,t,st,t==='enters'?'opacity:1;font-weight:700;fill:var(--green)':t==='waits'?'opacity:1;font-weight:700;fill:var(--red)':'opacity:1');said.push(`P${w}: ${t}`);}
+  b+=cell(xt-20,Y(k)-13,40,26,turn===null?'–':turn,{so:.45,b:true});
+  if(row.length===1&&/^turn/.test(row[0][1])&&k===3)b+=tx(xt+30,Y(k)+4.5,`P${lastW} wrote last`,'start','ix','opacity:1;fill:var(--red);font-weight:700');});
+ put('fig-peterson',svg(`0 0 460 ${Y(steps.length-1)+24}`,`Peterson’s solution, time going down, with the value of turn after each step: ${said.join(', ')}. P${lastW} wrote turn last, so P${lastW} waits and P${1-lastW} enters first.`,b,460));
+ centre('fig-peterson');}
+
+/* chapter 5: the bakery */
+{const num_=[0,3,5,3,4],cx=i=>50+i*90,pairs=num_.map((v,i)=>[v,i]).filter(p=>p[0]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const rank=i=>pairs.findIndex(p=>p[1]===i)+1;let b='';
+ num_.forEach((v,i)=>{const x=cx(i),o=v?1:.5;
+  b+=rect(x-36,24,72,66,`fill:${v?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-opacity:${v?.6:.35};stroke-width:1.4`,8);
+  b+=tx(x,44,'P'+i,'middle','sm',`opacity:${o};font-weight:700`)+tx(x,76,String(v),'middle','big',`${mono};opacity:${o}`)+hit(x-36,24,72,66,v?`P${i} holds ${v}: served ${ord(rank(i))}`:`P${i} holds 0: not taking part`);
+  b+=v?badge(x,110,rank(i)):tx(x,114,'not taking part','middle','ix','opacity:.8');});
+ b+=tx(230,146,'served in the order of (number, i):','middle','sm','opacity:1');
+ const px=k=>95+k*90;
+ pairs.forEach(([v,i],k)=>{b+=pill(px(k),172,64,24,`(${v}, ${i})`,'fill:var(--bg);stroke:var(--blue);stroke-width:1.6','font-weight:700;fill:var(--blue)');
+  if(k)b+=par([[px(k-1)+34,172],[px(k)-34,172]]);});
+ put('fig-bakery',svg('0 0 460 192',`Five processes and their numbers: `+num_.map((v,i)=>`P${i} ${v}`).join(', ')+`. P0 holds 0 and does not take part. The others are served in the order `+pairs.map(([v,i])=>`(${v}, ${i})`).join(', ')+'.',b,460));
+ centre('fig-bakery');}
+
+/* chapter 6: a test-and-set lock can starve a process */
+{const X=sc(0,12,80,440),lanes=[['P1',46],['P2',86],['P3',126]],h=20;
+ const seg={P1:[[0,3,0],[4,6,1],[6,9,0]],P2:[[1,12,1]],P3:[[1.5,3,1],[3,6,0],[7,9,1],[9,12,0]]};
+ let b='';
+ [3,6,9].forEach(t=>{b+=line(X(t),26,X(t),138,'stroke:currentColor;stroke-opacity:.35;stroke-width:1.2;stroke-dasharray:3 4')+tx(X(t),20,'free','middle','ix','opacity:.85');});
+ lanes.forEach(([n,y],i)=>{b+=tx(66,y+4.5,n,'end','lab');
+  for(const [a,e,w] of seg[n])b+=tbar(X,a,e,y-h/2,h,FILLS[i],w,'',`${n} ${w?'spins':'is in its critical section'} from ${a} to ${e}`);});
+ b+=tx(X(1)+4,lanes[1][1]-16,'asks first, never wins','start','ix','opacity:1;fill:var(--red);font-weight:700');
+ b+=tAxis(X,146,[0,3,6,9,12]);
+ b+=rect(80,180,30,14,`fill:${FILLS[0]}`,4)+sm(118,191,'in the critical section','start','opacity:1');
+ b+=rect(280,180,30,14,'fill:none;stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 4',4)+sm(318,191,'spinning','start','opacity:1');
+ const say=n=>seg[n].map(([a,e,w])=>`${w?'spins':'inside'} ${a} to ${e}`).join(', ');
+ put('fig-tas',svg('0 0 460 204',`A test-and-set lock over time. P1: ${say('P1')}. P2: ${say('P2')}. P3: ${say('P3')}. The lock is set free at 3, 6 and 9, and each time P1 or P3 wins it.`,b,460));
+ centre('fig-tas');}
+
+/* chapter 7: a semaphore, its value and its queue */
+{const ops=[['A','wait'],['B','wait'],['C','wait'],['A','signal'],['B','signal'],['C','signal']],F={A:FILLS[0],B:FILLS[1],C:FILLS[2]};
+ let S=1,q=[],inside=[];const rows=[['start',S,[],[]]];
+ for(const [p,o] of ops){if(o==='wait'){S--;if(S<0)q.push(p);else inside.push(p);}else{S++;inside=inside.filter(x=>x!==p);if(S<=0)inside.push(q.shift());}rows.push([`${p}: ${o}(S)`,S,[...q],[...inside]]);}
+ const Y=k=>50+k*30;let b=tx(16,24,'step','start','sm','opacity:1;font-weight:700')+tx(170,24,'S','middle','sm','opacity:1;font-weight:700')+tx(226,24,'queue','start','sm','opacity:1;font-weight:700')+tx(388,24,'inside','middle','sm','opacity:1;font-weight:700');
+ rows.forEach(([t,v,qq,ins],k)=>{const y=Y(k);b+=tx(16,y+4.5,t,'start','sm',`opacity:1;${k?mono:''}`);
+  b+=cell(150,y-12,40,24,v<0?'−'+(-v):v,{b:true,tc:v<0?'var(--red)':'currentColor',so:.45});
+  qq.forEach((p,j)=>{b+=sbox(240+j*34,y,28,22,p,`fill:${F[p]};stroke:none`,'opacity:1;font-weight:700',4);});
+  ins.forEach((p,j)=>{b+=sbox(388+j*34,y,28,22,p,`fill:${F[p]};stroke:var(--green);stroke-width:1.8`,'opacity:1;font-weight:700',4);});});
+ put('fig-sem',svg(`0 0 460 ${Y(rows.length-1)+22}`,'A semaphore S that starts at 1, used by processes A, B and C. '+rows.map(([t,v,qq,ins])=>`${t}: S = ${v<0?'−'+(-v):v}, queue ${qq.length?qq.join(', '):'empty'}, inside ${ins.length?ins.join(', '):'nobody'}`).join('; ')+'.',b,460));
+ centre('fig-sem');}
+
+/* chapter 8: GATE 2023, how X ends at 7 with s = 2 */
+{const X=i=>104+i*40,w=36,ev=[[1,0,6,-1],[2,1,1,1],[2,2,2,1],[2,3,3,1],[2,4,4,1],[2,5,5,1],[1,7,7,-1],[1,8,8,-1]];
+ /* each event: lane, slot of its read, slot of its write, change */
+ let x=10;const xs=Array(9).fill(null),rd={};
+ for(let s=0;s<9;s++){ev.forEach((e,k)=>{if(e[1]===s&&e[2]!==s)rd[k]=x;});ev.forEach((e,k)=>{if(e[2]===s){x=(e[1]===s?x:rd[k])+e[3];}});xs[s]=x;}
+ let b=tx(84,48,'lane 1','end','sm','opacity:1')+tx(84,88,'lane 2','end','sm','opacity:1')+tx(84,130,'X','end','sm','opacity:1;font-weight:700');
+ ev.forEach(([ln,r,wr,d],k)=>{const y=ln===1?36:76,x0=X(r)-w/2,x1=X(wr)+w/2,f=d>0?FILLS[0]:FILLS[3];
+  b+=rect(x0+1,y,x1-x0-2,24,`fill:${f}`,4)+tx((x0+x1)/2,y+16.5,wr>r?`decr: reads ${rd[k]}, writes ${rd[k]+d}`:(d>0?'+1':'−1'),'middle','sm','opacity:1;font-weight:700')
+   +hit(x0,y,x1-x0,24,wr>r?`a decr reads ${rd[k]} and writes ${rd[k]+d}`:`${d>0?'an incr':'a decr'} writes ${xs[wr]}`);});
+ xs.forEach((v,s)=>{b+=cell(X(s)-w/2,116,w,26,v,{b:s===8||s===6,c:s===6?'var(--red)':'currentColor',so:s===6?1:.45,sw:s===6?2:1});});
+ b+=tx(X(6),160,'+5 lost','middle','ix','opacity:1;fill:var(--red);font-weight:700');
+ put('fig-overlap',svg('0 0 460 172',`GATE 2023 with s = 2. In lane 1 a decr reads 10 and holds it. In lane 2 the five increments run one by one: X goes ${xs.slice(1,6).join(', ')}. Then the decr writes ${xs[6]}, losing all five increments, and the other two decrements make X ${xs[7]} and then ${xs[8]}.`,b,460));
+ centre('fig-overlap');}
+
+/* chapter 9: a precedence graph */
+{const N={S1:[230,34],S2:[136,112],S3:[324,112],S4:[230,190]},E=[['S1','S2','a'],['S1','S3','b'],['S2','S4','c'],['S3','S4','d']];
+ let b='';for(const [p,q,s] of E){b+=ar(N[p],N[q],'currentColor',1.8,24);const m=mid(N[p],N[q]);b+=wl(m[0],m[1],s,'var(--blue)')+ehit(N[p],N[q],`${p} must finish before ${q}: semaphore ${s}`);}
+ for(const [n,p] of Object.entries(N))b+=nd(p,n,{r:22,f:'var(--tb)'});
+ put('fig-prec',svg('0 0 460 220','A precedence graph: '+E.map(([p,q,s])=>`an arrow from ${p} to ${q}, semaphore ${s}`).join('; ')+'.',b,460));
+ centre('fig-prec');}
+
+/* chapter 9: a ring of turns, GATE 2022 */
+{const N={T2:[230,60],T1:[350,190],T3:[110,190]},pr={T2:'B',T1:'C',T3:'A'},E=[['T2','T1','S3',0],['T1','T3','S2',0],['T3','T2','S1',1]];
+ let b='';
+ for(const [p,q,s,v] of E){b+=bow(N[p],N[q],24,'currentColor','',false,30);const m=side(N[p],N[q],-30);
+  b+=pill(m[0],m[1],62,24,`${s} = ${v}`,`fill:${v?'var(--tg)':'var(--bg)'};stroke:${v?'var(--gold)':'currentColor'};stroke-width:1.6`,`font-weight:700${v?';fill:var(--gold)':''}`);}
+ for(const [n,p] of Object.entries(N)){b+=nd(p,n,{r:26,f:n==='T2'?'var(--tg)':'var(--tb)',c:n==='T2'?'var(--gold)':''});
+  b+=tx(p[0],n==='T2'?p[1]-36:p[1]+44,`prints ${pr[n]}`,'middle','sm','opacity:1');}
+ put('fig-ring',svg('0 0 460 246','A ring of three threads. '+E.map(([p,q,s,v])=>`${p} prints ${pr[p]} and signals ${s}, on which ${q} waits; ${s} starts at ${v}`).join('. ')+'. So T2 goes first.',b,460));
+ centre('fig-ring');}
+
+/* chapter 10: the deadlock of GATE 2013, option (A) */
+{const P={X:[140,86],Y:[320,86],Z:[230,236]},S={a:[140,186],b:[230,36],c:[320,186],d:[380,236]};
+ const holds=[['a','X'],['b','Y'],['c','Z'],['d','Z']],waits=[['X','b'],['Y','c'],['Z','a']];
+ let b='';
+ for(const [s,p] of holds)b+=ar(S[s],P[p],'var(--blue)',2,21)+ehit(S[s],P[p],`${p} holds ${s}`);
+ for(const [p,s] of waits)b+=dar(P[p],S[s],'var(--red)',21)+ehit(P[p],S[s],`${p} waits for ${s}`);
+ for(const [n,p] of Object.entries(P))b+=nd(p,n,{r:20,f:'var(--tb)'});
+ for(const [n,p] of Object.entries(S))b+=rect(p[0]-15,p[1]-15,30,30,'fill:var(--tg);stroke:currentColor;stroke-width:1.6',4)+tx(p[0],p[1]+5,n,'middle','lab',mono);
+ b+=line(40,286,70,286,'stroke:var(--blue);stroke-width:2')+head(76,286,0,'var(--blue)')+sm(84,290,'holds','start','opacity:1');
+ b+=line(170,286,200,286,'stroke:var(--red);stroke-width:1.8;stroke-dasharray:5 4')+head(206,286,0,'var(--red)')+sm(214,290,'waits for','start','opacity:1');
+ put('fig-cycle',svg('0 0 460 300','Option (A) of GATE 2013 at a deadlock. '+holds.map(([s,p])=>`${p} holds ${s}`).join(', ')+'. '+waits.map(([p,s])=>`${p} waits for ${s}`).join(', ')+': a cycle X, b, Y, c, Z, a, X.',b,460));
+ centre('fig-cycle');}
+
+/* chapter 11: a bounded buffer of five slots */
+{const N=5,full=[1,2,3],out=1,inn=(out+full.length)%N,x0=90,w=56,y=70,h=50;
+ let b='';
+ for(let i=0;i<N;i++){const f=full.includes(i);b+=rect(x0+i*w,y,w,h,`fill:${f?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-opacity:.6;stroke-width:1.4`)+tx(x0+i*w+w/2,y+h+16,String(i),'middle','ix','opacity:.8');
+  if(f)b+=sbox(x0+i*w+w/2,y+h/2,40,24,'item',`fill:${FILLS[1]};stroke:none`,'opacity:1',4);
+  b+=hit(x0+i*w,y,w,h,`slot ${i}: ${f?'full':'free'}`);}
+ const arrow=(i,t,c)=>{const x=x0+i*w+w/2;return line(x,34,x,y-8,`stroke:${c};stroke-width:2`)+head(x,y-2,Math.PI/2,c)+tx(x,26,t,'middle','sm',`opacity:1;font-weight:700;fill:${c}`);};
+ b+=arrow(inn,'in','var(--blue)')+arrow(out,'out','var(--green)');
+ b+=par([[x0+N*w,y+h/2],[x0+N*w+22,y+h/2],[x0+N*w+22,y+h+34],[x0-22,y+h+34],[x0-22,y+h/2],[x0,y+h/2]],'currentColor',1.6);
+ b+=tx(230,y+h+66,`full = ${full.length}, empty = ${N-full.length}`,'middle','lab',mono);
+ put('fig-buffer',svg('0 0 460 200',`A buffer of ${N} slots used as a ring. Slots ${and(full)} hold items. out points at slot ${out}, the next item to take, and in at slot ${inn}, the next slot to fill. After slot ${N-1} both wrap round to slot 0. full = ${full.length}, empty = ${N-full.length}.`,b,460));
+ centre('fig-buffer');}
+
+/* chapter 12: readers and a writer */
+{const X=sc(0,15,70,440),L=[['R1',40,[[0,6,0]]],['R2',74,[[2,8,0]]],['W',108,[[3,8,1],[8,12,0]]],['R3',142,[[9,12,1],[12,15,0]]]],h=20;
+ let b='';
+ L.forEach(([n,y,segs])=>{b+=tx(56,y+4.5,n,'end','lab');
+  for(const [a,e,w] of segs){const f=n==='W'?FILLS[3]:FILLS[0];b+=tbar(X,a,e,y-h/2,h,f,w,'',`${n} ${w?'waits':n==='W'?'writes':'reads'} from ${a} to ${e}`);}});
+ b+=tAxis(X,160,[0,3,6,9,12,15]);
+ b+=rect(70,192,30,14,`fill:${FILLS[0]}`,4)+sm(108,203,'reading','start','opacity:1')+rect(200,192,30,14,`fill:${FILLS[3]}`,4)+sm(238,203,'writing','start','opacity:1')
+  +rect(320,192,30,14,'fill:none;stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 4',4)+sm(358,203,'waiting','start','opacity:1');
+ put('fig-rw',svg('0 0 460 216','Readers and a writer over time. '+L.map(([n,,segs])=>`${n}: `+segs.map(([a,e,w])=>`${w?'waits':n==='W'?'writes':'reads'} ${a} to ${e}`).join(', ')).join('. ')+'.',b,460));
+ centre('fig-rw');}
+
+/* chapter 13: the dining philosophers at a deadlock */
+{const c=[230,140],n=5,ang=i=>(-90-72*i)*Math.PI/180,at=(a,r)=>[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)];
+ const P=i=>at(ang(i),114),cs=i=>ang(i)+36*Math.PI/180;
+ let b=`<circle cx="${c[0]}" cy="${c[1]}" r="86" style="fill:var(--tb);stroke:currentColor;stroke-opacity:.4;stroke-width:1.4"/>`;
+ for(let i=0;i<n;i++){const a=cs(i),p=at(a,46),q=at(a,74);b+=line(p[0],p[1],q[0],q[1],'stroke:var(--gold);stroke-width:6;stroke-linecap:round')+vhit(at(a,60),`chopstick ${i}, held by P${i}`,14);}
+ for(let i=0;i<n;i++){const p=P(i),h=at(cs(i),78),w=at(cs((i+1)%n),78);
+  const s1=toward(p,h,21),s2=toward(p,w,21),aw=Math.atan2(w[1]-s2[1],w[0]-s2[0]);
+  b+=line(s1[0],s1[1],h[0],h[1],'stroke:var(--blue);stroke-width:2.4')+ehit(p,h,`P${i} holds chopstick ${i}`);
+  b+=line(s2[0],s2[1],w[0]-Math.cos(aw)*6,w[1]-Math.sin(aw)*6,'stroke:var(--red);stroke-width:1.8;stroke-dasharray:5 4')+head(w[0],w[1],aw,'var(--red)')+ehit(p,w,`P${i} waits for chopstick ${(i+1)%n}`);}
+ for(let i=0;i<n;i++)b+=nd(P(i),'P'+i,{r:20,f:FILLS[i%4]});
+ b+=line(60,290,90,290,'stroke:var(--blue);stroke-width:2.4')+sm(98,294,'holds','start','opacity:1');
+ b+=line(190,290,220,290,'stroke:var(--red);stroke-width:1.8;stroke-dasharray:5 4')+head(226,290,0,'var(--red)')+sm(234,294,'waits for','start','opacity:1');
+ put('fig-dining',svg('0 0 460 306','Five philosophers round a table at a deadlock. '+Array.from({length:n},(_,i)=>`P${i} holds chopstick ${i} and waits for chopstick ${(i+1)%n}`).join('; ')+'.',b,460));
+ centre('fig-dining');}
+
+/* chapter 14: a monitor */
+{const pc=(x,y,t,f,st='')=>`<circle cx="${x}" cy="${y}" r="14" style="fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2${st}"/>`+tx(x,y+4,t,'middle','ix','opacity:1;font-weight:700');
+ let b=rect(150,14,300,240,'fill:var(--tb);stroke:var(--blue);stroke-width:1.8',12)+tx(164,36,'monitor','start','sm','opacity:1;font-weight:700;fill:var(--blue)');
+ b+=sbox(300,62,260,30,'shared data: buf, count','fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2','opacity:1');
+ b+=sbox(230,112,120,28,'put()','fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2',`opacity:1;${mono}`)+sbox(370,112,120,28,'get()','fill:var(--bg);stroke:currentColor;stroke-opacity:.6;stroke-width:1.2',`opacity:1;${mono}`);
+ b+=pc(194,156,'P1',FILLS[0],';stroke:var(--green);stroke-width:2.4;stroke-opacity:1')+tx(216,160,'active inside: one at a time','start','sm','opacity:1');
+ b+=tx(166,204,'notFull','start','sm',`opacity:1;${mono}`)+pc(262,200,'P2',FILLS[1])+pc(296,200,'P3',FILLS[1]);
+ b+=tx(166,238,'notEmpty','start','sm',`opacity:1;${mono}`)+pc(262,234,'P7',FILLS[2]);
+ b+=tx(326,218,'waiting on','start','ix','opacity:.85')+tx(326,231,'conditions','start','ix','opacity:.85');
+ b+=tx(66,84,'entry queue','middle','sm','opacity:1;font-weight:700');
+ b+=pc(30,112,'P6',FILLS[3])+pc(66,112,'P5',FILLS[3])+pc(102,112,'P4',FILLS[3])+par([[118,112],[148,112]]);
+ put('fig-monitor',svg('0 0 460 266','A monitor holding the shared data buf and count, and the procedures put() and get(). P1 is active inside; only one process can be. P4, P5 and P6 wait in the entry queue. P2 and P3 wait on the condition notFull, and P7 on notEmpty.',b,460));
+ centre('fig-monitor');}
+}
+</script>
+</body>
+</html>
