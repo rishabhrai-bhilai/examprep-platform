@@ -263,5 +263,15 @@ export const BOOKS = [
     chapters: { 'Application Layer': '', 'Network Security': 'crypto' },
     summary: 'Client–server and peer-to-peer programs and the transport each protocol uses, stateful and stateless protocols, DNS names, zones, servers and resource records, iterative and recursive lookups with their query–response pairs counted, HTTP requests, responses and status codes, persistent, non-persistent and pipelined connections, the round trips and the time a web page takes, cookies, web caches and conditional GET, FTP’s control and data connections and TFTP, sending mail with SMTP, MIME and base64, reading it with POP3, IMAP and webmail, secret keys, public keys and RSA worked by hand, message digests, digital signatures and the birthday attack, and firewalls and what an eavesdropper can see, with 18 of the 30 past GATE questions on the two chapters worked in full and short answers for the other 12, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-os-processes',
+    branch: 'CS',
+    subject: 'Operating Systems',
+    title: 'Processes, threads and CPU scheduling, made simple',
+    file: '/book-content/cs/os/processes.html',
+    chapters: { 'Process Management I (processes, threads, scheduling)': '' },
+    summary: 'Programs and processes, the address space and the PCB, the five process states and the queues between them, user mode, kernel mode, system calls and interrupts, context switches and what they cost, fork, exec, wait and exit, counting the processes and prints of fork programs, threads and what they share, user-level and kernel-level threads and the thread models, turnaround, waiting and response times, and the schedulers FCFS, SJF, HRRN, SRTF, round robin, priority, multilevel feedback queues and rate monotonic, each worked on the same four processes, with all 52 past GATE questions on the chapter worked in full, in plain words with diagrams.',
+    stats: ['14 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
