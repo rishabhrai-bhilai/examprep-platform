@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Processes, threads and CPU scheduling for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: programs and processes, the memory of a process and its PCB, process states and queues, user mode, kernel mode, system calls and interrupts, context switches, fork, exec, wait and exit, counting the processes and prints of fork programs, threads and what they share, user-level and kernel-level threads, what scheduling measures, FCFS, SJF, SRTF, round robin, priority, multilevel queues and real-time scheduling, with every past GATE question on them worked and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Operating Systems</p>
+   <h1>Processes, threads and CPU scheduling, made simple</h1>
+   <p class="lead">A process is a program that is running. The operating system creates it, gives it the CPU in turns, saves its place when it has to stop and decides who runs next. This book shows each of those steps, from fork() to the Gantt chart, and works every way of scheduling the CPU that GATE asks about.</p>
+   <div class="kpis"><div><b>14</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 52 past questions on this chapter, in every one of the 20 years from 2007 to 2026. This book works all 52 of them in full, each in the chapter it belongs to.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">The same four processes under four schedulers. The order they run in sets every waiting time.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#process">Processes</a><a href="#states">States</a><a href="#kernel">Kernel mode</a><a href="#switch">Context switch</a><a href="#fork">fork</a><a href="#count">Counting forks</a><a href="#threads">Threads</a><a href="#ult">Thread types</a><a href="#measures">Measures</a><a href="#fcfs">FCFS</a><a href="#sjf">SJF</a><a href="#srtf">SRTF</a><a href="#rr">Round robin</a><a href="#prio">Priority</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 PROCESSES ============ -->
+<section id="process" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Programs and processes</h2>
+ <div class="text"><p>A <strong>program</strong> is a file on the disk: a list of instructions that does nothing by itself. A <strong>process</strong> is a program while it runs. It has a place in the program, kept in the <strong>program counter</strong>, values in the CPU’s registers, its own memory and the files it has opened. The program is passive; the process is active.</p><ul class="pts">
+  <li>One program can run as many processes at the same time. Two windows of the same text editor are two processes: the same code, but each has its own text, its own cursor and its own open file.</li>
+  <li>The operating system gives every process a number, its <strong>process ID</strong> or PID, and keeps a record of it until the process has ended.</li>
+ </ul></div>
+ <h3>The memory of a process</h3>
+ <div class="text"><p>Each process sees its own range of addresses, its <strong>address space</strong>. The operating system lays it out in four parts, from the lowest address up:</p><ul class="pts">
+  <li><strong>Text</strong>: the machine code of the program. It is read-only, so that a bug cannot change the code.</li>
+  <li><strong>Data</strong>: the global and static variables. Those given a starting value sit in one part; those without one sit in the part called <strong>bss</strong>, and start as zero.</li>
+  <li><strong>Heap</strong>: memory asked for while the program runs, with malloc in C or new in C++ and Java. It grows up, towards higher addresses.</li>
+  <li><strong>Stack</strong>: one frame for each function call that has not yet returned, with its local variables, its parameters and the address to go back to. It grows down, towards the heap.</li>
+ </ul><p>The free gap between the heap and the stack lets either one grow. If they ever meet, the process has run out of memory.</p></div>
+ <figure><div id="fig-mem"></div><figcaption>Left: the address space of a process. The stack grows down from the top and the heap grows up from below it, into the same free gap. Right: the process control block, the record the operating system keeps for the process.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>In a C program</th><th>Where it lives</th></tr></thead>
+  <tbody>
+   <tr><td><code>int count = 5;</code> outside every function</td><td>Data</td></tr>
+   <tr><td><code>static int total;</code> in or out of a function</td><td>Data, in the bss part; it starts as 0</td></tr>
+   <tr><td><code>int x;</code> inside main</td><td>Stack</td></tr>
+   <tr><td><code>int *p = malloc(40);</code> inside main</td><td>p on the stack; the 40 bytes on the heap</td></tr>
+   <tr><td>The parameters of a function</td><td>Stack, or registers</td></tr>
+   <tr><td>The code of main</td><td>Text</td></tr>
+   <tr><td>The string constant <code>"hello"</code></td><td>Read-only data, next to the text</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trap"><b>Trap</b><p>A pointer and what it points to can live in different places. In <span class="m">int *p = malloc(40);</span> inside a function, p is a local variable on the stack, but the 40 bytes are on the heap. When the function returns, p is gone; the 40 bytes stay until free is called.</p></div>
+ <h3>The process control block</h3>
+ <div class="text"><p>For each process the operating system keeps a record called its <strong>process control block</strong>, or <strong>PCB</strong>. It holds everything needed to stop the process and later carry on as if nothing had happened:</p><ul class="pts">
+  <li>The process ID, and the ID of its parent.</li>
+  <li>The state: new, ready, running, waiting or terminated (Chapter 2).</li>
+  <li>The program counter: the address of the next instruction to run.</li>
+  <li>The CPU registers: the general registers, the stack pointer and the status register.</li>
+  <li>Scheduling information: the priority, links into the scheduler’s queues and the CPU time used.</li>
+  <li>Memory information: where the page table of the process is, or its base and limit registers.</li>
+  <li>I/O information: the list of open files and the devices in use.</li>
+ </ul><p>The PCBs of all processes together make the <strong>process table</strong>. In Linux the PCB is a structure called task_struct.</p></div>
+ <h3>Why run many processes</h3>
+ <div class="text"><p>A process that waits for the disk or for a key press leaves the CPU idle. With several processes in memory, the CPU can run another one in the meantime. This is <strong>multiprogramming</strong>, and the number of processes in memory is the <strong>degree of multiprogramming</strong>.</p><ul class="pts">
+  <li><strong>Multiprogramming</strong>: the CPU moves to another process when the running one must wait.</li>
+  <li><strong>Time sharing</strong>, or multitasking: it also moves on when a timer runs out, so that every user gets quick replies.</li>
+  <li><strong>Multiprocessing</strong>: there is more than one CPU, so several processes really run at the same moment.</li>
+ </ul></div>
+ <div class="box key"><b>Formulas</b><p>Suppose each process spends a fraction p of its time waiting for I/O, independently of the others. The CPU is idle only when all n processes wait at once, so CPU utilization = 1 − p<sup>n</sup>.</p></div>
+<pre class="calc">p = 0.8: each waits 80% of the time
+n = 1:  1 − 0.8 = 0.2          20%
+n = 4:  1 − 0.4096 = 0.5904    59%
+n = 10: 1 − 0.1074 = 0.8926    89%</pre>
+ <div class="text"><p>One such process keeps the CPU busy only a fifth of the time; ten of them keep it busy 89% of the time.</p></div>
+ <div class="box key"><b>Remember</b><p>A program is a file; a process is a running program, with its own program counter, registers, memory and open files. While a process is off the CPU, its PCB holds all of that.</p></div>
+ <div class="box trick"><b>Trick</b><p>To place a variable, ask two questions. Was it declared inside a function, and without static? Then it is on the stack. Otherwise it is in data. Whatever malloc returns is on the heap.</p></div>
+</div></section>
+
+<!-- ============ 2 STATES ============ -->
+<section id="states" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Process states and queues</h2>
+ <div class="text"><p>A process does not run from start to end in one go. It runs, waits for the disk, waits for its turn, runs again. The operating system tracks where each process is with its <strong>state</strong>, kept in the PCB. There are five:</p><ul class="pts">
+  <li><strong>New</strong>: the process is being created.</li>
+  <li><strong>Ready</strong>: it is in memory and could run; it waits only for the CPU.</li>
+  <li><strong>Running</strong>: its instructions are on the CPU now.</li>
+  <li><strong>Waiting</strong>, also called <strong>blocked</strong>: it cannot go on until some event happens, such as the end of a disk read or a key press.</li>
+  <li><strong>Terminated</strong>: it has finished, and waits only for its parent to collect its exit status.</li>
+ </ul></div>
+ <figure><div id="fig-states"></div><figcaption>The five states and the six moves between them. A process reaches Running only from Ready, and leaves the system only from Running.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Move</th><th>When it happens</th></tr></thead>
+  <tbody>
+   <tr><td>New → Ready</td><td>The operating system admits the process: its PCB and memory are set up.</td></tr>
+   <tr><td>Ready → Running</td><td>The scheduler picks it, and the dispatcher hands it the CPU.</td></tr>
+   <tr><td>Running → Ready</td><td>It is preempted: its time slice ends, or a more urgent process arrives.</td></tr>
+   <tr><td>Running → Waiting</td><td>It asks for I/O, or waits for an event, a child or a lock.</td></tr>
+   <tr><td>Waiting → Ready</td><td>The event happens: the I/O completes and its interrupt wakes the process.</td></tr>
+   <tr><td>Running → Terminated</td><td>It calls exit, or the operating system ends it for an error.</td></tr>
+  </tbody>
+ </table></div>
+ <h3>The moves that cannot happen</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Waiting → Running</strong>: when the event happens the process becomes ready, and joins the others that want the CPU. Only the scheduler moves a process to Running, and it picks from Ready.</li>
+  <li><strong>Ready → Waiting</strong>: a process can ask for I/O only by running an instruction, so it must be running to start a wait.</li>
+  <li><strong>New → Running</strong>: every process passes through Ready first.</li>
+ </ul><p>The move Running → Ready exists only when the operating system can take the CPU away from a process that still wants it. That is <strong>preemptive</strong> scheduling. Without it, a running process keeps the CPU until it waits or ends.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider these statements about process state transitions for a system using preemptive scheduling. I. A running process can move to ready state. II. A ready process can move to running state. III. A blocked process can move to running state. IV. A blocked process can move to ready state. Which of these statements are TRUE? (A) I, II, and III only (B) II and III only (C) I, II, and IV only (D) I, II, III, and IV</p></div>
+ <div class="text"><p>I, II and IV, option (C). A blocked process goes to Ready when its event happens; it never goes straight to Running.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following process state transitions is/are NOT possible? (A) Running to Ready (B) Waiting to Running (C) Ready to Waiting (D) Running to Terminated</p></div>
+ <div class="text"><p>(B) and (C). Running to Ready is a preemption, and Running to Terminated is an exit; both happen.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>A process state diagram for a uniprocessor system has these transitions: A, from Start to Ready; B, from Ready to Running; C, from Running to Ready; D, from Running to Terminated; E, from Blocked to Ready; F, from Running to Blocked. Assume that there are always some processes in the ready state. Consider these statements. I. If a process makes a transition D, it would result in another process making transition A immediately. II. A process P<sub>2</sub> in blocked state can make transition E while another process P<sub>1</sub> is in running state. III. The OS uses preemptive scheduling. IV. The OS uses non-preemptive scheduling. Which of these statements are TRUE? (A) I and II (B) I and III (C) II and III (D) II and IV</p></div>
+ <div class="text"><p>II and III, option (C). When a process ends (D), the CPU is free, so a ready process is dispatched: transition B, not A. A blocked process becomes ready whenever its I/O completes, whoever is running (II). The arrow C, from Running back to Ready, is a preemption, so the scheduling is preemptive (III).</p></div>
+ <h3>How many processes in each state</h3>
+ <div class="text"><p>With n CPUs, at most n processes are running at any moment, one on each CPU; with one CPU, at most one. Ready and Waiting have no such limit. Any number of processes can wait for the CPU or for I/O, as many as memory and the process table can hold.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>The maximum number of processes that can be in Ready state for a computer system with n CPUs is (A) n (B) n<sup>2</sup> (C) 2<sup>n</sup> (D) Independent of n</p></div>
+ <div class="text"><p>Option (D). The number of CPUs limits only how many processes run at once, not how many wait for a turn.</p></div>
+ <h3>The queues</h3>
+ <div class="text"><p>The operating system keeps the PCBs in linked lists, one for each kind of wait:</p><ul class="pts">
+  <li>The <strong>ready queue</strong> holds every process in the Ready state.</li>
+  <li>Each device has a <strong>device queue</strong>, or I/O queue, of the processes waiting for it.</li>
+  <li>Other waits, for a child to end or for a lock, have queues of their own.</li>
+ </ul><p>A process moves from queue to queue all its life. It leaves the CPU when it asks for I/O, when its time slice ends, or when it waits for an event; each time, once it may run again, it rejoins the ready queue.</p></div>
+ <figure><div id="fig-queue"></div><figcaption>A process leaves the CPU in one of three ways, and in each case comes back through the ready queue. Only an exit takes it out of the loop.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>To count how often a process enters the ready queue, count its returns: one for each I/O it completes, one for each time slice it loses, one for each event it is woken up by. Add one for its first arrival if the question counts it.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>In a multiprogramming environment, this C program segment is executed. A process goes into the I/O queue whenever an I/O related operation is performed. Assume that there will always be a context switch whenever a process requests an I/O, and also whenever the process returns from an I/O. How many times will the process enter the ready queue during its lifetime, not counting the time it enters the ready queue when it is run initially?</p></div>
+<pre class="calc">int main() {
+  int x = 0, i = 0;
+  scanf("%d", &amp;x);
+  for (i = 0; i &lt; 20; i++) {
+    x = x + 20;
+    printf("%d\n", x);
+  }
+  return 0;
+}</pre>
+ <div class="text"><p>The program performs 21 I/O operations: one scanf and 20 printf calls. After each one, the process returns from the I/O queue to the ready queue: 21 times in all.</p></div>
+ <h3>Suspended processes</h3>
+ <div class="text"><p>When memory runs short, the operating system can copy a whole process out to the disk, its <strong>swap space</strong>, and bring it back later. A process on the disk is <strong>suspended</strong>. This adds two states: <strong>Ready, suspended</strong>, a process that could run but is on the disk, and <strong>Waiting, suspended</strong>, one that is on the disk and waits for an event too.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Move</th><th>When it happens</th></tr></thead>
+  <tbody>
+   <tr><td>Waiting → Waiting, suspended</td><td>Memory is short: a waiting process is swapped out first, since it cannot run anyway.</td></tr>
+   <tr><td>Ready → Ready, suspended</td><td>Memory is still short, and a ready process has to go too.</td></tr>
+   <tr><td>Waiting, suspended → Ready, suspended</td><td>The event happens while the process is on the disk.</td></tr>
+   <tr><td>Ready, suspended → Ready</td><td>Memory is free again: the process is swapped back in.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The part of the operating system that swaps processes out and in is the <strong>medium-term scheduler</strong>. Chapter 9 sets it beside the other two schedulers.</p></div>
+ <div class="box key"><b>Remember</b><p>Every arrow into Running comes from Ready, and the only arrow into Terminated comes from Running. Waiting always goes back to Ready, never straight to Running.</p></div>
+ <div class="box trap"><b>Trap</b><p>When a process ends, the CPU goes to a process that is already ready. Admitting a new process is a separate decision, so an exit does not make a new process arrive.</p></div>
+</div></section>
+
+<!-- ============ 3 KERNEL MODE ============ -->
+<section id="kernel" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>User mode, kernel mode and system calls</h2>
+ <div class="text"><p>If every program could drive the disk or turn off the timer, one buggy program could wreck all the others. So the CPU runs in one of two modes, set by a <strong>mode bit</strong> in its status register:</p><ul class="pts">
+  <li><strong>Kernel mode</strong>, also called supervisor or privileged mode: the operating system runs here, and every instruction is allowed.</li>
+  <li><strong>User mode</strong>: ordinary programs run here. <strong>Privileged instructions</strong> are not allowed; if a program tries one, the CPU stops it with a trap and the operating system takes over.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Privileged: kernel mode only</th><th>Allowed in user mode</th></tr></thead>
+  <tbody>
+   <tr><td>I/O instructions that drive a device</td><td>Arithmetic, logic, loads and stores in its own memory</td></tr>
+   <tr><td>Setting the timer</td><td>Reading the clock</td></tr>
+   <tr><td>Turning interrupts off and on</td><td>Calling a function</td></tr>
+   <tr><td>Loading the page table base register or the base and limit registers</td><td>The trap instruction that makes a system call</td></tr>
+   <tr><td>Setting the mode bit; halting the CPU</td><td>Reading its own registers</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>The trap instruction is not privileged: it is how a user program asks the kernel for help. It changes the mode and jumps to a fixed address inside the kernel in one step, so the program cannot choose where the kernel starts running.</p></div>
+ <h3>A system call, step by step</h3>
+ <div class="text"><p>A program that wants to read a file cannot touch the disk. It makes a <strong>system call</strong>: a request to the kernel to do the work for it.</p><ol class="pts">
+  <li>The program calls the library function read(), an ordinary function call in user mode.</li>
+  <li>The library puts the number of the system call in a register, the arguments in other registers, and runs the trap instruction.</li>
+  <li>The CPU switches to kernel mode and jumps to the kernel’s trap handler.</li>
+  <li>The handler looks up the number in the <strong>system call table</strong> and runs the kernel’s code for read.</li>
+  <li>The kernel puts the result in a register and runs a return-from-trap instruction, which sets the mode back to user.</li>
+  <li>read() returns the result to the program.</li>
+ </ol><p>Arguments reach the kernel in registers, in a block of memory whose address is in a register, or on the stack. If the data is not ready, the kernel does not return at once: the process waits (Chapter 2), and another one runs meanwhile.</p></div>
+ <figure><div id="fig-syscall"></div><figcaption>A system call crosses into kernel mode with a trap and comes back with a return-from-trap. Everything between runs in kernel mode, in the kernel’s own code.</figcaption></figure>
+ <h3>Library functions and system calls</h3>
+ <div class="text"><p>A library function is just code in user mode. Some always make a system call, some only now and then, and some never:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Function</th><th>System call</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>exit, sleep, fork, read, write</td><td>Always</td><td>Only the kernel can end a process, stop it for a time, create one or do I/O.</td></tr>
+   <tr><td>malloc</td><td>Sometimes</td><td>It hands out memory from the heap it already has, and asks the kernel for more only when the heap runs out.</td></tr>
+   <tr><td>printf</td><td>Sometimes</td><td>It fills a buffer in user memory, and calls write only when the buffer is flushed.</td></tr>
+   <tr><td>strlen, strcpy, abs</td><td>Never</td><td>They only work on the program’s own memory.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2021</b><p>Which of the following standard C library functions will always invoke a system call when executed from a single-threaded process in a UNIX/Linux operating system? (A) exit (B) malloc (C) sleep (D) strlen</p></div>
+ <div class="text"><p>(A) and (C). exit must ask the kernel to end the process, and sleep must ask it to suspend the process for a time. malloc usually finds room in the heap it already has, and strlen only reads memory.</p></div>
+ <div class="box trick"><b>Trick</b><p>To test “always makes a system call”, look for one case where the function can finish without the kernel. malloc with room left in the heap, or printf with room left in its buffer, can: so only sometimes. exit and sleep never can.</p></div>
+ <h3>Three ways into kernel mode</h3>
+ <div class="text"><ul class="pts">
+  <li>A <strong>system call</strong>: the program asks on purpose, with the trap instruction.</li>
+  <li>An <strong>exception</strong>, or fault: the current instruction cannot go on, for a division by zero, an illegal instruction or a page that is not in memory (a <strong>page fault</strong>).</li>
+  <li>An <strong>interrupt</strong>: a device or the timer signals the CPU, at any moment, whatever the program is doing.</li>
+ </ul><p>System calls and exceptions are caused by the instruction being run, so they are <strong>synchronous</strong>; interrupts come from outside, so they are <strong>asynchronous</strong>. All three switch the CPU to kernel mode. An ordinary function call does not: it is a jump inside the program.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Which one or more of the following options guarantee that a computer system will transition from user mode to kernel mode? (A) Function Call (B) malloc Call (C) Page Fault (D) System Call</p></div>
+ <div class="text"><p>(C) and (D). A page fault is an exception, and a system call is a trap; both enter the kernel every time. A function call stays in user mode, and malloc enters the kernel only when it needs more memory.</p></div>
+ <h3>What the CPU does on an interrupt</h3>
+ <div class="text"><p>A device controller raises an interrupt while process L is running. The CPU checks for interrupts only between instructions, so the order is:</p><ol class="pts">
+  <li>The CPU finishes the instruction it is running.</li>
+  <li>It pushes the program counter and the status of L onto the control stack.</li>
+  <li>It loads the address of the right <strong>interrupt service routine</strong> (ISR), from the interrupt vector, into the program counter.</li>
+  <li>The ISR runs, in kernel mode.</li>
+  <li>A return-from-interrupt instruction pops the status and program counter of L, and L carries on.</li>
+ </ol></div>
+ <div class="box key"><b>GATE 2018</b><p>These events occur after a device controller issues an interrupt while process L is under execution. (P) The processor pushes the process status of L onto the control stack. (Q) The processor finishes the execution of the current instruction. (R) The processor executes the interrupt service routine. (S) The processor pops the process status of L from the control stack. (T) The processor loads the new PC value based on the interrupt. Which one of the following is the correct order in which the events above occur? (A) QPTRS (B) PTRSQ (C) TRPQS (D) QTPRS</p></div>
+ <div class="text"><p>Finish, push, load, run, pop: QPTRS, option (A). The status must be pushed before the new PC is loaded, or the old PC would be lost.</p></div>
+ <h3>Synchronous and asynchronous I/O</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Synchronous</strong>, or blocking, I/O: the process asks for the data and waits until it has arrived. The device raises an interrupt when it is done, and the ISR moves the waiting process back to Ready.</li>
+  <li><strong>Asynchronous</strong>, or non-blocking, I/O: the call returns at once and the process carries on. The device still raises an interrupt when it is done; the process learns of it from a signal, a callback, or by checking a status later.</li>
+ </ul><p>Either way, the end of the I/O is reported by an interrupt, so an ISR runs in both cases. What differs is only whether the process waits.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of the following statements about synchronous and asynchronous I/O is NOT true? (A) An ISR is invoked on completion of I/O in synchronous I/O but not in asynchronous I/O (B) In both synchronous and asynchronous I/O, an ISR (Interrupt Service Routine) is invoked after completion of the I/O (C) A process making a synchronous I/O call waits until I/O is complete, but a process making an asynchronous I/O call does not wait for completion of the I/O (D) In the case of synchronous I/O, the process waiting for the completion of I/O is woken up by the ISR that is invoked after the completion of I/O</p></div>
+ <div class="text"><p>Option (A) is the false one: the ISR runs on completion in both kinds of I/O.</p></div>
+ <h3>What the hardware does, and what the operating system does</h3>
+ <div class="text"><p>Some jobs are done by hardware, on every instruction, because software would be far too slow. With paging, the <strong>memory management unit</strong> (MMU) in the CPU turns each virtual address into a physical one, using the page table of the running process. It also raises a trap when the address has no valid entry in the page table, a page fault, or when a write goes to a page marked read-only. Setting up a page table for a new process is a job of the operating system, done once, in software.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following tasks is/are the responsibility/responsibilities of the memory management unit (MMU) in a system with paging-based memory management? (A) Allocate a new page table for a newly created process (B) Translate a virtual address to a physical address using the page table (C) Raise a trap when a virtual address is not found in the page table (D) Raise a trap when a process tries to write to a page marked with read-only permission in the page table</p></div>
+ <div class="text"><p>(B), (C) and (D). Allocating the page table is the operating system’s work, done when it creates the process.</p></div>
+ <div class="box trap"><b>Trap</b><p>Being in kernel mode does not mean a new process runs. A system call or an interrupt runs kernel code for the same process, and usually returns to it. Chapter 4 shows when the CPU moves to another process.</p></div>
+</div></section>
+
+<!-- ============ 4 CONTEXT SWITCH ============ -->
+<section id="switch" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Context switches</h2>
+ <div class="text"><p>To move the CPU from one process to another, the operating system saves everything the old process had in the CPU and loads what the new one had. This is a <strong>context switch</strong>. The <strong>context</strong> is:</p><ul class="pts">
+  <li>the program counter;</li>
+  <li>the general registers and the stack pointer;</li>
+  <li>the status register, with the flags and the mode bit;</li>
+  <li>the memory map: the page table base register, or the base and limit registers.</li>
+ </ul><p>The context of a process is saved in its PCB, so a process that is not running is just a PCB in some queue.</p></div>
+ <h3>The steps of a switch</h3>
+ <div class="text"><ol class="pts">
+  <li>An interrupt or a system call enters the kernel while P0 runs. This is a mode switch; P0 is still the current process.</li>
+  <li>The kernel saves the registers of P0 into its PCB, and sets its state to Ready or Waiting.</li>
+  <li>The scheduler picks the next process, P1, from the ready queue.</li>
+  <li>The <strong>dispatcher</strong> loads the registers of P1 from its PCB and switches to its memory map.</li>
+  <li>It returns to user mode, and P1 carries on from the instruction where it stopped.</li>
+ </ol><p>The time from stopping one process to starting the next is the <strong>dispatch latency</strong>. During it no process makes progress: a context switch is pure overhead.</p></div>
+ <figure><div id="fig-switch"></div><figcaption>A context switch from P0 to P1 and back. Each switch saves the running process into its PCB and loads the other from its own. While the operating system does this, neither process runs.</figcaption></figure>
+ <div class="text"><p>The saving and loading take a few microseconds. The hidden cost is larger: the caches and the TLB still hold the old process’s data, so the new one misses often until they fill again.</p></div>
+ <h3>A mode switch is not a context switch</h3>
+ <div class="text"><p>A <strong>mode switch</strong> moves the CPU between user mode and kernel mode, as every system call does, and the same process carries on. A context switch changes the process. It needs a mode switch to enter the kernel, and then saves and loads a whole context and changes the memory map, so it takes longer.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>Let the time taken to switch between user and kernel modes of execution be t<sub>1</sub>, while the time taken to switch between two processes is t<sub>2</sub>. Which of the following is TRUE? (A) t<sub>1</sub> &gt; t<sub>2</sub> (B) t<sub>1</sub> = t<sub>2</sub> (C) t<sub>1</sub> &lt; t<sub>2</sub> (D) nothing can be said about the relation between t<sub>1</sub> and t<sub>2</sub></p></div>
+ <div class="text"><p>t<sub>1</sub> &lt; t<sub>2</sub>, option (C). A switch between processes includes a switch into the kernel and then much more work.</p></div>
+ <h3>When a switch happens</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Event while P runs</th><th>Switch away from P?</th></tr></thead>
+  <tbody>
+   <tr><td>P makes a blocking system call, such as a disk read</td><td>Always: P must wait, so another process gets the CPU.</td></tr>
+   <tr><td>P touches a page that is out on the disk</td><td>Always: the page fault starts a disk read, and P waits for it.</td></tr>
+   <tr><td>P ends</td><td>Always.</td></tr>
+   <tr><td>A timer interrupt</td><td>Only if P’s time slice is over and another process is ready.</td></tr>
+   <tr><td>A disk interrupt for another process</td><td>Only if that process should now run before P, under preemptive scheduling.</td></tr>
+   <tr><td>A system call that does not block, such as getpid</td><td>No: P goes on.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider a process P running on a CPU. Which one or more of the following events will always trigger a context switch by the OS that results in process P moving to a non-running state (e.g., ready, blocked)? (A) P makes a blocking system call to read a block of data from the disk (B) P tries to access a page that is in the swap space, triggering a page fault (C) An interrupt is raised by the disk to deliver data requested by some other process (D) A timer interrupt is raised by the hardware</p></div>
+ <div class="text"><p>(A) and (B): in both, P cannot go on until the disk has answered. The disk interrupt for another process runs its ISR and usually returns to P. A timer interrupt switches only when P’s slice is over, and the timer also ticks for other reasons, such as keeping the time of day.</p></div>
+ <h3>Counting switches, and what they cost</h3>
+ <div class="text"><p>In a schedule, a context switch happens at each place where the CPU goes from one process to another. Questions differ on the edges: whether loading the first process at time 0 counts, and whether a switch after a process ends counts. Read the rule the question gives, then count.</p><p>A switch that takes s time units delays everything after it. Take three processes that arrive at time 0 with bursts of 4, 3 and 2 units, run in that order, with a switch of 1 unit between processes:</p></div>
+<pre class="calc">0–4    P1
+4–5    switch
+5–8    P2
+8–9    switch
+9–11   P3
+useful work 4 + 3 + 2 = 9 of 11
+efficiency 9 / 11 = 81.8%</pre>
+ <div class="text"><p>Without the switches the three would end at 4, 7 and 9; with them, at 4, 8 and 11.</p></div>
+ <div class="box key"><b>Remember</b><p>A mode switch keeps the process and only changes the mode. A context switch changes the process: it saves one context into its PCB, loads another and changes the memory map.</p></div>
+ <div class="box trick"><b>Trick</b><p>A process leaves the CPU for certain only when it cannot go on: it blocks, faults on a page that is on the disk, or ends. Interrupts and the timer cause a switch only when the scheduler decides so.</p></div>
+</div></section>
+
+<!-- ============ 5 FORK ============ -->
+<section id="fork" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>fork, exec, wait and exit</h2>
+ <div class="text"><p>In Unix and Linux, a process is created by an existing process, its <strong>parent</strong>, with the system call <strong>fork()</strong>. The new process, the <strong>child</strong>, is a copy of the parent: the same code, a copy of its data, heap and stack, the same open files and the same program counter. So both of them return from the same call to fork, and carry on from there.</p></div>
+ <h3>What fork returns</h3>
+ <div class="text"><ul class="pts">
+  <li>In the child, fork returns <strong>0</strong>.</li>
+  <li>In the parent, it returns the <strong>PID of the child</strong>, a positive number.</li>
+  <li>If no child could be made, it returns <strong>−1</strong> in the parent, and there is no child.</li>
+ </ul><p>The return value is the only way the two can tell which one they are:</p></div>
+<pre class="calc">pid_t pid = fork();
+if (pid == 0) {
+  /* the child runs this */
+} else if (pid &gt; 0) {
+  /* the parent runs this */
+} else {
+  /* fork failed */
+}</pre>
+ <h3>Two copies, not one</h3>
+ <div class="text"><p>After fork, parent and child each have their own memory. A change one of them makes is not seen by the other:</p></div>
+<pre class="calc">int a = 10;
+if (fork() == 0) a = a + 5;
+else a = a - 5;
+printf("%d %p\n", a, &amp;a);</pre>
+ <div class="text"><p>The child prints 15 and the parent prints 5. Yet both print the <strong>same address</strong> for a. Addresses inside a process are virtual: the child’s address space is a copy of the parent’s, with the same layout, but the operating system maps it to different physical memory.</p><p>Copying all the memory at every fork would be slow, so Linux uses <strong>copy-on-write</strong>. Parent and child share the same physical pages, marked read-only. Only when one of them writes to a page does the kernel copy that page and give each its own.</p></div>
+ <h3>exec: run another program</h3>
+ <div class="text"><p>The exec family of calls (execl, execv, execvp and others) replaces the program in the calling process with a new one: new text, data, heap and stack. The PID stays the same, and open files stay open. If exec works it never returns, because the code that called it is gone; it returns −1 only if it fails.</p><p>This is how a shell runs a command: it calls fork; the child calls exec with the command’s program; the parent calls wait, until the command has finished.</p></div>
+ <h3>wait and exit</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>exit(status)</strong> ends the process. Its memory and open files are released, but its PCB stays, holding the exit status, until the parent collects it.</li>
+  <li><strong>wait()</strong> blocks the parent until one of its children ends, then returns that child’s PID and its exit status. If the process has no children at all, wait returns −1 at once, without waiting.</li>
+  <li>A <strong>zombie</strong> is a child that has ended while its parent has not yet called wait. It holds no memory, only its PCB; but many zombies can fill the process table.</li>
+  <li>An <strong>orphan</strong> is a child whose parent ended first. The first process, init, with PID 1, adopts it and calls wait for it, so it does not stay a zombie.</li>
+ </ul><p>Every process except the first has a parent, so the processes form a tree.</p></div>
+ <div class="box key"><b>Remember</b><p>fork returns 0 in the child, the child’s PID in the parent, and −1 when it fails. exec replaces the program and keeps the PID. wait collects a child that has ended; a child that has ended and not been collected is a zombie.</p></div>
+ <h3>Counting the processes</h3>
+ <div class="text"><p>A fork run by one process leaves two processes, and both run the code after it. So every fork that all the processes run doubles their number:</p></div>
+<pre class="calc">fork();     2 processes
+fork();     4 processes
+fork();     8 processes</pre>
+ <figure><div id="fig-tree"></div><figcaption>Three forks in a row. At each fork every process makes one child, so the number of processes doubles: 1, 2, 4, 8. The first one is the parent of three of them.</figcaption></figure>
+ <div class="text"><p>With n forks in a row, 2<sup>n</sup> processes run the last line. One of them is the original, so 2<sup>n</sup> − 1 are new: those are the child processes created.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>A process executes the code fork(); fork(); fork(); The total number of child processes created is (A) 3 (B) 4 (C) 7 (D) 8</p></div>
+ <div class="text"><p>2<sup>3</sup> = 8 processes, of which 7 are children: option (C).</p></div>
+ <div class="box key"><b>GATE 2008</b><p>A process executes the code for (i = 0; i &lt; n; i++) fork(); The total number of child processes created is (A) n (B) 2<sup>n</sup> − 1 (C) 2<sup>n</sup> (D) 2<sup>n+1</sup> − 1</p></div>
+ <div class="text"><p>The loop runs fork n times in every process that reaches it, so 2<sup>n</sup> processes in all and 2<sup>n</sup> − 1 children: option (B).</p></div>
+ <div class="box trap"><b>Trap</b><p>Read whether the question asks for the processes or the child processes. The processes include the original one; the children do not. 2<sup>n</sup> processes, 2<sup>n</sup> − 1 children.</p></div>
+</div></section>
+
+<!-- ============ 6 COUNTING ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Counting processes and prints</h2>
+ <div class="text"><p>GATE likes short programs full of forks, and asks how many processes they make or how many times a line runs. One method answers them all: <strong>write beside each line how many processes run it</strong>.</p><ul class="pts">
+  <li>Start with 1, the original process.</li>
+  <li>A fork that k processes run leaves 2k processes for the lines after it.</li>
+  <li>A test on what fork returned splits the processes: the children take one branch and the parents the other.</li>
+  <li>A line runs once in each process that reaches it, so a printf prints as many times as the count beside it.</li>
+ </ul></div>
+ <h3>Forks in a loop</h3>
+ <div class="text"><p>Unroll the loop: a fork inside it runs once on each pass, in every process that makes that pass. Only the passes that really reach the fork count.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>The C program below is executed on a Unix/Linux system. The total number of child processes created is ________.</p></div>
+<pre class="calc">#include &lt;unistd.h&gt;
+int main() {
+  int i;
+  for (i = 0; i &lt; 10; i++)
+    if (i % 2 == 0) fork();
+  return 0;
+}</pre>
+<pre class="calc">passes i = 0 … 9
+fork only when i is even:
+i = 0, 2, 4, 6, 8   5 forks
+processes 2^5 = 32
+children  32 − 1 = 31</pre>
+ <div class="text"><p>31 children. Each of the 5 forks doubles every process alive at that pass, as five forks in a row would.</p></div>
+ <h3>Counting prints</h3>
+ <div class="text"><p>Add up the count of processes over every pass that reaches the printf.</p></div>
+<pre class="calc">for (i = 0; i &lt; 3; i++) {
+  fork();
+  printf("x");
+}</pre>
+ <div class="text"><p>On the first pass 2 processes reach the printf, on the second 4, on the third 8: 2 + 4 + 8 = 14 prints. With n passes, 2 + 4 + … + 2<sup>n</sup> = 2<sup>n+1</sup> − 2.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>The code snippet below uses the fork() and wait() system calls. Assume that the code compiles and runs correctly, and that the system calls run successfully without any errors. The total number of times the printf statement is executed is ________.</p></div>
+<pre class="calc">int x = 3;
+while (x &gt; 0) {
+  fork();
+  printf("hello");
+  wait(NULL);
+  x--;
+}</pre>
+ <figure><div id="fig-double"></div><figcaption>The loop of GATE 2024, pass by pass. On each pass every process forks, so 2, then 4, then 8 processes reach the printf. Each dot is one execution of printf.</figcaption></figure>
+<pre class="calc">x = 3:  1 → 2 processes   2 prints
+x = 2:  2 → 4 processes   4 prints
+x = 1:  4 → 8 processes   8 prints
+total 2 + 4 + 8 = 14</pre>
+ <div class="text"><p>The printf is executed 14 times. The wait only changes the order: a parent waits for its child before it goes on, and a process with no child returns from wait at once. Every process still makes every pass, so the count is the same as without the wait.</p></div>
+ <h3>Tests on what fork returned</h3>
+ <div class="text"><p>In <span class="m">if (fork() == 0)</span> only the new child enters the branch; in <span class="m">if (fork() &gt; 0)</span> only the parent does. A break or a return in a branch takes those processes out of the loop for good.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider the program snippet below. Assume that the program compiles and runs successfully, and that the fork() system call is always successful in creating a process. The total number of times that the printf statement gets executed is ________.</p></div>
+<pre class="calc">int main () {
+  int i;
+  for (i = 0; i &lt; 3; i++) {
+    if (fork() == 0) {
+      continue;
+    }
+    break;
+  }
+  printf("Hello!");
+  return 0;
+}</pre>
+<pre class="calc">i = 0: P0 forks C1
+  P0 breaks; C1 goes on
+i = 1: C1 forks C2
+  C1 breaks; C2 goes on
+i = 2: C2 forks C3
+  C2 breaks; C3 goes on
+i = 3: C3 leaves the loop</pre>
+ <div class="text"><p>Each parent leaves the loop right after its fork, and only the newest child goes on: a chain of 4 processes, P0, C1, C2 and C3. Each prints once, so 4 times.</p></div>
+ <h3>fork with &amp;&amp; and ||</h3>
+ <div class="text"><p>In <span class="m">A &amp;&amp; B</span>, B runs only when A is true, that is not 0; in <span class="m">A || B</span>, B runs only when A is 0. Since fork returns 0 only in the child:</p><ul class="pts">
+  <li><span class="m">fork() &amp;&amp; fork()</span>: the second fork runs only in the parent of the first. 3 processes.</li>
+  <li><span class="m">fork() || fork()</span>: the second fork runs only in the child of the first. 3 processes.</li>
+ </ul></div>
+<pre class="calc">fork() &amp;&amp; fork() || fork();
+fork 1: P makes C1
+P: fork 2 runs, makes C2
+  P: 1 &amp;&amp; 1 is true, skips fork 3
+  C2: 1 &amp;&amp; 0 is false, runs fork 3,
+      makes C4
+C1: 0 &amp;&amp; … is false, runs fork 3,
+    makes C3
+processes P, C1, C2, C3, C4: 5</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code</th><th>Processes</th><th>Children</th></tr></thead>
+  <tbody>
+   <tr><td>n forks in a row, or a loop that forks n times</td><td>2<sup>n</sup></td><td>2<sup>n</sup> − 1</td></tr>
+   <tr><td><span class="m">fork() &amp;&amp; fork()</span></td><td>3</td><td>2</td></tr>
+   <tr><td><span class="m">fork() || fork()</span></td><td>3</td><td>2</td></tr>
+   <tr><td><span class="m">fork() &amp;&amp; fork() || fork()</span></td><td>5</td><td>4</td></tr>
+   <tr><td>A loop of n passes where the parent breaks and the child goes on</td><td>n + 1</td><td>n</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>A fork doubles only the processes that reach it. Count pass by pass: the processes alive before each fork, how many of them reach it, and then how many reach the printf. For a fork inside a test, follow the parent and the child apart: fork returns the child’s PID in the parent, which counts as true, and 0 in the child, which counts as false.</p></div>
+ <div class="box trap"><b>Trap</b><p>printf does not write at once: it keeps the text in a buffer in the process’s memory, and fork copies that buffer too. So <span class="m">printf("A"); fork();</span> can show A twice, though printf ran only once. GATE questions count how many times the statement is executed, not what appears on the screen.</p></div>
+ <div class="box trick"><b>Trick</b><p>For a loop where every process forks on every pass and then prints, the prints are 2 + 4 + … + 2<sup>n</sup> = 2<sup>n+1</sup> − 2. A wait in the loop changes the order of the output, never the count.</p></div>
+</div></section>
+
+<!-- ============ 7 THREADS ============ -->
+<section id="threads" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Threads</h2>
+ <div class="text"><p>A <strong>thread</strong> is one line of execution inside a process. A process starts with one thread, and can make more; all of them run the same program, in the same memory, each at its own place. A browser can fetch a page with one thread while another keeps the window answering clicks.</p></div>
+ <h3>What the threads of a process share</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Shared by all threads of a process</th><th>Each thread’s own</th></tr></thead>
+  <tbody>
+   <tr><td>The address space: the code, the global and static data, the heap</td><td>Thread ID</td></tr>
+   <tr><td>The open files: one file descriptor table</td><td>Program counter</td></tr>
+   <tr><td>The page table, and so the whole memory map</td><td>Registers, and the stack pointer</td></tr>
+   <tr><td>Signal handlers and the current directory</td><td>Stack: its own local variables and calls</td></tr>
+   <tr><td>The process ID and the owner</td><td>State and scheduling priority</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-threads"></div><figcaption>Left, a process with one thread. Right, the same process with three: the code, data and open files are shared, while each thread has its own registers and its own stack.</figcaption></figure>
+ <div class="box key"><b>GATE 2017</b><p>Threads of a process share (A) global variables but not heap. (B) heap but not global variables. (C) neither global variables nor heap. (D) both heap and global variables.</p></div>
+ <div class="text"><p>Option (D). Globals and the heap are both in the one address space that all the threads use.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Which of the following is/are shared by all the threads in a process? I. Program counter II. Stack III. Address space IV. Registers (A) I and II only (B) III only (C) IV only (D) III and IV only</p></div>
+ <div class="text"><p>III only, option (B). The program counter, the registers and the stack are what each thread needs to be at its own place.</p></div>
+ <h3>Why a thread is light</h3>
+ <div class="text"><p>A thread is called a <strong>lightweight process</strong>, because the operating system keeps much less for it. For each thread it keeps only what it needs to stop the thread and start it again: the registers, the program counter, the stack pointer, the state and the priority, in a <strong>thread control block</strong>. The memory map, the open files and the rest belong to the process, once for all its threads.</p><ul class="pts">
+  <li>Making a thread is cheap: there is no address space to copy.</li>
+  <li>Switching between two threads of the same process is cheap: the memory map stays, so the page table base register is not changed, and the TLB stays useful.</li>
+  <li>Threads share data directly, through memory, with no help from the kernel.</li>
+  <li>On several CPUs, the threads of one process can run at the same moment.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2011</b><p>A thread is usually defined as a “light weight process” because an operating system (OS) maintains smaller data structures for a thread than for a process. In relation to this, which of the following is TRUE? (A) On per-thread basis, the OS maintains only CPU register state (B) The OS does not maintain a separate stack for each thread (C) On per-thread basis, the OS does not maintain virtual memory state (D) On per-thread basis, the OS maintains only scheduling and accounting information</p></div>
+ <div class="text"><p>Option (C). The virtual memory state, the page table, belongs to the process. Each thread does need its registers, a stack, and scheduling information, so (A), (B) and (D) are false.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Which one or more of the following need to be saved on a context switch from one thread (T1) of a process to another thread (T2) of the same process? (A) Page table base register (B) Stack pointer (C) Program counter (D) General purpose registers</p></div>
+ <div class="text"><p>(B), (C) and (D). T1 and T2 use the same page table, so its base register stays as it is.</p></div>
+ <h3>No walls between threads</h3>
+ <div class="text"><p>Processes are protected from each other: one cannot touch another’s memory. Threads of one process are not. Any thread can read or overwrite any data of the process, even the stack of another thread, if it has its address. A bug in one thread can break them all.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following statements about threads is/are TRUE? (A) Threads can only be implemented in kernel space (B) Each thread has its own file descriptor table for open files (C) All the threads belonging to a process share a common stack (D) Threads belonging to a process are by default not protected from each other</p></div>
+ <div class="text"><p>Only (D). Threads can also be made by a library in user space (Chapter 8); the file descriptor table belongs to the process; and each thread has its own stack.</p></div>
+ <h3>Threads, processes and shared variables</h3>
+ <div class="text"><p>A global variable is shared by the threads of one process, but two processes each have their own copy, even when they run the same program. A local variable lives on the stack of the thread that runs the function, so every thread has its own.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>The multi-threaded code segment below is invoked by two processes P1 and P2, and each of the processes spawns two threads T1 and T2. Which of the following statement(s) is/are correct? (A) Both P1 and P2 will print the value of x as 2. (B) At least one of P1 and P2 will print the value of x as 4. (C) At least one of the threads will print the value of y as 2. (D) Both T1 and T2, in both the processes, will print the value of y as 1.</p></div>
+<pre class="calc">int x = 0;  // global
+Lock L1;    // global
+main() {
+  create a thread to execute foo();
+  create a thread to execute foo();
+  wait for the two threads to finish;
+  print(x);
+}
+foo() {
+  int y = 0;
+  Acquire L1;
+  x = x + 1;
+  y = y + 1;
+  Release L1;
+  print(y);
+}</pre>
+ <div class="text"><p>(A) and (D). In each process, the two threads add 1 each to the one x of that process, under the lock, so each process prints 2; P1 and P2 do not share x, so nobody reaches 4. Each call of foo has its own y on its own stack, which goes from 0 to 1, so every thread prints 1.</p></div>
+ <h3>When two threads update the same data</h3>
+ <div class="text"><p>The operating system can switch between threads after any instruction. So when two threads change shared variables, the result depends on how their steps interleave. To find every possible result, list every order of the steps that keeps each thread’s own steps in order.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Threads T1 and T2 update two shared variables a and b; initially a = b = 1. T1 runs a = a + 1; then b = b + 1; and T2 runs b = 2 * b; then a = 2 * a; Context switching between threads can happen at any time, but each statement of T1 or T2 is executed atomically without interruption. Which one of the following options lists all the possible combinations of values of a and b after both T1 and T2 finish execution? (A) (a = 4, b = 4); (a = 3, b = 3); (a = 4, b = 3) (B) (a = 3, b = 4); (a = 4, b = 3); (a = 3, b = 3) (C) (a = 4, b = 4); (a = 4, b = 3); (a = 3, b = 4) (D) (a = 2, b = 2); (a = 2, b = 3); (a = 3, b = 4)</p></div>
+ <div class="text"><p>Two steps from each thread can be ordered in 6 ways. Write T1’s steps as 1a and 1b, and T2’s as 2b and 2a:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Order</th><th>a</th><th>b</th></tr></thead>
+  <tbody>
+   <tr><td>1a 1b 2b 2a</td><td>4</td><td>4</td></tr>
+   <tr><td>1a 2b 1b 2a</td><td>4</td><td>3</td></tr>
+   <tr><td>1a 2b 2a 1b</td><td>4</td><td>3</td></tr>
+   <tr><td>2b 1a 1b 2a</td><td>4</td><td>3</td></tr>
+   <tr><td>2b 1a 2a 1b</td><td>4</td><td>3</td></tr>
+   <tr><td>2b 2a 1a 1b</td><td>3</td><td>3</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Each variable ends as 4 if T1 adds to it before T2 doubles it, and as 3 if T2 doubles it first. Three results occur, (4, 4), (4, 3) and (3, 3): option (A). (3, 4) cannot happen. a = 3 needs T2’s second step before T1’s first, and b = 4 needs T1’s second step before T2’s first; both cannot hold, since each thread does its own steps in order.</p></div>
+ <div class="box key"><b>Remember</b><p>Shared by threads: code, globals, heap, open files, the address space. Each thread’s own: program counter, registers, stack pointer and stack. A thread switch inside one process keeps the memory map.</p></div>
+ <div class="box trick"><b>Trick</b><p>With m steps in one thread and n in the other, there are (m + n)! / (m! n!) orders: 6 for two and two, 20 for three and three. Many orders give the same values, so group them by which step comes first.</p></div>
+</div></section>
+
+<!-- ============ 8 THREAD TYPES ============ -->
+<section id="ult" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>User-level and kernel-level threads</h2>
+ <div class="text"><p>Somebody has to create the threads, keep their records and decide which one runs. That can be a library inside the process, or the kernel itself.</p></div>
+ <h3>User-level threads</h3>
+ <div class="text"><p>A thread library in user space keeps a table of the threads of the process, and creates, switches and schedules them with ordinary function calls. The kernel knows nothing of them: it sees one process with one thread.</p><ul class="pts">
+  <li>Switching between them is fast: it is a function call inside the process, with no system call and no mode switch.</li>
+  <li>They work on any operating system, even one with no threads of its own, and need no help from the hardware.</li>
+  <li>Each program can schedule its threads in its own way.</li>
+  <li>But if one thread makes a blocking system call, such as a disk read, the kernel blocks the whole process: every thread in it stops.</li>
+  <li>And since the kernel gives the process only one CPU, only one of its threads runs at a time, however many CPUs there are.</li>
+ </ul></div>
+ <h3>Kernel-level threads</h3>
+ <div class="text"><p>The kernel knows every thread, keeps a thread control block for each, and schedules each one on its own.</p><ul class="pts">
+  <li>A blocking call blocks only the thread that made it; the other threads of the process go on.</li>
+  <li>Threads of one process can run on different CPUs at the same moment.</li>
+  <li>But creating and switching them needs the kernel, with a system call and a mode switch, so it is slower than for user-level threads. It is still faster than for processes, since the memory map stays.</li>
+ </ul><p>Kernel-level threads of one process share its code, data and files, just as any threads do.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>User-level threads</th><th>Kernel-level threads</th></tr></thead>
+  <tbody>
+   <tr><td>Managed by</td><td>A library in the process</td><td>The kernel</td></tr>
+   <tr><td>Kernel knows of them</td><td>No: it sees one process</td><td>Yes, each one</td></tr>
+   <tr><td>Switch time</td><td>Short: a function call</td><td>Longer: a mode switch into the kernel</td></tr>
+   <tr><td>One thread blocks</td><td>The whole process blocks</td><td>Only that thread blocks</td></tr>
+   <tr><td>Several CPUs</td><td>One thread at a time</td><td>Threads run in parallel</td></tr>
+   <tr><td>Needs</td><td>Nothing from the kernel or the hardware</td><td>Threads in the kernel</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2007</b><p>Consider the following statements about user level threads and kernel level threads. Which one of the following statements is FALSE? (A) Context switch time is longer for kernel level threads than for user level threads. (B) User level threads do not need any hardware support. (C) Related kernel level threads can be scheduled on different processors in a multi-processor system. (D) Blocking one kernel level thread blocks all related threads.</p></div>
+ <div class="text"><p>Option (D) is false. Blocking a kernel-level thread blocks only that thread; it is blocking a user-level thread that blocks the whole process.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Which one of the following is FALSE? (A) User level threads are not scheduled by the kernel. (B) When a user level thread is blocked, all other threads of its process are blocked. (C) Context switching between user level threads is faster than context switching between kernel level threads. (D) Kernel level threads cannot share the code segment.</p></div>
+ <div class="text"><p>Option (D) is false: kernel-level threads of a process share its code segment, as all its threads do.</p></div>
+ <h3>Joining the two: the thread models</h3>
+ <div class="text"><p>When a system has both kinds, the library maps user threads onto kernel threads in one of three ways:</p><ul class="pts">
+  <li><strong>Many-to-one</strong>: all user threads of the process run on one kernel thread. This is plain user-level threading, with its fast switches and its blocking problem.</li>
+  <li><strong>One-to-one</strong>: each user thread has its own kernel thread. A blocking call stops only its thread, and threads run in parallel; but each thread costs a kernel thread. Linux and Windows work this way.</li>
+  <li><strong>Many-to-many</strong>: m user threads share n kernel threads, with n ≤ m. The library runs user threads on whichever kernel threads are free, so a blocking call holds only one kernel thread. The <strong>two-level</strong> model also lets a user thread be bound to a kernel thread of its own.</li>
+ </ul></div>
+ <figure><div id="fig-models"></div><figcaption>The three ways of mapping user threads (top) onto kernel threads (bottom). In many-to-one, one blocking call stops all three user threads; in the other two it stops only one kernel thread.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>User-level threads: fast switches, no kernel support, but one blocking call blocks them all and they cannot use two CPUs at once. Kernel-level threads: the reverse.</p></div>
+ <div class="box trap"><b>Trap</b><p>“Blocking one thread blocks all” is true of user-level threads, not of kernel-level threads. GATE has asked it about both kinds: of kernel-level threads it was the false statement in 2007, and of user-level threads a true one in 2014. Check which kind the statement names.</p></div>
+</div></section>
+
+<!-- ============ 9 MEASURES ============ -->
+<section id="measures" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>What scheduling measures</h2>
+ <div class="text"><p>A process does not use the CPU all the time. It computes for a while, a <strong>CPU burst</strong>, then waits for I/O, an <strong>I/O burst</strong>, then computes again. A process with long CPU bursts is <strong>CPU-bound</strong>; one with short CPU bursts and many I/O waits is <strong>I/O-bound</strong>. Most CPU bursts are short, a few milliseconds. Scheduling decides, at each moment, which ready process gets the CPU for its next burst.</p></div>
+ <h3>Three schedulers</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Scheduler</th><th>What it decides</th><th>How often</th></tr></thead>
+  <tbody>
+   <tr><td>Long-term, or job scheduler</td><td>Which new jobs to admit into memory. It sets the degree of multiprogramming, and should admit a good mix of CPU-bound and I/O-bound jobs.</td><td>Rarely: seconds or minutes apart</td></tr>
+   <tr><td>Short-term, or CPU scheduler</td><td>Which ready process runs next on the CPU.</td><td>Very often: every few milliseconds, so it must be fast</td></tr>
+   <tr><td>Medium-term</td><td>Which processes to swap out to the disk, and when to bring them back (Chapter 2).</td><td>Now and then, when memory is short</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>In this book, as in GATE, “scheduling” means the short-term scheduler unless the question says otherwise.</p></div>
+ <h3>When the scheduler runs</h3>
+ <div class="text"><p>The CPU scheduler may make a choice at four moments:</p><ol class="pts">
+  <li>The running process starts to wait: Running → Waiting.</li>
+  <li>The running process ends.</li>
+  <li>An interrupt, such as the timer, takes the CPU: Running → Ready.</li>
+  <li>A waiting process becomes ready, or a new one arrives: Waiting → Ready, New → Ready.</li>
+ </ol><p>In moments 1 and 2 the CPU is free, so a choice must be made. <strong>Non-preemptive</strong> scheduling chooses only then: a process keeps the CPU until it waits or ends. <strong>Preemptive</strong> scheduling may also choose at moments 3 and 4, and take the CPU from a process that could still run. It needs a hardware timer that interrupts the CPU, or the running process could keep the CPU for ever.</p></div>
+ <h3>The measures</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Measure</th><th>Meaning</th><th>Goal</th></tr></thead>
+  <tbody>
+   <tr><td>CPU utilization</td><td>The fraction of time the CPU is busy</td><td>As high as possible</td></tr>
+   <tr><td>Throughput</td><td>Processes completed per unit of time</td><td>As high as possible</td></tr>
+   <tr><td>Turnaround time</td><td>From arrival to completion</td><td>As low as possible</td></tr>
+   <tr><td>Waiting time</td><td>Time spent in the ready queue</td><td>As low as possible</td></tr>
+   <tr><td>Response time</td><td>From arrival to the first time it runs</td><td>As low as possible</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Formulas</b><p>Turnaround time = completion time − arrival time. Waiting time = turnaround time − burst time, when the process does no I/O. Response time = first run − arrival time. Average = the sum over all processes ÷ the number of processes.</p></div>
+ <figure><div id="fig-times"></div><figcaption>One process: it arrives at 2, first runs at 4, is preempted at 6, runs again from 9 and ends at 12. Its turnaround time is 10; it ran for 5 of them and waited for the other 5. Its response time is 2.</figcaption></figure>
+<pre class="calc">arrival 2, burst 5, completion 12
+turnaround 12 − 2 = 10
+waiting    10 − 5 = 5   (2 + 3)
+response   4 − 2 = 2</pre>
+ <div class="text"><p>The scheduler cannot change how long a process runs, only how long it waits. So the waiting time is what a scheduler is judged on: turnaround time is the waiting time plus the burst, which is fixed. When a process also does I/O, its turnaround time includes the I/O too: waiting time = turnaround time − CPU time − I/O time.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Which of the following statement(s) is/are correct in the context of CPU scheduling? (A) Turnaround time includes waiting time. (B) The goal is to only maximize CPU utilization and minimize throughput. (C) Round-robin policy can be used even when the CPU time required by each of the processes is not known apriori. (D) Implementing preemptive scheduling needs hardware support.</p></div>
+ <div class="text"><p>(A), (C) and (D). Turnaround time is waiting time plus running time. Throughput should be as high as possible, not as low, and CPU utilization is not the only goal, so (B) is wrong. Round robin gives each process a fixed slice in turn, so it needs no burst lengths; and preemption needs a timer interrupt.</p></div>
+ <h3>Reading a Gantt chart</h3>
+ <div class="text"><p>A <strong>Gantt chart</strong> shows which process has the CPU over time. This book writes it as a list of pieces, “start–end process”, and works out each process in a table:</p><ul class="pts">
+  <li>The <strong>completion time</strong> is the end of the process’s last piece.</li>
+  <li>If no process has arrived when the CPU is free, the CPU is <strong>idle</strong> until the next arrival; the idle time is in nobody’s waiting time.</li>
+  <li>When two processes are equal by the rule in use, GATE’s questions take the one that arrived first, and then the one with the lower number. A question that says otherwise wins.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>Raise CPU utilization and throughput; lower turnaround, waiting and response times. Turnaround = completion − arrival; waiting = turnaround − burst; response = first run − arrival.</p></div>
+ <div class="box trick"><b>Trick</b><p>Check every schedule: the sum of the bursts plus any idle time must equal the time the last process ends, if the first arrival is at 0. And the sum of the waiting times must equal the sum of the turnaround times minus the sum of the bursts.</p></div>
+ <div class="box trap"><b>Trap</b><p>Waiting time is all the time spent ready but not running, in every gap. Response time is only the first gap. They are equal only when a process runs in one piece, as under a non-preemptive scheduler.</p></div>
+</div></section>
+
+<!-- ============ 10 FCFS ============ -->
+<section id="fcfs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>First come, first served</h2>
+ <div class="text"><p>The simplest rule: the ready queue is a plain first-in, first-out queue. The process that arrived first gets the CPU, and keeps it until its burst is over; then the next in line runs. <strong>FCFS</strong>, also called FIFO, never takes the CPU away from a process, so it is non-preemptive by its nature. An FCFS that took the CPU away after a fixed time would be round robin (Chapter 13).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Which one of the following CPU scheduling algorithms cannot be preemptive? (A) Shortest Remaining Time First (SRTF) Scheduling (B) First Come First Serve (FCFS) Scheduling (C) Round Robin Scheduling (D) Priority Scheduling</p></div>
+ <div class="text"><p>FCFS, option (B). SRTF and round robin are preemptive by definition, and priority scheduling can be either.</p></div>
+ <h3>The example of this book</h3>
+ <div class="text"><p>Chapters 10 to 13 run the same four processes under each scheduler, so that the results can be compared:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th></tr></thead>
+  <tbody>
+   <tr><td>P1</td><td>0</td><td>8</td></tr>
+   <tr><td>P2</td><td>1</td><td>2</td></tr>
+   <tr><td>P3</td><td>3</td><td>4</td></tr>
+   <tr><td>P4</td><td>4</td><td>1</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Under FCFS they simply run in the order they arrived:</p></div>
+<pre class="calc">0–8    P1
+8–10   P2
+10–14  P3
+14–15  P4</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Process</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead>
+  <tbody>
+   <tr><td>P1</td><td>8</td><td>8 − 0 = 8</td><td>8 − 8 = 0</td></tr>
+   <tr><td>P2</td><td>10</td><td>10 − 1 = 9</td><td>9 − 2 = 7</td></tr>
+   <tr><td>P3</td><td>14</td><td>14 − 3 = 11</td><td>11 − 4 = 7</td></tr>
+   <tr><td>P4</td><td>15</td><td>15 − 4 = 11</td><td>11 − 1 = 10</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Average turnaround time 39 / 4 = 9.75, and average waiting time 24 / 4 = 6. Under FCFS a process waits from its arrival until the CPU is free, and then runs in one piece, so its waiting time is also its response time.</p></div>
+ <h3>When the CPU is idle</h3>
+ <div class="text"><p>If the CPU becomes free before the next process has arrived, it is idle until that arrival. With P1 arriving at 0 needing 3 units and P2 arriving at 5 needing 2, P1 runs 0–3, the CPU is idle 3–5, and P2 runs 5–7 with no wait at all.</p></div>
+ <h3>The convoy effect</h3>
+ <div class="text"><p>FCFS is fair in one sense: nobody overtakes anybody. But one long process at the head of the queue makes every short process behind it wait for its whole burst, like cars stuck behind a slow lorry. This is the <strong>convoy effect</strong>. Three processes arrive at time 0, with bursts of 18, 3 and 3:</p></div>
+ <figure><div id="fig-convoy"></div><figcaption>The same three bursts in two orders. With the long one first, the two short ones wait 18 and 21 units; with the long one last, the waits are 0, 3 and 6. The average wait falls from 13 to 3.</figcaption></figure>
+<pre class="calc">long first:  0 + 18 + 21 = 39
+             39 / 3 = 13
+short first: 0 + 3 + 6 = 9
+             9 / 3 = 3</pre>
+ <div class="text"><p>The average waiting time under FCFS depends entirely on the order of arrival. In a real system the long process is CPU-bound and the short ones are I/O-bound: while they wait for the CPU, the disks sit idle too.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A CPU has to execute two types of processes. The first type, Actuators (A), requires a CPU burst of 6 seconds. The second type, Controllers (C), requires a CPU burst of 8 seconds. A new process of type A arrives at time t = 10, 20, 30, 40, and 50 seconds. Similarly, a new process of type C arrives at time t = 11, 22, 33, 44, and 55 seconds. The CPU scheduling policy is First Come First Serve (FCFS). The first process of type A starts running at t = 10 seconds. The average waiting time, in seconds, for the 10 processes is ________ (rounded off to one decimal place).</p></div>
+<pre class="calc">arrival  start  end  waiting
+A  10     10    16    0
+C  11     16    24    5
+A  20     24    30    4
+C  22     30    38    8
+A  30     38    44    8
+C  33     44    52   11
+A  40     52    58   12
+C  44     58    66   14
+A  50     66    72   16
+C  55     72    80   17
+total 95;  95 / 10 = 9.5</pre>
+ <div class="text"><p>9.5 seconds. Every 11 seconds or so a pair of processes needing 14 seconds arrives, so the queue keeps growing, and each new process waits longer than the one before it of its type.</p></div>
+ <div class="box key"><b>Remember</b><p>FCFS: in order of arrival, each to the end of its burst. Non-preemptive, simple, and never starves a process whose burst ends; but its average wait depends on the order, and one long process holds up all the rest.</p></div>
+ <div class="box trick"><b>Trick</b><p>Under FCFS, each process starts when the one before it ends, or at its own arrival if that is later. So walk down the list once: start = the larger of the previous end and the arrival; end = start + burst.</p></div>
+</div></section>
+
+<!-- ============ 11 SJF ============ -->
+<section id="sjf" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Shortest job first</h2>
+ <div class="text"><p>FCFS lets a long process hold up short ones. <strong>Shortest job first</strong> (SJF) turns that round: whenever the CPU is free, it goes to the ready process with the <strong>shortest next CPU burst</strong>, the one that arrived first if two are equal. SJF is non-preemptive: the chosen process runs its whole burst, even if a shorter one arrives meanwhile.</p></div>
+ <h3>The example under SJF</h3>
+ <div class="text"><p>P1 is alone at time 0, so it runs, all 8 units. At 8, P2 (2), P3 (4) and P4 (1) are all waiting, and they run shortest first:</p></div>
+<pre class="calc">0–8    P1   alone at 0
+8–9    P4   1 &lt; 2 &lt; 4
+9–11   P2   2 &lt; 4
+11–15  P3</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead>
+  <tbody>
+   <tr><td>P1</td><td>0</td><td>8</td><td>8</td><td>8</td><td>0</td></tr>
+   <tr><td>P2</td><td>1</td><td>2</td><td>11</td><td>10</td><td>8</td></tr>
+   <tr><td>P3</td><td>3</td><td>4</td><td>15</td><td>12</td><td>8</td></tr>
+   <tr><td>P4</td><td>4</td><td>1</td><td>9</td><td>5</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Average turnaround time 35 / 4 = 8.75, and average waiting time 20 / 4 = 5, against 9.75 and 6 under FCFS.</p></div>
+ <h3>Why shortest first is best</h3>
+ <div class="text"><p>Take processes that are all ready at time 0. Each one waits for every burst run before it. So with bursts in the order b<sub>1</sub>, b<sub>2</sub>, …, b<sub>n</sub>, the first burst is waited for by n − 1 processes, the second by n − 2, and so on:</p></div>
+ <div class="box key"><b>Formulas</b><p>Total waiting time = (n − 1) b<sub>1</sub> + (n − 2) b<sub>2</sub> + … + 1 × b<sub>n−1</sub>. It is smallest when the shortest burst gets the largest count: shortest first.</p></div>
+ <div class="text"><p>Put another way: if a longer process runs just before a shorter one, swapping them cuts the shorter one’s wait by the longer burst, and adds only the shorter burst to the longer one’s wait. Every such swap lowers the total, until the bursts are in order, shortest first. So for processes that are all ready together, SJF gives the <strong>minimum average waiting time</strong> of any order.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Three processes arrive at time zero with CPU bursts of 16, 20 and 10 milliseconds. If the scheduler has prior knowledge about the length of the CPU bursts, the minimum achievable average waiting time for these three processes in a non-preemptive scheduler (rounded to nearest integer) is ________ milliseconds.</p></div>
+<pre class="calc">order 10, 16, 20
+waits 0, 10, 10 + 16 = 26
+average 36 / 3 = 12</pre>
+ <div class="text"><p>12 milliseconds, by running them shortest first.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider an arbitrary set of CPU-bound processes with unequal CPU burst lengths submitted at the same time to a computer system. Which one of the following process scheduling algorithms would minimize the average waiting time in the ready queue? (A) Shortest remaining time first (B) Round-robin with time quantum less than the shortest CPU burst (C) Uniform random (D) Highest priority first with priority proportional to CPU burst length</p></div>
+ <div class="text"><p>Option (A). With every process there at the start, shortest remaining time first never preempts and runs them shortest first, which is the best order. Round robin with a slice shorter than every burst shares the CPU among all of them, so even the shortest process ends late; and (D) runs the longest first, the worst order.</p></div>
+ <h3>Where SJF falls short</h3>
+ <div class="text"><ul class="pts">
+  <li>When processes arrive at different times, SJF is no longer the best: in the example, P1 runs all 8 units because it was alone at time 0, and three short processes wait behind it. The preemptive form, shortest remaining time first (Chapter 12), does better.</li>
+  <li>A long process can <strong>starve</strong>: if shorter processes keep arriving, it may never be picked.</li>
+  <li>The scheduler does not know the length of the next CPU burst. It can only guess it from the past.</li>
+ </ul></div>
+ <h3>Guessing the next burst</h3>
+ <div class="text"><p>The usual guess is an <strong>exponential average</strong> of the bursts so far. If t<sub>n</sub> is the length of the n-th burst and τ<sub>n</sub> was the guess for it, the guess for the next one is:</p></div>
+ <div class="box key"><b>Formulas</b><p>τ<sub>n+1</sub> = α t<sub>n</sub> + (1 − α) τ<sub>n</sub>, with 0 ≤ α ≤ 1. With α = 0 the guess never changes; with α = 1 it is just the last burst. Expanded, τ<sub>n+1</sub> = α t<sub>n</sub> + (1 − α) α t<sub>n−1</sub> + (1 − α)<sup>2</sup> α t<sub>n−2</sub> + …, so each older burst counts for less.</p></div>
+ <div class="text"><p>With α = 0.5, a first guess τ<sub>1</sub> = 12, and bursts of 8, 6, 10 and 2:</p></div>
+<pre class="calc">τ2 = 0.5 × 8 + 0.5 × 12 = 10
+τ3 = 0.5 × 6 + 0.5 × 10 = 8
+τ4 = 0.5 × 10 + 0.5 × 8 = 9
+τ5 = 0.5 × 2 + 0.5 × 9 = 5.5</pre>
+ <figure><div id="fig-predict"></div><figcaption>Bursts and guesses with α = 0.5. Each guess lies halfway between the last burst and the last guess, so it follows the bursts, one step behind and smoothed.</figcaption></figure>
+ <h3>Highest response ratio next</h3>
+ <div class="text"><p><strong>HRRN</strong> keeps the strength of SJF and removes the starvation. When the CPU is free, it computes for every waiting process its <strong>response ratio</strong>, and runs the process with the highest. Like SJF, it is non-preemptive.</p></div>
+ <div class="box key"><b>Formulas</b><p>Response ratio = (waiting time so far + burst) ÷ burst = 1 + waiting time ÷ burst. Short bursts start with a high ratio; a long burst’s ratio rises the longer it waits, so in the end it is picked.</p></div>
+ <div class="text"><p>Take P1 arriving at 0 needing 6 units, P2 at 1 needing 8, P3 at 4 needing 2, and P4 at 6 needing 3. P1 is alone at 0 and runs 0–6.</p></div>
+<pre class="calc">at 6: P2 (5 + 8) / 8 = 1.625
+      P3 (2 + 2) / 2 = 2      runs
+      P4 (0 + 3) / 3 = 1
+at 8: P2 (7 + 8) / 8 = 1.875  runs
+      P4 (2 + 3) / 3 = 1.67
+0–6 P1, 6–8 P3, 8–16 P2, 16–19 P4</pre>
+ <div class="text"><p>At 8, SJF would have run P4, the shorter one. HRRN runs P2: it has waited 7 units, which lifts its ratio above P4’s. The waits are 0, 7, 2 and 10: an average of 4.75.</p></div>
+ <div class="box key"><b>Remember</b><p>SJF: among the processes that have arrived, shortest burst first, and no preemption. It gives the least average wait when all arrive together, but it can starve long processes, and needs a guess of the bursts.</p></div>
+ <div class="box trick"><b>Trick</b><p>For processes that all arrive at 0, sort the bursts: each process waits for the sum of the bursts before it, and no other order gives a smaller average.</p></div>
+ <div class="box trap"><b>Trap</b><p>SJF chooses only among processes that have already arrived. A short process that arrives just after the CPU was given to a long one must wait for the whole long burst.</p></div>
+</div></section>
+
+<!-- ============ 12 SRTF ============ -->
+<section id="srtf" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Shortest remaining time first</h2>
+ <div class="text"><p><strong>Shortest remaining time first</strong> (SRTF, or SRT) is the preemptive form of SJF. When a new process arrives, the scheduler compares its burst with the time the running process still needs. If the newcomer needs less, it takes the CPU at once, and the running process goes back to the ready queue with its remaining time. When a process ends, the one with the least remaining time runs next. GATE asks about SRTF more than any other scheduler.</p></div>
+ <h3>The method</h3>
+ <div class="text"><ol class="pts">
+  <li>Mark the events: every arrival and every completion. Between two events nothing changes, so the running process keeps the CPU.</li>
+  <li>At each event, write down the remaining time of every process that has arrived and not finished.</li>
+  <li>Run the one with the least. If the running process ties with a newcomer, it keeps the CPU; other ties go to the process that arrived first.</li>
+  <li>Move on to the next event, and repeat.</li>
+ </ol></div>
+ <h3>The example under SRTF</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Time</th><th>Event</th><th>Remaining</th><th>Runs</th></tr></thead>
+  <tbody>
+   <tr><td>0</td><td>P1 arrives</td><td>P1 8</td><td>P1</td></tr>
+   <tr><td>1</td><td>P2 arrives</td><td>P1 7, P2 2</td><td>P2</td></tr>
+   <tr><td>3</td><td>P2 ends; P3 arrives</td><td>P1 7, P3 4</td><td>P3</td></tr>
+   <tr><td>4</td><td>P4 arrives</td><td>P1 7, P3 3, P4 1</td><td>P4</td></tr>
+   <tr><td>5</td><td>P4 ends</td><td>P1 7, P3 3</td><td>P3</td></tr>
+   <tr><td>8</td><td>P3 ends</td><td>P1 7</td><td>P1</td></tr>
+   <tr><td>15</td><td>P1 ends</td><td>None</td><td>Nothing</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-srtf"></div><figcaption>The example under SRTF. Under each event are the remaining times of the processes ready then; the least of them runs. P2 and P4 each take the CPU the moment they arrive.</figcaption></figure>
+<pre class="calc">0–1    P1
+1–3    P2   2 &lt; 7 left of P1
+3–4    P3   4 &lt; 7 of P1
+4–5    P4   1 &lt; 3 left of P3
+5–8    P3   3 &lt; 7 of P1
+8–15   P1</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead>
+  <tbody>
+   <tr><td>P1</td><td>0</td><td>8</td><td>15</td><td>15</td><td>7</td></tr>
+   <tr><td>P2</td><td>1</td><td>2</td><td>3</td><td>2</td><td>0</td></tr>
+   <tr><td>P3</td><td>3</td><td>4</td><td>8</td><td>5</td><td>1</td></tr>
+   <tr><td>P4</td><td>4</td><td>1</td><td>5</td><td>1</td><td>0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Average turnaround time 23 / 4 = 5.75, and average waiting time 8 / 4 = 2: far better than 8.75 and 5 under SJF. The long process P1 pays for it, waiting 7 units; the three short ones barely wait.</p></div>
+ <div class="box key"><b>Remember</b><p>SRTF gives the least average waiting time, and so the least average turnaround time, of any scheduler, if switching costs nothing. But each preemption is a context switch, a long process can starve, and like SJF it must guess the bursts.</p></div>
+ <div class="box trick"><b>Trick</b><p>A preemption can happen only at an arrival. Once the last process has arrived, SRTF makes no more preemptions: it simply runs what is left, least remaining time first.</p></div>
+ <div class="box trap"><b>Trap</b><p>Compare the newcomer’s burst with what the running process has left, not with its full burst. In the example, P4 (1) is compared with the 3 units P3 has left, not with the 4 P3 began with.</p></div>
+ <h3>Past questions, worked the same way</h3>
+ <div class="text"><p>Each one below lists the Gantt chart with the reason for each choice, then the measure asked for. Waiting time is completion − arrival − burst.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>An operating system uses Shortest Remaining Time first (SRT) process scheduling. The processes have these execution times and arrival times: P1, 20 and 0; P2, 25 and 15; P3, 10 and 30; P4, 15 and 45. What is the total waiting time for process P2? (A) 5 (B) 15 (C) 40 (D) 55</p></div>
+<pre class="calc">0–20   P1   P2 at 15: 25 &gt; 5 left
+20–30  P2
+30–40  P3   10 &lt; 15 left of P2
+40–55  P2   P4 at 45: 15 &gt; 10 left
+55–70  P4
+P2 waits (20 − 15) + (40 − 30) = 15</pre>
+ <div class="text"><p>15, option (B): P2 waits 5 units for P1 to finish, and 10 more while the shorter P3 runs.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>Three processes have these arrival and burst times: P0, 0 ms and 9 ms; P1, 1 ms and 4 ms; P2, 2 ms and 9 ms. The pre-emptive shortest job first scheduling algorithm is used. Scheduling is carried out only at arrival or completion of processes. What is the average waiting time for the three processes? (A) 5.0 ms (B) 4.33 ms (C) 6.33 ms (D) 7.33 ms</p></div>
+<pre class="calc">0–1    P0
+1–5    P1   4 &lt; 8 left of P0
+5–13   P0   8 left &lt; 9 of P2
+13–22  P2
+waiting P0 13 − 0 − 9 = 4
+        P1 5 − 1 − 4 = 0
+        P2 22 − 2 − 9 = 11
+average 15 / 3 = 5</pre>
+ <div class="text"><p>5.0 ms, option (A).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>These processes need to be scheduled on a single CPU; all times are in milliseconds. A arrives at 0 and needs 6; B arrives at 3 and needs 2; C arrives at 5 and needs 4; D arrives at 7 and needs 6; E arrives at 10 and needs 3. Using the shortest remaining time first scheduling algorithm, the average process turnaround time (in msec) is ________.</p></div>
+<pre class="calc">0–3    A
+3–5    B    2 &lt; 3 left of A
+5–8    A    3 left &lt; 4 of C
+8–12   C    4 &lt; 6 of D
+12–15  E    3 &lt; 6 of D
+15–21  D
+turnaround A 8, B 2, C 7,
+           D 14, E 5
+average 36 / 5 = 7.2</pre>
+ <div class="text"><p>7.2 milliseconds. D arrives at 7 when A has 1 unit left, and E at 10 when C has 2 left, so neither preempts.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>An operating system uses shortest remaining time first scheduling for pre-emptive scheduling of processes. The processes have these arrival times and CPU burst times, in milliseconds: P1, 0 and 12; P2, 2 and 4; P3, 3 and 6; P4, 8 and 5. The average waiting time (in milliseconds) of the processes is ________.</p></div>
+<pre class="calc">0–2    P1
+2–6    P2   4 &lt; 10 left of P1
+6–12   P3   6 &lt; 10 of P1
+12–17  P4   5 &lt; 10 of P1
+17–27  P1
+waiting P1 15, P2 0, P3 3, P4 4
+average 22 / 4 = 5.5</pre>
+ <div class="text"><p>5.5 milliseconds. P3 arrives at 3 and P4 at 8, each while the running process has less left (3 and 4 units), so they wait.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>These processes have their arrival times and CPU burst lengths, in milliseconds: P1, 0 and 10; P2, 3 and 6; P3, 7 and 1; P4, 8 and 3. The scheduling algorithm used is preemptive shortest remaining-time first. The average turn around time of these processes is ________ milliseconds.</p></div>
+<pre class="calc">0–3    P1
+3–7    P2   6 &lt; 7 left of P1
+7–8    P3   1 &lt; 2 left of P2
+8–10   P2   2 left, the least
+10–13  P4   3 &lt; 7 of P1
+13–20  P1
+turnaround P1 20, P2 7,
+           P3 1, P4 5
+average 33 / 4 = 8.25</pre>
+ <div class="text"><p>8.25 milliseconds.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>These CPU processes have arrival times and CPU burst lengths, in milliseconds: P1, 0 and 7; P2, 3 and 3; P3, 5 and 5; P4, 6 and 2. If the pre-emptive shortest remaining time first scheduling algorithm is used to schedule the processes, then the average waiting time across all processes is ________ milliseconds.</p></div>
+<pre class="calc">0–3    P1
+3–6    P2   3 &lt; 4 left of P1
+6–8    P4   2 &lt; 4 of P1, 5 of P3
+8–12   P1   4 &lt; 5 of P3
+12–17  P3
+waiting P1 5, P2 0, P3 7, P4 0
+average 12 / 4 = 3</pre>
+ <div class="text"><p>3 milliseconds.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Four processes have these arrival times and CPU bursts, in milliseconds: P1, 0 and 3; P2, 1 and 1; P3, 3 and 3; P4, 4 and Z. They run on a single processor using preemptive Shortest Remaining Time First scheduling. If the average waiting time of the processes is 1 millisecond, then the value of Z is ________.</p></div>
+<pre class="calc">0–1    P1
+1–2    P2   1 &lt; 2 left of P1
+2–4    P1   P3 at 3: 3 &gt; 1 left
+waiting so far P1 1, P2 0
+the total must be 4 × 1 = 4
+at 4, P3 (3) and P4 (Z) remain
+if Z &lt; 3, P4 runs first:
+  P3 waits 1 + Z, P4 waits 0
+  1 + 0 + 1 + Z = 4, so Z = 2
+if Z ≥ 3, P3 runs 4–7:
+  P3 waits 1, P4 waits 3
+  total 5, too much</pre>
+ <div class="text"><p>Z = 2.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>A single processor system has four processes A, B, C and D, each given as (arrival time, CPU burst time): A (0, 10), B (2, 6), C (4, 3) and D (6, 7). Which one of the following options gives the average waiting times when preemptive Shortest Remaining Time First (SRTF) and Non-Preemptive Shortest Job First (NP-SJF) CPU scheduling algorithms are applied to the processes? (A) SRTF = 6, NP-SJF = 7 (B) SRTF = 6, NP-SJF = 7.5 (C) SRTF = 7, NP-SJF = 7.5 (D) SRTF = 7, NP-SJF = 8.5</p></div>
+<pre class="calc">SRTF
+0–2    A
+2–4    B    6 &lt; 8 left of A
+4–7    C    3 &lt; 4 left of B
+7–11   B    4 &lt; 7 of D, 8 of A
+11–18  D
+18–26  A
+waiting A 16, B 3, C 0, D 5
+average 24 / 4 = 6</pre>
+<pre class="calc">NP-SJF
+0–10   A
+10–13  C
+13–19  B
+19–26  D
+waiting A 0, B 11, C 6, D 13
+average 30 / 4 = 7.5</pre>
+ <div class="text"><p>SRTF 6 and NP-SJF 7.5: option (B).</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Processes P1, P2, P3 and P4 arrive in that order at times 0, 1, 2 and 8 milliseconds respectively, and have execution times of 10, 13, 6 and 9 milliseconds respectively. Shortest Remaining Time First (SRTF) is the CPU scheduling policy. Ignore context switching times. Which one of the following correctly gives the average turnaround time of the four processes in milliseconds? (A) 22 (B) 15 (C) 37 (D) 19</p></div>
+<pre class="calc">0–2    P1   P2 at 1: 13 &gt; 9 left
+2–8    P3   6 &lt; 8 left of P1
+8–16   P1   8 &lt; 9 of P4, 13 of P2
+16–25  P4
+25–38  P2
+turnaround P1 16, P2 37,
+           P3 6, P4 17
+average 76 / 4 = 19</pre>
+ <div class="text"><p>19 milliseconds, option (D).</p></div>
+</div></section>
+
+<!-- ============ 13 ROUND ROBIN ============ -->
+<section id="rr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Round robin</h2>
+ <div class="text"><p><strong>Round robin</strong> (RR) is FCFS with a timer. The ready queue is first-in, first-out, but each process gets the CPU for at most one <strong>time quantum</strong>, or time slice, q. If it has not finished when the quantum ends, the timer interrupts it and it goes to the tail of the queue. If it ends or blocks sooner, the next process starts at once, without waiting for the quantum to run out.</p><ul class="pts">
+  <li>A new process joins the tail of the queue.</li>
+  <li>If a process arrives at the same moment a quantum ends, the usual rule, and the one this book follows, puts the newcomer in the queue first, then the process just preempted. A question that states another rule wins.</li>
+  <li>If no other process is ready when a quantum ends, the same process simply goes on.</li>
+ </ul></div>
+ <h3>The example under round robin, q = 2</h3>
+ <div class="text"><p>Write the queue down after every slice. In the list below, “queue after” is the queue at the end of the slice, preempted process included; its head runs next.</p></div>
+<pre class="calc">slice  runs  queue after
+0–2    P1    P2 P1
+2–4    P2    P1 P3 P4
+4–6    P1    P3 P4 P1
+6–8    P3    P4 P1 P3
+8–9    P4    P1 P3
+9–11   P1    P3 P1
+11–13  P3    P1
+13–15  P1</pre>
+ <figure><div id="fig-rr"></div><figcaption>The example under round robin with q = 2. Under the start of each slice is the ready queue at that moment; its head, marked, is the process that runs. A process that loses the CPU goes to the tail.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Process</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead>
+  <tbody>
+   <tr><td>P1</td><td>15</td><td>15</td><td>7</td><td>0</td></tr>
+   <tr><td>P2</td><td>4</td><td>3</td><td>1</td><td>1</td></tr>
+   <tr><td>P3</td><td>13</td><td>10</td><td>6</td><td>3</td></tr>
+   <tr><td>P4</td><td>9</td><td>5</td><td>4</td><td>4</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Average turnaround time 33 / 4 = 8.25, average waiting time 18 / 4 = 4.5, and average response time 8 / 4 = 2.</p></div>
+ <h3>The four schedulers side by side</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Scheduler</th><th>Average waiting</th><th>Average turnaround</th><th>Average response</th></tr></thead>
+  <tbody>
+   <tr><td>FCFS</td><td>6</td><td>9.75</td><td>6</td></tr>
+   <tr><td>SJF</td><td>5</td><td>8.75</td><td>5</td></tr>
+   <tr><td>SRTF</td><td>2</td><td>5.75</td><td>0</td></tr>
+   <tr><td>RR, q = 2</td><td>4.5</td><td>8.25</td><td>2</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>SRTF wins on every measure here, but it needs to know the bursts. Round robin needs to know nothing, cannot starve anyone, and gives every process a turn soon after it arrives: its strength is response time. Its average turnaround time is usually worse than SRTF’s, because it keeps switching between unfinished processes instead of finishing the short ones first.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Which of the following statements are true? I. Shortest remaining time first scheduling may cause starvation II. Preemptive scheduling may cause starvation III. Round robin is better than FCFS in terms of response time (A) I only (B) I and III only (C) II and III only (D) I, II and III</p></div>
+ <div class="text"><p>All three, option (D). Under SRTF a long process can wait for ever if short ones keep arriving; SRTF is itself preemptive, so preemptive scheduling may starve; and round robin starts every process within a few quanta of its arrival, while FCFS can leave it behind a long burst.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Three processes P1, P2 and P3 have arrival times 0, 1 and 3, and need 5, 7 and 4 time units. The completion order of the 3 processes under the policies FCFS and RR2 (round robin scheduling with CPU quantum of 2 time units) are (A) FCFS: P1, P2, P3 RR2: P1, P2, P3 (B) FCFS: P1, P3, P2 RR2: P1, P3, P2 (C) FCFS: P1, P2, P3 RR2: P1, P3, P2 (D) FCFS: P1, P3, P2 RR2: P1, P2, P3</p></div>
+<pre class="calc">RR2
+slice  runs  queue after
+0–2    P1    P2 P1
+2–4    P2    P1 P3 P2
+4–6    P1    P3 P2 P1
+6–8    P3    P2 P1 P3
+8–10   P2    P1 P3 P2
+10–11  P1    P3 P2     P1 ends
+11–13  P3    P2        P3 ends
+13–16  P2              P2 ends</pre>
+ <div class="text"><p>FCFS ends them in the order they came, P1, P2, P3. RR2 ends them P1 at 11, P3 at 13 and P2 at 16: option (C). At 3, P3 joins the queue behind P1, which was preempted at 2.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Processes P1, P2, P3 and P4 have all arrived at time 0, with burst times of 8, 7, 2 and 4 ms. Consider the CPU scheduling algorithms Shortest Job First (SJF) and Round Robin (RR). For RR, assume that the processes are scheduled in the order P1, P2, P3, P4. If the time quantum for RR is 4 ms, then the absolute value of the difference between the average turnaround times (in ms) of SJF and RR (round off to 2 decimal places) is ________.</p></div>
+<pre class="calc">SJF: P3 0–2, P4 2–6,
+     P2 6–13, P1 13–21
+turnaround 2 + 6 + 13 + 21 = 42
+average 42 / 4 = 10.5
+RR: P1 0–4, P2 4–8, P3 8–10,
+    P4 10–14, P1 14–18, P2 18–21
+turnaround 18 + 21 + 10 + 14 = 63
+average 63 / 4 = 15.75
+difference 15.75 − 10.5 = 5.25</pre>
+ <div class="text"><p>5.25 ms.</p></div>
+ <h3>Choosing the quantum</h3>
+ <div class="text"><ul class="pts">
+  <li>If q is larger than every burst, no process is ever preempted, and round robin becomes FCFS.</li>
+  <li>If q is very small, the processes seem to share the CPU at once, but most of the time goes into context switches.</li>
+  <li>A good q is much larger than the time of a switch, and larger than most CPU bursts, so that most bursts end within one quantum. A rule of thumb: about 80% of CPU bursts should be shorter than q.</li>
+ </ul></div>
+ <div class="box key"><b>Formulas</b><p>With n processes that each use the whole quantum q, and a switch time s: the CPU does useful work for a fraction q / (q + s) of the time. From the moment a process loses the CPU until it gets it back, the other n − 1 processes run one quantum each, with n switches: at most (n − 1) q + n s.</p></div>
+<pre class="calc">q = 10 ms, s = 1 ms
+useful 10 / 11 = 90.9%
+q = 2 ms, s = 1 ms
+useful 2 / 3 = 66.7%
+n = 5, q = 20 ms, s = 1 ms
+longest gap 4 × 20 + 5 × 1 = 85 ms</pre>
+ <h3>Counting switches and following I/O</h3>
+ <div class="box key"><b>GATE 2022</b><p>Four processes P, Q, R and S are scheduled on a CPU as per round robin algorithm with a time quantum of 4 units. The processes arrive in the order P, Q, R, S, all at time t = 0. There is exactly one context switch from S to Q, exactly one context switch from R to Q, and exactly two context switches from Q to R. There is no context switch from S to P. Switching to a ready process after the termination of another process is also considered a context switch. Which one of the following is NOT possible as CPU burst time (in time units) of these processes? (A) P = 4, Q = 10, R = 6, S = 2 (B) P = 2, Q = 9, R = 5, S = 1 (C) P = 4, Q = 12, R = 5, S = 4 (D) P = 3, Q = 7, R = 7, S = 3</p></div>
+<pre class="calc">(D) P = 3, Q = 7, R = 7, S = 3
+0–3    P   ends
+3–7    Q   3 left
+7–11   R   3 left
+11–14  S   ends
+14–17  Q   ends
+17–20  R   ends
+switches P→Q, Q→R, R→S, S→Q, Q→R</pre>
+ <div class="text"><p>In (D) there is no switch from R to Q at all, so (D) is NOT possible. For a switch R → Q, Q must still be unfinished after its second turn, so Q needs more than 8 units: true in (A), (B) and (C), where every count comes out exactly as stated.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Three processes A, B and C each execute a loop of 100 iterations. In each iteration, a process performs a single computation that requires t<sub>c</sub> CPU milliseconds and then initiates a single I/O operation that lasts for t<sub>io</sub> milliseconds. The computer has a sufficient number of I/O devices, and the OS assigns different I/O devices to each process. The scheduling overhead of the OS is negligible. For A, t<sub>c</sub> = 100 ms and t<sub>io</sub> = 500 ms; for B, t<sub>c</sub> = 350 ms and t<sub>io</sub> = 500 ms; for C, t<sub>c</sub> = 200 ms and t<sub>io</sub> = 500 ms. The processes A, B and C are started at times 0, 5 and 10 milliseconds respectively, in a pure time sharing system (round robin scheduling) that uses a time slice of 50 milliseconds. The time in milliseconds at which process C would complete its first I/O operation is ________.</p></div>
+<pre class="calc">0–50     A
+50–100   B
+100–150  C
+150–200  A   100 done: I/O to 700
+200–250  B
+250–300  C   100 done
+300–350  B
+350–400  C   150 done
+400–450  B
+450–500  C   200 done: I/O to 1000</pre>
+ <div class="text"><p>1000 milliseconds. A leaves for its I/O at 200, so B and C take turns until C has its 200 ms of computing at 500; its I/O then lasts until 1000.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>For the processes listed below, which of the following scheduling schemes will give the lowest average turnaround time? A arrives at 0 and needs 3; B arrives at 1 and needs 6; C arrives at 4 and needs 4; D arrives at 6 and needs 2. (A) First Come First Serve (B) Non-preemptive Shortest Job First (C) Shortest Remaining Time (D) Round Robin with Quantum value two</p></div>
+<pre class="calc">FCFS  A 0–3, B 3–9, C 9–13, D 13–15
+      3 + 8 + 9 + 9 = 29: 7.25
+SJF   A 0–3, B 3–9, D 9–11, C 11–15
+      3 + 8 + 11 + 5 = 27: 6.75
+SRT   A 0–3, B 3–4, C 4–8, D 8–10,
+      B 10–15
+      3 + 14 + 4 + 4 = 25: 6.25
+RR 2  A 0–2, B 2–4, A 4–5, C 5–7,
+      B 7–9, D 9–11, C 11–13,
+      B 13–15
+      5 + 14 + 9 + 5 = 33: 8.25</pre>
+ <div class="text"><p>Shortest Remaining Time, option (C). At 6, D arrives needing 2 just as C has 2 left; whichever runs first, the average is the same.</p></div>
+ <div class="box key"><b>Remember</b><p>Round robin: FIFO queue, at most q per turn, preempted processes to the tail. No starvation and good response time; a huge q gives FCFS, a tiny q gives mostly switching.</p></div>
+ <div class="box trick"><b>Trick</b><p>Write the queue out after every slice, as in the lists above. Most mistakes in round robin come from a wrong queue order, not from the arithmetic.</p></div>
+ <div class="box trap"><b>Trap</b><p>A process that ends partway through its quantum gives up the rest of it: the next process starts at once. Do not let the CPU sit until the quantum would have ended.</p></div>
+</div></section>
+
+<!-- ============ 14 PRIORITY AND MORE ============ -->
+<section id="prio" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>Priority, multilevel and real-time scheduling</h2>
+ <div class="text"><p>In <strong>priority scheduling</strong> each process has a number, its priority, and the CPU goes to the ready process with the highest priority; equal priorities go in order of arrival. In most GATE questions a <strong>smaller number means a higher priority</strong>, with 0 the highest, but read each question: a few say the opposite.</p><ul class="pts">
+  <li><strong>Non-preemptive</strong>: a process that arrives with a higher priority waits until the running process’s burst ends.</li>
+  <li><strong>Preemptive</strong>: it takes the CPU at once, and the running process goes back to the ready queue.</li>
+ </ul><p>The other schedulers are special cases. SJF is priority scheduling with the burst as the priority, SRTF uses the remaining time, and FCFS the arrival time.</p></div>
+ <h3>An example, both ways</h3>
+ <div class="text"><p>P1 arrives at 0 needing 4 units, with priority 3; P2 at 1 needing 3, priority 1; P3 at 2 needing 2, priority 4; P4 at 4 needing 2, priority 2.</p></div>
+<pre class="calc">preemptive
+0–1    P1
+1–4    P2   priority 1 beats P1’s 3
+4–6    P4   2 beats 3 and 4
+6–9    P1   3 beats 4
+9–11   P3
+waiting P1 5, P2 0, P3 7, P4 0
+average 12 / 4 = 3</pre>
+<pre class="calc">non-preemptive
+0–4    P1   runs its whole burst
+4–7    P2
+7–9    P4
+9–11   P3
+waiting P1 0, P2 3, P3 7, P4 3
+average 13 / 4 = 3.25</pre>
+ <div class="box key"><b>GATE 2017</b><p>These processes have arrival times and CPU burst times in milliseconds, and priorities, where 0 is the highest priority: P1, 0, 11 and 2; P2, 5, 28 and 0; P3, 12, 2 and 3; P4, 2, 10 and 1; P5, 9, 16 and 4. None of the processes have I/O burst time. The average waiting time (in milliseconds) of all the processes using preemptive priority scheduling algorithm is ________.</p></div>
+<pre class="calc">0–2    P1
+2–5    P4   priority 1 beats 2
+5–33   P2   priority 0, the highest
+33–40  P4   7 left
+40–49  P1   9 left
+49–51  P3   priority 3 beats 4
+51–67  P5
+waiting P1 49 − 0 − 11 = 38
+        P2 33 − 5 − 28 = 0
+        P3 51 − 12 − 2 = 37
+        P4 40 − 2 − 10 = 28
+        P5 67 − 9 − 16 = 42
+average 145 / 5 = 29</pre>
+ <div class="text"><p>29 milliseconds.</p></div>
+ <h3>Starvation and aging</h3>
+ <div class="text"><p>A low-priority process can wait for ever if higher-priority ones keep arriving: it <strong>starves</strong>. The cure is <strong>aging</strong>: raise a process’s priority little by little the longer it waits, so that in the end it is the highest.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>A scheduling algorithm assigns priority proportional to the waiting time of a process. Every process starts with priority zero (the lowest priority). The scheduler re-evaluates the process priorities every T time units and decides the next process to schedule. Which one of the following is TRUE if the processes have no I/O operations and all arrive at time zero? (A) This algorithm is equivalent to the first-come-first-serve algorithm. (B) This algorithm is equivalent to the round-robin algorithm. (C) This algorithm is equivalent to the shortest-job-first algorithm. (D) This algorithm is equivalent to the shortest-remaining-time-first algorithm.</p></div>
+ <div class="text"><p>Round robin, option (B). A process’s priority grows while it waits and stops growing while it runs. So every T units the process that has waited longest, the one that ran least recently, gets the CPU: the processes take turns of T each, a round robin with quantum T.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Scheduler</th><th>Can it starve a process?</th></tr></thead>
+  <tbody>
+   <tr><td>FCFS</td><td>No, if every burst ends; but a process that never ends holds up all those behind it for ever.</td></tr>
+   <tr><td>SJF and SRTF</td><td>Yes: a long process, while shorter ones keep arriving.</td></tr>
+   <tr><td>Priority</td><td>Yes: a low-priority process; aging prevents it.</td></tr>
+   <tr><td>Round robin</td><td>No: each process gets a turn within (n − 1) quanta.</td></tr>
+   <tr><td>HRRN</td><td>No: the ratio of a waiting process keeps rising.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2023</b><p>Which one or more of the following CPU scheduling algorithms can potentially cause starvation? (A) First-in First-Out (B) Round Robin (C) Priority Scheduling (D) Shortest Job First</p></div>
+ <div class="text"><p>Priority scheduling and SJF certainly can, and round robin cannot. FIFO starves nobody as long as every process ends, but a process stuck in an endless loop at the head of the queue keeps all the others waiting for ever. The official answer is (A), (C) and (D), and (C) and (D) alone was also accepted.</p></div>
+ <h3>Multilevel queues</h3>
+ <div class="text"><p>A <strong>multilevel queue</strong> splits the ready processes into classes, each with its own queue and its own scheduler: system processes, interactive ones in round robin, batch jobs in FCFS. Between the queues there is a fixed priority: a batch job runs only when the queues above it are empty. Or the queues share the CPU in fixed parts, say 80% to the interactive queue and 20% to the batch queue. A process stays in its queue for life.</p></div>
+ <h3>Multilevel feedback queues</h3>
+ <div class="text"><p>In a <strong>multilevel feedback queue</strong> a process moves between queues according to how it behaves. A common setup has three queues:</p><ul class="pts">
+  <li>Every new process enters Q0, round robin with a quantum of 8 ms.</li>
+  <li>A process that uses its whole 8 ms without finishing drops to Q1, round robin with 16 ms, which runs only when Q0 is empty.</li>
+  <li>A process that uses its whole 16 ms there drops to Q2, served FCFS when Q0 and Q1 are empty.</li>
+ </ul><p>Short, interactive bursts finish in Q0 and stay at the top; long CPU-bound jobs sink to the bottom. To stop them starving there, a process that waits too long in a low queue is moved up: aging again. A multilevel feedback queue is set by the number of queues, each queue’s scheduler and quantum, and the rules for moving a process down, moving it up and placing a new one.</p></div>
+ <figure><div id="fig-mlfq"></div><figcaption>A three-level feedback queue. A process with a burst of 30 ms runs 8 ms in Q0, 16 ms in Q1 and its last 6 ms in Q2; a burst of 5 ms ends in Q0.</figcaption></figure>
+ <h3>Other ways to share the CPU</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Guaranteed scheduling</strong>: each of n users, or processes, is promised 1/n of the CPU, and the one furthest below its share runs next. <strong>Fair-share scheduling</strong> applies this to users or groups, so a user with many processes gets no more than a user with one.</li>
+  <li><strong>Lottery scheduling</strong>: each process holds lottery tickets, and each time slice goes to the holder of a ticket drawn at random. A process with 20% of the tickets gets about 20% of the CPU.</li>
+  <li><strong>Gang scheduling</strong>: the threads of one process, a gang, are run at the same time on different CPUs, so that threads that work together never wait for a partner that is not running. It is a way of scheduling threads.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2007</b><p>Group 1 contains some CPU scheduling algorithms and Group 2 contains some applications. Match entries in Group 1 to entries in Group 2. Group 1: P. Gang Scheduling Q. Rate Monotonic Scheduling R. Fair Share Scheduling. Group 2: 1. Guaranteed Scheduling 2. Real-time Scheduling 3. Thread Scheduling. (A) P-3; Q-2; R-1 (B) P-1; Q-2; R-3 (C) P-2; Q-3; R-1 (D) P-1; Q-3; R-2</p></div>
+ <div class="text"><p>Gang scheduling runs threads together, rate monotonic is a real-time scheduler, and fair share guarantees each user a share: P-3, Q-2, R-1, option (A).</p></div>
+ <h3>Scheduling on several CPUs</h3>
+ <div class="text"><p>With several CPUs, either one CPU makes all the decisions (asymmetric multiprocessing), or each CPU schedules itself from a common queue or from its own queue (symmetric multiprocessing, the usual way). A process is best kept on the CPU it last ran on, whose cache still holds its data: <strong>processor affinity</strong>. When one CPU’s queue is long and another’s is short, <strong>load balancing</strong> moves processes across.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A computer has two processors, M<sub>1</sub> and M<sub>2</sub>. Four processes P<sub>1</sub>, P<sub>2</sub>, P<sub>3</sub>, P<sub>4</sub> with CPU bursts of 20, 16, 25 and 10 milliseconds arrive at the same time, and are the only processes in the system. The scheduler uses non-preemptive priority scheduling. M<sub>1</sub> uses the priority order P<sub>1</sub> &gt; P<sub>3</sub> &gt; P<sub>2</sub> &gt; P<sub>4</sub>, and M<sub>2</sub> uses P<sub>2</sub> &gt; P<sub>3</sub> &gt; P<sub>4</sub> &gt; P<sub>1</sub>. A process P<sub>i</sub> is scheduled to a processor M<sub>k</sub> if the processor is free and no other process P<sub>j</sub> is waiting with higher priority. At any given point of time, a process can be allocated to any one of the free processors without violating the execution priority rules. Ignore the context switch time. What will be the average waiting time of the processes in milliseconds? (A) 9.00 (B) 8.75 (C) 6.50 (D) 7.50</p></div>
+<pre class="calc">at 0:  M1 takes P1 (0–20)
+       M2 takes P2 (0–16)
+at 16: M2 is free; P3 &gt; P4 on M2
+       M2 takes P3 (16–41)
+at 20: M1 is free; only P4 waits
+       M1 takes P4 (20–30)
+waiting 0 + 0 + 16 + 20 = 36
+average 36 / 4 = 9</pre>
+ <div class="text"><p>9.00 milliseconds, option (A).</p></div>
+ <h3>Real-time scheduling</h3>
+ <div class="text"><p>A <strong>real-time</strong> system must finish each job before its deadline: always, in a <strong>hard</strong> real-time system such as an airbag controller, or nearly always, in a <strong>soft</strong> one such as video playback. The usual model is a set of periodic tasks: task i releases a job every T<sub>i</sub> time units, each needing C<sub>i</sub> units of CPU, and each job must end before the next one of its task is released.</p><ul class="pts">
+  <li><strong>Rate monotonic</strong> (RM): a fixed priority for each task, higher for a shorter period, with preemption.</li>
+  <li><strong>Earliest deadline first</strong> (EDF): at every moment, the job whose deadline is nearest runs. Its priorities change as jobs come and go.</li>
+ </ul></div>
+ <div class="box key"><b>Formulas</b><p>Utilization U = C<sub>1</sub>/T<sub>1</sub> + C<sub>2</sub>/T<sub>2</sub> + … + C<sub>n</sub>/T<sub>n</sub>. No scheduler can meet every deadline if U &gt; 1. EDF meets them all whenever U ≤ 1. RM is sure to meet them all if U ≤ n(2<sup>1/n</sup> − 1): 1 for one task, 0.828 for two, 0.780 for three, falling towards 0.693 for many.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>A uniprocessor system executes three tasks T<sub>1</sub>, T<sub>2</sub> and T<sub>3</sub>, each composed of an infinite sequence of jobs (or instances) which arrive periodically at intervals of 3, 7 and 20 milliseconds, respectively. The priority of each task is the inverse of its period, and the available tasks are scheduled in order of priority, with the highest priority task scheduled first. Each instance of T<sub>1</sub>, T<sub>2</sub> and T<sub>3</sub> requires an execution time of 1, 2 and 4 milliseconds, respectively. Given that all tasks initially arrive at the beginning of the 1st millisecond and task preemptions are allowed, the first instance of T<sub>3</sub> completes its execution at the end of ________ milliseconds.</p></div>
+ <figure><div id="fig-rm"></div><figcaption>The three tasks of GATE 2015 under rate monotonic scheduling. T<sub>1</sub>, with the shortest period, runs whenever it has work; T<sub>3</sub> gets only the gaps, and its first job ends at 12.</figcaption></figure>
+<pre class="calc">0–1    T1
+1–3    T2
+3–4    T1   released at 3
+4–6    T3   2 of 4 done
+6–7    T1   released at 6
+7–9    T2   released at 7
+9–10   T1   released at 9
+10–12  T3   4 of 4 done</pre>
+ <div class="text"><p>The first job of T<sub>3</sub> ends at the end of the 12th millisecond. The utilization of the three tasks is 1/3 + 2/7 + 4/20 = 0.819, above the 0.780 that RM promises for three tasks; that bound is only a sure test, not a limit, and a schedule of the first 420 ms, the least common multiple of 3, 7 and 20, shows that every deadline is still met.</p></div>
+ <div class="box key"><b>Remember</b><p>Priority: check whether small numbers are high. Preemptive priority takes the CPU at once; non-preemptive waits for the burst to end. Aging stops starvation. A feedback queue moves processes down when they use a whole quantum.</p></div>
+ <div class="box trick"><b>Trick</b><p>In preemptive priority, as in SRTF, the CPU can change hands only when a process arrives or ends. At each of those moments, simply run the highest-priority process that is ready.</p></div>
+ <div class="box trap"><b>Trap</b><p>In rate monotonic, the priority comes from the period, not from the execution time or the deadline. The task with the shortest period always wins, even if its job is long.</p></div>
+</div></section>
+
+<!-- ============ 15 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Program and process</td><td>A program is a file; a process is a program running, with its own program counter, registers, memory and open files.</td></tr>
+   <tr><td>Address space</td><td>Text (code, read-only), data (globals and statics; bss for those without a value), heap (malloc, grows up), stack (calls and locals, grows down).</td></tr>
+   <tr><td>Where a variable lives</td><td>Declared in a function without static: stack. Global or static: data. From malloc: heap, though the pointer may be on the stack.</td></tr>
+   <tr><td>PCB</td><td>PID, state, program counter, registers, scheduling and memory information, open files. All PCBs make the process table.</td></tr>
+   <tr><td>CPU utilization</td><td>Each process waits for I/O a fraction p of the time: with n processes, 1 − p<sup>n</sup>.</td></tr>
+   <tr><td>Five states</td><td>New, Ready, Running, Waiting (blocked), Terminated.</td></tr>
+   <tr><td>Impossible moves</td><td>Waiting → Running and Ready → Waiting. Every move into Running comes from Ready.</td></tr>
+   <tr><td>Preemptive</td><td>The move Running → Ready exists only if the operating system can take the CPU away.</td></tr>
+   <tr><td>How many per state</td><td>At most n running with n CPUs; any number ready or waiting.</td></tr>
+   <tr><td>Entering the ready queue</td><td>Once for each I/O completed, each slice lost and each wake-up; plus the first arrival if counted.</td></tr>
+   <tr><td>Suspended</td><td>Swapped out to the disk by the medium-term scheduler: Ready, suspended and Waiting, suspended.</td></tr>
+   <tr><td>Privileged</td><td>I/O, setting the timer, turning interrupts off, loading memory-map registers, setting the mode. Not privileged: reading the clock, the trap instruction.</td></tr>
+   <tr><td>Into kernel mode</td><td>System call, exception (such as a page fault) or interrupt. A function call does not enter the kernel.</td></tr>
+   <tr><td>Always a system call</td><td>exit, sleep, fork, read, write. Sometimes: malloc, printf. Never: strlen.</td></tr>
+   <tr><td>On an interrupt</td><td>Finish the instruction, push PC and status, load the ISR’s address, run the ISR, pop: QPTRS.</td></tr>
+   <tr><td>Synchronous and asynchronous I/O</td><td>An ISR runs at the end of both; only in synchronous I/O does the process wait.</td></tr>
+   <tr><td>MMU</td><td>Translates addresses and raises traps for missing pages and for writes to read-only pages. The OS makes the page tables.</td></tr>
+   <tr><td>Context</td><td>Program counter, registers, stack pointer, status register and memory map, saved in the PCB.</td></tr>
+   <tr><td>Mode and context switch</td><td>A mode switch keeps the process; a context switch changes it and takes longer.</td></tr>
+   <tr><td>Always a context switch</td><td>A blocking call, a page fault that must read the disk, an exit. A timer or another process’s interrupt: only sometimes.</td></tr>
+   <tr><td>Switch overhead</td><td>Useful fraction of the CPU with quantum q and switch time s: q / (q + s).</td></tr>
+   <tr><td>fork returns</td><td>0 in the child, the child’s PID in the parent, −1 if it fails.</td></tr>
+   <tr><td>After fork</td><td>Separate copies of memory, the same virtual addresses, shared open files; copy-on-write makes it cheap.</td></tr>
+   <tr><td>exec, wait, exit</td><td>exec replaces the program, keeping the PID; wait collects a child that has ended, or returns −1 at once with no child; exit ends the process.</td></tr>
+   <tr><td>Zombie and orphan</td><td>Zombie: ended, not yet collected by its parent. Orphan: its parent ended first; init adopts it.</td></tr>
+   <tr><td>n forks</td><td>2<sup>n</sup> processes, 2<sup>n</sup> − 1 children. Only the forks a process really reaches count.</td></tr>
+   <tr><td>Prints in a forking loop</td><td>Fork, then print, on each of n passes: 2 + 4 + … + 2<sup>n</sup> = 2<sup>n+1</sup> − 2. A wait changes the order, not the count.</td></tr>
+   <tr><td>&amp;&amp; and ||</td><td>fork() &amp;&amp; fork(): 3 processes. fork() || fork(): 3. fork() &amp;&amp; fork() || fork(): 5.</td></tr>
+   <tr><td>Threads share</td><td>Code, globals, heap, open files, the address space. Each has its own PC, registers, stack pointer and stack.</td></tr>
+   <tr><td>Thread switch</td><td>Saves PC, stack pointer and registers; the page table base register stays.</td></tr>
+   <tr><td>Interleavings</td><td>m steps and n steps: (m + n)! / (m! n!) orders. Each thread keeps its own steps in order.</td></tr>
+   <tr><td>User-level threads</td><td>Fast switch, no kernel help; one blocking call blocks them all; one CPU at a time.</td></tr>
+   <tr><td>Kernel-level threads</td><td>Blocking blocks only one; can run in parallel; slower switch. They share the code segment.</td></tr>
+   <tr><td>Thread models</td><td>Many-to-one, one-to-one (Linux, Windows), many-to-many (and two-level).</td></tr>
+   <tr><td>Three schedulers</td><td>Long-term admits jobs, short-term picks the next to run, medium-term swaps out and in.</td></tr>
+   <tr><td>The measures</td><td>Turnaround = completion − arrival; waiting = turnaround − burst; response = first run − arrival.</td></tr>
+   <tr><td>Goals</td><td>Maximize CPU utilization and throughput; minimize turnaround, waiting and response times.</td></tr>
+   <tr><td>Preemption needs</td><td>A hardware timer interrupt.</td></tr>
+   <tr><td>FCFS</td><td>In order of arrival, to the end of each burst. Non-preemptive by nature; convoy effect.</td></tr>
+   <tr><td>SJF</td><td>Shortest burst among those arrived, no preemption. Best average wait when all arrive together.</td></tr>
+   <tr><td>Exponential average</td><td>τ<sub>n+1</sub> = α t<sub>n</sub> + (1 − α) τ<sub>n</sub>.</td></tr>
+   <tr><td>HRRN</td><td>Response ratio (waiting + burst) / burst; highest first, no preemption, no starvation.</td></tr>
+   <tr><td>SRTF</td><td>At each arrival, compare the newcomer’s burst with what the running process has left. Least average wait of all.</td></tr>
+   <tr><td>SRTF shortcut</td><td>Preemptions happen only at arrivals; after the last arrival, run the rest least remaining first.</td></tr>
+   <tr><td>Round robin</td><td>FIFO, at most q each turn, back to the tail. A newcomer enters before the process just preempted.</td></tr>
+   <tr><td>Quantum size</td><td>Huge q: FCFS. Tiny q: mostly switching. Most bursts should end within one quantum.</td></tr>
+   <tr><td>Round-robin gap</td><td>With n processes and switch time s, a process waits at most (n − 1) q + n s for its next turn.</td></tr>
+   <tr><td>Priority</td><td>Check whether a small number is high. Preemptive takes the CPU at once; non-preemptive waits for the burst.</td></tr>
+   <tr><td>Starvation</td><td>SJF, SRTF and priority can starve; round robin and HRRN cannot; FIFO only behind a process that never ends.</td></tr>
+   <tr><td>Aging</td><td>Raise the priority as a process waits. Priority growing with waiting time, all arriving at 0: round robin.</td></tr>
+   <tr><td>Feedback queue</td><td>Use a whole quantum and drop a level; wait too long and rise.</td></tr>
+   <tr><td>Gang, fair share, lottery</td><td>Gang: threads together. Fair share: a guaranteed share per user. Lottery: tickets drawn at random.</td></tr>
+   <tr><td>Real time</td><td>U = Σ C<sub>i</sub>/T<sub>i</sub>. EDF: U ≤ 1. Rate monotonic: shortest period first, sure if U ≤ n(2<sup>1/n</sup> − 1).</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 16 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 16</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · On the stack <span class="meta">MSQ · 1 mark</span></h3>
+  <p>While the function f below is running, which of these are stored on the stack?</p>
+<pre class="calc">int g = 7;
+void f(void) {
+  static int calls = 0;
+  int k = 2 * g;
+  int *p = malloc(32);
+  calls++;
+}</pre>
+  <ol class="op"><li>(A) g</li><li>(B) k</li><li>(C) calls</li><li>(D) p itself, the pointer</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>k and p are local variables of f, not static, so both live in f’s stack frame. g is global and calls is static: both are in the data part. The memory that p points to is on the heap.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Enough processes <span class="meta">NAT · 2 marks</span></h3>
+  <p>Each process in a system waits for I/O 60% of the time, independently of the others. What is the least number of processes that must be in memory for the CPU to be busy at least 90% of the time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">need 1 − 0.6^n ≥ 0.9
+n = 4: 1 − 0.1296 = 0.8704
+n = 5: 1 − 0.0778 = 0.9222</pre>
+  <p>Four processes keep the CPU busy 87% of the time; five keep it busy 92%.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · The read is done <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Process P waits for a disk read while process Q runs, under round-robin scheduling. The read completes and the disk raises an interrupt. Into which state does P move?</p>
+  <ol class="op"><li>(A) Running, at once</li><li>(B) Ready</li><li>(C) Waiting, until Q ends</li><li>(D) Terminated</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The ISR moves P from Waiting to Ready. P runs only when the scheduler later picks it from the ready queue.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Into the ready queue <span class="meta">NAT · 1 mark</span></h3>
+  <p>During its life a process makes 3 blocking I/O requests, and loses the CPU 4 times when its time slice ends; it is never swapped out. How many times does it enter the ready queue, counting its first arrival?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>Once when it arrives, once after each of the 3 I/O operations, and once after each of the 4 lost slices: 1 + 3 + 4 = 8.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Woken on the disk <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A process is swapped out to the disk while it waits for a key press. The key is pressed while the process is still on the disk. Which state is it in now?</p>
+  <ol class="op"><li>(A) Ready</li><li>(B) Waiting</li><li>(C) Ready, suspended</li><li>(D) Waiting, suspended</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The event it waited for has happened, so it could run, but it is still on the disk: Ready, suspended. It becomes Ready when it is swapped back in.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Kernel mode only <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these instructions must be privileged, that is, allowed only in kernel mode?</p>
+  <ol class="op"><li>(A) Turn off interrupts</li><li>(B) Read the time of day</li><li>(C) Set the timer</li><li>(D) Load the page table base register</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>Each of these would let one program take over the machine: never be interrupted, never lose the CPU, or reach another process’s memory. Reading the clock harms nobody.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Always into the kernel <span class="meta">MSQ · 1 mark</span></h3>
+  <p>While a user program runs, which of these always switch the CPU to kernel mode?</p>
+  <ol class="op"><li>(A) A call to a function that the program defines</li><li>(B) A division by zero</li><li>(C) The trap instruction</li><li>(D) A call to strcpy</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>A division by zero is an exception, and the trap instruction is how a system call enters the kernel. Both function calls stay in user mode.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · From outside <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these enters the kernel asynchronously, that is, not because of the instruction being run?</p>
+  <ol class="op"><li>(A) A system call</li><li>(B) A page fault</li><li>(C) A key press on the keyboard</li><li>(D) An illegal instruction</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The keyboard raises an interrupt whenever a key is pressed, whatever the program is doing. The other three are caused by the instruction running at the time.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Saved on a switch <span class="meta">MSQ · 1 mark</span></h3>
+  <p>On a context switch from process P0 to process P1, which of these must be saved for P0 or changed for P1?</p>
+  <ol class="op"><li>(A) The program counter</li><li>(B) The page table base register</li><li>(C) The whole of P0’s memory, copied to the disk</li><li>(D) The stack pointer</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>The registers, the program counter and the stack pointer among them, are saved in P0’s PCB, and the memory map changes to P1’s. P0’s memory stays where it is; only swapping would copy it out.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Paying for switches <span class="meta">NAT · 2 marks</span></h3>
+  <p>Four processes arrive at time 0 with CPU bursts of 5, 3, 6 and 2 ms, and run in that order under FCFS. Every context switch, including the one that loads the first process, takes 1 ms. What is the average turnaround time, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13.25</p>
+<pre class="calc">0–1    switch
+1–6    P1
+6–7    switch
+7–10   P2
+10–11  switch
+11–17  P3
+17–18  switch
+18–20  P4
+(6 + 10 + 17 + 20) / 4 = 13.25</pre>
+  <p>Without the switches the average would be (5 + 8 + 14 + 16) / 4 = 10.75.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Two copies of a <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A process runs the code below, and fork succeeds. The parent prints the values u and v, and the child prints x and y. Which of these is true?</p>
+<pre class="calc">int a = 20;
+if (fork() == 0) a = a * 2;
+else a = a + 7;
+printf("%d %p\n", a, &amp;a);</pre>
+  <ol class="op"><li>(A) x = 40, u = 27 and v = y</li><li>(B) x = 27, u = 40 and v = y</li><li>(C) x = 40, u = 27 and v ≠ y</li><li>(D) x = 40, u = 47 and v = y</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The child doubles its own copy of a, giving 40; the parent adds 7 to its own copy, giving 27. &amp;a is a virtual address, and it is the same in both copies of the address space.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Ended, not collected <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A child process has called exit, but its parent is busy and has not yet called wait. What is the child now?</p>
+  <ol class="op"><li>(A) An orphan</li><li>(B) A zombie</li><li>(C) Still in the ready queue</li><li>(D) Adopted by init</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Its PCB stays, holding the exit status, until the parent waits for it. An orphan is the other case: a child whose parent ends first.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · After exec <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A process calls execvp, and the call succeeds. Which of these are true?</p>
+  <ol class="op"><li>(A) The process gets a new PID.</li><li>(B) The code after the execvp call in the old program never runs.</li><li>(C) Its open files stay open, unless they are marked close-on-exec.</li><li>(D) execvp creates a new child process.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>exec replaces the program inside the same process and keeps the PID. The old code is gone, so the call never returns. Creating a process is the job of fork.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Most passes fork <span class="meta">NAT · 1 mark</span></h3>
+  <p>A process runs the loop below. How many child processes are created?</p>
+<pre class="calc">for (i = 0; i &lt; 12; i++)
+  if (i % 3 != 0) fork();</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 255</p>
+  <p>Only the passes where i is not a multiple of 3 fork: i = 1, 2, 4, 5, 7, 8, 10 and 11, which is 8 forks. That makes 2<sup>8</sup> = 256 processes, of which 255 are children.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · A fork in a condition <span class="meta">NAT · 2 marks</span></h3>
+  <p>A process runs the code below, and every fork succeeds. How many times is the printf executed?</p>
+<pre class="calc">if (fork() || fork())
+  fork();
+printf("A");</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">fork 1: P makes C1
+P: true at once, so || skips
+   fork 2; P runs fork 3,
+   makes C3
+C1: 0, so fork 2 runs,
+    makes C2
+  C1: true, runs fork 3,
+      makes C4
+  C2: 0 || 0 is false
+processes P, C1, C2, C3, C4: 5</pre>
+  <p>Each of the 5 processes prints once.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Only the children print <span class="meta">NAT · 2 marks</span></h3>
+  <p>A process runs the loop below, and every fork succeeds. How many times is the printf executed?</p>
+<pre class="calc">for (i = 0; i &lt; 4; i++)
+  if (fork() == 0)
+    printf("C");</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 15</p>
+  <p>On each pass every process forks, and only the child just made prints. So there is one print per child: 1 + 2 + 4 + 8 = 15, which is 2<sup>4</sup> − 1.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · A fan, not a chain <span class="meta">NAT · 1 mark</span></h3>
+  <p>A process runs the code below, and every fork succeeds. How many times is the printf executed?</p>
+<pre class="calc">for (i = 0; i &lt; 5; i++)
+  if (fork() == 0) break;
+printf("x");</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Each child leaves the loop at once, so only the original keeps forking: it makes 5 children, all of them its own. The 5 children and the parent each print once.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · What threads share <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A process has three threads. Which of these do the three threads share?</p>
+  <ol class="op"><li>(A) The heap</li><li>(B) The program counter</li><li>(C) The open file descriptors</li><li>(D) The stack pointer</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>The heap and the open files belong to the process. Each thread has its own program counter and stack pointer, to be at its own place in its own stack.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · How many results <span class="meta">NAT · 2 marks</span></h3>
+  <p>Threads T1 and T2 share a variable x, which starts at 1. T1 runs <span class="m">x = x + 2;</span> then <span class="m">x = x * 3;</span> and T2 runs <span class="m">x = x * 2;</span> then <span class="m">x = x - 1;</span> Each statement is atomic, and the threads may interleave in any way. How many different final values of x are possible?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Call T1’s steps 1a and 1b, and T2’s 2a and 2b. Each thread keeps its own order, so there are 6 orders:</p>
+<pre class="calc">order        x after each step
+1a 1b 2a 2b  3, 9, 18, 17
+1a 2a 1b 2b  3, 6, 18, 17
+1a 2a 2b 1b  3, 6, 5, 15
+2a 1a 1b 2b  2, 4, 12, 11
+2a 1a 2b 1b  2, 4, 3, 9
+2a 2b 1a 1b  2, 1, 3, 9</pre>
+  <p>Four values occur: 17, 15, 11 and 9.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Not per thread <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these does an operating system NOT need to keep separately for each thread?</p>
+  <ol class="op"><li>(A) The program counter</li><li>(B) The stack pointer</li><li>(C) The page table base register</li><li>(D) The thread’s state</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The page table belongs to the process, and is the same for all of its threads.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · One-to-one <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are true of the one-to-one thread model?</p>
+  <ol class="op"><li>(A) A blocking call by one thread does not stop the other threads of the process.</li><li>(B) Threads of one process can run on two CPUs at the same moment.</li><li>(C) Creating a thread needs no help from the kernel.</li><li>(D) Linux uses it.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Each user thread has a kernel thread of its own, which the kernel schedules on its own. So creating a thread means creating a kernel thread, with a system call.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · All stopped <span class="meta">NAT · 1 mark</span></h3>
+  <p>A process has 4 user-level threads in the many-to-one model. One of them calls read on a slow disk, a blocking system call. Until the read completes, how many of the 4 threads can run?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0</p>
+  <p>The kernel sees only one thread, the process, and blocks it. The thread library gets no chance to run another of its threads.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Throughput <span class="meta">NAT · 1 mark</span></h3>
+  <p>In 30 seconds a CPU completes 6 processes, and it is busy for 24 of those 30 seconds. What is the throughput, in processes per minute?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>6 processes in half a minute is 12 per minute. The CPU utilization, 24 / 30 = 80%, is a different measure.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Always true <span class="meta">MSQ · 1 mark</span></h3>
+  <p>For any process that does no I/O, under any scheduler, which of these always hold?</p>
+  <ol class="op"><li>(A) Waiting time ≤ turnaround time</li><li>(B) Response time ≤ waiting time</li><li>(C) Turnaround time = waiting time + burst time</li><li>(D) Response time = waiting time</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>The response time is only the first stretch of waiting. Under a preemptive scheduler a process can wait again later, so (D) can fail.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · An idle CPU <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under FCFS, P1 arrives at 0 needing 4 units, P2 at 2 needing 3, P3 at 10 needing 2 and P4 at 11 needing 5. What is the average turnaround time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4.25</p>
+<pre class="calc">0–4    P1
+4–7    P2
+7–10   idle
+10–12  P3
+12–17  P4
+turnaround 4, 5, 2, 6
+average 17 / 4 = 4.25</pre></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A long one first <span class="meta">NAT · 1 mark</span></h3>
+  <p>Three processes arrive at time 0 in the order P1, P2, P3, with bursts of 24, 6 and 3. What is the average waiting time under FCFS?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>P1 waits 0, P2 waits 24 and P3 waits 30: 54 / 3 = 18. Shortest first would give (0 + 3 + 9) / 3 = 4.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Shortest job first <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under non-preemptive SJF, P1 arrives at 0 needing 6 units, P2 at 2 needing 2, P3 at 3 needing 8 and P4 at 4 needing 3. What is the average waiting time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">0–6    P1   alone at 0
+6–8    P2   2 &lt; 3 &lt; 8
+8–11   P4   3 &lt; 8
+11–19  P3
+waiting 0, 4, 8, 4
+average 16 / 4 = 4</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · The next guess <span class="meta">NAT · 2 marks</span></h3>
+  <p>A scheduler guesses CPU bursts with an exponential average, α = 0.6. The first guess τ<sub>1</sub> is 10 ms, and the first two bursts are 5 ms and 8 ms. What is the guess τ<sub>3</sub> for the third burst, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7.6</p>
+<pre class="calc">τ2 = 0.6 × 5 + 0.4 × 10 = 7
+τ3 = 0.6 × 8 + 0.4 × 7 = 7.6</pre></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Highest ratio <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An HRRN scheduler finds the CPU free. Four processes are waiting: A has waited 9 units and needs 3; B has waited 2 and needs 1; C has waited 20 and needs 8; D has waited 6 and needs 4. Which one runs next?</p>
+  <ol class="op"><li>(A) A</li><li>(B) B</li><li>(C) C</li><li>(D) D</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">A (9 + 3) / 3 = 4
+B (2 + 1) / 1 = 3
+C (20 + 8) / 8 = 3.5
+D (6 + 4) / 4 = 2.5</pre>
+  <p>A has the highest ratio. SJF would have run B, the shortest.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · SRTF waiting <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under SRTF, P1 arrives at 0 needing 9 units, P2 at 1 needing 1, P3 at 3 needing 6 and P4 at 4 needing 3. What is the average waiting time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.25</p>
+<pre class="calc">0–1    P1
+1–2    P2   1 &lt; 8 left of P1
+2–3    P1
+3–4    P3   6 &lt; 7 left of P1
+4–7    P4   3 &lt; 5 left of P3
+7–12   P3   5 &lt; 7 of P1
+12–19  P1
+waiting 10, 0, 3, 0
+average 13 / 4 = 3.25</pre></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · SRTF turnaround <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under SRTF, P1 arrives at 0 needing 4 units, P2 at 2 needing 1, P3 at 4 needing 9, P4 at 6 needing 5 and P5 at 7 needing 3. What is the average turnaround time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">0–2    P1
+2–3    P2   1 &lt; 2 left of P1
+3–5    P1   P3 at 4: 9 &gt; 1 left
+5–6    P3
+6–7    P4   5 &lt; 8 left of P3
+7–10   P5   3 &lt; 4 left of P4
+10–14  P4   4 &lt; 8 of P3
+14–22  P3
+turnaround 5, 1, 18, 8, 3
+average 35 / 5 = 7</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Find the burst <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under SRTF, P1 arrives at 0 needing 6 units, P2 at 1 needing X, P3 at 2 needing 1 and P4 at 4 needing 4. The average waiting time is 2.5. What is X?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">with X = 3:
+0–1    P1
+1–2    P2   3 &lt; 5 left of P1
+2–3    P3   1 &lt; 2 left of P2
+3–5    P2
+5–9    P4   4 &lt; 5 of P1
+9–14   P1
+waiting 8, 1, 0, 1: 10 / 4 = 2.5</pre>
+  <p>From X = 1 to X = 5, each unit added to X adds 0.5 to the average: X = 2 gives 2 and X = 4 gives 3. From X = 5 on it stays at 3.5. So only X = 3 gives 2.5.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · What preemption buys <span class="meta">NAT · 2 marks</span></h3>
+  <p>P1 arrives at 0 needing 9 units, P2 at 1 needing 6, P3 at 4 needing 2 and P4 at 7 needing 4. By how much is the average turnaround time under SRTF lower than under non-preemptive SJF?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1.75</p>
+<pre class="calc">SRTF: P1 0–1, P2 1–4, P3 4–6,
+      P2 6–9, P4 9–13, P1 13–21
+turnaround 21, 8, 2, 6: 9.25
+SJF:  P1 0–9, P3 9–11,
+      P4 11–15, P2 15–21
+turnaround 9, 20, 7, 8: 11
+difference 11 − 9.25 = 1.75</pre></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Round robin, all at once <span class="meta">NAT · 2 marks</span></h3>
+  <p>P1, P2 and P3 all arrive at time 0, in that order, needing 5, 3 and 6 units. Under round robin with q = 2, what is the average waiting time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">0–2 P1, 2–4 P2, 4–6 P3,
+6–8 P1, 8–9 P2, 9–11 P3,
+11–12 P1, 12–14 P3
+completion P1 12, P2 9, P3 14
+waiting 7, 6, 8: 21 / 3 = 7</pre></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Which ends when <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Under round robin with q = 2, P1 arrives at 0 needing 6 units, P2 at 1 needing 2, P3 at 2 needing 5 and P4 at 4 needing 3. A process that arrives at the moment a quantum ends joins the queue before the process just preempted. In which order do they finish?</p>
+  <ol class="op"><li>(A) P2, P1, P4, P3</li><li>(B) P2, P4, P1, P3</li><li>(C) P2, P1, P3, P4</li><li>(D) P2, P3, P1, P4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">slice  runs  queue after
+0–2    P1    P2 P3 P1
+2–4    P2    P3 P1 P4  P2 ends
+4–6    P3    P1 P4 P3
+6–8    P1    P4 P3 P1
+8–10   P4    P3 P1 P4
+10–12  P3    P1 P4 P3
+12–14  P1    P4 P3    P1 ends
+14–15  P4    P3       P4 ends
+15–16  P3             P3 ends</pre>
+  <p>P2 ends at 4, P1 at 14, P4 at 15 and P3 at 16.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Counting switches <span class="meta">NAT · 1 mark</span></h3>
+  <p>P1, P2 and P3 arrive at time 0 in that order, needing 7, 4 and 2 units, and run under round robin with q = 3. How many context switches happen, not counting the loading of P1 at time 0?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">0–3 P1, 3–6 P2, 6–8 P3,
+8–11 P1, 11–12 P2, 12–13 P1
+switches P1→P2, P2→P3, P3→P1,
+         P1→P2, P2→P1: 5</pre></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The largest quantum <span class="meta">NAT · 2 marks</span></h3>
+  <p>Six processes share a CPU under round robin, each always using its whole quantum, and a context switch takes 2 ms. Each process must get the CPU back within 100 ms of losing it. What is the largest quantum, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 17.6</p>
+<pre class="calc">(n − 1) q + n s ≤ 100
+5 q + 6 × 2 ≤ 100
+q ≤ 88 / 5 = 17.6</pre></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Preemptive priority <span class="meta">NAT · 2 marks</span></h3>
+  <p>Under preemptive priority scheduling, where a smaller number is a higher priority, P1 arrives at 0 needing 6 units with priority 3, P2 at 2 needing 4 with priority 1, P3 at 3 needing 2 with priority 2, and P4 at 5 needing 5 with priority 4. What is the average waiting time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">0–2    P1
+2–6    P2   1 beats 3
+6–8    P3   2 beats 3 and 4
+8–12   P1   3 beats 4
+12–17  P4
+waiting 6, 0, 3, 7: 16 / 4 = 4</pre></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Down the levels <span class="meta">NAT · 1 mark</span></h3>
+  <p>A multilevel feedback queue has three levels: round robin with q = 4 ms, then round robin with q = 8 ms, then FCFS. A new process needs 20 ms of CPU, and no other process is ever ready. For how many ms does it run in the lowest level?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>It runs 4 ms in the top level and 8 ms in the middle one, using its whole quantum each time, so it drops twice. The remaining 20 − 12 = 8 ms run in the FCFS level.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Three periodic tasks <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Three periodic tasks have periods of 4, 5 and 10 ms and need 1, 2 and 3 ms in each period; each job must end before its task’s next period starts. All three start at time 0. Which of these are true?</p>
+  <ol class="op"><li>(A) The utilization is 0.95.</li><li>(B) EDF meets every deadline.</li><li>(C) The rate-monotonic bound for three tasks guarantees that rate monotonic meets every deadline.</li><li>(D) Rate monotonic misses a deadline within the first 20 ms.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>U = 1/4 + 2/5 + 3/10 = 0.95 ≤ 1, so EDF meets every deadline. The bound for three tasks is 0.780, below 0.95, so it guarantees nothing. Yet rate monotonic meets every deadline all the same:</p>
+<pre class="calc">0–1 T1, 1–3 T2, 3–4 T3,
+4–5 T1, 5–7 T2, 7–8 T3,
+8–9 T1, 9–10 T3
+T3’s first job ends at 10,
+just in time</pre>
+  <p>In the next 10 ms every job again ends in time; T3’s second job ends at 19.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each schedule was run time unit by time unit, and again with the opposite rule for ties, each fork program was compiled and run and its processes and prints counted, every interleaving of the threads’ steps was tried, the real-time tasks were run over a whole period of their schedule, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* the fill of each process, the same in every figure: blue, amber, green, red */
+const PF={P1:'var(--be)',P2:'var(--bm)',P3:'var(--bx)',P4:'var(--bs)'};
+const pf=n=>PF['P'+n.replace(/^\D+/,'')]||PF[n]||'var(--tb)';
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a curved arrow from p to q, bowed by k to the left of its direction */
+const qar=(p,q,k,c='currentColor',sw=1.8)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k,a=Math.atan2(q[1]-cy,q[0]-cx);
+ return `<path d="M${r1(p[0])} ${r1(p[1])}Q${r1(cx)} ${r1(cy)} ${r1(q[0]-Math.cos(a)*6)} ${r1(q[1]-Math.sin(a)*6)}" style="fill:none;stroke:${c};stroke-width:${sw}"/>`+head(q[0],q[1],a,c);};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}`)+head(q[0],q[1],a,c);};
+/* a Gantt row: pieces [name, start, end] on scale X, top y, height h */
+const gRow=(pieces,X,y,h,fill=pf,tc='currentColor')=>pieces.map(([n,a,b])=>rect(X(a)+1,y,X(b)-X(a)-2,h,`fill:${fill(n)}`,3)
+ +tx((X(a)+X(b))/2,y+h/2+4.5,n,'middle','sm',`opacity:1;font-weight:700;fill:${tc}`)+hit(X(a),y,X(b)-X(a),h,`${n} runs from ${a} to ${b}`)).join('');
+/* time labels under a row */
+const tAxis=(X,y,ts,c='currentColor',o=.8)=>ts.map(t=>line(X(t),y-5,X(t),y,`stroke:${c};stroke-width:1.2;stroke-opacity:${o}`)+tx(X(t),y+13,String(t),'middle','ix',`opacity:${o};fill:${c}`)).join('');
+/* the schedule of a set of processes [name, arrival, burst] under srtf, rr (quantum q) or fcfs, one unit at a time;
+   returns the pieces, and for round robin the queue at the start of each slice */
+const sched=(P,alg,q=2)=>{const left=Object.fromEntries(P.map(p=>[p[0],p[2]])),g=[],queues=[];let t=0,cur=null,used=0,Q=[];
+ const arrive=(a,b)=>P.filter(p=>p[1]>a&&p[1]<=b).forEach(p=>Q.push(p[0]));arrive(-1,0);
+ while(Object.values(left).some(v=>v>0)&&t<500){let pick=null;
+  if(alg==='rr'){if(cur&&left[cur]>0&&used<q)pick=cur;else{if(cur&&left[cur]>0)Q.push(cur);pick=Q.shift()||null;used=0;if(pick)queues.push([t,[pick,...Q]]);}}
+  else if(alg==='fcfs'){pick=cur&&left[cur]>0?cur:(Q.shift()||null);}
+  else{const A=P.filter(p=>p[1]<=t&&left[p[0]]>0).sort((a,b)=>left[a[0]]-left[b[0]]||a[1]-b[1]);pick=A.length?(cur&&left[cur]>0&&left[cur]<=left[A[0][0]]?cur:A[0][0]):null;}
+  if(!pick){t++;arrive(t-1,t);cur=null;continue;}
+  if(g.length&&g[g.length-1][0]===pick&&g[g.length-1][2]===t)g[g.length-1][2]++;else g.push([pick,t,t+1]);
+  left[pick]--;used++;t++;arrive(t-1,t);cur=pick;}
+ return {g,queues};};
+const EX=[['P1',0,8],['P2',1,2],['P3',3,4],['P4',4,1]];
+const sayG=g=>and(g.map(([n,a,b])=>`${n} ${a} to ${b}`));
+const avgW=(P,g)=>{const end={};for(const [n,,b] of g)end[n]=b;return P.reduce((s,[n,a,bt])=>s+end[n]-a-bt,0)/P.length;};
+
+/* hero: the example under four schedulers */
+{const W='#fff',INK='#10131a',FILL={P1:'#cde2f7',P2:'#f5e2b0',P3:'#cfeedd',P4:'#f7cdd1'},X=sc(0,15,78,398);
+ const sjf=[['P1',0,8],['P4',8,9],['P2',9,11],['P3',11,15]];
+ const rows=[['FCFS',sched(EX,'fcfs').g],['SJF',sjf],['SRTF',sched(EX,'srtf').g],['RR, q = 2',sched(EX,'rr',2).g]];
+ const y0=62,rh=40,h=26;
+ let b=tx(434,y0-24,'average','middle','ix',`opacity:.9;fill:${W}`)+tx(434,y0-12,'wait','middle','ix',`opacity:.9;fill:${W}`);
+ EX.forEach(([n,a])=>{const x=X(a);b+=line(x,26,x,y0-10,`stroke:${W};stroke-width:1.4;stroke-opacity:.8`)+head(x,y0-4,Math.PI/2,W)+tx(x,20,n,'middle','ix',`opacity:1;fill:${W};font-weight:700`);});
+ b+=tx(X(0)-8,20,'arrives','end','ix',`opacity:.85;fill:${W}`);
+ rows.forEach(([lab,g],i)=>{const y=y0+i*rh;b+=tx(X(0)-8,y+h/2+4.5,lab,'end','sm',`opacity:1;fill:${W};font-weight:700`)+gRow(g,X,y,h,n=>FILL[n],INK);
+  b+=tx(434,y+h/2+5,String(avgW(EX,g)),'middle','lab',`fill:${W}`);});
+ const ya=y0+3*rh+h+16;b+=tAxis(X,ya,[0,5,10,15],W,.85);
+ put('hero',svg(`0 0 460 ${ya+20}`,`Four Gantt charts of the same four processes: P1 arrives at 0 needing 8 units, P2 at 1 needing 2, P3 at 3 needing 4 and P4 at 4 needing 1. `+rows.map(([lab,g])=>`${lab} runs ${sayG(g)}: average wait ${avgW(EX,g)}.`).join(' '),b));
+ centre('hero');}
+
+/* chapter 1: the address space of a process, and its PCB */
+{const x0=34,wd=150,segs=[['stack','var(--tb)',46],['free','none',78],['heap','var(--tg)',42],['bss','var(--tn)',26],['data','var(--tn)',26],['text','var(--tr)',40]];
+ let y=36,b=tx(x0+wd/2,22,'high addresses','middle','ix','opacity:.8');const at={};
+ for(const [n,f,h] of segs){at[n]=[y,h];
+  b+=n==='free'?rect(x0,y,wd,h,'fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1.2;stroke-dasharray:5 4')+tx(x0+wd/2,y+h/2+4.5,'free','middle','sm','opacity:.7')
+   :rect(x0,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`)+tx(x0+wd/2,y+h/2+4.5,n,'middle','sm','opacity:1;font-weight:700');
+  y+=h;}
+ b+=tx(x0+wd/2,y+16,'low addresses','middle','ix','opacity:.8');
+ const [sy,sh]=at.stack,[hy]=at.heap,xa=x0+wd-22;
+ b+=line(xa,sy+sh+3,xa,sy+sh+21,'stroke:var(--blue);stroke-width:2')+head(xa,sy+sh+27,Math.PI/2,'var(--blue)')+tx(xa-8,sy+sh+20,'grows down','end','ix','opacity:1;fill:var(--blue)');
+ b+=line(xa,hy-3,xa,hy-21,'stroke:var(--gold);stroke-width:2')+head(xa,hy-27,-Math.PI/2,'var(--gold)')+tx(xa-8,hy-14,'grows up','end','ix','opacity:1;fill:var(--gold)');
+ const PCB=['process ID, parent’s ID','state','program counter','registers, stack pointer','scheduling information','memory information','open files'],px=236,pw=210,ph=30,py=50;
+ b+=tx(px+pw/2,py-10,'its PCB','middle','lab');
+ PCB.forEach((t,i)=>{b+=rect(px,py+i*ph,pw,ph,`fill:${i%2?'var(--bg)':'var(--tb)'};stroke:currentColor;stroke-opacity:.45;stroke-width:1.1`)+tx(px+12,py+i*ph+ph/2+4.5,t,'start','sm','opacity:1');});
+ put('fig-mem',svg(`0 0 460 ${y+26}`,'Left, the address space of a process, from high addresses at the top to low at the bottom: the stack, which grows down; a free gap; the heap, which grows up; the bss and data parts; and the text at the bottom. Right, the process control block, with the process ID and its parent’s ID, the state, the program counter, the registers and stack pointer, scheduling information, memory information and the open files.',b,460));
+ centre('fig-mem');}
+
+/* chapter 2: the five states */
+{const S={new:[62,42,84],terminated:[396,42,108],ready:[112,142,88],running:[346,142,96],waiting:[229,250,96]},H=34;
+ const pt=(s,dx,dy)=>[S[s][0]+dx,S[s][1]+dy];
+ let b='';
+ b+=ar(pt('new',10,H/2+2),pt('ready',-6,-H/2-2),'currentColor',1.8,0)+tx(96,92,'admitted','start','sm','opacity:1');
+ b+=qar(pt('ready',30,-H/2+2),pt('running',-34,-H/2+2),26,'var(--blue)')+tx(229,102,'scheduler dispatches','middle','sm',halo('var(--blue)')+';font-weight:700');
+ b+=qar(pt('running',-34,H/2-2),pt('ready',30,H/2-2),26,'var(--red)')+tx(229,192,'preempted: slice ends','middle','sm',halo('var(--red)')+';font-weight:700');
+ b+=ar(pt('running',-4,H/2+2),pt('waiting',36,-H/2-2),'currentColor',1.8,0)+tx(316,214,'waits for I/O','start','sm','opacity:1')+tx(316,229,'or an event','start','sm','opacity:1');
+ b+=ar(pt('waiting',-36,-H/2-2),pt('ready',4,H/2+2),'currentColor',1.8,0)+tx(142,214,'I/O or event','end','sm','opacity:1')+tx(142,229,'done','end','sm','opacity:1');
+ b+=ar(pt('running',8,-H/2-2),pt('terminated',-6,H/2+2),'currentColor',1.8,0)+tx(390,100,'exit','start','sm','opacity:1');
+ for(const [n,[x,y,w]] of Object.entries(S))b+=sbox(x,y,w,H,n,`fill:${n==='running'?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-width:1.6`,'opacity:1;font-weight:700',H/2);
+ put('fig-states',svg('0 0 460 278','The five process states. New goes to Ready when the process is admitted. Ready goes to Running when the scheduler dispatches it. Running goes back to Ready when it is preempted, to Waiting when it waits for I/O or an event, and to Terminated when it exits. Waiting goes to Ready when the I/O or event is done.',b,460));
+ centre('fig-states');}
+
+/* chapter 2: the queues a process goes round */
+{const ym=46,qx=70,cw=28,cpu=[226,286],bus=316,ret=36,rows=[[104,'asks for I/O'],[152,'time slice ends'],[200,'waits for an event']];
+ let b=tx(qx+2*cw,22,'ready queue','middle','sm','opacity:1;font-weight:700');
+ for(let i=0;i<4;i++)b+=rect(qx+i*cw,ym-13,cw,26,`fill:${i===3?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`);
+ b+=par([[6,ym],[qx-2,ym]])+tx(12,ym-8,'new','start','ix','opacity:.9');
+ b+=par([[qx+4*cw,ym],[cpu[0]-2,ym]])+sbox((cpu[0]+cpu[1])/2,ym,cpu[1]-cpu[0],32,'CPU','fill:var(--tb);stroke:var(--blue);stroke-width:1.8','opacity:1;font-weight:700');
+ b+=par([[cpu[1],ym],[452,ym]])+tx(446,ym-8,'exit','end','sm','opacity:1');
+ b+=line(bus,ym,bus,rows[2][0],SOLID)+`<circle cx="${bus}" cy="${ym}" r="3.5" style="fill:currentColor"/>`;
+ rows.forEach(([y,lab],i)=>{b+=tx(bus+8,y+4.5,lab,'start','sm','opacity:1');
+  if(i===0)b+=par([[bus,y],[262,y]])+sbox(229,y,62,26,'I/O queue')+par([[198,y],[160,y]])+sbox(136,y,44,26,'I/O')+line(114,y,ret,y,SOLID);
+  else if(i===2)b+=par([[bus,y],[252,y]])+sbox(200,y,100,26,'the event')+line(150,y,ret,y,SOLID);
+  else b+=line(bus,y,ret,y,SOLID);});
+ b+=par([[ret,rows[2][0]],[ret,ym+6]])+`<circle cx="${ret}" cy="${ym}" r="3.5" style="fill:currentColor"/>`;
+ put('fig-queue',svg('0 0 460 220','The ready queue feeds the CPU. From the CPU a process either exits, or leaves in one of three ways: it asks for I/O, waits in an I/O queue and does its I/O; its time slice ends; or it waits for an event. In all three cases it comes back to the tail of the ready queue, where new processes also enter.',b,460));
+ centre('fig-queue');}
+
+/* chapter 3: a system call */
+{let b=rect(4,8,452,96,'fill:var(--tb)',8)+rect(4,140,452,100,'fill:var(--tg)',8);
+ b+=tx(14,26,'user mode','start','sm','opacity:1;font-weight:700;fill:var(--blue)')+tx(14,158,'kernel mode','start','sm','opacity:1;font-weight:700;fill:var(--gold)');
+ const A=[70,66],B=[226,66],C=[392,66],D=[150,200],E=[336,200];
+ b+=sbox(...A,112,40,['program','calls read()'])+sbox(...B,150,40,['library: number in','a register, then trap'])+sbox(...C,112,40,['read() returns','the result']);
+ b+=sbox(...D,150,40,['trap handler looks','up the call table'])+sbox(...E,150,40,['kernel code','for read runs']);
+ b+=par([[A[0]+56,A[1]],[B[0]-75,B[1]]])+par([[D[0]+75,D[1]],[E[0]-75,E[1]]]);
+ const r0=[B[0]-20,B[1]+20],r1_=[D[0]+20,D[1]-20],g0=[E[0]+20,E[1]-20],g1=[C[0]-14,C[1]+20],ym=122,at=(p,q)=>p[0]+(q[0]-p[0])*(ym-p[1])/(q[1]-p[1]);
+ b+=par([r0,r1_],'var(--red)',2)+par([g0,g1],'var(--green)',2);
+ b+=tx(at(r0,r1_)-16,ym+4,'trap: to kernel mode','end','ix','opacity:1;fill:var(--red);font-weight:700')+tx(at(g0,g1)-16,ym+4,'return from trap','end','ix','opacity:1;fill:var(--green);font-weight:700');
+ [[A[0]-56,A[1]-20],[B[0]-75,B[1]-20],[at(r0,r1_),ym],[D[0]-75,D[1]-20],[at(g0,g1),ym],[C[0]-56,C[1]-20]].forEach((p,i)=>{b+=badge(p[0],p[1],i+1,i===2?'var(--red)':i===4?'var(--green)':'var(--blue)');});
+ put('fig-syscall',svg('0 0 460 244','A system call in six steps. In user mode: 1, the program calls read(); 2, the library puts the call’s number in a register and runs the trap instruction. 3, the trap switches to kernel mode. In kernel mode: 4, the trap handler looks up the system call table and the kernel’s code for read runs. 5, a return from trap goes back to user mode, and 6, read() returns the result to the program.',b,460));
+ centre('fig-syscall');}
+
+/* chapter 4: a context switch and back */
+{const xs=[64,230,396],run='stroke:var(--blue);stroke-width:7;stroke-linecap:round',idle='stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 5;stroke-opacity:.6';
+ let b=tx(xs[0],20,'process P0','middle','lab')+tx(xs[1],20,'operating system','middle','lab')+tx(xs[2],20,'process P1','middle','lab');
+ b+=line(xs[0],40,xs[0],92,run)+tx(xs[0]-12,70,'runs','end','sm','opacity:1');
+ b+=line(xs[0],100,xs[0],330,idle)+tx(xs[0]-10,220,'idle','end','sm');
+ b+=line(xs[2],40,xs[2],180,idle)+tx(xs[2]+10,110,'idle','start','sm');
+ b+=line(xs[2],192,xs[2],250,run)+tx(xs[2]+12,224,'runs','start','sm','opacity:1');
+ b+=line(xs[2],258,xs[2],370,idle)+tx(xs[2]+10,320,'idle','start','sm');
+ b+=line(xs[0],342,xs[0],370,run)+tx(xs[0]-12,360,'runs','end','sm','opacity:1');
+ const box=(y,t,pcb)=>sbox(xs[1],y,150,28,t,`fill:${pcb?'var(--tg)':'var(--tb)'};stroke:currentColor;stroke-opacity:.6;stroke-width:1.3`,'opacity:1');
+ b+=box(116,'save P0 into PCB0',1)+par([[xs[1],131],[xs[1],145]])+box(162,'load P1 from PCB1',0);
+ b+=box(276,'save P1 into PCB1',1)+par([[xs[1],291],[xs[1],305]])+box(322,'load P0 from PCB0',0);
+ b+=par([[xs[0]+6,96],[xs[1]-76,110]])+tx(xs[0]+18,80,'interrupt or','start','ix','opacity:1')+tx(xs[0]+18,92,'system call','start','ix','opacity:1');
+ b+=par([[xs[1]+76,168],[xs[2]-6,186]]);
+ b+=par([[xs[2]-6,254],[xs[1]+76,270]])+tx(xs[2]-18,236,'interrupt or','end','ix','opacity:1')+tx(xs[2]-18,248,'system call','end','ix','opacity:1');
+ b+=par([[xs[1]-76,328],[xs[0]+6,342]]);
+ put('fig-switch',svg('0 0 460 380','Time runs downwards. P0 runs until an interrupt or system call enters the operating system, which saves P0 into PCB0 and loads P1 from PCB1. P1 runs while P0 is idle. Then an interrupt or system call enters the operating system again, which saves P1 into PCB1 and loads P0 from PCB0, and P0 runs while P1 is idle. While the operating system works, neither process runs.',b,460));
+ centre('fig-switch');}
+
+/* chapters 5 and 6: forks as branching time lines; with dots, the prints of each pass */
+const forkFig=(id,heads,dots,label)=>{const fx=[110,222,334],x0=26,x1=404,Y=k=>34+k*28;
+ /* the processes in their rows, top to bottom, with the row and fork number of each parent */
+ const kids=[[0,'P0',null,null],[4,'C1',0,0],[2,'C2',0,1],[6,'C3',4,1],[1,'C4',0,2],[3,'C5',2,2],[5,'C6',4,2],[7,'C7',6,2]];
+ let b='';heads.forEach((t,i)=>{b+=tx(fx[i],16,t,'middle','sm','opacity:1;font-weight:700');});
+ for(const [r,n,pr,f] of kids){const xs=f===null?x0:fx[f];
+  if(f!==null)b+=line(xs,Y(pr),xs,Y(r),'stroke:var(--gold);stroke-width:2.2')+`<circle cx="${xs}" cy="${Y(pr)}" r="4" style="fill:var(--gold)"/>`;
+  b+=line(xs,Y(r),x1,Y(r),`stroke:${r===0?'var(--blue)':'currentColor'};stroke-width:2;stroke-opacity:${r===0?1:.7}`)+tx(x1+8,Y(r)+4.5,n,'start','sm','opacity:1;font-weight:700');}
+ const alive=f=>kids.filter(k=>k[3]===null||k[3]<=f);
+ if(dots)fx.forEach((x,f)=>{for(const k of alive(f))b+=`<circle cx="${x+34}" cy="${Y(k[0])}" r="5" style="fill:var(--green);stroke:var(--bg);stroke-width:2"/>`;});
+ fx.forEach((x,f)=>{b+=tx(x+(dots?34:0),Y(7)+30,`${alive(f).length} ${dots?'prints':'processes'}`,'middle','sm','opacity:1');});
+ put(id,svg(`0 0 460 ${Y(7)+40}`,label,b,460));centre(id);};
+forkFig('fig-tree',['fork 1','fork 2','fork 3'],false,'Three forks drawn as time lines. P0 runs from the left. At fork 1 it makes C1, so 2 processes run on; at fork 2, P0 makes C2 and C1 makes C3, so 4 run on; at fork 3, P0 makes C4, C2 makes C5, C1 makes C6 and C3 makes C7, so 8 run on.');
+forkFig('fig-double',['x = 3','x = 2','x = 1'],true,'The loop of GATE 2024 as time lines. On the pass with x = 3, P0 forks C1 and both print: 2 prints. On the pass with x = 2, the 2 processes fork and the 4 print. On the pass with x = 1, the 4 fork and the 8 print. In all, 2 + 4 + 8 = 14 prints.');
+
+/* chapter 7: one thread and three threads */
+{const cellb=(x,y,wd,h,t,f)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1');
+ const wave=(x,y1,y2,c='var(--blue)')=>{let d=`M${x} ${y1}`;for(let y=y1;y<y2;y+=12)d+=` q7 3 0 6 q-7 3 0 6`;return `<path d="${d}" style="fill:none;stroke:${c};stroke-width:2.2"/>`;};
+ let b='';
+ const top=(x,w)=>['code','data','files'].map((t,i)=>cellb(x+i*w/3,30,w/3,28,t,'var(--tg)')).join('');
+ b+=top(18,150)+cellb(43,72,100,26,'registers','var(--tb)')+cellb(43,104,100,26,'stack','var(--tb)')+wave(93,140,200);
+ b+=top(196,252);[238,322,406].forEach(x=>{b+=cellb(x-38,72,76,26,'registers','var(--tb)')+cellb(x-38,104,76,26,'stack','var(--tb)')+wave(x,140,200);});
+ b+=tx(93,222,'one thread','middle','sm','opacity:1;font-weight:700')+tx(322,222,'three threads','middle','sm','opacity:1;font-weight:700');
+ put('fig-threads',svg('0 0 460 232','Left, a process with one thread: code, data and files, one set of registers and one stack, and one thread. Right, a process with three threads: the code, data and files appear once and are shared, while each of the three threads has its own registers and its own stack.',b,460));
+ centre('fig-threads');}
+
+/* chapter 8: the thread models */
+{const wave=(x,y)=>`<path d="M${x} ${y} q6 4 0 8 q-6 4 0 8 q6 4 0 8" style="fill:none;stroke:var(--blue);stroke-width:2.2"/>`;
+ const P=[[90,'many-to-one',[-34,0,34],[0]],[236,'one-to-one',[-34,0,34],[-34,0,34]],[384,'many-to-many',[-34,0,34],[-22,22]]];
+ let b=tx(6,52,'user','start','ix','opacity:.9')+tx(6,150,'kernel','start','ix','opacity:.9');
+ for(const [cx,t,U,K] of P){for(const u of U)for(const k of K)if(t!=='one-to-one'||u===k)b+=line(cx+u,62,cx+k,132,'stroke:currentColor;stroke-opacity:.55;stroke-width:1.4');
+  for(const u of U)b+=wave(cx+u,36);
+  for(const k of K)b+=nd([cx+k,146],'k',{r:14,f:'var(--tg)'});
+  b+=tx(cx,190,t,'middle','sm','opacity:1;font-weight:700');}
+ put('fig-models',svg('0 0 460 200','Three thread models, with user threads drawn as wavy lines at the top and kernel threads as circles at the bottom. Many-to-one: three user threads all joined to one kernel thread. One-to-one: each of three user threads joined to its own kernel thread. Many-to-many: three user threads, each of which can be joined to either of two kernel threads.',b,460));
+ centre('fig-models');}
+
+/* chapter 9: the times of one process */
+{const X=sc(0,12,36,424),y=58,h=28,P=[[2,4,'ready'],[4,6,'runs'],[6,9,'ready'],[9,12,'runs']];
+ let b='';
+ for(const [a,e,t] of P)b+=rect(X(a)+1,y,X(e)-X(a)-2,h,t==='runs'?'fill:var(--be)':'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-width:1.2;stroke-dasharray:4 3',3)+tx((X(a)+X(e))/2,y+h/2+4.5,t,'middle','sm',`opacity:1${t==='runs'?';font-weight:700':''}`)+hit(X(a),y,X(e)-X(a),h,`${t==='runs'?'runs':'ready, waiting'} from ${a} to ${e}`);
+ b+=line(X(2),24,X(2),y-8,'stroke:var(--blue);stroke-width:1.8')+head(X(2),y-2,Math.PI/2,'var(--blue)')+tx(X(2),18,'arrives','middle','ix','opacity:1;fill:var(--blue)');
+ b+=line(X(12),24,X(12),y-8,'stroke:var(--green);stroke-width:1.8')+head(X(12),y-2,Math.PI/2,'var(--green)')+tx(X(12),18,'ends','middle','ix','opacity:1;fill:var(--green)');
+ b+=tAxis(X,y+h+12,[0,1,2,3,4,5,6,7,8,9,10,11,12]);
+ b+=brace(X(2),X(4),124,-1,'var(--red)')+tx(X(3),140,'response 2','middle','sm',halo('var(--red)'));
+ b+=brace(X(6),X(9),124,-1,'var(--red)')+tx(X(7.5),140,'waits again 3','middle','sm',halo('var(--red)'));
+ b+=brace(X(2),X(12),162,-1,'var(--blue)')+tx(X(7),178,'turnaround 10: runs 5, waits 5','middle','sm',halo('var(--blue)'));
+ put('fig-times',svg('0 0 460 188','One process on a time line from 0 to 12. It arrives at 2 and is ready but waiting until 4; it runs from 4 to 6; it waits again from 6 to 9; it runs from 9 to 12 and ends. Its response time, from 2 to 4, is 2; it waits again for 3; its turnaround time, from 2 to 12, is 10, of which it runs 5 and waits 5.',b,460));
+ centre('fig-times');}
+
+/* chapter 10: the convoy effect */
+{const X=sc(0,24,96,404),rows=[['long first',[['P1',0,18],['P2',18,21],['P3',21,24]]],['short first',[['P2',0,3],['P3',3,6],['P1',6,24]]]],B={P1:18,P2:3,P3:3};
+ let b=tx(434,22,'average','middle','ix','opacity:.9')+tx(434,34,'wait','middle','ix','opacity:.9');
+ rows.forEach(([lab,g],i)=>{const y=44+i*48,w=g.reduce((s,[n,a])=>s+a,0)/3;b+=tx(X(0)-8,y+18,lab,'end','sm','opacity:1;font-weight:700')+gRow(g,X,y,28)+tx(434,y+19,String(w),'middle','lab');});
+ b+=tAxis(X,150,[0,3,6,18,21,24]);
+ put('fig-convoy',svg('0 0 460 172','Three processes that arrive together with bursts of 18, 3 and 3. Long first: P1 runs 0 to 18, P2 18 to 21, P3 21 to 24; the waits are 0, 18 and 21, an average of 13. Short first: P2 runs 0 to 3, P3 3 to 6, P1 6 to 24; the waits are 0, 3 and 6, an average of 3.',b,460));
+ centre('fig-convoy');}
+
+/* chapter 11: guessing the next burst */
+{const al=.5,T=[8,6,10,2],G=[12];for(const t of T)G.push(al*t+(1-al)*G[G.length-1]);
+ const X=sc(1,5,90,404),Y=sc(0,14,196,40);
+ let b='';for(let v=0;v<=14;v+=2)b+=line(X(1)-14,Y(v),X(5)+14,Y(v),`stroke:currentColor;stroke-opacity:${v?.12:.6};stroke-width:1.2`)+tx(X(1)-22,Y(v)+4,String(v),'end','ix','opacity:.8');
+ for(let i=1;i<=5;i++)b+=tx(X(i),Y(0)+18,String(i),'middle','ix','opacity:.8');
+ b+=tx(X(3),Y(0)+38,'burst number','middle','sm','opacity:.9')+tx(X(1)-22,Y(14)-14,'time','end','ix','opacity:.9');
+ const pts=a=>a.map((v,i)=>[X(i+1),Y(v)]);
+ b+=poly(pts(G),'stroke:var(--blue);stroke-width:2')+poly(pts(T),'stroke:var(--gold);stroke-width:2');
+ G.forEach((v,i)=>{const up=i>=T.length||v>T[i];b+=pdot(X(i+1),Y(v),'var(--blue)')+tx(X(i+1),Y(v)+(up?-10:19),String(v),'middle','sm','opacity:1;font-weight:700;fill:var(--blue)')+vhit([X(i+1),Y(v)],`guess τ${i+1} = ${v}`,12);});
+ T.forEach((v,i)=>{const up=v>G[i];b+=rect(X(i+1)-4.5,Y(v)-4.5,9,9,'fill:var(--gold);stroke:var(--bg);stroke-width:2')+tx(X(i+1),Y(v)+(up?-10:19),String(v),'middle','sm','opacity:1;font-weight:700;fill:var(--gold)')+vhit([X(i+1),Y(v)],`burst t${i+1} = ${v}`,12);});
+ b+=key(150,22,'stroke:var(--blue);stroke-width:2','guess τ')+key(280,22,'stroke:var(--gold);stroke-width:2','burst t');
+ put('fig-predict',svg('0 0 460 242',`Bursts and guesses with α = 0.5 and a first guess of 12. The guesses τ1 to τ5 are ${and(G.map(String))}; the bursts t1 to t4 are ${and(T.map(String))}. Each guess lies halfway between the last burst and the last guess.`,b,460));
+ centre('fig-predict');}
+
+/* chapter 12: the example under SRTF, with the remaining times at each event */
+{const X=sc(0,15,40,420),{g}=sched(EX,'srtf'),y=34,h=26,ev=[0,1,3,4,5,8];
+ const ran=(n,t)=>g.filter(p=>p[0]===n).reduce((s,[,a,e])=>s+Math.max(0,Math.min(e,t)-a),0);
+ let b=gRow(g,X,y,h)+tAxis(X,y+h+12,[0,1,3,4,5,8,15]);
+ const cx=k=>62+k*67;
+ ev.forEach((t,k)=>{const ready=EX.filter(([n,a,bt])=>a<=t&&bt-ran(n,t)>0).map(([n,,bt])=>[n,bt-ran(n,t)]),runs=g.find(p=>p[1]===t)[0];
+  b+=tx(cx(k),122,`at ${t}`,'middle','sm','opacity:1;font-weight:700');
+  ready.forEach(([n,r],j)=>{const yy=134+j*24,on=n===runs;b+=(on?rect(cx(k)-27,yy,54,20,`fill:${pf(n)}`,10):'')+tx(cx(k),yy+14.5,`${n} ${r}`,'middle','sm',`opacity:${on?1:.8}${on?';font-weight:700':''}`)+hit(cx(k)-27,yy,54,20,`at ${t}: ${n} has ${r} left${on?', and runs':''}`);});});
+ put('fig-srtf',svg('0 0 460 212',`The example under SRTF: ${sayG(g)}. At 0, P1 has 8 left and runs. At 1, P1 has 7 and P2 2: P2 runs. At 3, P1 has 7 and P3 4: P3 runs. At 4, P1 7, P3 3 and P4 1: P4 runs. At 5, P1 7 and P3 3: P3 runs. At 8, only P1, with 7, is left.`,b,460));
+ centre('fig-srtf');}
+
+/* chapter 13: the example under round robin, with the queue at each slice */
+{const X=sc(0,15,40,420),{g,queues}=sched(EX,'rr',2),y=34,h=26;
+ let b=gRow(g,X,y,h)+tAxis(X,y+h+12,[...new Set(g.flatMap(p=>[p[1],p[2]]))]);
+ const cx=k=>54+k*50.5;
+ queues.forEach(([t,Q],k)=>{b+=tx(cx(k),122,`at ${t}`,'middle','sm','opacity:1;font-weight:700');
+  Q.forEach((n,j)=>{const yy=132+j*24;b+=rect(cx(k)-19,yy,38,20,j?'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-width:1.2':`fill:${pf(n)}`,4)+tx(cx(k),yy+14.5,n,'middle','sm',`opacity:1${j?'':';font-weight:700'}`);});});
+ put('fig-rr',svg('0 0 460 212',`The example under round robin with q = 2: ${sayG(g)}. The ready queue at the start of each slice, head first: `+queues.map(([t,Q])=>`at ${t}, ${Q.join(' ')}`).join('; ')+'.',b,460));
+ centre('fig-rr');}
+
+/* chapter 14: a three-level feedback queue */
+{const R=[[44,'Q0','round robin, 8 ms'],[118,'Q1','round robin, 16 ms'],[192,'Q2','FCFS']],qx=176,cw=26;
+ let b=par([[qx-26,10],[qx-26,R[0][0]],[qx-2,R[0][0]]])+tx(qx-32,20,'new','end','ix','opacity:.9');
+ R.forEach(([y,n,t],i)=>{b+=tx(8,y-2,n,'start','sm','opacity:1;font-weight:700')+tx(8,y+14,t,'start','ix','opacity:.9');
+  for(let k=0;k<4;k++)b+=rect(qx+k*cw,y-12,cw,24,`fill:${k===3?'var(--tb)':'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`);
+  b+=par([[qx+4*cw,y],[312,y]])+sbox(338,y,52,26,'CPU','fill:var(--tb);stroke:var(--blue);stroke-width:1.6','opacity:1;font-weight:700');
+  if(i<2){const ym=y+37;b+=par([[364,y],[392,y],[392,ym],[qx-40,ym],[qx-40,R[i+1][0]],[qx-2,R[i+1][0]]],'var(--red)',1.8)+tx(388,ym-6,i?'used all 16 ms':'used all 8 ms','end','ix',halo('var(--red)')+';font-weight:700');}});
+ b+=tx(436,R[0][0]-16,'priority','middle','ix','opacity:.9')+tx(436,R[0][0]+4,'high','middle','sm','opacity:1')+line(436,R[0][0]+12,436,R[2][0]-22,'stroke:currentColor;stroke-width:1.4;stroke-opacity:.7')+head(436,R[2][0]-14,Math.PI/2,'currentColor')+tx(436,R[2][0]+4,'low','middle','sm','opacity:1');
+ put('fig-mlfq',svg('0 0 460 214','Three ready queues. Q0, round robin with 8 ms, takes every new process; Q1, round robin with 16 ms, runs only when Q0 is empty; Q2, FCFS, runs only when both are empty. A process that uses all 8 ms in Q0 moves down to Q1, and one that uses all 16 ms in Q1 moves down to Q2.',b,460));
+ centre('fig-mlfq');}
+
+/* chapter 14: rate monotonic, the tasks of GATE 2015 */
+{const T=[['T1',3,1],['T2',7,2],['T3',20,4]],X=sc(0,14,52,428),H=14,rem=T.map(()=>0),runs=T.map(()=>[]);
+ for(let t=0;t<H;t++){T.forEach(([,p,e],i)=>{if(t%p===0)rem[i]+=e;});const k=rem.findIndex(r=>r>0);if(k>=0){rem[k]--;const r=runs[k],l=r[r.length-1];if(l&&l[2]===t)l[2]++;else r.push([T[k][0],t,t+1]);}}
+ let b='';const yr=i=>34+i*46;
+ T.forEach(([n,p],i)=>{const y=yr(i);b+=tx(X(0)-10,y+16,n,'end','sm','opacity:1;font-weight:700')+line(X(0),y+26,X(H),y+26,'stroke:currentColor;stroke-opacity:.25;stroke-width:1');
+  for(let t=0;t<=H;t+=p){b+=line(X(t),y-14,X(t),y-6,'stroke:currentColor;stroke-width:1.4;stroke-opacity:.75')+head(X(t),y-1,Math.PI/2,'currentColor');}
+  b+=gRow(runs[i],X,y+2,22,()=>pf('P'+(i+1)));});
+ const done=runs[2][runs[2].length-1][2];
+ b+=tx(X(done),yr(2)-6,`first job done at ${done}`,'end','sm','opacity:1;font-weight:700;fill:var(--green)');
+ b+=tAxis(X,yr(2)+44,[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]);
+ put('fig-rm',svg(`0 0 460 ${yr(2)+66}`,'Rate monotonic scheduling of three tasks from 0 to 14 ms. Arrows mark the releases: T1 every 3 ms, T2 every 7 ms, T3 at 0. T1 runs '+and(runs[0].map(([,a,e])=>`${a} to ${e}`))+'; T2 runs '+and(runs[1].map(([,a,e])=>`${a} to ${e}`))+'; T3 runs '+and(runs[2].map(([,a,e])=>`${a} to ${e}`))+`, so its first job is done at ${done}.`,b,460));
+ centre('fig-rm');}
+}
+</script>
+</body>
+</html>
