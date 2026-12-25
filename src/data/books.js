@@ -243,5 +243,15 @@ export const BOOKS = [
     chapters: { 'Routers & Routing Algorithms': '' },
     summary: 'What a router does and how forwarding differs from routing, least-cost paths and sink trees, Dijkstra’s algorithm worked by hand, link state routing with its link state packets, sequence numbers and flooding, the Bellman–Ford equation and distance vector routing in rounds, how to spot the links that carry no traffic, count to infinity, split horizon and poisoned reverse and where they fail, link state against distance vector, hierarchical routing and autonomous systems with RIP, OSPF and BGP, and the leaky bucket and the token bucket with burst times, with 13 of the 19 past GATE questions on the chapter worked in full and short answers for the other 6, in plain words with diagrams.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-cn-tcp-udp',
+    branch: 'CS',
+    subject: 'Computer Networks',
+    title: 'TCP and UDP, made simple',
+    file: '/book-content/cs/networks/tcp-udp.html',
+    chapters: { 'TCP, UDP': '' },
+    summary: 'Ports and sockets and how a host hands each segment to the right program, the UDP header and its checksum added by hand, the TCP header field by field, sequence and acknowledgement numbers counted byte by byte, the three-way handshake and how initial sequence numbers are chosen, closing a connection with FIN, half-close and TIME-WAIT, the state diagram, the socket calls of a client and a server, flow control with the receiver’s window and window scaling, round-trip estimates and timeouts with Karn’s rule and backoff, slow start and congestion avoidance round by round, timeouts and three duplicate ACKs in Tahoe and Reno, AIMD, and how a browser fetches a web page over TCP, with 32 of the 46 past GATE questions on the chapter worked in full and short answers for the other 14, in plain words with diagrams.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

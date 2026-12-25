@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>TCP and UDP for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: ports and sockets, UDP and its checksum, the TCP header, sequence and acknowledgement numbers, the three-way handshake, closing a connection and the TCP states, the socket calls, flow control with the receive window, round-trip time and the retransmission timeout, slow start and congestion avoidance, timeouts and three duplicate ACKs, and what happens when a browser opens a web page, with 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>TCP and UDP, made simple</h1>
+   <p class="lead">IP carries a packet from one host to another. The transport layer takes it the last step, to the right program on that host. UDP does just that and little more. TCP opens a connection, numbers every byte, resends what is lost, and slows down when the network gets crowded. This book shows how both work, with every number GATE asks about worked out by hand.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 46 past questions on this chapter, in 17 of the 20 years from 2007 to 2026. This book works 32 of them in full. The other 14 are about sliding windows, sequence numbers that wrap around, header fields and the token bucket; the earlier networks books work them, and Chapter 1 lists them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">TCP’s congestion window doubles every round trip in slow start, then grows by one segment per round trip. A timeout sends it back to 1; three duplicate ACKs only halve it.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#transport">Ports</a><a href="#udp">UDP</a><a href="#header">TCP header</a><a href="#seq">Byte numbers</a><a href="#open">Handshake</a><a href="#close">Closing</a><a href="#states">States</a><a href="#sockets">Sockets</a><a href="#flow">Flow control</a><a href="#rtt">Timeouts</a><a href="#cc">Slow start</a><a href="#loss">Losses</a><a href="#web">Web page</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 PORTS AND SOCKETS ============ -->
+<section id="transport" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Ports and sockets: from host to program</h2>
+ <div class="text">
+  <p>IP delivers each datagram to a host, named by its IP address. But a host runs many programs at once: a browser with several tabs, a mail program, a music app. The <strong>transport layer</strong> hands the data to the right one.</p>
+  <ul class="pts">
+   <li>It runs only in the two end hosts. Routers on the way read the IP header and pass the packet on; they do not look inside the transport header.</li>
+   <li>Its packet is called a <strong>segment</strong> (a UDP segment is often called a datagram). The segment travels inside an IP datagram, whose protocol field says what it carries: 6 for TCP, 17 for UDP.</li>
+  </ul>
+ </div>
+ <h3>Port numbers</h3>
+ <div class="text"><p>Each program that talks over the network uses a <strong>port number</strong>, 16 bits long, so from 0 to 65 535. Every transport header carries two of them: the source port and the destination port.</p><ul class="pts">
+  <li><strong>Well-known ports</strong>, 0 to 1023, belong to standard servers: 20 and 21 FTP, 22 SSH, 23 Telnet, 25 SMTP, 53 DNS, 67 and 68 DHCP, 80 HTTP, 110 POP3, 143 IMAP, 161 SNMP, 443 HTTPS.</li>
+  <li><strong>Registered ports</strong>, 1024 to 49 151, are listed for other services.</li>
+  <li><strong>Dynamic ports</strong>, 49 152 to 65 535, are handed out by the operating system to client programs, a fresh one for each connection, and given back afterwards.</li>
+ </ul></div>
+ <h3>Sockets</h3>
+ <div class="text"><p>A <strong>socket</strong> is the door between a program and the transport layer. The program writes data into it and reads data out of it. On the network, a socket is named by an IP address and a port: 10.0.0.5:80 is port 80 on host 10.0.0.5.</p><ul class="pts">
+  <li>At the sender, the transport layer gathers data from many sockets, adds a header to each piece and hands the segments to IP. This is <strong>multiplexing</strong>.</li>
+  <li>At the receiver, it reads the ports in each segment and passes the data up to the right socket. This is <strong>demultiplexing</strong>.</li>
+ </ul></div>
+ <h3>How UDP and TCP find the socket</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>UDP</strong> looks only at the destination IP address and port. Every datagram for port 53 of a host goes to the same socket, whoever sent it. The program reads the sender’s address from each datagram if it wants to reply.</li>
+  <li><strong>TCP</strong> looks at four numbers: source IP, source port, destination IP and destination port. A web server has one <strong>listening</strong> socket on port 80, which only takes new connections, and one more socket for each open connection.</li>
+ </ul></div>
+ <figure><div id="fig-demux"></div><figcaption>A web server on port 80 of 10.0.0.5 with three open connections: two from host A (ports 50 001 and 50 002) and one from host B (port 50 001). Each connection gets its own socket, picked by all four numbers. Host B may use 50 001 as well, because its IP address differs from A’s.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>A TCP connection is named by four numbers: both IP addresses and both ports. Change any one of them and it is a different connection. A UDP socket is named by two: its own IP address and port.</p></div>
+ <div class="box trap"><b>Trap</b><p>A port number names a program’s socket on one host, not the host. Two clients on different hosts may both use port 50 001 at the same moment; their connections to a server still differ, because their IP addresses differ.</p></div>
+ <h3>UDP and TCP side by side</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Feature</th><th>UDP</th><th>TCP</th></tr></thead>
+  <tbody>
+   <tr><td>Connection</td><td>None: just send</td><td>Opened by a three-way handshake, closed at the end</td></tr>
+   <tr><td>Delivery</td><td>May lose, repeat or reorder datagrams</td><td>Every byte, once, in order</td></tr>
+   <tr><td>Unit</td><td>Messages: one send is one datagram, and its edges are kept</td><td>A stream of bytes, with no edges between writes</td></tr>
+   <tr><td>Flow control</td><td>None</td><td>The receiver’s window</td></tr>
+   <tr><td>Congestion control</td><td>None</td><td>Slow start and congestion avoidance</td></tr>
+   <tr><td>Header</td><td>8 bytes</td><td>20 to 60 bytes</td></tr>
+   <tr><td>Talks to</td><td>One host, or many at once by broadcast and multicast</td><td>Exactly one other host</td></tr>
+   <tr><td>Used by</td><td>DNS, DHCP, SNMP, live voice and video</td><td>The web, mail, file transfer, remote login</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Fourteen questions the earlier books work</h3>
+ <div class="text"><p>Fourteen of the 46 past questions on this chapter are about sliding windows, sequence numbers that wrap around, header fields and the token bucket. The earlier networks books work them in full: the second, “Error control and flow control, made simple”, the third, “IP addresses and the IP header, made simple”, and the fourth, “Routers and routing algorithms, made simple”.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td>2007</td><td>The fewest bits for the sequence numbers of a sliding window that keeps a link of L km fully used</td><td>⌈log<sub>2</sub>((2LtR + K)/K)⌉, option (C)</td><td>The second book, Chapter 10</td></tr>
+   <tr><td>2009</td><td>The bits needed to number 1000-bit frames that fill a 25 ms link at 10<sup>6</sup> bits/s</td><td>l = 5, option (D)</td><td>The second book, Chapter 10</td></tr>
+   <tr><td>2014</td><td>The bits for Selective Repeat to use 60% of a 1.5 Mbps link with 50 ms latency</td><td>5</td><td>The second book, Chapter 12</td></tr>
+   <tr><td>2015</td><td>The bits for Go-Back-N to use the full capacity of an 8000 km link</td><td>8</td><td>The second book, Chapter 11</td></tr>
+   <tr><td>2015</td><td>The RTT after which TCP needs the window scale option, and the largest scaled window</td><td>500 ms and 65 535 × 2<sup>14</sup>, option (C)</td><td>The second book, Chapter 13</td></tr>
+   <tr><td>2016</td><td>The bits for Selective Repeat to use a satellite link fully</td><td>4</td><td>The second book, Chapter 12</td></tr>
+   <tr><td>2016</td><td>The time a full token bucket of 1 MB takes to send 12 MB</td><td>1.1 seconds</td><td>The fourth book, Chapter 13</td></tr>
+   <tr><td>2018</td><td>The time before the sequence number 1234 can come round again at 1 Gbps</td><td>34 seconds (34 to 35 accepted)</td><td>The second book, Chapter 13</td></tr>
+   <tr><td>2018</td><td>The lengths of a UDP port, a MAC address, IPv6’s next header and TCP’s sequence number</td><td>16, 48, 8 and 32 bits, option (C)</td><td>The third book, Chapter 13</td></tr>
+   <tr><td>2022</td><td>The bits that stop TCP’s numbers wrapping round within an MSL of 60 s at 1 Gbps</td><td>33</td><td>The second book, Chapter 13</td></tr>
+   <tr><td>2023</td><td>The valid lengths of the sequence number of a TCP-like protocol at 100 Mbps</td><td>32, 34 and 36 bits, options (B), (C) and (D)</td><td>The second book, Chapter 13</td></tr>
+   <tr><td>2025</td><td>ARP, and whether one TCP segment can carry data and an acknowledgement</td><td>(i) true and (ii) false, option (B)</td><td>The third book, Chapter 8</td></tr>
+   <tr><td>2025</td><td>The IP fragments of a UDP segment with 7488 bytes of data</td><td>6 fragments, the last of 116 bytes, option (D)</td><td>The third book, Chapter 11</td></tr>
+   <tr><td>2026</td><td>The bits to number every byte on a 3000 km link</td><td>30</td><td>The second book, Chapter 13</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 2 UDP ============ -->
+<section id="udp" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>UDP: send and forget</h2>
+ <div class="text">
+  <p>UDP, the User Datagram Protocol, adds just two things to IP: port numbers, to reach the right program, and a checksum, to spot damaged data. It sets nothing up in advance and remembers nothing afterwards. Each datagram stands on its own.</p>
+ </div>
+ <h3>The UDP header</h3>
+ <figure><div id="fig-udp"></div><figcaption>The UDP header is 8 bytes: four fields of 16 bits each. The data follows it.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li><strong>Source port</strong>, 16 bits: the sender’s port, so that a reply can come back. It may be 0 if no reply is wanted.</li>
+  <li><strong>Destination port</strong>, 16 bits: the receiving program’s port.</li>
+  <li><strong>Length</strong>, 16 bits: the whole datagram, header and data, in bytes. It is at least 8, the header alone.</li>
+  <li><strong>Checksum</strong>, 16 bits: covers the header, the data and a pseudo-header taken from IP, explained below.</li>
+ </ul></div>
+ <h3>How much data fits</h3>
+ <div class="text"><p>The length field can count up to 65 535 bytes. But the datagram rides inside an IPv4 datagram, which can itself be at most 65 535 bytes, header included. With a 20-byte IP header:</p></div>
+<pre class="calc">most data = 65 535 − 20 − 8
+          = 65 507 bytes</pre>
+ <div class="text"><p>A datagram larger than a link can carry is cut into IP fragments on the way; the third networks book shows how, in its Chapter 11.</p></div>
+ <div class="box trap"><b>Trap</b><p>The length field counts the header too. A length of 44 means 36 bytes of data.</p></div>
+ <h3>The checksum, worked</h3>
+ <div class="text"><p>The checksum is the same one’s complement sum that IP uses for its header, but it covers more:</p><ul class="pts">
+  <li>A <strong>pseudo-header</strong>: the source and destination IP addresses, a zero byte, the protocol number 17, and the UDP length. It is never sent; both ends just add it in. If a datagram reaches the wrong host or the wrong protocol, the sum comes out wrong and the datagram is dropped.</li>
+  <li>Then the UDP header, with its checksum field set to 0, and the data, padded with a zero byte if it has an odd length.</li>
+  <li>Add everything as 16-bit words. A carry out of the top bit is added back in at the bottom. Then flip every bit: that is the checksum.</li>
+ </ul><p>An example: 192.168.0.1 sends 2 bytes of data, “Hi”, from port 5000 to port 53 of 192.168.0.2. The datagram is 8 + 2 = 10 bytes long. In hexadecimal:</p></div>
+<pre class="calc">pseudo-header  C0A8 0001 C0A8 0002
+               0011 000A
+UDP header     1388 0035 000A 0000
+data           4869
+sum            1DD9E
+carry added    DD9E + 1 = DD9F
+checksum       flip DD9F = 2260</pre>
+ <div class="text"><p>The receiver adds the same words, with 2260 in the checksum field this time. The sum is FFFF, all ones, if nothing was damaged. Any other result means an error, and the datagram is thrown away.</p><ul class="pts">
+  <li>In IPv4 the checksum may be left out: all zeros means “not computed”. In IPv6 it must always be used.</li>
+  <li>UDP never tells anyone about a damaged datagram. It just drops it.</li>
+ </ul></div>
+ <h3>What UDP does not do</h3>
+ <div class="text"><ul class="pts">
+  <li>No connection: no handshake before the first datagram and nothing to close afterwards.</li>
+  <li>No acknowledgements and no resending: a lost datagram stays lost.</li>
+  <li>No ordering: datagrams may arrive in a different order from the one they were sent in.</li>
+  <li>No flow control and no congestion control: the sender sends as fast as its program likes.</li>
+ </ul></div>
+ <h3>Why anyone uses it</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>No set-up delay.</strong> A DNS lookup is one question and one answer. Over TCP it would need a handshake first, a whole round trip more.</li>
+  <li><strong>No state.</strong> A server keeps no connection for each client, so it can serve very many of them.</li>
+  <li><strong>A small header</strong>: 8 bytes against TCP’s 20 or more.</li>
+  <li><strong>The program sets the pace.</strong> In a live call, a late packet is useless; better to lose it than to wait for it to be resent.</li>
+  <li><strong>Broadcast and multicast.</strong> One datagram can go to many hosts. DHCP needs this, since a new host does not yet know the server’s address.</li>
+ </ul></div>
+ <h3>Which application uses which</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>Protocol</th><th>Transport</th><th>Port</th></tr></thead>
+  <tbody>
+   <tr><td>Looking up names</td><td>DNS</td><td>UDP (TCP for long answers and zone transfers)</td><td>53</td></tr>
+   <tr><td>Getting an address</td><td>DHCP</td><td>UDP</td><td>67 and 68</td></tr>
+   <tr><td>Managing devices</td><td>SNMP</td><td>UDP</td><td>161</td></tr>
+   <tr><td>Simple file transfer</td><td>TFTP</td><td>UDP</td><td>69</td></tr>
+   <tr><td>Routing inside a network</td><td>RIP</td><td>UDP</td><td>520</td></tr>
+   <tr><td>Live voice and video</td><td>RTP</td><td>UDP</td><td>dynamic</td></tr>
+   <tr><td>The web</td><td>HTTP, HTTPS</td><td>TCP</td><td>80, 443</td></tr>
+   <tr><td>Sending mail</td><td>SMTP</td><td>TCP</td><td>25</td></tr>
+   <tr><td>Reading mail</td><td>POP3, IMAP</td><td>TCP</td><td>110, 143</td></tr>
+   <tr><td>File transfer</td><td>FTP</td><td>TCP</td><td>21 for commands, 20 for data</td></tr>
+   <tr><td>Remote login</td><td>SSH, Telnet</td><td>TCP</td><td>22, 23</td></tr>
+   <tr><td>Routing between networks</td><td>BGP</td><td>TCP</td><td>179</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>UDP: DNS, DHCP, SNMP, TFTP, RIP, and live voice and video. TCP: everything that must arrive whole: the web, mail, file transfer, remote login and BGP.</p></div>
+ <div class="box trick"><b>Trick</b><p>For a which-transport question, ask two things. Would a late answer be worse than a lost one? Then UDP: live voice, video and games. Is it one short question and one short answer? Then UDP too: DNS, DHCP, SNMP. Must every byte arrive? Then TCP.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Which one of these uses UDP as its transport protocol? (A) HTTP (B) Telnet (C) DNS (D) SMTP</p></div>
+ <div class="text"><p>DNS, option (C). HTTP, Telnet and SMTP all run over TCP.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Which transport layer protocol is used to support electronic mail? (A) SMTP (B) IP (C) TCP (D) UDP</p></div>
+ <div class="text"><p>TCP, option (C). Mail must arrive whole, so it travels over TCP.</p></div>
+ <div class="box trap"><b>Trap</b><p>SMTP is the mail protocol itself, an application-layer protocol. The question asks for the transport layer, the protocol SMTP runs on: TCP. And IP is a network-layer protocol.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>The transport layer protocols used for real-time multimedia, file transfer, DNS and email are, in that order: (A) TCP, UDP, UDP and TCP (B) UDP, TCP, TCP and UDP (C) UDP, TCP, UDP and TCP (D) TCP, UDP, TCP and UDP</p></div>
+ <div class="text"><p>Live media cannot wait for resends: UDP. A file must arrive whole: TCP. DNS is one short question and answer: UDP. Email must arrive whole: TCP. Option (C).</p></div>
+</div></section>
+
+<!-- ============ 3 THE TCP HEADER ============ -->
+<section id="header" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>The TCP header, field by field</h2>
+ <div class="text"><p>TCP, the Transmission Control Protocol, does far more than UDP, and its header shows it. Without options it is 20 bytes long; with options, up to 60.</p></div>
+ <figure><div id="fig-tcp"></div><figcaption>The TCP header drawn 32 bits wide, one row per 4 bytes. The two sequence-number fields are shaded blue, the flags gold, and the window, which carries flow control, green.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li><strong>Source port</strong> and <strong>destination port</strong>, 16 bits each, as in UDP.</li>
+  <li><strong>Sequence number</strong>, 32 bits: the number of the first data byte in this segment (Chapter 4).</li>
+  <li><strong>Acknowledgement number</strong>, 32 bits: the number of the next byte the sender of this segment expects to receive. It counts only when the ACK flag is set.</li>
+  <li><strong>Header length</strong>, 4 bits, also called the data offset: the header’s size in 4-byte words, from 5 to 15, so 20 to 60 bytes.</li>
+  <li><strong>Flags</strong>, one bit each: URG, ACK, PSH, RST, SYN and FIN, explained below. Two more, CWR and ECE, carry congestion marks.</li>
+  <li><strong>Window</strong>, 16 bits: how many more bytes the sender of this segment can take in (Chapter 9).</li>
+  <li><strong>Checksum</strong>, 16 bits: worked out as in UDP, over a pseudo-header with protocol number 6, the header and the data. In TCP it is never left out.</li>
+  <li><strong>Urgent pointer</strong>, 16 bits: with URG set, it marks where urgent data ends.</li>
+  <li><strong>Options</strong>, 0 to 40 bytes, padded to a whole number of 4-byte words.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>TCP header: 20 bytes without options, 60 at most, so options take at most 40 bytes. Ports 16 bits, sequence and acknowledgement numbers 32 bits, window 16 bits.</p></div>
+ <h3>The flags</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Flag</th><th>Set when</th></tr></thead>
+  <tbody>
+   <tr><td>SYN</td><td>Opening a connection: the segment carries the sender’s first sequence number (Chapter 5)</td></tr>
+   <tr><td>ACK</td><td>The acknowledgement number is valid. Set in every segment of a connection except the very first SYN</td></tr>
+   <tr><td>FIN</td><td>The sender has no more data to send (Chapter 6)</td></tr>
+   <tr><td>RST</td><td>Reset: abort the connection at once, or refuse a segment for a connection that does not exist</td></tr>
+   <tr><td>PSH</td><td>Push: the receiver should hand the data to its program now, without waiting for more</td></tr>
+   <tr><td>URG</td><td>The segment carries urgent data, and the urgent pointer says where it ends</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Options</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>MSS</strong>, the maximum segment size: the most data one segment may carry, not counting any header. Each side announces its own in its SYN.</li>
+  <li><strong>Window scale</strong>: a shift count, from 0 to 14, sent in the SYN. Every window value is then multiplied by 2 to that power, so the window can reach 65 535 × 2<sup>14</sup>, about 1 GB, in place of 65 535 bytes.</li>
+  <li><strong>SACK</strong>, selective acknowledgement: the receiver lists blocks of bytes it holds beyond a gap, so that the sender resends only the missing ones.</li>
+  <li><strong>Timestamps</strong>: help to measure the round-trip time, and to tell an old segment from a new one when the sequence numbers come round again on a fast link.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>The MSS counts data only. On Ethernet, whose frames carry 1500 bytes, the MSS is 1500 − 20 (IP header) − 20 (TCP header) = 1460 bytes.</p></div>
+ <h3>Where is the data length?</h3>
+ <div class="text"><p>Unlike UDP, the TCP header has no length field. The receiver works the data length out from the IP header:</p></div>
+<pre class="calc">data = IP total length
+       − IP header − TCP header</pre>
+ <div class="text"><p>An example: an IPv4 datagram has total length 1500 and an IP header length field of 5. The TCP header length field inside it reads 1000 in binary.</p></div>
+<pre class="calc">IP header  = 5 × 4 = 20 bytes
+TCP header = 8 × 4 = 32 bytes
+options    = 32 − 20 = 12 bytes
+data       = 1500 − 20 − 32
+           = 1448 bytes</pre>
+ <div class="box trap"><b>Trap</b><p>The header length field counts 4-byte words, as IP’s does. If it reads 1010, the header is 10 × 4 = 40 bytes, not 10.</p></div>
+</div></section>
+
+<!-- ============ 4 NUMBERING BYTES ============ -->
+<section id="seq" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Numbering bytes: sequence and acknowledgement numbers</h2>
+ <div class="text"><p>The sliding window protocols of the second networks book number frames: 0, 1, 2 and so on. TCP numbers <strong>bytes</strong>. Every byte a side sends has its own number, and the numbers carry on from one segment to the next.</p></div>
+ <div class="text"><ul class="pts">
+  <li>The <strong>sequence number</strong> of a segment is the number of its first data byte.</li>
+  <li>The next segment’s sequence number is this one’s plus the number of data bytes in it.</li>
+  <li>The <strong>acknowledgement number</strong> is the number of the next byte the receiver expects. It says: every byte before this one has arrived.</li>
+  <li>A SYN and a FIN each use up one number, as if they were a byte. A segment that only acknowledges, with no data, no SYN and no FIN, uses none.</li>
+ </ul></div>
+ <h3>An example</h3>
+ <div class="text"><p>A client’s first sequence number is 7000. Its SYN uses 7000, so its data starts at 7001. It sends three segments, of 1000, 1000 and 500 bytes:</p></div>
+<pre class="calc">seg 1: seq 7001, bytes 7001 to 8000
+seg 2: seq 8001, bytes 8001 to 9000
+seg 3: seq 9001, bytes 9001 to 9500
+ACKs back: 8001, 9001, 9501</pre>
+ <div class="box trick"><b>Trick</b><p>Next sequence number = this sequence number + data bytes. Acknowledgement number = last byte received in order + 1.</p></div>
+ <h3>When a segment is lost</h3>
+ <figure><div id="fig-bytes"></div><figcaption>The same three segments, but segment 2 is lost. Segment 3 arrives out of order; the receiver keeps it and asks again for byte 8001, a duplicate ACK. When the lost segment is sent again, the receiver acknowledges everything at once: 9501.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>Acknowledgements are <strong>cumulative</strong>: 9501 confirms every byte up to 9500. A lost ACK does no harm if a later one gets through.</li>
+  <li>While a gap is open, every segment that arrives brings back the same acknowledgement number. These repeats are <strong>duplicate ACKs</strong>, and the sender reads them as a sign of a loss (Chapter 12).</li>
+  <li>TCP sits between the two protocols of the second book. Its acknowledgements are cumulative, as in Go-Back-N; but receivers keep segments that arrive out of order, and the sender resends only the missing one, as in Selective Repeat.</li>
+  <li>With the <strong>SACK</strong> option, the receiver can say exactly which blocks it holds beyond the gap, here 9001 to 9500.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>If a segment’s sequence number is m, the next one is not m + 1. It is m plus the number of data bytes in the segment: 7001 is followed by 8001 when the segment carries 1000 bytes.</p></div>
+ <h3>Both ways at once</h3>
+ <div class="text"><ul class="pts">
+  <li>A TCP connection is <strong>full duplex</strong>: both sides can send at the same time. Each direction has its own sequence numbers, starting from that side’s own first number.</li>
+  <li>A segment carrying data one way can carry, in the same header, the acknowledgement for data going the other way. This is <strong>piggybacking</strong>, and it saves sending separate ACK segments. (GATE 2025 asked this, in a question the third networks book works.)</li>
+  <li>A receiver need not acknowledge each segment at once. With <strong>delayed ACKs</strong>, it waits a little, at most 500 ms, in the hope of piggybacking, but sends at least one ACK for every two full-sized segments.</li>
+ </ul></div>
+ <h3>A stream of bytes, not of messages</h3>
+ <div class="text"><ul class="pts">
+  <li>A program can write any amount of data into a TCP socket, in pieces of any size. TCP keeps it in a send buffer and cuts it into segments of at most one MSS, as it sees fit.</li>
+  <li>The edges between writes are not kept. Two writes of 100 bytes may arrive as one read of 200, or as reads of 50 and 150. If the program needs messages, it must mark them itself, for example with a length in front of each.</li>
+  <li>UDP is the other way round: one send makes one datagram, and the receiver reads it whole.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2008</b><p>What is the largest amount of data that the application layer can pass on to the TCP layer below? (A) Any size (B) 2<sup>16</sup> bytes minus the size of the TCP header (C) 2<sup>16</sup> bytes (D) 1500 bytes</p></div>
+ <div class="text"><p>Any size, option (A). The program hands TCP a stream, and TCP cuts it into segments. The limits in the other options apply to one IP datagram or one Ethernet frame, not to what a program may write.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>I. TCP connections are full duplex. II. TCP has no option for selective acknowledgement. III. TCP connections are message streams. (A) Only I is correct (B) Only I and III are correct (C) Only II and III are correct (D) All of I, II and III are correct</p></div>
+ <div class="text"><p>I is correct. II is wrong: the SACK option is selective acknowledgement. III is wrong: TCP carries a byte stream with no message edges. Option (A).</p></div>
+ <h3>When the numbers come round</h3>
+ <div class="text"><p>Sequence numbers are 32 bits, so they run from 0 to 2<sup>32</sup> − 1 and then start again at 0. At 1 Gbps, 125 000 000 bytes a second, they come round quickly:</p></div>
+<pre class="calc">2^32 / (125 × 10^6) = 34.4 s</pre>
+ <div class="text"><p>An old segment still wandering in the network after that time could carry a number that is valid again. The second networks book works GATE’s questions on this in its Chapter 13. On fast links, TCP uses the timestamps option to tell such old segments apart.</p></div>
+</div></section>
+
+<!-- ============ 5 THE HANDSHAKE ============ -->
+<section id="open" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Opening a connection: the three-way handshake</h2>
+ <div class="text"><p>Before any data moves, the two sides agree to talk and tell each other their first sequence numbers. It takes three segments.</p><ol class="pts">
+  <li>The client sends a <strong>SYN</strong>: SYN = 1, ACK = 0, and its first sequence number x, its <strong>initial sequence number</strong> or ISN.</li>
+  <li>The server answers with a <strong>SYN+ACK</strong>: SYN = 1, ACK = 1, its own ISN y as the sequence number, and acknowledgement number x + 1.</li>
+  <li>The client sends an <strong>ACK</strong>: SYN = 0, ACK = 1, sequence number x + 1 and acknowledgement number y + 1.</li>
+ </ol></div>
+ <figure><div id="fig-hs"></div><figcaption>A handshake with the client’s ISN 2400 and the server’s 7100. Each SYN uses up one number, so the client’s data starts at byte 2401 and the server’s at 7101.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>Each SYN uses up one sequence number. That is why the acknowledgements are x + 1 and y + 1, and why the first data byte of each side is its ISN + 1.</li>
+  <li>The ACK flag is set in every segment after the first. Only the first two segments have SYN set.</li>
+  <li>The third segment may already carry data.</li>
+  <li>The SYNs also carry options: each side’s MSS, and the window scale and SACK options if they are to be used.</li>
+  <li>Both sides may send a SYN at the same moment. Each then answers the other’s SYN, and one connection opens, with four segments in all.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>SYN: seq x. SYN+ACK: seq y, ack x + 1. ACK: seq x + 1, ack y + 1. Data starts at x + 1 from the client and at y + 1 from the server.</p></div>
+ <div class="box trap"><b>Trap</b><p>In the SYN+ACK, the sequence number is the server’s own ISN, y. The client’s x + 1 goes in the acknowledgement field. Options that put x + 1 in the sequence field, or that acknowledge x and not x + 1, are wrong.</p></div>
+ <h3>Why three segments, not two</h3>
+ <div class="text"><ul class="pts">
+  <li>Both sides choose an ISN, and each must see its own number acknowledged. Two segments would confirm only the client’s.</li>
+  <li>An old SYN, delayed in the network from an attempt that ended long ago, may reach the server. The server answers it with a SYN+ACK. The client knows it never asked, so it replies with a RST, and no connection opens. With only two segments, the server would have opened a connection that nobody wanted.</li>
+ </ul></div>
+ <h3>Why the ISN is not 0</h3>
+ <div class="text"><ul class="pts">
+  <li>Segments of an earlier connection between the same two sockets may still be wandering in the network. If each new connection started at 0, such an old segment could fit into the new one’s numbers and be taken as new data.</li>
+  <li>An attacker who cannot see the traffic should not be able to guess the numbers and fake segments.</li>
+  <li>So each side picks its ISN afresh for every connection. The first TCP took it from a 32-bit clock that ticks every 4 µs, which comes back to the same value after 2<sup>32</sup> × 4 µs = 17 180 s, about 4.8 hours. Today the clock is mixed with a random number.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2021</b><p>P sends Q a connection request: SYN bit = 1, SEQ number = X, ACK bit = 0, where X and Y are the random 32-bit first sequence numbers of P and Q. Q accepts. Which is the header of the segment Q sends to P? (A) SYN bit = 1, SEQ number = X + 1, ACK bit = 0, ACK number = Y, FIN bit = 0 (B) SYN bit = 0, SEQ number = X + 1, ACK bit = 0, ACK number = Y, FIN bit = 1 (C) SYN bit = 1, SEQ number = Y, ACK bit = 1, ACK number = X + 1, FIN bit = 0 (D) SYN bit = 1, SEQ number = Y, ACK bit = 1, ACK number = X, FIN bit = 0</p></div>
+ <div class="text"><p>Q sends a SYN+ACK: SYN = 1, its own number Y, ACK = 1 and acknowledgement X + 1. Option (C).</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Client P opens a connection to server Q. N<sub>P</sub> is the sequence number in P’s SYN, and N<sub>Q</sub> the acknowledgement number in Q’s SYN+ACK. Which are correct? (A) N<sub>P</sub> is chosen at random by P. (B) N<sub>P</sub> is always 0 for a new connection. (C) N<sub>Q</sub> equals N<sub>P</sub>. (D) N<sub>Q</sub> equals N<sub>P</sub> + 1.</p></div>
+ <div class="text"><p>(A) and (D). The ISN is picked afresh, not fixed at 0, and the SYN uses one number, so Q acknowledges N<sub>P</sub> + 1.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>The three packets of the handshake are P1, P2 and P3, in order. Which are true about the flags set in them? (A) P3: SYN = 1, ACK = 1 (B) P2: SYN = 1, ACK = 1 (C) P2: SYN = 0, ACK = 1 (D) P1: SYN = 1</p></div>
+ <div class="text"><p>(B) and (D). P1 is the SYN, P2 the SYN+ACK, and P3 a plain ACK with SYN = 0.</p></div>
+ <h3>A question about the ISN clock</h3>
+ <div class="text"><p>GATE 2009 asked a harder question about a clock that gives the ISNs. It rests on one idea: a connection must never send a segment with a number that the clock will soon hand out to a new connection.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>The ISN of a TCP connection is taken from a time-of-day clock that keeps running even when the host is down: the low 32 bits of its counter, which goes up by 1 every millisecond. The maximum packet lifetime is 64 s. Which is closest to the minimum permissible rate at which the sequence numbers of a connection’s packets can increase? (A) 0.015/s (B) 0.064/s (C) 0.135/s (D) 0.327/s</p></div>
+ <div class="text"><ul class="pts">
+  <li>The clock hands out 1000 numbers a second. The numbers it will hand out in the next 64 s, the 64 × 1000 = 64 000 numbers just ahead of it, form a <strong>forbidden band</strong>. A segment sent now with one of these numbers could still be alive when a new connection starts with that number.</li>
+  <li>A connection starts with the clock’s number, then falls behind, since it climbs far more slowly than 1000 a second. After 2<sup>32</sup> ms, about 50 days, the clock has gone all the way round and comes back to the connection’s starting number, with the band just ahead of it.</li>
+  <li>If the connection is still open then, its numbers must have climbed past the band by that time: at least 64 000 numbers in one turn of the clock.</li>
+ </ul></div>
+ <figure><div id="fig-isn"></div><figcaption>Sequence numbers against time, not to scale. The clock’s numbers climb steeply and wrap round; the band of the next 64 s rides just ahead of them. The connection climbs slowly. By the time the clock comes round again, the connection must be above the band.</figcaption></figure>
+<pre class="calc">band     = 64 s × 1000/s = 64 000
+one turn = 2^32 ms = 4 294 967 s
+rate     ≥ 64 000 / 4 294 967
+         = 0.0149 per second</pre>
+ <div class="text"><p>Option (A). The question does not say how long the connection lasts; GATE’s answer comes from asking it to stay safe for one full turn of the clock.</p></div>
+</div></section>
+
+<!-- ============ 6 CLOSING ============ -->
+<section id="close" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Closing a connection</h2>
+ <div class="text"><p>A connection has two directions, and each is closed on its own. A side that has nothing more to send sends a <strong>FIN</strong>; the other side acknowledges it. Like a SYN, a FIN uses up one sequence number.</p></div>
+ <h3>Four segments</h3>
+ <div class="text"><p>Take the connection of Chapter 5. The client sent 1000 bytes, numbered 2401 to 3400, and the server sent 500, numbered 7101 to 7600. Then the client closes:</p><ol class="pts">
+  <li>Client: FIN, seq 3401, ack 7601. The client moves from ESTABLISHED to <strong>FIN-WAIT-1</strong>.</li>
+  <li>Server: ACK, seq 7601, ack 3402. The server moves to <strong>CLOSE-WAIT</strong>; when the ACK arrives, the client moves to <strong>FIN-WAIT-2</strong>.</li>
+  <li>When the server’s program calls close, the server sends its own FIN, seq 7601, ack 3402, and moves to <strong>LAST-ACK</strong>.</li>
+  <li>Client: ACK, seq 3402, ack 7602. The client moves to <strong>TIME-WAIT</strong>; the server, on getting this ACK, to CLOSED.</li>
+ </ol></div>
+ <figure><div id="fig-close"></div><figcaption>The four segments that close the connection, with each side’s state beside its time line. The client, which closed first, waits in TIME-WAIT for two segment lifetimes before it is CLOSED.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>If the server’s program closes straight away, the server can put its ACK and its FIN in one segment, and the close takes three segments.</li>
+  <li>Between steps 2 and 3 the server may go on sending data, and the client goes on receiving and acknowledging it. One direction is closed and the other is still open: a <strong>half-close</strong>.</li>
+  <li>Either side may close first: the server as well as the client. Both may even send their FINs at the same moment. Each then gets a FIN while it waits for an ACK, moves to <strong>CLOSING</strong>, and goes on to TIME-WAIT when its ACK arrives.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>The side that closes first passes through FIN-WAIT-1, FIN-WAIT-2 and TIME-WAIT. The other side passes through CLOSE-WAIT and LAST-ACK.</p></div>
+ <div class="box trap"><b>Trap</b><p>CLOSE-WAIT belongs to the side that received the first FIN: it waits for its own program to call close. FIN-WAIT-2 belongs to the side that sent the first FIN: its FIN has been acknowledged, and it waits for the other side’s FIN.</p></div>
+ <h3>Why TIME-WAIT</h3>
+ <div class="text"><p>The side that closed first stays in TIME-WAIT for twice the <strong>maximum segment lifetime</strong>, 2 × MSL, before it forgets the connection. The MSL is how long a segment can survive in the network; RFC 793 suggests 2 minutes, so TIME-WAIT lasts 4 minutes, but many systems use less.</p><ul class="pts">
+  <li>If its last ACK is lost, the other side will send its FIN again. A side still in TIME-WAIT can answer it.</li>
+  <li>Any old segment of this connection still in the network dies out before a new connection between the same two sockets can begin.</li>
+ </ul></div>
+ <h3>RST: closing at once</h3>
+ <div class="text"><ul class="pts">
+  <li>A side can abort a connection by sending a <strong>RST</strong>. Data not yet delivered is thrown away, and nothing is acknowledged.</li>
+  <li>A host also sends a RST when a segment arrives for a connection it does not have, for example a SYN to a port where no program is listening.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2017</b><p>After its data transfer, a TCP client calls close and sends a FIN to the server. The server’s TCP replies with an ACK, which the client’s TCP receives. In which state does the client’s TCP wait for the server’s FIN? (A) LAST-ACK (B) TIME-WAIT (C) FIN-WAIT-1 (D) FIN-WAIT-2</p></div>
+ <div class="text"><p>The client’s FIN has been acknowledged, and it waits for the server’s FIN: FIN-WAIT-2, option (D). It was in FIN-WAIT-1 only until the ACK came, and it reaches TIME-WAIT only after the server’s FIN.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Which statement about a TCP connection between a client and a server is true? (A) The client and server use a two-way handshake before data transmission starts. (B) The server cannot start closing the connection before the client does. (C) The TCP connection is half-duplex. (D) The client and server can start closing the connection at the same time.</p></div>
+ <div class="text"><p>Option (D): both may send their FINs at once. The handshake has three segments, the server may close first, and the connection is full duplex.</p></div>
+</div></section>
+
+<!-- ============ 7 STATES, TIMERS AND CRASHES ============ -->
+<section id="states" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>TCP states, timers and crashes</h2>
+ <div class="text"><p>Each end of a connection is always in one of eleven <strong>states</strong>. A segment that arrives, or a call by the program, moves it to the next. RFC 793 draws them all in its state diagram; the two usual paths are drawn below.</p></div>
+ <figure><div id="fig-states"></div><figcaption>The usual path of a client that opens and then closes first, on the left, and of a server, on the right. Beside each arrow is what moves the state on: “in” for a segment that arrives, “out” for one that is sent.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>State</th><th>Who is in it</th><th>Waiting for</th></tr></thead>
+  <tbody>
+   <tr><td>CLOSED</td><td>No connection</td><td>Nothing</td></tr>
+   <tr><td>LISTEN</td><td>A server, after listen</td><td>A SYN from a client</td></tr>
+   <tr><td>SYN-SENT</td><td>A client, after sending its SYN</td><td>The SYN+ACK</td></tr>
+   <tr><td>SYN-RECEIVED</td><td>A server, after sending its SYN+ACK</td><td>The client’s ACK</td></tr>
+   <tr><td>ESTABLISHED</td><td>Both sides, once the handshake is done</td><td>Nothing: data flows both ways</td></tr>
+   <tr><td>FIN-WAIT-1</td><td>The side that closes first, after sending its FIN</td><td>The ACK of its FIN</td></tr>
+   <tr><td>FIN-WAIT-2</td><td>The same side, once that ACK has come</td><td>The other side’s FIN</td></tr>
+   <tr><td>CLOSING</td><td>A side that gets a FIN while it waits for the ACK of its own</td><td>The ACK of its FIN</td></tr>
+   <tr><td>TIME-WAIT</td><td>The side that closed first, after it acknowledges the other’s FIN</td><td>2 × MSL to pass</td></tr>
+   <tr><td>CLOSE-WAIT</td><td>The other side, after it acknowledges the first FIN</td><td>Its own program to call close</td></tr>
+   <tr><td>LAST-ACK</td><td>That side, after sending its own FIN</td><td>The ACK of its FIN</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Read a state’s name as what the side is doing. SYN-SENT: has sent a SYN. FIN-WAIT: has sent a FIN and waits. CLOSE-WAIT: has been asked to close and waits for its program. LAST-ACK: waits for the last ACK. TIME-WAIT: just lets time pass.</p></div>
+ <h3>TCP’s four timers</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Timer</th><th>Started when</th><th>When it runs out</th></tr></thead>
+  <tbody>
+   <tr><td>Retransmission</td><td>A segment is sent</td><td>Send the oldest unacknowledged segment again and double the timeout (Chapter 10)</td></tr>
+   <tr><td>Persist</td><td>The receiver has announced a window of 0</td><td>Send a 1-byte probe, so that a lost window update cannot leave both sides waiting for ever (Chapter 9)</td></tr>
+   <tr><td>Keepalive</td><td>The connection has been idle for a long time, usually 2 hours</td><td>Send a probe; after several probes go unanswered, close the connection</td></tr>
+   <tr><td>TIME-WAIT</td><td>The side that closed first acknowledges the last FIN</td><td>Forget the connection, after 2 × MSL</td></tr>
+  </tbody>
+ </table></div>
+ <h3>When a host crashes</h3>
+ <div class="text"><ul class="pts">
+  <li>A host that crashes sends nothing. Its connections just stop.</li>
+  <li>The other end is not told. If it is only waiting to receive, and does not use the keepalive timer, it may wait for ever. Its connection is <strong>half-open</strong>: open at one end only.</li>
+  <li>When the crashed host restarts, it has forgotten every connection. Its server programs can listen on their ports again straight away.</li>
+  <li>If the other end now sends a segment on the old connection, the restarted host finds no connection for it and answers with a <strong>RST</strong>. The other end then closes its side.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>A FIN comes only from a program that closes normally. A crash and reboot, an aborted connection, and a SYN to a port where nobody listens all get a RST.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>A TCP server listens on port P of host S, and a client is connected to it. While the connection is open, S crashes and reboots. The client does not use the TCP keepalive timer. Which behaviours are possible? (A) If the client was waiting to receive a packet, it may wait indefinitely. (B) The server program on S can listen on P after the reboot. (C) If the client sends a packet after the reboot, it will receive a RST segment. (D) If the client sends a packet after the reboot, it will receive a FIN segment.</p></div>
+ <div class="text"><p>(A), (B) and (C). Nothing tells a waiting client about the crash; after the reboot the port is free to listen on again; and a segment for the forgotten connection gets a RST. No FIN is sent, because no program closed the connection.</p></div>
+</div></section>
+
+<!-- ============ 8 SOCKETS ============ -->
+<section id="sockets" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Sockets: the calls a program makes</h2>
+ <div class="text"><p>A program uses TCP through a handful of system calls, the socket API. GATE asks which call does what, and in what order they come.</p></div>
+ <h3>The server’s calls</h3>
+ <div class="text"><ol class="pts">
+  <li><strong>socket</strong>: make a new socket. Nothing is sent.</li>
+  <li><strong>bind</strong>: give it a port, such as 80, and an address.</li>
+  <li><strong>listen</strong>: make it a <strong>passive</strong> socket, one that waits for connections instead of making them, and set the length of its queue, the backlog. The state goes from CLOSED to LISTEN.</li>
+  <li><strong>accept</strong>: take the next finished connection from the queue. It returns a <strong>new</strong> socket for that connection; the listening socket stays as it is, ready for more. If the queue is empty, accept waits.</li>
+  <li><strong>recv</strong> and <strong>send</strong> on the new socket, then <strong>close</strong>.</li>
+ </ol></div>
+ <h3>The client’s calls</h3>
+ <div class="text"><ol class="pts">
+  <li><strong>socket</strong>: make a socket. The client usually skips bind; the system gives it a dynamic port.</li>
+  <li><strong>connect</strong>, naming the server’s address and port: the client’s TCP sends the SYN, and connect returns once the SYN+ACK has come and the ACK has gone out.</li>
+  <li><strong>send</strong> and <strong>recv</strong>, then <strong>close</strong>, which sends the FIN.</li>
+ </ol></div>
+ <figure><div id="fig-sockets"></div><figcaption>The server’s calls on the left and the client’s on the right, in the order they are made. The handshake runs between connect and the listening socket; accept only takes the finished connection from the queue.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>The server is like a phone line: bind a number to it, listen for the ring, accept the call, then talk. The client just dials: connect.</p></div>
+ <h3>Who does the handshake</h3>
+ <div class="text"><ul class="pts">
+  <li>The handshake is done by the operating systems’ TCP, not by the programs. Once a socket is listening, the server’s TCP answers each SYN by itself and puts each finished connection in the queue.</li>
+  <li>So a client’s connect can succeed even before the server’s program calls accept. Its data waits in the server’s buffer until the program accepts the connection and reads it.</li>
+  <li>If no socket is listening on the port, the server’s TCP answers the SYN with a RST, and connect fails: “connection refused”.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>Server: socket, bind, listen, accept, then recv and send. Client: socket, connect, then send and recv. connect sends the SYN; listen makes a socket passive; accept returns a new socket; close sends the FIN.</p></div>
+ <div class="box trap"><b>Trap</b><p>bind and listen send nothing. accept sends nothing either: the server’s TCP has already answered the SYN. The only call that sends a SYN is connect.</p></div>
+ <h3>UDP sockets</h3>
+ <div class="text"><ul class="pts">
+  <li>A UDP server calls socket and bind, then <strong>recvfrom</strong>, which returns a datagram and its sender’s address, and <strong>sendto</strong>, which names the receiver each time. There is no listen and no accept.</li>
+  <li>A program may call <strong>connect on a UDP socket</strong>. Nothing is sent: UDP just records the peer’s address. After that the program can use send and recv without naming the peer, datagrams from any other address are not delivered to the socket, and errors such as “port unreachable” are reported to it.</li>
+  <li>A connected UDP socket talks to that one peer only. The program may call connect again to change the peer.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of these system calls results in the sending of SYN packets? (A) socket (B) bind (C) listen (D) connect</p></div>
+ <div class="text"><p>connect, option (D).</p></div>
+ <div class="box key"><b>GATE 2008</b><p>A server process S calls socket, bind and listen, in that order, and is then preempted. A client process P then calls socket and connect, to connect to S. S has not called accept. Which of these could happen? (A) connect returns successfully. (B) connect blocks. (C) connect returns an error. (D) connect causes a core dump.</p></div>
+ <div class="text"><p>S is listening, so its TCP finishes the handshake and queues the connection without waiting for accept. connect returns successfully: option (A).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Which socket function turns an unconnected active TCP socket into a passive socket? (A) connect (B) bind (C) listen (D) accept</p></div>
+ <div class="text"><p>listen, option (C).</p></div>
+ <div class="box key"><b>GATE 2015</b><p>In the UNIX socket API, in which order must a server process call accept, bind, listen and recv? (A) listen, accept, bind, recv (B) bind, listen, accept, recv (C) bind, accept, listen, recv (D) accept, listen, bind, recv</p></div>
+ <div class="text"><p>bind, listen, accept, recv: option (B).</p></div>
+ <div class="box key"><b>GATE 2017</b><p>A Linux machine supports connected UDP sockets: UDP sockets on which connect has been called. I. A connected UDP socket can be used to talk to several peers at the same time. II. A process can successfully call connect again on a UDP socket that is already connected. Which are correct? (A) I only (B) II only (C) Both I and II (D) Neither I nor II</p></div>
+ <div class="text"><p>I is false: a connected UDP socket talks to its one peer only. II is true: calling connect again changes the peer. Option (B).</p></div>
+</div></section>
+
+<!-- ============ 9 FLOW CONTROL ============ -->
+<section id="flow" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Flow control: the receive window</h2>
+ <div class="text"><p>A fast sender could flood a slow receiver. <strong>Flow control</strong> stops this: the receiver tells the sender how much more it can take, and the sender never sends more than that.</p></div>
+ <h3>The receive window</h3>
+ <div class="text"><ul class="pts">
+  <li>Data that arrives waits in the receiver’s <strong>buffer</strong> until the program reads it.</li>
+  <li>The free space in the buffer is the <strong>receive window</strong>, rwnd. The receiver puts it in the window field of every segment it sends back.</li>
+  <li>The sender keeps the bytes it has sent but not yet seen acknowledged, the bytes <strong>in flight</strong>, at or below rwnd.</li>
+ </ul></div>
+<pre class="calc">rwnd = buffer
+       − (last byte received
+          − last byte read)
+in flight = last byte sent
+            − last byte acked ≤ rwnd</pre>
+ <figure><div id="fig-rwnd"></div><figcaption>Top: a receiver’s 4096-byte buffer holding 2048 bytes that its program has not read yet, so it advertises a window of 2048. Bottom: the sender’s view of its bytes. Those acknowledged are done; those in flight count against the window; it may send only what is left of the window.</figcaption></figure>
+ <h3>The window moves all the time</h3>
+ <div class="text"><p>The window shrinks as data waits in the buffer and grows when the program reads it. A receiver with a 4096-byte buffer:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Event</th><th>Bytes waiting</th><th>Window advertised</th></tr></thead>
+  <tbody>
+   <tr><td>Start</td><td>0</td><td>4096</td></tr>
+   <tr><td>2048 bytes arrive</td><td>2048</td><td>2048</td></tr>
+   <tr><td>2048 more arrive</td><td>4096</td><td>0</td></tr>
+   <tr><td>The program reads 3072</td><td>1024</td><td>3072</td></tr>
+   <tr><td>1024 bytes arrive</td><td>2048</td><td>2048</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><ul class="pts">
+  <li>At a window of 0 the sender stops. When the program reads, the receiver sends a <strong>window update</strong>, a segment carrying the new window.</li>
+  <li>If that update were lost, each side would wait for the other for ever. So while the window is 0, the sender’s <strong>persist timer</strong> makes it send a tiny probe now and then, and each probe draws a reply with the current window.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>The advertised window is not fixed for the connection. It changes with almost every segment, as the buffer fills and empties.</p></div>
+ <h3>One window per round trip</h3>
+ <div class="text"><p>A sender can send at most one window of data and must then wait for acknowledgements, which take a round trip to come back. So however fast the link is:</p></div>
+<pre class="calc">throughput ≤ window / RTT</pre>
+ <div class="text"><p>With the largest window the 16-bit field can hold, 65 535 bytes, and a round trip of 100 ms:</p></div>
+<pre class="calc">65 535 × 8 bits / 0.1 s
+= 5 242 800 bits/s ≈ 5.24 Mbps</pre>
+ <div class="text"><p>To keep a link busy, the window must cover a whole round trip of data: window ≥ bandwidth × RTT, the <strong>bandwidth-delay product</strong>. For 100 Mbps and a round trip of 80 ms:</p></div>
+<pre class="calc">need = 100 × 10^6 × 0.08 / 8
+     = 1 000 000 bytes
+1 000 000 / 65 535 = 15.3
+2^4 = 16 ≥ 15.3: scale shift 4</pre>
+ <div class="text"><p>The window scale option, sent in the SYN, makes every window value count 2<sup>4</sup> = 16 times: up to 65 535 × 16 = 1 048 560 bytes, which is enough.</p></div>
+ <div class="box key"><b>Remember</b><p>rwnd = free space in the receiver’s buffer. Bytes in flight ≤ rwnd. Throughput ≤ window / RTT, so to fill a link, window ≥ bandwidth × RTT.</p></div>
+ <h3>Silly windows</h3>
+ <div class="text"><ul class="pts">
+  <li>If a program reads one byte at a time, the receiver may announce windows of one byte, and the sender may send segments of one byte, each with 40 bytes of headers. This waste is the <strong>silly window syndrome</strong>.</li>
+  <li><strong>Clark’s fix</strong>, at the receiver: announce a window of 0 until there is room for a full segment or half the buffer is free.</li>
+  <li><strong>Nagle’s algorithm</strong>, at the sender: while any data is unacknowledged, hold back small pieces and send them together when the ACK comes. Programs that need every keystroke at once, such as games, can turn it off.</li>
+ </ul></div>
+</div></section>
+
+<!-- ============ 10 RTT AND TIMEOUT ============ -->
+<section id="rtt" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Round-trip time and the retransmission timeout</h2>
+ <div class="text"><p>When a segment is sent, TCP starts a timer. If the acknowledgement has not come when the timer runs out, the segment is sent again. The waiting time is the <strong>retransmission timeout</strong>, RTO.</p><ul class="pts">
+  <li>Too short, and TCP resends segments that were only slow, wasting the network.</li>
+  <li>Too long, and a lost segment waits needlessly before it is sent again.</li>
+  <li>So the RTO must be a little more than the round-trip time, RTT. But the RTT changes all the time, with the queues on the way, so TCP keeps measuring it.</li>
+ </ul></div>
+ <h3>Smoothing the measurements</h3>
+ <div class="text"><p>Each time an acknowledgement comes back, TCP measures one <strong>sample</strong> of the RTT. It does not trust one sample alone, but blends each new sample into a running average, the <strong>estimated RTT</strong>, E. It also tracks how much the samples swing, the <strong>deviation</strong>, D.</p></div>
+<pre class="calc">E   = (1 − α) × E + α × sample
+D   = (1 − β) × D
+      + β × |sample − E|
+RTO = E + 4 × D
+with α = 1/8 and β = 1/4</pre>
+ <div class="text"><p>An example: E is 80 ms and D is 8 ms when two samples come in, 96 ms and then 66 ms. E is updated first, and D uses the new E:</p></div>
+<pre class="calc">sample 96:
+E = 7/8 × 80 + 1/8 × 96 = 82
+D = 3/4 × 8 + 1/4 × |96 − 82|
+  = 6 + 3.5 = 9.5
+RTO = 82 + 4 × 9.5 = 120 ms
+sample 66:
+E = 7/8 × 82 + 1/8 × 66 = 80
+D = 3/4 × 9.5 + 1/4 × |66 − 80|
+  = 7.125 + 3.5 = 10.625
+RTO = 80 + 4 × 10.625 = 122.5 ms</pre>
+ <figure><div id="fig-rtt"></div><figcaption>Ten samples, as dots, with the estimate E as a solid line and the timeout E + 4D as a dashed line, starting from E = 80 ms and D = 8 ms. The jump to 130 ms moves E only a little, but the timeout rises at once, because the deviation grows.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>For the first sample R of a connection, TCP sets E = R and D = R/2, so the RTO is R + 4 × R/2 = 3R. Before any sample, it uses a fixed starting value, 1 second today.</li>
+  <li>The first TCP used no deviation, just RTO = 2 × E. Adding 4D makes the timeout follow the swings of the network.</li>
+  <li>The RFC that sets out the rule, RFC 6298, updates D first, with the old E. Most textbooks update E first, as here. If a question says which order, follow it.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>E = 7/8 E + 1/8 sample. D = 3/4 D + 1/4 |sample − E|. RTO = E + 4D. The first sample R gives an RTO of 3R.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check which weight goes with the old estimate. In TCP’s rule the new sample gets 1/8. A question that says α = 0.9 and gives the rule as α × old + (1 − α) × new means the old estimate gets 0.9: with old 30 ms and sample 26 ms, that is 0.9 × 30 + 0.1 × 26 = 29.6 ms.</p></div>
+ <h3>Karn’s algorithm, and backing off</h3>
+ <div class="text"><ul class="pts">
+  <li>When a segment has been sent twice and an ACK comes back, nobody knows which copy it answers. So TCP takes <strong>no sample from a resent segment</strong>.</li>
+  <li>Each time the timer runs out, TCP <strong>doubles the RTO</strong>: exponential backoff. A network that is losing segments is probably crowded, and resending faster would only make it worse.</li>
+  <li>The doubled value stays until an ACK comes for a segment that was sent only once; then the formula takes over again.</li>
+ </ul><p>A segment whose RTO is 1.5 s is lost three times:</p></div>
+<pre class="calc">send 1 at 0 s,    timeout 1.5 s
+send 2 at 1.5 s,  timeout 3 s
+send 3 at 4.5 s,  timeout 6 s
+send 4 at 10.5 s</pre>
+ <div class="box key"><b>GATE 2015</b><p>Two hosts use a TCP connection to transfer a large file. Which of these statements are FALSE? I. If the sequence number of a segment is m, then the sequence number of the next segment is always m + 1. II. If the estimated round-trip time at some moment is t seconds, the retransmission timeout is always set to t seconds or more. III. The size of the advertised window never changes during the connection. IV. The number of unacknowledged bytes at the sender is always at most the advertised window. (A) III only (B) I and III only (C) I and IV only (D) II and IV only</p></div>
+ <div class="text"><ul class="pts">
+  <li>I is false: the next number is m plus the data bytes in the segment (Chapter 4).</li>
+  <li>II is true: the RTO is E + 4D, never less than E.</li>
+  <li>III is false: the window changes as the receiver’s buffer fills and empties (Chapter 9).</li>
+  <li>IV is true: that is the rule of flow control.</li>
+ </ul><p>I and III are false: option (B).</p></div>
+</div></section>
+
+<!-- ============ 11 CONGESTION CONTROL ============ -->
+<section id="cc" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Congestion control: slow start and congestion avoidance</h2>
+ <div class="text"><p>When too many senders push packets through one router, its queue fills and it starts dropping packets. Resent packets then crowd the network even more. This is <strong>congestion</strong>. Flow control protects the receiver; congestion control protects the network in between.</p><ul class="pts">
+  <li>No router tells TCP how busy the network is. TCP guesses: a lost segment means the network is crowded.</li>
+  <li>The sender keeps a <strong>congestion window</strong>, cwnd: how much it believes the network can carry.</li>
+  <li>It sends at most the smaller of the two windows: <strong>min(cwnd, rwnd)</strong> bytes in flight.</li>
+ </ul></div>
+ <h3>Slow start</h3>
+ <div class="text"><ul class="pts">
+  <li>A new connection starts with cwnd = 1 MSS, unless a question says otherwise.</li>
+  <li>Every ACK that arrives adds 1 MSS to cwnd. A window of W segments brings back W ACKs in one round trip, so the window <strong>doubles every RTT</strong>: 1, 2, 4, 8 segments. The growth is exponential.</li>
+  <li>It is called slow only because it starts from one segment.</li>
+ </ul></div>
+ <figure><div id="fig-ss"></div><figcaption>Slow start, round by round. Each ACK lets the sender send two more segments, so each round trip carries twice as many as the last: 1, 2, 4, then 8.</figcaption></figure>
+ <h3>Congestion avoidance</h3>
+ <div class="text"><ul class="pts">
+  <li>Doubling cannot go on for ever. When cwnd reaches the <strong>slow start threshold</strong>, ssthresh, TCP switches to <strong>congestion avoidance</strong>: cwnd grows by 1 MSS per RTT. The growth is now linear.</li>
+  <li>Each ACK adds a small piece, MSS × MSS / cwnd, so that one window of ACKs adds one MSS.</li>
+  <li>If doubling would jump past ssthresh, cwnd is set to ssthresh, and linear growth starts from there.</li>
+ </ul></div>
+ <div class="text"><p>An example: MSS 1 KB, ssthresh 16 KB, and a large receiver’s window. The window used in each round trip:</p></div>
+<pre class="calc">round:  1  2  3  4  5  6  7  8
+cwnd:   1  2  4  8 16 17 18 19 KB
+        slow start  | avoidance</pre>
+ <div class="box key"><b>Remember</b><p>Slow start: cwnd doubles every RTT, from 1 MSS up to ssthresh. Congestion avoidance: cwnd grows by 1 MSS every RTT. The sender uses min(cwnd, rwnd).</p></div>
+ <div class="box trick"><b>Trick</b><p>In slow start from 1 MSS, round k sends 2<sup>k − 1</sup> segments, and by the end of round k, 2<sup>k</sup> − 1 segments have gone. To reach a window of W segments takes log<sub>2</sub> W round trips; each MSS past ssthresh takes one round trip more.</p></div>
+ <div class="box trap"><b>Trap</b><p>Slow start adds 1 MSS per ACK, which doubles the window per RTT. “Doubles per ACK” and “grows by 1 MSS per RTT” are both wrong for slow start; the second describes congestion avoidance.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>In the slow start phase of TCP’s congestion control, the size of the congestion window (A) does not increase (B) increases linearly (C) increases quadratically (D) increases exponentially</p></div>
+ <div class="text"><p>It doubles every round trip: exponentially, option (D).</p></div>
+ <div class="box key"><b>GATE 2018</b><p>About the slow start phase: (i) cwnd increases by 2 MSS on every successful acknowledgement. (ii) cwnd roughly doubles on every successful acknowledgement. (iii) cwnd increases by 1 MSS every round-trip time. (iv) cwnd roughly doubles every round-trip time. (A) Only (ii) and (iii) are true (B) Only (i) and (iii) are true (C) Only (iv) is true (D) Only (i) and (iv) are true</p></div>
+ <div class="text"><p>Each ACK adds 1 MSS, not 2, and does not double the window; one MSS per RTT is congestion avoidance. Only (iv) is true: option (C).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A new TCP connection has a receiver’s window of 48 KB that never changes, an MSS of 2 KB and a slow start threshold of 16 KB, with 1 K = 2<sup>10</sup>. There are no timeouts and no duplicate ACKs. How many rounds of transmission does the congestion control algorithm need to reach the congestion avoidance phase?</p></div>
+<pre class="calc">ssthresh = 16/2 = 8 MSS
+rwnd     = 48/2 = 24 MSS
+round 1: 1 MSS
+round 2: 2 MSS
+round 3: 4 MSS
+round 4: 8 MSS = ssthresh</pre>
+ <div class="text"><p>The receiver’s window never gets in the way. In the 4th round the window reaches the threshold, and the connection is in congestion avoidance: 4.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A TCP sender has opened a connection and starts sending. Its slow start threshold is 10 000 segments and the round-trip time is fixed at 1 ms. It always has data to send, the segments are numbered from 1, and none is lost. Let t be the time, in ms, at which the sending of segment 2000 starts. (A) 9 ≤ t &lt; 10 (B) 10 ≤ t &lt; 11 (C) 11 ≤ t &lt; 12 (D) 12 ≤ t &lt; 13</p></div>
+ <div class="text"><p>The threshold is far away, so the window just doubles, one round per millisecond:</p></div>
+<pre class="calc">t = 0:  segment 1
+t = 1:  segments 2 to 3
+t = 2:  segments 4 to 7
+t = k:  segments 2^k to 2^(k+1) − 1
+t = 10: segments 1024 to 2047</pre>
+ <div class="text"><p>Segment 2000 goes out in the round that starts at 10 ms, before the next one starts at 11 ms: option (B).</p></div>
+ <div class="box key"><b>GATE 2020</b><p>A TCP connection has a round-trip time of 6 ms, a receiver’s window of 50 KB, a slow start threshold of 32 KB and an MSS of 2 KB. It is set up at time t = 0, and there are no timeouts and no errors. What is the congestion window, in KB, at time t + 60 ms, after all acknowledgements are processed?</p></div>
+<pre class="calc">t (ms):  0  6 12 18 24
+cwnd:    2  4  8 16 32  slow start
+t (ms): 30 36 42 48 54 60
+cwnd:   34 36 38 40 42 44</pre>
+ <div class="text"><p>At 24 ms the window reaches the threshold, 32 KB. From then on it grows by one MSS, 2 KB, per round trip, and at 60 ms it is 44 KB, still under the receiver’s 50 KB: 44.</p></div>
+</div></section>
+
+<!-- ============ 12 LOSSES ============ -->
+<section id="loss" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>When a segment is lost: timeouts and three duplicate ACKs</h2>
+ <div class="text"><p>TCP learns of a loss in one of two ways, and reacts more strongly to the first.</p><ul class="pts">
+  <li>A <strong>timeout</strong>: no ACK came at all before the timer ran out. Perhaps nothing is getting through, so this is taken as heavy congestion.</li>
+  <li><strong>Three duplicate ACKs</strong>: the receiver keeps asking for the same byte, so later segments are arriving and only one is missing. This is mild congestion. One or two duplicates may just mean segments came out of order, so TCP waits for three.</li>
+ </ul></div>
+ <h3>After a timeout</h3>
+ <div class="text"><ul class="pts">
+  <li>ssthresh = cwnd / 2: half the window at the moment of the loss.</li>
+  <li>cwnd = 1 MSS, and slow start begins again.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2014</b><p>The congestion window of a TCP connection is 32 KB when a timeout occurs. The round-trip time is 100 ms and the MSS is 2 KB. How long, in ms, does the connection take to get back to a congestion window of 32 KB?</p></div>
+<pre class="calc">ssthresh = 32/2 = 16 KB, cwnd = 2 KB
+slow start: 2 → 4 → 8 → 16    3 RTTs
+avoidance: 16 → 18 → … → 32   8 RTTs
+total: 11 RTTs = 11 × 100 = 1100 ms</pre>
+ <figure><div id="fig-cwnd"></div><figcaption>GATE 2014’s connection, after the timeout. Slow start takes the window from 2 KB to the new threshold of 16 KB in 3 round trips; congestion avoidance adds 2 KB per round trip and reaches 32 KB after 8 more.</figcaption></figure>
+ <div class="text"><p>1100 ms. GATE accepted 1100 to 1300, since some count one more round trip, for the window of 32 KB to be used.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>A TCP connection’s congestion window is 12 MSS when a timeout occurs because of a lost packet. All the segments sent in the next two RTTs are acknowledged. What is the congestion window, in MSS, during the third RTT?</p></div>
+<pre class="calc">ssthresh = 12/2 = 6 MSS
+RTT 1: cwnd 1
+RTT 2: cwnd 2
+RTT 3: cwnd 4</pre>
+ <div class="text"><p>The window is still doubling and has not reached the threshold of 6: 4.</p></div>
+ <div class="box trap"><b>Trap</b><p>After a loss, ssthresh becomes half the window at the moment of the loss, not half of the old ssthresh. And the window starts again from 1 MSS, not from the new ssthresh.</p></div>
+ <h3>After three duplicate ACKs</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Fast retransmit</strong>: the missing segment is sent again at once, without waiting for the timer.</li>
+  <li><strong>TCP Tahoe</strong>, the older version, then does just what it does after a timeout: ssthresh = cwnd / 2 and cwnd = 1 MSS.</li>
+  <li><strong>TCP Reno</strong> uses <strong>fast recovery</strong>: ssthresh = cwnd / 2 and cwnd = ssthresh, and it carries on with congestion avoidance, skipping slow start. On a timeout, Reno too drops to 1 MSS.</li>
+ </ul></div>
+ <figure><div id="fig-reno"></div><figcaption>The window is 16 MSS when three duplicate ACKs arrive. Reno halves it to 8 and goes on growing by one per round trip; Tahoe falls to 1, doubles back up to the threshold of 8, then grows by one.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>Timeout: ssthresh = cwnd/2, cwnd = 1, slow start. Three duplicate ACKs: resend at once; Reno sets cwnd = ssthresh = cwnd/2 and carries on linearly, Tahoe drops to 1.</p></div>
+ <h3>A question GATE gave marks to all</h3>
+ <div class="box key"><b>GATE 2012</b><p>In an instance of TCP’s AIMD algorithm, the window at the start of slow start is 2 MSS, and the threshold at the start of the first transmission is 8 MSS. A timeout occurs during the fifth transmission. What is the congestion window at the end of the tenth transmission? (A) 8 MSS (B) 14 MSS (C) 7 MSS (D) 12 MSS</p></div>
+<pre class="calc">sent:  1  2  3  4  5
+cwnd:  2  4  8  9 10  timeout
+ssthresh = 10/2 = 5
+sent:  6  7  8  9 10
+cwnd:  2  4  5  6  7</pre>
+ <div class="text"><p>The window grows from 2 to the threshold, 8, then by one per transmission. The timeout at 10 sets the threshold to 5, and slow start restarts at 2; doubling 4 would pass 5, so the window stops at 5. The tenth transmission uses a window of 7 MSS, and its ACKs raise it to 8 MSS at its end: the usual answer is option (A).</p><p>But the question can be read in other ways. The window used during the tenth transmission is 7, and a restart at 1 MSS after the timeout also ends at 7: option (C). GATE gave every candidate the marks.</p></div>
+ <h3>AIMD and the sawtooth</h3>
+ <div class="text"><ul class="pts">
+  <li>In the long run, TCP adds one MSS per round trip and halves the window at each loss: <strong>additive increase, multiplicative decrease</strong>, AIMD. Drawn over time, the window is a sawtooth, as at the top of this book.</li>
+  <li>If the window climbs from W/2 to W and is then halved, again and again, its average is 3W/4. So the average throughput is about 0.75 × W × MSS / RTT.</li>
+  <li>For example, with W = 64 segments of 1500 bytes and a round trip of 100 ms: 0.75 × 64 × 1500 × 8 / 0.1 = 5 760 000 bits/s, about 5.76 Mbps.</li>
+  <li>When several connections share a crowded link, AIMD moves them towards equal shares: each adds the same amount, but a larger window loses more when it is halved.</li>
+ </ul></div>
+</div></section>
+
+<!-- ============ 13 A WEB PAGE ============ -->
+<section id="web" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Opening a web page: DNS, TCP and HTTP</h2>
+ <div class="text"><p>GATE likes to ask what leaves a computer, and in what order, when a browser opens a page. Everything in this book comes together here.</p></div>
+ <h3>The order of the packets</h3>
+ <div class="text"><p>A browser opens http://www.example.com/index.html on a computer whose caches are empty.</p><ol class="pts">
+  <li><strong>DNS query</strong>, over UDP to port 53: the browser needs the server’s IP address before it can send it anything. The answer comes back.</li>
+  <li><strong>TCP SYN</strong> to port 80 of that address; the SYN+ACK comes back, and the ACK goes out.</li>
+  <li><strong>HTTP GET</strong> for the page, usually in the segment with that ACK or just after it. The page comes back.</li>
+  <li>The browser reads the page, finds the images in it, and sends an <strong>HTTP GET</strong> for each.</li>
+ </ol></div>
+ <figure><div id="fig-web"></div><figcaption>A page with two images, fetched over one TCP connection. The DNS lookup comes first, then the handshake, then the request for the page; the images are asked for only once the page has arrived.</figcaption></figure>
+ <div class="box key"><b>Remember</b><p>DNS first, then the TCP handshake, then HTTP: the page, and only after it the objects the page names. No HTTP request can go out before its TCP connection is open.</p></div>
+ <h3>Persistent and non-persistent HTTP</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Non-persistent</strong> HTTP, the default of HTTP 1.0: one TCP connection for each object. The server closes it after sending the object. A page with 5 images needs 6 connections.</li>
+  <li><strong>Persistent</strong> HTTP, the default of HTTP 1.1: the connection stays open, and every object on the same server travels over it, even several pages. An object on another server needs its own connection to that server.</li>
+  <li><strong>Pipelining</strong>, in HTTP 1.1: the browser sends the next request without waiting for the last answer to finish.</li>
+  <li>Browsers also open a few connections in <strong>parallel</strong>, to fetch several objects at once.</li>
+ </ul></div>
+ <h3>How long a page takes</h3>
+ <div class="text"><p>Each TCP connection costs one round trip for the handshake, and each request costs one round trip more for its answer. Take a page with 4 small images on one server, a round trip of 20 ms, and the server’s address already known; sending times are too small to count.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>How</th><th>Round trips</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Non-persistent, one object at a time</td><td>5 objects × 2 = 10</td><td>200 ms</td></tr>
+   <tr><td>Non-persistent, 4 connections in parallel</td><td>2 for the page + 2 for the images = 4</td><td>80 ms</td></tr>
+   <tr><td>Persistent, without pipelining</td><td>2 for the page + 4 × 1 = 6</td><td>120 ms</td></tr>
+   <tr><td>Persistent, with pipelining</td><td>2 for the page + 1 = 3</td><td>60 ms</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Count round trips. Each new connection: 1 for the handshake. Each request: 1 more. Requests sent together, by pipelining or in parallel, share one round trip.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Put in order the steps of an exchange between a browser and a web server: 1. The browser requests a webpage using HTTP. 2. The browser establishes a TCP connection with the server. 3. The server sends the requested webpage using HTTP. 4. The browser resolves the domain name using DNS. (A) 4, 2, 1, 3 (B) 1, 2, 3, 4 (C) 4, 1, 2, 3 (D) 2, 4, 1, 3</p></div>
+ <div class="text"><p>DNS, TCP, request, answer: 4, 2, 1, 3, option (A).</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A host has just been restarted, and its browser asks a remote server for a webpage. In which order does the host send these packets? (A) HTTP GET request, DNS query, TCP SYN (B) DNS query, HTTP GET request, TCP SYN (C) DNS query, TCP SYN, HTTP GET request (D) TCP SYN, DNS query, HTTP GET request</p></div>
+ <div class="text"><p>After a restart, the DNS cache is empty, so the DNS query comes first; then the SYN, and only then the GET. Option (C).</p></div>
+ <div class="box key"><b>GATE 2024</b><p>A browser opens a single TCP connection to fetch a whole webpage: an index page with several embedded images. All caches are empty at first. These packets leave the user’s computer in some order: (i) HTTP GET for the index page, (ii) DNS request for the server’s IP address, (iii) HTTP GET for an image, (iv) TCP SYN to open the connection. What is their order, earliest first? (A) (iv), (ii), (iii), (i) (B) (ii), (iv), (iii), (i) (C) (ii), (iv), (i), (iii) (D) (iv), (ii), (i), (iii)</p></div>
+ <div class="text"><p>DNS, SYN, the index page, then the image the page names: (ii), (iv), (i), (iii), option (C).</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A browser on client Q fetches a static HTML page from HTTP server S. The page has exactly one embedded image, also on S. With no caching, which is correct about loading the page with its image? (A) Q needs at least 2 HTTP requests to S, each necessarily on a separate TCP connection. (B) Q needs at least 2 HTTP requests to S, but one TCP connection to S is enough. (C) One HTTP request from Q to S is enough, and one TCP connection between them is needed for it. (D) One HTTP request from Q to S is enough, and it can be done with no TCP connection at all.</p></div>
+ <div class="text"><p>The page and the image are two objects, so two requests are needed; with persistent HTTP both can use one connection. Option (B).</p></div>
+ <div class="box key"><b>GATE 2020</b><p>A browser asks a web server for a page. Its cache is empty, and it sends HTTP requests in non-persistent mode. The page has text and five very small images. What is the smallest number of TCP connections needed to show the whole page?</p></div>
+ <div class="text"><p>One connection for each object: 1 for the page and 5 for the images, 6 in all.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>About a browser talking to a web server over HTTP 1.1, which are true? (A) It can download several objects of the same page over the same TCP connection, if they are on the same server. (B) It can download several objects of the same page over the same TCP connection, even if they are on different servers. (C) It can send the request for one object without waiting for an earlier requested object to be downloaded completely. (D) It can download several pages from the same server over a single TCP connection.</p></div>
+ <div class="text"><p>(A), (C) and (D): persistent connections and pipelining. (B) is false, since a TCP connection joins exactly two hosts; an object on another server needs a connection to that server.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Transport layer</td><td>Takes the data to the right program on the host, by port number. It runs only in the two end hosts.</td></tr>
+   <tr><td>Port numbers</td><td>16 bits, 0 to 65 535. Well-known 0 to 1023, registered 1024 to 49 151, dynamic 49 152 to 65 535.</td></tr>
+   <tr><td>Well-known ports</td><td>FTP 20 and 21, SSH 22, Telnet 23, SMTP 25, DNS 53, DHCP 67 and 68, HTTP 80, POP3 110, IMAP 143, SNMP 161, HTTPS 443.</td></tr>
+   <tr><td>Socket</td><td>An IP address and a port. Multiplexing at the sender, demultiplexing at the receiver.</td></tr>
+   <tr><td>Finding the socket</td><td>UDP: destination address and port. TCP: four numbers, both addresses and both ports.</td></tr>
+   <tr><td>Protocol field</td><td>6 for TCP, 17 for UDP.</td></tr>
+   <tr><td>UDP header</td><td>8 bytes: source port, destination port, length and checksum, 16 bits each.</td></tr>
+   <tr><td>UDP length</td><td>Counts the header too: data = length − 8.</td></tr>
+   <tr><td>Most UDP data</td><td>65 535 − 20 − 8 = 65 507 bytes over IPv4.</td></tr>
+   <tr><td>Checksum</td><td>Add the 16-bit words, putting carries back in at the bottom, then flip every bit. The receiver’s sum is FFFF if nothing was damaged.</td></tr>
+   <tr><td>Pseudo-header</td><td>Both IP addresses, a zero byte, the protocol and the length: added in, never sent.</td></tr>
+   <tr><td>UDP checksum</td><td>Optional in IPv4, where 0 means none; required in IPv6.</td></tr>
+   <tr><td>Over UDP</td><td>DNS, DHCP, SNMP, TFTP, RIP, live voice and video.</td></tr>
+   <tr><td>Over TCP</td><td>HTTP, SMTP, POP3, IMAP, FTP, SSH, Telnet and BGP.</td></tr>
+   <tr><td>Why UDP</td><td>No handshake, no state, an 8-byte header, the program sets the pace, broadcast and multicast.</td></tr>
+   <tr><td>TCP header</td><td>20 bytes without options, 60 at most; options take at most 40.</td></tr>
+   <tr><td>TCP field sizes</td><td>Ports 16 bits, sequence and acknowledgement numbers 32, header length 4, window 16, checksum 16, urgent pointer 16.</td></tr>
+   <tr><td>Header length</td><td>Counts 4-byte words, 5 to 15.</td></tr>
+   <tr><td>Data length</td><td>IP total length − IP header − TCP header: TCP has no length field.</td></tr>
+   <tr><td>Flags</td><td>SYN opens, FIN closes, RST aborts, ACK makes the acknowledgement number valid, PSH delivers at once, URG marks urgent data.</td></tr>
+   <tr><td>MSS</td><td>Data only, announced in the SYN: 1500 − 20 − 20 = 1460 on Ethernet.</td></tr>
+   <tr><td>Window scale</td><td>A shift of 0 to 14, sent in the SYN: windows up to 65 535 × 2<sup>14</sup>.</td></tr>
+   <tr><td>Sequence number</td><td>The number of the segment’s first data byte. The next one is this one plus the data bytes.</td></tr>
+   <tr><td>Acknowledgement number</td><td>The next byte expected. It confirms every byte before it.</td></tr>
+   <tr><td>SYN and FIN</td><td>Each uses one sequence number. A bare ACK uses none.</td></tr>
+   <tr><td>Duplicate ACK</td><td>The same acknowledgement number again: a gap at the receiver.</td></tr>
+   <tr><td>TCP’s repairs</td><td>Cumulative ACKs as in Go-Back-N; out-of-order segments kept and only the missing one resent, as in Selective Repeat. SACK lists the blocks held.</td></tr>
+   <tr><td>Full duplex</td><td>Both ways at once, each way with its own numbers. ACKs piggyback on data going back.</td></tr>
+   <tr><td>Byte stream</td><td>A program may write any amount; message edges are not kept.</td></tr>
+   <tr><td>Wrap-around</td><td>32-bit numbers come round after 2<sup>32</sup> bytes: 34.4 s at 1 Gbps.</td></tr>
+   <tr><td>Handshake</td><td>SYN seq x; SYN+ACK seq y, ack x + 1; ACK seq x + 1, ack y + 1.</td></tr>
+   <tr><td>Handshake flags</td><td>First segment SYN, second SYN and ACK, third ACK only.</td></tr>
+   <tr><td>First data byte</td><td>ISN + 1, on each side.</td></tr>
+   <tr><td>Why three segments</td><td>Each side’s ISN gets acknowledged, and an old duplicate SYN cannot open a connection.</td></tr>
+   <tr><td>The ISN</td><td>Picked afresh for each connection, never fixed at 0.</td></tr>
+   <tr><td>The ISN clock</td><td>GATE 2009: least rate = numbers handed out in one lifetime ÷ time for one turn of the clock = 64 000 / 4 294 967 ≈ 0.015 per second.</td></tr>
+   <tr><td>Closing</td><td>A FIN and an ACK in each direction: 4 segments, or 3 if the second ACK and FIN go together.</td></tr>
+   <tr><td>Half-close</td><td>After one side’s FIN, the other direction can still carry data.</td></tr>
+   <tr><td>Who closes</td><td>Either side may close first, or both at once.</td></tr>
+   <tr><td>The closer’s states</td><td>FIN-WAIT-1, FIN-WAIT-2, TIME-WAIT.</td></tr>
+   <tr><td>The other side’s states</td><td>CLOSE-WAIT, LAST-ACK.</td></tr>
+   <tr><td>TIME-WAIT</td><td>2 × MSL: to resend the last ACK if needed, and to let old segments die out.</td></tr>
+   <tr><td>RST</td><td>Aborts at once. Also the answer to a segment for a connection that does not exist.</td></tr>
+   <tr><td>Eleven states</td><td>CLOSED, LISTEN, SYN-SENT, SYN-RECEIVED, ESTABLISHED, FIN-WAIT-1, FIN-WAIT-2, CLOSING, TIME-WAIT, CLOSE-WAIT, LAST-ACK.</td></tr>
+   <tr><td>Four timers</td><td>Retransmission, persist, keepalive and TIME-WAIT.</td></tr>
+   <tr><td>After a crash</td><td>A waiting peer may wait for ever; after the reboot the port can be listened on again; old segments get a RST, never a FIN.</td></tr>
+   <tr><td>Server calls</td><td>socket, bind, listen, accept, then recv and send, then close.</td></tr>
+   <tr><td>Client calls</td><td>socket, connect, then send and recv, then close.</td></tr>
+   <tr><td>connect</td><td>Sends the SYN and returns once the handshake is done, even before the server calls accept.</td></tr>
+   <tr><td>listen and accept</td><td>listen makes the socket passive and sends nothing; accept takes a finished connection from the queue and returns a new socket.</td></tr>
+   <tr><td>Connected UDP socket</td><td>connect sends nothing; the socket talks to one peer only, and connect may be called again to change it.</td></tr>
+   <tr><td>Receive window</td><td>rwnd = buffer − (last byte received − last byte read).</td></tr>
+   <tr><td>Flow control rule</td><td>Bytes in flight ≤ rwnd. The window changes all the time.</td></tr>
+   <tr><td>Zero window</td><td>The sender stops; its persist timer sends probes.</td></tr>
+   <tr><td>Throughput cap</td><td>At most window / RTT. To fill a link, window ≥ bandwidth × RTT.</td></tr>
+   <tr><td>Silly window</td><td>Clark’s fix at the receiver, Nagle’s algorithm at the sender.</td></tr>
+   <tr><td>RTT estimate</td><td>E = 7/8 E + 1/8 sample.</td></tr>
+   <tr><td>Deviation</td><td>D = 3/4 D + 1/4 |sample − E|.</td></tr>
+   <tr><td>Timeout</td><td>RTO = E + 4D. The first sample R gives 3R.</td></tr>
+   <tr><td>Karn’s algorithm</td><td>No samples from resent segments; double the RTO at each timeout.</td></tr>
+   <tr><td>Window used</td><td>min(cwnd, rwnd).</td></tr>
+   <tr><td>Slow start</td><td>From 1 MSS, +1 MSS per ACK: the window doubles every RTT, up to ssthresh.</td></tr>
+   <tr><td>Congestion avoidance</td><td>+1 MSS per RTT, once cwnd reaches ssthresh.</td></tr>
+   <tr><td>At the threshold</td><td>If doubling would pass ssthresh, the window stops at ssthresh.</td></tr>
+   <tr><td>Counting rounds</td><td>In slow start, round k sends 2<sup>k − 1</sup> segments; by the end of round k, 2<sup>k</sup> − 1 have gone.</td></tr>
+   <tr><td>After a timeout</td><td>ssthresh = cwnd/2, cwnd = 1 MSS, slow start again.</td></tr>
+   <tr><td>Three duplicate ACKs</td><td>Fast retransmit. Reno: cwnd = ssthresh = cwnd/2, then linear growth. Tahoe: cwnd = 1, as after a timeout.</td></tr>
+   <tr><td>AIMD</td><td>+1 MSS per RTT, halved at each loss: a sawtooth whose average is 3W/4.</td></tr>
+   <tr><td>Opening a page</td><td>DNS query, TCP SYN, HTTP GET for the page, then GETs for the objects it names.</td></tr>
+   <tr><td>Non-persistent HTTP</td><td>One connection per object: a page with n images needs n + 1.</td></tr>
+   <tr><td>Persistent HTTP</td><td>One connection per server, for many objects and even many pages.</td></tr>
+   <tr><td>Pipelining</td><td>The next request goes out before the last answer is in.</td></tr>
+   <tr><td>Page time</td><td>1 RTT for each handshake and 1 for each request; handshakes or requests sent together share one.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Sockets on a server <span class="meta">NAT · 1 mark</span></h3>
+  <p>A web server program listens on port 80. Five clients are connected to it: three from host P, from ports 40 000, 40 001 and 40 002, and two from host Q, from ports 40 000 and 40 001. How many TCP sockets does the server program have open?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>One listening socket, plus one socket for each of the 5 connections. Q’s port 40 000 does not clash with P’s port 40 000: the hosts’ IP addresses differ, so the four numbers of the two connections differ.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · One socket or two <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A DNS server on host S uses UDP port 53. Hosts A and B each send it a query, both from their own port 5000. Which of these are true?</p>
+  <ol class="op"><li>(A) Both queries are delivered to the same socket on S.</li><li>(B) S needs a separate socket for each of the two hosts.</li><li>(C) If the server used TCP on port 53, the two clients’ connections would be told apart by their IP addresses.</li><li>(D) Two hosts cannot send to one server from the same source port at the same time.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>UDP picks the socket by the destination address and port alone, so both queries reach the one socket bound to port 53. TCP uses all four numbers, and here only the clients’ addresses differ. (D) is false: a port belongs to a host, so both hosts may use 5000.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Which port <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Match each protocol with its well-known port. P. HTTP, Q. SMTP, R. DNS, S. SSH; 1. 22, 2. 25, 3. 53, 4. 80.</p>
+  <ol class="op"><li>(A) P-4, Q-3, R-2, S-1</li><li>(B) P-2, Q-4, R-3, S-1</li><li>(C) P-4, Q-2, R-3, S-1</li><li>(D) P-4, Q-2, R-1, S-3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>HTTP 80, SMTP 25, DNS 53 and SSH 22.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Data in a datagram <span class="meta">NAT · 1 mark</span></h3>
+  <p>A UDP header, in hexadecimal, is 04 D2 00 35 00 2C 7A 11. How many bytes of data does the datagram carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 36</p>
+<pre class="calc">source port 04D2 = 1234
+dest. port  0035 = 53, DNS
+length      002C = 44
+data = 44 − 8 = 36 bytes</pre>
+  <p>The length field counts the 8-byte header too.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The largest datagram <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the most data, in bytes, that one UDP datagram can carry inside one IPv4 datagram with no IP options?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65 507</p>
+<pre class="calc">65 535 − 20 − 8 = 65 507</pre>
+  <p>IP’s total length field caps the whole datagram at 65 535 bytes, and the IP and UDP headers take 20 and 8 of them.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · A checksum <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A sender adds up these three 16-bit words, written in hexadecimal, to make a UDP checksum: 6F2A, B3C4 and 7A11. What is the checksum?</p>
+  <ol class="op"><li>(A) 62FF</li><li>(B) 9D00</li><li>(C) 6300</li><li>(D) 9CFF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">6F2A + B3C4 = 122EE
+carry back:   22EE + 1 = 22EF
+22EF + 7A11 = 9D00
+flip 9D00   = 62FF</pre>
+  <p>(B) is the sum before flipping. Dropping the carry gives 9CFF, which is (D), and 6300 after flipping, which is (C).</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Over UDP <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these normally run over UDP?</p>
+  <ol class="op"><li>(A) DNS lookups</li><li>(B) DHCP</li><li>(C) SMTP</li><li>(D) A live video call</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>SMTP carries mail, which must arrive whole, so it runs over TCP. The others are short exchanges or live media.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Header length <span class="meta">NAT · 1 mark</span></h3>
+  <p>The header length field of a TCP segment holds 1011. How many bytes of options does the header carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 24</p>
+<pre class="calc">header  = 11 × 4 = 44 bytes
+options = 44 − 20 = 24 bytes</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Data in a segment <span class="meta">NAT · 1 mark</span></h3>
+  <p>An IPv4 datagram has a total length of 1200 bytes and a header length field of 6. The TCP segment inside it has a header length field of 7. How many bytes of data does the segment carry?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1148</p>
+<pre class="calc">IP header  = 6 × 4 = 24 bytes
+TCP header = 7 × 4 = 28 bytes
+data = 1200 − 24 − 28 = 1148</pre></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Flags <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about TCP’s flags are true?</p>
+  <ol class="op"><li>(A) The ACK flag is set in every segment of a connection after the first SYN.</li><li>(B) A segment with SYN set carries its sender’s initial sequence number.</li><li>(C) RST closes a connection gracefully, after all its data has been delivered.</li><li>(D) FIN means that its sender has no more data to send.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>(C) is false: RST aborts the connection, and data not yet delivered is thrown away. A graceful close uses FIN.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · The third segment <span class="meta">NAT · 1 mark</span></h3>
+  <p>A client’s ISN is 6000. After the handshake, it sends three segments with 400, 700 and 300 bytes of data. What is the sequence number of the third segment?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7101</p>
+<pre class="calc">segment 1: 6001, 400 bytes
+segment 2: 6401, 700 bytes
+segment 3: 7101, 300 bytes</pre>
+  <p>The SYN used 6000, so the data starts at 6001, and each segment starts where the last one ended.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · An ACK after a gap <span class="meta">NAT · 2 marks</span></h3>
+  <p>A receiver has received every byte up to 4999. Then segments with bytes 6000 to 6999 and 7000 to 7999 arrive; the segment with bytes 5000 to 5999 was lost. The receiver keeps segments that arrive out of order. What acknowledgement number does it send when the lost segment finally arrives?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8000</p>
+  <p>While the gap is open, both segments bring back the acknowledgement number 5000, as duplicate ACKs. When bytes 5000 to 5999 arrive, every byte up to 7999 is in, and the receiver asks for 8000.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · A stream of bytes <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A program writes 100 bytes into a TCP socket, and then 200 bytes. Which of these can happen at the receiving program?</p>
+  <ol class="op"><li>(A) It reads all 300 bytes in one read.</li><li>(B) It reads 150 bytes, and then 150 bytes.</li><li>(C) It gets the 200 bytes before the 100 bytes.</li><li>(D) It reads 100 bytes, and then 200 bytes.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>TCP keeps the order of the bytes but not the edges between writes. (C) would break the order.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The end of a handshake <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A client picks the ISN 1500, and the server picks 8000. Which is the third segment of the handshake?</p>
+  <ol class="op"><li>(A) SYN = 1, ACK = 1, seq 1501, ack 8001</li><li>(B) SYN = 0, ACK = 1, seq 1501, ack 8001</li><li>(C) SYN = 0, ACK = 1, seq 1500, ack 8000</li><li>(D) SYN = 1, ACK = 1, seq 8000, ack 1501</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>(D) is the server’s SYN+ACK, the second segment. The third has SYN = 0, carries the client’s next number, 1501, and acknowledges the server’s SYN with 8001.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · The first data <span class="meta">NAT · 1 mark</span></h3>
+  <p>After the handshake of Q14, the client’s first segment carries 500 bytes of data. What acknowledgement number does the server send for it?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2001</p>
+<pre class="calc">data: bytes 1501 to 2000
+ack = 2000 + 1 = 2001</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · An ISN clock <span class="meta">NAT · 2 marks</span></h3>
+  <p>A host takes its ISNs from a 32-bit counter that goes up by 1 every 4 µs. After how many hours does the counter come back to the same value? Give the answer to two decimal places.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4.77</p>
+<pre class="calc">2^32 × 4 µs = 17 179.87 s
+17 179.87 / 3600 = 4.77 hours</pre></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Segments to open and close <span class="meta">NAT · 1 mark</span></h3>
+  <p>A client opens a TCP connection, sends no data and closes it. The server acknowledges the client’s FIN in one segment and sends its own FIN in another. How many segments are sent in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>3 to open, then FIN, ACK, FIN and ACK: 4 to close.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · The FIN’s number <span class="meta">NAT · 1 mark</span></h3>
+  <p>A client’s last data byte is numbered 9999, and then it closes the connection. What acknowledgement number does the server put in the ACK of the client’s FIN?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10 001</p>
+  <p>The FIN uses the next number, 10 000, so the server asks for 10 001.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · TIME-WAIT <span class="meta">NAT · 1 mark</span></h3>
+  <p>On a system whose maximum segment lifetime is 30 seconds, for how many seconds does the side that closed first stay in TIME-WAIT?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 60</p>
+  <p>2 × MSL = 2 × 30 = 60 seconds.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · After the SYN+ACK <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A server has just sent a SYN+ACK in reply to a client’s SYN. Which state is it in?</p>
+  <ol class="op"><li>(A) SYN-RECEIVED</li><li>(B) LISTEN</li><li>(C) SYN-SENT</li><li>(D) ESTABLISHED</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>It has received a SYN and waits for the client’s ACK. SYN-SENT is the client’s state after its own SYN, and ESTABLISHED comes only when the ACK arrives.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Waiting to close <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A server has acknowledged the client’s FIN, but its own program has not yet called close. Which state is the server in?</p>
+  <ol class="op"><li>(A) FIN-WAIT-2</li><li>(B) CLOSE-WAIT</li><li>(C) LAST-ACK</li><li>(D) TIME-WAIT</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>It has been asked to close and waits for its program. It moves to LAST-ACK when its program closes and its FIN goes out.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · A rebooted server <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A server crashes and reboots while a client’s connection to it is open. The client then sends a segment on that connection. Which of these are true?</p>
+  <ol class="op"><li>(A) The server’s TCP answers with a RST.</li><li>(B) The server’s TCP answers with a FIN.</li><li>(C) After the RST, the client’s TCP closes its end of the connection.</li><li>(D) The server’s TCP picks the connection up where it stopped.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>The rebooted host has forgotten the connection, so it cannot pick it up, and a segment for a connection it does not have gets a RST. A FIN would come only from a program that closes normally.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · A client’s calls <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In which order does a TCP client program usually make these calls?</p>
+  <ol class="op"><li>(A) socket, bind, listen, connect</li><li>(B) connect, socket, send, close</li><li>(C) socket, accept, send, close</li><li>(D) socket, connect, send, close</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A client makes a socket and connects. listen and accept are server calls, and connect needs a socket to work on.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Calls that wait <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these calls wait for something to arrive from the network before they return?</p>
+  <ol class="op"><li>(A) accept, on a listening socket with no finished connection in its queue</li><li>(B) connect, on a TCP socket</li><li>(C) listen</li><li>(D) bind</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>accept waits for a client to finish a handshake, and connect waits for the SYN+ACK. listen and bind only set the socket up, and return at once.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · A connected UDP socket <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A program calls connect on a UDP socket, naming server X. Which of these are true?</p>
+  <ol class="op"><li>(A) connect sends a SYN to X.</li><li>(B) The program can now use send in place of sendto.</li><li>(C) Datagrams from other hosts are no longer delivered to this socket.</li><li>(D) The program can later call connect again, to talk to server Y instead.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>UDP has no handshake: connect on a UDP socket sends nothing and only records the peer.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · The advertised window <span class="meta">NAT · 1 mark</span></h3>
+  <p>A receiver has a buffer of 65 536 bytes. It has received the bytes of the stream up to number 30 000, counting from 1, and its program has read them up to number 10 000. What window does it advertise?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 45 536</p>
+<pre class="calc">waiting = 30 000 − 10 000
+        = 20 000 bytes
+rwnd = 65 536 − 20 000
+     = 45 536</pre></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · One window per round trip <span class="meta">NAT · 2 marks</span></h3>
+  <p>A TCP connection without window scaling always gets a window of 65 535 bytes, and its round-trip time is 50 ms. What is the most throughput it can reach, in Mbps, on a 1 Gbps link? Give two decimal places.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10.49</p>
+<pre class="calc">65 535 × 8 / 0.05
+= 10 485 600 bits/s
+≈ 10.49 Mbps</pre>
+  <p>The link’s speed does not matter here: the window does.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A scale factor <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 1 Gbps path has a round-trip time of 20 ms. What is the smallest window scale shift that lets one TCP connection keep it full?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+<pre class="calc">need = 10^9 × 0.02 / 8
+     = 2 500 000 bytes
+2 500 000 / 65 535 = 38.1
+2^5 = 32 &lt; 38.1 ≤ 64 = 2^6</pre></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A new estimate <span class="meta">NAT · 1 mark</span></h3>
+  <p>The estimated RTT is 30 ms, and a new sample of 46 ms is measured. With α = 0.125, what is the new estimate, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+<pre class="calc">E = 0.875 × 30 + 0.125 × 46
+  = 26.25 + 5.75 = 32</pre></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · The timeout <span class="meta">NAT · 2 marks</span></h3>
+  <p>The estimated RTT is 100 ms and the deviation is 10 ms when a sample of 140 ms arrives. With α = 1/8 and β = 1/4, and the estimate updated first, what is the new timeout, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 170</p>
+<pre class="calc">E = 7/8 × 100 + 1/8 × 140
+  = 87.5 + 17.5 = 105
+D = 3/4 × 10 + 1/4 × 35
+  = 7.5 + 8.75 = 16.25
+RTO = 105 + 4 × 16.25 = 170</pre>
+  <p>35 is the gap between the sample and the new estimate: 140 − 105.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Backing off <span class="meta">NAT · 1 mark</span></h3>
+  <p>A segment’s timeout is 2 s. The segment and its first two resends are all lost, and TCP doubles the timeout after each loss. How many seconds after the first send does the third resend go out?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">2 + 4 + 8 = 14 s</pre></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Time to grow <span class="meta">NAT · 2 marks</span></h3>
+  <p>The MSS is 1 KB, ssthresh is 16 KB, the round-trip time is 10 ms and the receiver’s window is 64 KB. The window starts at 1 MSS. How many milliseconds does the congestion window take to reach 24 KB?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 120</p>
+<pre class="calc">1 → 2 → 4 → 8 → 16    4 RTTs
+16 → 17 → … → 24      8 RTTs
+12 RTTs × 10 ms = 120 ms</pre></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Which round <span class="meta">NAT · 1 mark</span></h3>
+  <p>A sender in slow start begins with 1 MSS. Its threshold is far away and no segment is lost. Segments are numbered from 1. In which round trip is segment 100 sent?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">round k: 2^(k−1) to 2^k − 1
+round 6: 32 to 63
+round 7: 64 to 127</pre></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · A small receiver <span class="meta">NAT · 1 mark</span></h3>
+  <p>The MSS is 2 KB, ssthresh is 32 KB and the receiver’s window is 20 KB. Starting from 1 MSS, how many KB can the sender have in flight in its 5th round trip?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+<pre class="calc">cwnd: 2, 4, 8, 16, 32 KB
+round 5: min(32, 20) = 20 KB</pre></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · After a timeout <span class="meta">NAT · 2 marks</span></h3>
+  <p>The congestion window is 20 MSS when a timeout occurs, and no more segments are lost. What is the window, in MSS, in the 7th round trip after the timeout, counting the first one after it as the 1st?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">ssthresh = 20/2 = 10
+round: 1  2  3  4  5  6  7
+cwnd:  1  2  4  8 10 11 12</pre>
+  <p>Doubling 8 would pass 10, so the window stops at the threshold, then grows by one.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Tahoe or Reno <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The congestion window is 16 MSS when three duplicate ACKs arrive. No more segments are lost. What is the window 4 round trips later, for TCP Tahoe and for TCP Reno?</p>
+  <ol class="op"><li>(A) 8 and 12</li><li>(B) 8 and 8</li><li>(C) 16 and 12</li><li>(D) 9 and 12</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+<pre class="calc">ssthresh = 16/2 = 8
+RTTs after: 0  1  2  3  4
+Tahoe:      1  2  4  8  9
+Reno:       8  9 10 11 12</pre></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Average throughput <span class="meta">NAT · 2 marks</span></h3>
+  <p>A long TCP transfer follows the AIMD sawtooth: its window grows from 20 to 40 segments, is halved at a loss, and grows again. Segments carry 1460 bytes and the round-trip time is 100 ms. What is the average throughput, in Mbps? Give two decimal places.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3.50</p>
+<pre class="calc">average window = 30 segments
+30 × 1460 × 8 / 0.1
+= 3 504 000 bits/s
+≈ 3.50 Mbps</pre>
+  <p>The window climbs evenly from 20 to 40, so its average is halfway: 30, which is 3/4 of 40.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Connections for a page <span class="meta">NAT · 1 mark</span></h3>
+  <p>A page has one HTML file and 7 images: 4 on the page’s own server and 3 on another server. The browser uses persistent HTTP with one connection per server, and its caches are empty. How many TCP connections does it open?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>One to each server; every object on a server shares that server’s connection. With non-persistent HTTP it would be 8, one for each object.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Fetch time <span class="meta">NAT · 2 marks</span></h3>
+  <p>The round-trip time to a server is 30 ms, and its address is already known. A page and its 5 small images are on that server, and sending times are too small to count. With persistent HTTP and no pipelining, how many ms does the browser take to get the page and all the images?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 210</p>
+<pre class="calc">handshake           1 RTT
+page                1 RTT
+5 images, in turn   5 RTTs
+total 7 × 30 = 210 ms</pre></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Packet order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A browser on a host with empty caches opens a page with one image, over one TCP connection. In which order do these packets leave the host? (i) TCP SYN to the web server (ii) HTTP GET for the image (iii) DNS query (iv) TCP ACK that completes the handshake (v) HTTP GET for the page</p>
+  <ol class="op"><li>(A) (i), (iii), (iv), (v), (ii)</li><li>(B) (iii), (iv), (i), (v), (ii)</li><li>(C) (iii), (i), (iv), (v), (ii)</li><li>(D) (iii), (i), (v), (iv), (ii)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>DNS first, then the handshake, SYN before ACK; the GET for the page needs the open connection, and the image is asked for only once the page has named it.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each checksum was added up again word by word, the sequence and acknowledgement numbers were followed byte by byte, the timeouts were worked out sample by sample, the congestion windows were run round trip by round trip, the page timings were counted again, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+
+/* hero: the congestion window over 20 round trips */
+{const W='#fff',g='#ffd166',CW=[1,2,4,8,9,10,11,12,1,2,4,6,7,8,9,10,5,6,7,8],TH=[[1,8,8],[9,16,6],[17,20,5]],
+ x0=44,x1=428,yb=186,yt=34,X=sc(1,20,x0+12,x1-6),Y=sc(0,12,yb,yt);
+ let b=axes(x0,x1,yb,yt-8,W);
+ for(const v of [0,4,8,12])b+=line(x0-4,Y(v),x0,Y(v),`stroke:${W};stroke-width:1.2`)+tx(x0-8,Y(v)+4,String(v),'end','sm',`opacity:1;fill:${W}`);
+ b+=tx(x0-8,yt-14,'cwnd','start','sm',`opacity:1;fill:${W}`)+tx(x1,yb+22,'round trips','end','sm',`opacity:1;fill:${W}`);
+ for(const [a,z,v] of TH)b+=line(X(a)-6,Y(v),X(z)+6,Y(v),`stroke:${W};stroke-width:1.4;stroke-dasharray:5 4;opacity:.7`);
+ b+=poly(CW.map((v,i)=>[X(i+1),Y(v)]),`stroke:${g};stroke-width:3;stroke-linejoin:round`);
+ CW.forEach((v,i)=>{b+=`<circle cx="${r1(X(i+1))}" cy="${r1(Y(v))}" r="3.5" style="fill:${g}"><title>Round trip ${i+1}: cwnd ${v}</title></circle>`;});
+ b+=tx(X(2.6),Y(10),'slow start','middle','sm',`opacity:1;fill:${W}`);
+ b+=tx(X(8)+12,Y(9.5),'timeout','start','sm',`opacity:1;fill:${W};font-weight:700`);
+ b+=tx(X(16)+10,Y(11.6),'3 duplicate','start','sm',`opacity:1;fill:${W};font-weight:700`)+tx(X(16)+10,Y(11.6)+15,'ACKs','start','sm',`opacity:1;fill:${W};font-weight:700`);
+ b+=tx(X(18.5),Y(5)+17,'ssthresh','middle','sm',`opacity:1;fill:${W}`);
+ put('hero',svg('0 0 440 212','The congestion window over 20 round trips. In slow start it goes 1, 2, 4, 8, up to the threshold of 8, then grows by one: 9, 10, 11, 12. A timeout drops it to 1 and sets the threshold to 6: 1, 2, 4, 6, then 7, 8, 9, 10. Three duplicate ACKs halve it to 5, the new threshold, and it grows 6, 7, 8. The thresholds are dashed.',b));
+ centre('hero');}
+
+/* chapter 1: three connections to port 80, each with its own socket */
+{const BL='var(--blue)',GR='var(--green)',pw=112,ph=20;
+ const host=(x,y,w,h,t,ip)=>rect(x,y,w,h,'fill:var(--bg);stroke:currentColor;stroke-width:1.8',8)+tx(x+w/2,y+22,t,'middle','lab')+tx(x+w/2,y+40,ip,'middle','sm',`${mono};opacity:1`);
+ const port=(cx,cy,t,c)=>rect(cx-pw/2,cy-ph/2,pw,ph,`fill:var(--bg);stroke:${c};stroke-width:1.6`,ph/2)+tx(cx,cy+4.5,t,'middle','sm',`${mono};font-size:12px;opacity:1;fill:${c};font-weight:700`);
+ const P=[[76,92,'port 50 001',BL],[76,116,'port 50 002',BL],[76,212,'port 50 001',GR]];
+ const SK=[[364,124,'10.0.0.9 : 50 001',BL],[364,164,'10.0.0.9 : 50 002',BL],[364,204,'10.0.0.7 : 50 001',GR]],sw=160;
+ let b=host(8,30,136,100,'host A','10.0.0.9')+host(8,152,136,74,'host B','10.0.0.7')+host(276,8,176,232,'server','10.0.0.5');
+ b+=rect(364-sw/2,66,sw,22,'fill:var(--bg);stroke:currentColor;stroke-width:1.6;stroke-dasharray:5 4',6)+tx(364,81.5,'listening on :80','middle','sm',`${mono};font-size:12px;opacity:1`);
+ b+=tx(364,104,'one socket per connection','middle','ix','opacity:.85');
+ P.forEach((p,i)=>{const s=SK[i];b+=line(p[0]+pw/2,p[1],s[0]-sw/2,s[1],`stroke:${p[3]};stroke-width:1.8`)+port(...p);
+  b+=rect(s[0]-sw/2,s[1]-11,sw,22,`fill:var(--bg);stroke:${s[3]};stroke-width:1.6`,6)+tx(s[0],s[1]+4.5,s[2],'middle','sm',`${mono};font-size:12px;opacity:1;fill:${s[3]};font-weight:700`);});
+ put('fig-demux',svg('0 0 460 248','Host A, 10.0.0.9, has two connections, from ports 50 001 and 50 002. Host B, 10.0.0.7, has one, from port 50 001. The server, 10.0.0.5, has a listening socket on port 80 and one socket for each connection: 10.0.0.9 port 50 001, 10.0.0.9 port 50 002 and 10.0.0.7 port 50 001.',b,460));
+ centre('fig-demux');}
+
+/* chapter 2: the UDP header */
+{const cw=13,x0=24,y0=34,h=34;
+ const [b0,yb]=hdrGrid([[['source port',16,'Source port, 16 bits: 0 if no reply is wanted'],['destination port',16,'Destination port, 16 bits']],
+  [['length',16,'Length, 16 bits: header and data, in bytes, at least 8'],['checksum',16,'Checksum, 16 bits: over the pseudo-header, the header and the data']]],{cw,x0,y0,h});
+ const b=b0+tx(x0-6,yb+h/2+4,'8','end','ix','opacity:.8')+field(x0,yb,32*cw,h,'data','The data: at most 65 507 bytes over IPv4','var(--bg)',true);
+ put('fig-udp',svg(`0 0 460 ${yb+h+10}`,'The UDP header drawn 32 bits wide, one row per 4 bytes. Row 1: source port, 16 bits, and destination port, 16 bits. Row 2: length, 16 bits, and checksum, 16 bits. The data follows from byte 8.',b,460));
+ centre('fig-udp');}
+
+/* chapter 3: the TCP header */
+{const cw=13,x0=24,y0=34,h=32,SQ=TB,FL=TG,WN=TN;
+ const [b0,yb]=hdrGrid([[['source port',16,'Source port, 16 bits'],['destination port',16,'Destination port, 16 bits']],
+  [['sequence number',32,'Sequence number, 32 bits: the number of the first data byte',SQ]],
+  [['acknowledgement number',32,'Acknowledgement number, 32 bits: the next byte expected',SQ]],
+  [['HLEN',4,'Header length, 4 bits: the header’s size in 4-byte words, 5 to 15'],['unused',4,'Reserved, 4 bits'],['flags',8,'Flags, 8 bits: CWR, ECE, URG, ACK, PSH, RST, SYN, FIN',FL],['window',16,'Window, 16 bits: how many more bytes the sender of this segment can take',WN]],
+  [['checksum',16,'Checksum, 16 bits: over the pseudo-header, the header and the data'],['urgent pointer',16,'Urgent pointer, 16 bits: where urgent data ends']]],{cw,x0,y0,h});
+ let b=b0+tx(x0-6,yb+h/2+4,'20','end','ix','opacity:.8')+field(x0,yb,32*cw,h,'options: 0 to 40 bytes','Options: MSS, window scale, SACK, timestamps; 0 to 40 bytes, padded to whole 4-byte words','var(--bg)',true);
+ b+=legend(x0,yb+h+26,[[SQ,'sequence numbers',156],[FL,'flags',82],[WN,'window',80]]);
+ put('fig-tcp',svg(`0 0 460 ${yb+h+38}`,'The TCP header drawn 32 bits wide, one row per 4 bytes. Row 1: source port and destination port, 16 bits each. Row 2: sequence number, 32 bits. Row 3: acknowledgement number, 32 bits. Row 4: header length, 4 bits; unused, 4 bits; flags, 8 bits; window, 16 bits. Row 5: checksum and urgent pointer, 16 bits each. Then options, 0 to 40 bytes. The sequence numbers are shaded blue, the flags gold and the window green.',b,460));
+ centre('fig-tcp');}
+
+/* chapter 4: three segments, the second lost */
+{const xs=110,xr=350,t0=54,k=16,Y=t=>t0+t*k,T=4,BL='var(--blue)',end=21;
+ const seg=(t,l)=>msg(xs,Y(t),xr,Y(t+T),l,'',GOLD,.35);
+ const ack=(t,l)=>msg(xr,Y(t),xs,Y(t+T),l,'',BL,.5);
+ let b=tx(xs,24,'Sender','middle','lab')+tx(xr,24,'Receiver','middle','lab')+tline(xs,34,Y(end))+tline(xr,34,Y(end));
+ b+=seg(0,'7001: 1000 bytes');
+ {const p=[xs,Y(1.5)],z=[xr,Y(1.5+T)],q=mid(p,z,.6),m=mid(p,z,.3);b+=line(p[0],p[1],q[0],q[1],`stroke:${GOLD};stroke-width:1.8`)+lost(q[0],q[1])+tx(m[0],m[1]+4,'8001: 1000 bytes','middle','sm',halo(GOLD)+';font-weight:700');}
+ b+=seg(3,'9001: 500 bytes')+ack(4,'ACK 8001')+ack(7,'ACK 8001 again')+seg(12,'8001 again')+ack(16,'ACK 9501');
+ b+=line(xs-10,Y(1.5),xs-10,Y(12),'stroke:var(--gold);stroke-width:5;stroke-linecap:round')+tx(xs-18,Y(1.5)+12,'timer','end','sm',strong(GOLD))+tx(xs-18,Y(12)+4,'runs out','end','sm',strong(GOLD));
+ b+=tx(xr+8,Y(7)+4,'kept','start','sm','opacity:1')+tx(xr+8,Y(16)+4,'all in to 9500','start','sm','opacity:1');
+ put('fig-bytes',svg(`0 0 460 ${Y(end)+14}`,'A sender and a receiver with time running down. The sender sends three segments: 7001 with 1000 bytes, 8001 with 1000 bytes, which is lost, and 9001 with 500 bytes. The receiver answers ACK 8001, and, when 9001 arrives out of order, keeps it and answers ACK 8001 again. The sender’s timer for 8001 runs out, it sends 8001 again, and the receiver answers ACK 9501.',b,460));
+ centre('fig-bytes');}
+
+/* chapter 5: the three-way handshake */
+{const xc=110,xs=350,t0=64,k=16,Y=t=>t0+t*k,BL='var(--blue)',end=16;
+ let b=tx(xc,24,'Client','middle','lab')+tx(xs,24,'Server','middle','lab')+tline(xc,34,Y(end))+tline(xs,34,Y(end));
+ b+=msg(xc,Y(0),xs,Y(4),'SYN','seq 2400',GOLD)+msg(xs,Y(4),xc,Y(8),'SYN+ACK','seq 7100, ack 2401',BL)+msg(xc,Y(8),xs,Y(12),'ACK','seq 2401, ack 7101',GOLD);
+ b+=stl(xc-8,Y(-1)+4,'CLOSED','end')+stl(xc-8,Y(4)+4,'SYN-SENT','end')+stl(xc-8,Y(10)+4,'ESTABLISHED','end',OK);
+ b+=stl(xs+8,Y(1.5)+4,'LISTEN','start')+stl(xs+8,Y(8)+4,'SYN-RECEIVED','start')+stl(xs+8,Y(14)+4,'ESTABLISHED','start',OK);
+ for(const [x,t] of [[xc,0],[xc,8],[xs,4],[xs,12]])b+=line(x-5,Y(t),x+5,Y(t),'stroke:currentColor;stroke-width:1.6');
+ b+=tx(xc+10,Y(13.5),'client data from 2401','start','sm','opacity:1')+tx(xs-10,Y(15.2),'server data from 7101','end','sm','opacity:1');
+ put('fig-hs',svg(`0 0 460 ${Y(end)+14}`,'A client and a server with time running down. The client sends SYN with seq 2400 and moves from CLOSED to SYN-SENT. The server, in LISTEN, answers SYN+ACK with seq 7100 and ack 2401, and moves to SYN-RECEIVED. The client sends ACK with seq 2401 and ack 7101 and is ESTABLISHED; the server is ESTABLISHED when the ACK arrives. The client’s data starts at 2401 and the server’s at 7101.',b,460));
+ centre('fig-hs');}
+
+/* chapter 5: GATE 2009, the clock, its forbidden band and a slow connection (not to scale) */
+{const xL=50,xR=440,yb=214,yt=34,S=yb-yt,P=240,H=28,t0=100,w=H/S*P,X=t=>xL+t,cY=t=>yb-((t%P)/P)*S,GR='var(--green)';
+ let b=axes(xL,xR,yb,yt-10);
+ b+=line(xL-4,yt,xL,yt,'stroke:currentColor;stroke-width:1.2')+tx(xL-7,yt+4,'2<tspan dy="-6" style="font-size:9px">32</tspan>','end','sm','opacity:1')+tx(xL-7,yb+4,'0','end','sm','opacity:1');
+ b+=tx(xL+6,20,'sequence number','start','sm','opacity:1')+tx(xR,yb+34,'time','end','sm','opacity:1');
+ const band=`fill:${TG};stroke:var(--gold);stroke-width:1;stroke-opacity:.6`;
+ b+=`<path d="M${X(0)} ${yb}L${X(P)} ${yt}L${r1(X(P-w))} ${yt}L${X(0)} ${yb-H}Z" style="${band}"/>`;
+ b+=`<path d="M${r1(X(P-w))} ${yb}L${X(P)} ${yb-H}L${X(P)} ${yb}Z" style="${band}"/>`;
+ b+=`<path d="M${X(P)} ${yb}L${xR} ${r1(cY(xR-xL))}L${xR} ${r1(cY(xR-xL)-H)}L${X(P)} ${yb-H}Z" style="${band}"/>`;
+ b+=line(X(0),yb,X(P),yt,'stroke:currentColor;stroke-width:2.2')+line(X(P),yt,X(P),yb,'stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 4;opacity:.6')+line(X(P),yb,xR,cY(xR-xL),'stroke:currentColor;stroke-width:2.2');
+ const c0=[X(t0),cY(t0)],c1=[X(t0+P),cY(t0)-H];
+ b+=line(...c0,...c1,`stroke:${GR};stroke-width:2.6`)+pdot(...c0,GR)+pdot(...c1,GR);
+ b+=tx(X(60)+10,cY(60)+14,'clock','start','sm',strong('currentColor'));
+ b+=tx(62,100,'band: the next 64 s','start','sm',strong(GOLD))+line(104,106,X(70),cY(70)-H/2-2,'stroke:var(--gold);stroke-width:1.2');
+ b+=tx(X(t0+120),cY(t0)-H/2-20,'connection','middle','sm',strong(GR));
+ b+=line(c1[0],yb,c1[0],c1[1]+6,'stroke:currentColor;stroke-width:1;stroke-dasharray:3 3;opacity:.6');
+ b+=vbrace(c1[0]+10,c1[1],cY(t0),-1)+tx(c1[0]+14,cY(t0)+10,'climbed','start','sm','opacity:1')+tx(c1[0]+14,cY(t0)+26,'≥ band','start','sm',strong(GOLD));
+ b+=brace(c0[0],c1[0],yb+12,-1)+tx((c0[0]+c1[0])/2,yb+30,'one turn: 2<tspan dy="-6" style="font-size:9px">32</tspan><tspan dy="6"> ms</tspan>','middle','sm','opacity:1');
+ put('fig-isn',svg(`0 0 460 ${yb+44}`,'Sequence numbers against time, not to scale. The clock’s numbers climb steeply to the top, 2 to the 32, and wrap round to 0. A gold band rides just above the clock line: the numbers it will hand out in the next 64 seconds. A green connection starts on the clock line and climbs slowly. One turn of the clock later, the clock is back at the connection’s starting number, and the connection has climbed exactly the height of the band, to its top edge.',b,460));
+ centre('fig-isn');}
+
+/* chapter 6: closing, with the states */
+{const xc=110,xs=350,t0=58,k=12,Y=t=>t0+t*k,BL='var(--blue)',end=26;
+ let b=tx(xc,22,'Client','middle','lab')+tx(xs,22,'Server','middle','lab')+tline(xc,32,Y(end))+tline(xs,32,Y(end));
+ b+=msg(xc,Y(0),xs,Y(4),'FIN','seq 3401, ack 7601',GOLD)+msg(xs,Y(4),xc,Y(8),'ACK','seq 7601, ack 3402',BL);
+ b+=msg(xs,Y(11),xc,Y(15),'FIN','seq 7601, ack 3402',BL)+msg(xc,Y(15),xs,Y(19),'ACK','seq 3402, ack 7602',GOLD);
+ for(const [x,t] of [[xc,0],[xc,8],[xc,15],[xc,24],[xs,4],[xs,11],[xs,19]])b+=line(x-5,Y(t),x+5,Y(t),'stroke:currentColor;stroke-width:1.6');
+ b+=line(xc,Y(15),xc,Y(24),'stroke:var(--gold);stroke-width:5;stroke-linecap:round')+tx(xc+10,Y(21)+4,'2 × MSL','start','sm',strong(GOLD));
+ b+=stl(xc-10,Y(-1.6)+4,'ESTABLISHED','end')+stl(xc-10,Y(4)+4,'FIN-WAIT-1','end')+stl(xc-10,Y(11.5)+4,'FIN-WAIT-2','end')+stl(xc-10,Y(19.5)+4,'TIME-WAIT','end',GOLD)+stl(xc-10,Y(25.2)+4,'CLOSED','end');
+ b+=stl(xs+10,Y(1.4)+4,'ESTABLISHED','start')+stl(xs+10,Y(7.5)+4,'CLOSE-WAIT','start')+stl(xs+10,Y(15)+4,'LAST-ACK','start')+stl(xs+10,Y(21)+4,'CLOSED','start');
+ b+=tx(xs+10,Y(11)-3,'program closes','start','ix','opacity:.85');
+ put('fig-close',svg(`0 0 460 ${Y(end)+12}`,'A client and a server with time running down. The client sends FIN, seq 3401, ack 7601, and moves from ESTABLISHED to FIN-WAIT-1. The server answers ACK, seq 7601, ack 3402, and moves to CLOSE-WAIT; the client, on getting it, to FIN-WAIT-2. When its program closes, the server sends FIN, seq 7601, ack 3402, and moves to LAST-ACK. The client answers ACK, seq 3402, ack 7602, and waits in TIME-WAIT for 2 × MSL before it is CLOSED; the server is CLOSED when that ACK arrives.',b,460));
+ centre('fig-close');}
+
+/* chapter 7: the usual paths through the states */
+{const CL=[['CLOSED',''],['SYN-SENT','connect: SYN out'],['ESTABLISHED','SYN+ACK in, ACK out'],['FIN-WAIT-1','close: FIN out'],['FIN-WAIT-2','ACK in'],['TIME-WAIT','FIN in, ACK out'],['CLOSED','2 × MSL pass']];
+ const SV=[['CLOSED',''],['LISTEN','listen'],['SYN-RECEIVED','SYN in, SYN+ACK out'],['ESTABLISHED','ACK in'],['CLOSE-WAIT','FIN in, ACK out'],['LAST-ACK','close: FIN out'],['CLOSED','ACK in']];
+ const xc=150,xs=310,bw=124,bh=24,y0=46,gap=30,Yb=i=>y0+i*(bh+gap);
+ const col=(x,L,side)=>{let o='';L.forEach(([s,e],i)=>{const y=Yb(i),est=s==='ESTABLISHED';
+  o+=rect(x-bw/2,y,bw,bh,`fill:${est?TN:'var(--bg)'};stroke:${est?OK:'currentColor'};stroke-width:1.6`,6)+tx(x,y+bh/2+4.5,s,'middle','sm',`opacity:1;font-weight:700${est?';fill:'+OK:''}`);
+  if(i){const ya=Yb(i-1)+bh,yz=y;o+=line(x,ya,x,yz-6,'stroke:currentColor;stroke-width:1.6')+head(x,yz,Math.PI/2)+tx(x+side*8,(ya+yz)/2+4,e,side<0?'end':'start','sm','opacity:1;font-size:12px');}});return o;};
+ let b=tx(xc,24,'Client','middle','lab')+tx(xs,24,'Server','middle','lab')+col(xc,CL,-1)+col(xs,SV,1);
+ put('fig-states',svg(`0 0 460 ${Yb(6)+bh+10}`,'Two columns of states. The client: CLOSED; connect, SYN out: SYN-SENT; SYN+ACK in, ACK out: ESTABLISHED; close, FIN out: FIN-WAIT-1; ACK in: FIN-WAIT-2; FIN in, ACK out: TIME-WAIT; after 2 × MSL: CLOSED. The server: CLOSED; listen: LISTEN; SYN in, SYN+ACK out: SYN-RECEIVED; ACK in: ESTABLISHED; FIN in, ACK out: CLOSE-WAIT; close, FIN out: LAST-ACK; ACK in: CLOSED.',b,460));
+ centre('fig-states');}
+
+/* chapter 8: the server’s calls and the client’s */
+{const xs=96,xc=364,bw=132,bh=26,BL='var(--blue)';
+ const box=(x,y,t,h=bh,sub='')=>rect(x-bw/2,y,bw,h,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(x,y+(sub?h/2:bh/2+4.5),t,'middle','sm',`${mono};opacity:1;font-weight:700`)+(sub?tx(x,y+h/2+16,sub,'middle','ix','opacity:.85'):'');
+ const SV=[['socket',30],['bind port 80',72],['listen',114],['accept',250],['recv, send',292],['close',348]];
+ const CLI=[['socket',30],['send, recv',292],['close',348]];
+ let b=tx(xs,20,'Server','middle','lab')+tx(xc,20,'Client','middle','lab');
+ for(const [t,y] of SV)b+=box(xs,y,t);
+ for(const [t,y] of CLI)b+=box(xc,y,t);
+ b+=box(xc,150,'connect',84,'waits for the SYN+ACK');
+ for(let i=1;i<SV.length;i++)if(i!==3)b+=line(xs,SV[i-1][1]+bh,xs,SV[i][1]-6,'stroke:currentColor;stroke-width:1.6')+head(xs,SV[i][1],Math.PI/2);
+ b+=rect(xs-bw/2+6,162,bw-12,66,`fill:${TB};stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4`,6)+tx(xs,190,'queue of finished','middle','sm','opacity:1')+tx(xs,207,'connections','middle','sm','opacity:1');
+ b+=line(xs,SV[2][1]+bh,xs,156,'stroke:currentColor;stroke-width:1.6')+head(xs,162,Math.PI/2)+line(xs,228,xs,244,'stroke:currentColor;stroke-width:1.6')+head(xs,250,Math.PI/2);
+ b+=line(xc,30+bh,xc,144,'stroke:currentColor;stroke-width:1.6')+head(xc,150,Math.PI/2)+line(xc,234,xc,286,'stroke:currentColor;stroke-width:1.6')+head(xc,292,Math.PI/2)+line(xc,292+bh,xc,342,'stroke:currentColor;stroke-width:1.6')+head(xc,348,Math.PI/2);
+ const xL=xs+bw/2,xRc=xc-bw/2;
+ b+=msg(xRc,160,xL,180,'SYN','',GOLD)+msg(xL,190,xRc,210,'SYN+ACK','',BL)+msg(xRc,220,xL+4,226,'ACK','',GOLD,.5,-4);
+ b+=msg(xRc,298,xL,298,'data','',GOLD,.5,-4)+msg(xL,310,xRc,310,'data','',BL,.5,12);
+ b+=msg(xRc,354,xL,354,'FIN','',GOLD,.5,-4)+msg(xL,366,xRc,366,'FIN','',BL,.5,12);
+ put('fig-sockets',svg('0 0 460 390','The server calls socket, bind port 80, listen, accept, recv and send, and close; the client calls socket, connect, send and recv, and close. While the client is in connect, its SYN goes to the server, the SYN+ACK comes back and the ACK goes out; the finished connection waits in the server’s queue until accept takes it. Data then flows both ways, and each close sends a FIN.',b,460));
+ centre('fig-sockets');}
+
+/* chapter 9: the receiver’s buffer and the sender’s bytes */
+{const x0=20,x1=440,first=1001,last=5600,X=sc(first,last+1,x0,x1),h=30,y1=44,y2=146,BL='var(--blue)';
+ const seg=(a,z,y,f,st='')=>rect(X(a),y,X(z+1)-X(a),h,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2${st}`);
+ let b=tx(x0,y1-10,'Receiver’s buffer: 4096 bytes','start','sm',strong('currentColor'));
+ b+=seg(1001,3048,y1,TG)+seg(3049,5096,y1,TN)+tx((X(1001)+X(3049))/2,y1+h/2+4.5,'waiting to be read: 2048','middle','sm','opacity:1')+tx((X(3049)+X(5097))/2,y1+h/2+4.5,'free: rwnd = 2048','middle','sm',strong(OK));
+ b+=tx(X(1001),y1+h+16,'1001','start','ix','opacity:.85')+tx(X(3049),y1+h+16,'3049','middle','ix','opacity:.85')+tx(X(5097),y1+h+16,'5097','end','ix','opacity:.85');
+ b+=tx(x0,y2-26,'Sender’s bytes','start','sm',strong('currentColor'));
+ b+=seg(1001,3048,y2,TN)+seg(3049,4048,y2,TG)+seg(4049,5096,y2,TB)+seg(5097,last,y2,'var(--bg)',';stroke-dasharray:4 3');
+ b+=tx((X(1001)+X(3049))/2,y2+h/2+4.5,'acknowledged','middle','sm','opacity:1')+tx((X(3049)+X(4049))/2,y2+h/2+4.5,'in flight','middle','sm','opacity:1')+tx((X(4049)+X(5097))/2,y2+h/2+4.5,'may send','middle','sm',strong(BL));
+ b+=tx((X(5097)+x1)/2,y2+h+18,'must wait','middle','sm','opacity:1')+tx((X(3049)+X(4049))/2,y2+h+18,'1000','middle','sm',`${mono};opacity:1`)+tx((X(4049)+X(5097))/2,y2+h+18,'1048','middle','sm',`${mono};opacity:1;fill:${BL}`);
+ b+=brace(X(3049)+2,X(5097)-2,y2-8,1,OK)+tx((X(3049)+X(5097))/2,y2-14,'window = 2048','middle','sm',strong(OK));
+ put('fig-rwnd',svg(`0 0 460 ${y2+h+28}`,'Top: the receiver’s 4096-byte buffer holds bytes 1001 to 3048, 2048 bytes waiting to be read, and has 2048 bytes free, for bytes 3049 to 5096: the window it advertises. Bottom: the sender’s bytes on the same scale. Bytes up to 3048 are acknowledged; 3049 to 4048, 1000 bytes, are in flight; 4049 to 5096, 1048 bytes, may be sent now; from 5097 on, the sender must wait. The window of 2048 covers the bytes in flight and those it may send.',b,460));
+ centre('fig-rwnd');}
+
+/* chapter 10: samples, the estimate and the timeout */
+{const S=[96,66,90,84,130,88,76,92,80,86],E=[80],D=[8];
+ for(const s of S){const e=E.at(-1)*7/8+s/8;E.push(e);D.push(D.at(-1)*3/4+Math.abs(s-e)/4);}
+ const R=E.map((e,i)=>e+4*D[i]),x0=56,x1=436,yb=214,yt=40,X=sc(0,10,x0+14,x1-6),Y=sc(40,160,yb,yt),BL='var(--blue)';
+ let b=axes(x0,x1,yb,yt-8);
+ for(const v of [40,80,120,160])b+=line(x0-4,Y(v),x0,Y(v),'stroke:currentColor;stroke-width:1.2')+tx(x0-8,Y(v)+4,String(v),'end','sm','opacity:1');
+ for(let i=0;i<=10;i++)b+=line(X(i),yb,X(i),yb+4,'stroke:currentColor;stroke-width:1.2')+tx(X(i),yb+18,String(i),'middle','ix','opacity:.85');
+ b+=tx(x0-8,yt-16,'ms','start','sm','opacity:1')+tx(x1,yb+34,'samples','end','sm','opacity:1');
+ b+=poly(R.map((v,i)=>[X(i),Y(v)]),`stroke:${GOLD};stroke-width:2;stroke-dasharray:6 4`)+poly(E.map((v,i)=>[X(i),Y(v)]),`stroke:${BL};stroke-width:2.4`);
+ S.forEach((s,i)=>{b+=`<circle cx="${r1(X(i+1))}" cy="${r1(Y(s))}" r="4.5" style="fill:currentColor;stroke:var(--bg);stroke-width:2"><title>Sample ${i+1}: ${s} ms; E = ${r1(E[i+1])} ms, timeout = ${r1(R[i+1])} ms</title></circle>`;});
+ b+=`<circle cx="${r1(x0+44)}" cy="${yt-24}" r="4.5" style="fill:currentColor"/>`+sm(x0+54,yt-20,'sample','start','opacity:1');
+ b+=line(x0+122,yt-24,x0+152,yt-24,`stroke:${BL};stroke-width:2.4`)+sm(x0+158,yt-20,'estimate E','start','opacity:1');
+ b+=line(x0+250,yt-24,x0+280,yt-24,`stroke:${GOLD};stroke-width:2;stroke-dasharray:6 4`)+sm(x0+286,yt-20,'timeout E + 4D','start','opacity:1');
+ put('fig-rtt',svg(`0 0 460 ${yb+42}`,`Ten round-trip samples, in ms: ${S.join(', ')}. Starting from E = 80 and D = 8, the estimate E moves slowly: ${E.slice(1).map(r1).join(', ')}. The timeout E + 4D is ${R.slice(1).map(r1).join(', ')}. It jumps to ${r1(R[5])} after the sample of 130 ms, then eases back.`,b,460));
+ centre('fig-rtt');}
+
+/* chapter 11: slow start, round by round */
+{const xs=118,xr=360,T=32,y0=60,s=4,R=[1,2,4,8],BL='var(--blue)';
+ let b=tx(xs,24,'Sender','middle','lab')+tx(xr,24,'Receiver','middle','lab'),y=y0;
+ b+=tline(xs,34,y0+6*T+T+R[3]*s+16)+tline(xr,34,y0+6*T+T+R[3]*s+16);
+ R.forEach((n,r)=>{for(let i=0;i<n;i++){b+=line(xs,y+i*s,xr,y+T+i*s,`stroke:${GOLD};stroke-width:1.5`);if(r<3)b+=line(xr,y+T+i*s,xs,y+2*T+i*s,`stroke:${BL};stroke-width:1.3`);}
+  b+=tx(xs-12,y+(n-1)*s/2-2,`round ${r+1}`,'end','sm',strong('currentColor'))+tx(xs-12,y+(n-1)*s/2+14,`${n} segment${n>1?'s':''}`,'end','sm',strong(GOLD));
+  y+=2*T;});
+ b+=tx(xs+(xr-xs)*.5,y0+T*.5+4,'segments','middle','sm',halo(GOLD)+';font-weight:700')+tx(xs+(xr-xs)*.75,y0+1.62*T,'ACKs','middle','sm',halo(BL)+';font-weight:700');
+ put('fig-ss',svg(`0 0 460 ${y0+7*T+R[3]*s+28}`,'A sender and a receiver with time running down, four round trips of slow start. Round 1 carries 1 segment, round 2 carries 2, round 3 carries 4 and round 4 carries 8, drawn in gold. Each segment’s ACK, in blue, comes back and lets the sender send two more.',b,460));
+ centre('fig-ss');}
+
+/* chapter 12: GATE 2014, back to 32 KB after a timeout */
+{const P=[[-1,32]],x0=50,x1=436,yb=206,yt=40,X=sc(-1,11,x0+18,x1-12),Y=sc(0,32,yb,yt),BL='var(--blue)';
+ let w=2;for(let t=0;t<=11;t++){P.push([t,w]);w=w<16?Math.min(2*w,16):w+2;}
+ let b=axes(x0,x1,yb,yt-8);
+ for(const v of [0,8,16,24,32])b+=line(x0-4,Y(v),x0,Y(v),'stroke:currentColor;stroke-width:1.2')+tx(x0-8,Y(v)+4,String(v),'end','sm','opacity:1');
+ for(let t=0;t<=11;t++)b+=line(X(t),yb,X(t),yb+4,'stroke:currentColor;stroke-width:1.2')+tx(X(t),yb+18,String(t),'middle','ix','opacity:.85');
+ b+=tx(x0-8,yt-16,'cwnd (KB)','start','sm','opacity:1')+tx(x1,yb+34,'round trips after the timeout','end','sm','opacity:1');
+ b+=line(X(0)-6,Y(16),X(11)+6,Y(16),'stroke:currentColor;stroke-width:1.4;stroke-dasharray:5 4;opacity:.7')+tx(X(11)+6,Y(16)+18,'ssthresh 16','end','sm','opacity:1');
+ b+=line(X(-1),Y(32),X(0),Y(2),'stroke:var(--red);stroke-width:2;stroke-dasharray:5 4');
+ b+=poly(P.slice(1).map(([t,v])=>[X(t),Y(v)]),`stroke:${BL};stroke-width:2.6;stroke-linejoin:round`);
+ P.forEach(([t,v],i)=>{b+=`<circle cx="${r1(X(t))}" cy="${r1(Y(v))}" r="4.5" style="fill:${i?BL:'var(--red)'};stroke:var(--bg);stroke-width:2"><title>${i?`${t} round trips after the timeout: ${v} KB`:'The timeout, at 32 KB'}</title></circle>`;});
+ b+=tx(X(-1)+10,Y(32)+4,'timeout','start','sm',strong('var(--red)'));
+ b+=tx(X(3)+10,Y(8)+4,'slow start','start','sm','opacity:1')+tx(X(6.5),Y(28),'+2 KB per round trip','middle','sm','opacity:1');
+ b+=tx(X(11)-10,Y(32)+4,'32 KB again','end','sm',strong(BL));
+ put('fig-cwnd',svg(`0 0 460 ${yb+42}`,`The congestion window in KB after the timeout at 32 KB: ${P.slice(1).map(p=>p[1]).join(', ')}, one value per round trip from 0 to 11. Slow start reaches the threshold of 16 after 3 round trips; then the window grows by 2 KB per round trip and is back at 32 KB after 11.`,b,460));
+ centre('fig-cwnd');}
+
+/* chapter 12: Reno and Tahoe after three duplicate ACKs */
+{const pre=[12,13,14,15,16],reno=[8,9,10,11,12,13,14],tahoe=[1,2,4,8,9,10,11],x0=50,x1=436,yb=196,yt=40,X=sc(1,12,x0+16,x1-46),Y=sc(0,16,yb,yt),BL='var(--blue)';
+ let b=axes(x0,x1,yb,yt-8);
+ for(const v of [0,4,8,12,16])b+=line(x0-4,Y(v),x0,Y(v),'stroke:currentColor;stroke-width:1.2')+tx(x0-8,Y(v)+4,String(v),'end','sm','opacity:1');
+ for(let r=1;r<=12;r++)b+=line(X(r),yb,X(r),yb+4,'stroke:currentColor;stroke-width:1.2')+tx(X(r),yb+18,String(r),'middle','ix','opacity:.85');
+ b+=tx(x0-8,yt-16,'cwnd (MSS)','start','sm','opacity:1')+tx(x1,yb+34,'round trips','end','sm','opacity:1');
+ b+=line(X(6)-6,Y(8),X(12)+6,Y(8),'stroke:currentColor;stroke-width:1.4;stroke-dasharray:5 4;opacity:.7')+tx(X(12)+10,Y(8)+4,'ssthresh','start','ix','opacity:.85');
+ const pts=a=>a.map((v,i)=>[X(i+6),Y(v)]),last=[X(5),Y(16)];
+ b+=poly(pre.map((v,i)=>[X(i+1),Y(v)]),'stroke:currentColor;stroke-width:2.4;stroke-linejoin:round');
+ b+=poly([last,...pts(tahoe)],`stroke:${GOLD};stroke-width:2.4;stroke-linejoin:round`)+poly([last,...pts(reno)],`stroke:${BL};stroke-width:2.4;stroke-linejoin:round`);
+ const dot=(p,c,t)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="4" style="fill:${c};stroke:var(--bg);stroke-width:2"><title>${t}</title></circle>`;
+ pre.forEach((v,i)=>{b+=dot([X(i+1),Y(v)],'currentColor',`Round trip ${i+1}: ${v}`);});
+ pts(tahoe).forEach((p,i)=>{b+=dot(p,GOLD,`Tahoe, round trip ${i+6}: ${tahoe[i]}`);});
+ pts(reno).forEach((p,i)=>{b+=dot(p,BL,`Reno, round trip ${i+6}: ${reno[i]}`);});
+ b+=tx(X(5),Y(16)-12,'3 duplicate ACKs','middle','sm',strong('var(--red)'));
+ b+=tx(X(12)+10,Y(14)+4,'Reno','start','sm',strong(BL))+tx(X(12)+10,Y(11)+4,'Tahoe','start','sm',strong(GOLD));
+ put('fig-reno',svg(`0 0 460 ${yb+42}`,`The congestion window per round trip. It grows ${pre.join(', ')} until three duplicate ACKs arrive at 16. Reno, in blue, halves it and goes on: ${reno.join(', ')}. Tahoe, in gold, drops to 1 and grows ${tahoe.join(', ')}. The new threshold, 8, is dashed.`,b,460));
+ centre('fig-reno');}
+
+/* chapter 13: opening a page with two images over one connection */
+{const xb=70,xd=222,xw=390,t0=62,k=11,Y=t=>t0+t*k,BL='var(--blue)',end=28;
+ const M=[[xb,xd,0,1.5,'DNS query',GOLD,.5],[xd,xb,1.5,3,'answer',BL,.5],[xb,xw,3,6,'SYN',GOLD,.72],[xw,xb,6,9,'SYN+ACK',BL,.28],[xb,xw,9,12,'ACK, GET page',GOLD,.72],[xw,xb,12,15,'page',BL,.28],
+  [xb,xw,15,18,'GET image 1',GOLD,.72],[xw,xb,18,21,'image 1',BL,.28],[xb,xw,21,24,'GET image 2',GOLD,.72],[xw,xb,24,27,'image 2',BL,.28]];
+ let b=tx(xb,24,'Browser','middle','lab')+tx(xd,24,'DNS server','middle','lab')+tx(xw,24,'Web server','middle','lab');
+ for(const x of [xb,xd,xw])b+=tline(x,34,Y(end));
+ for(const [a,z,t1,t2,l,c,f] of M)b+=msg(a,Y(t1),z,Y(t2),l,'',c,f);
+ put('fig-web',svg(`0 0 460 ${Y(end)+12}`,'Three time lines: the browser, a DNS server and the web server. The browser sends a DNS query and gets the answer. Then it sends SYN to the web server, gets SYN+ACK, and sends ACK with the GET for the page. The page comes back; then it sends GET for image 1, gets image 1, sends GET for image 2 and gets image 2.',b,460));
+ centre('fig-web');}
+}
+</script>
+</body>
+</html>
