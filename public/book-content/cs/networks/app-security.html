@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>The application layer and network security for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: client–server and peer-to-peer programs, which transport each protocol uses, DNS names, servers, records and lookups, HTTP requests, responses and status codes, persistent and non-persistent connections, counting the round trips of a web page, cookies and web caches, FTP, sending mail with SMTP and MIME, reading it with POP3 and IMAP, and the security GATE asked about: secret keys, public keys, RSA, digests, digital signatures and firewalls, with 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Computer Networks</p>
+   <h1>The application layer and network security, made simple</h1>
+   <p class="lead">Every program that uses the Internet speaks an application-layer protocol. DNS finds the server, HTTP fetches the page, SMTP carries the mail and FTP copies the files. This book shows what each one sends, in what order and how long it takes, and ends with the security ideas GATE has asked about: keys, RSA, digests, signatures and firewalls.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 30 past questions on these two chapters, in 16 of the 20 years from 2007 to 2026. This book works 18 of them in full. The other 12 are about which transport a protocol uses, the packets that fetch a web page, address resolution, firewalls and layered encryption; the earlier networks books work them, and Chapter 1 lists them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">An iterative lookup asks one server for each level of the name: the root, then the in servers, then the servers of example.in. Each question and its answer cost one round trip.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#app">Protocols</a><a href="#dns">DNS</a><a href="#lookup">Lookups</a><a href="#http">HTTP</a><a href="#conn">Connections</a><a href="#timing">Page time</a><a href="#cookies">Cookies</a><a href="#ftp">FTP</a><a href="#mail">Sending mail</a><a href="#pop">Reading mail</a><a href="#crypto">Keys and RSA</a><a href="#sign">Signatures</a><a href="#wall">Firewalls</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THE APPLICATION LAYER ============ -->
+<section id="app" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>The application layer: programs that talk</h2>
+ <div class="text">
+  <p>Each layer below this one has a job. Ethernet carries a frame across one link, IP carries a packet from host to host, and TCP or UDP hands the data to the right program. The <strong>application layer</strong> is the programs themselves, and the rules they use to talk to each other. Those rules are <strong>application-layer protocols</strong>: HTTP for the web, SMTP for mail, DNS for names, and many more.</p>
+  <p>A protocol fixes three things:</p>
+  <ul class="pts">
+   <li>the kinds of messages, such as a request and a reply;</li>
+   <li>the fields in each message, and what each field means;</li>
+   <li>when a program sends a message, and what it does when one arrives.</li>
+  </ul>
+ </div>
+ <h3>Client and server</h3>
+ <div class="text"><p>Most protocols are <strong>client–server</strong>:</p><ul class="pts">
+  <li>The <strong>server</strong> is always on, at a fixed address that everyone can find. It waits for requests.</li>
+  <li>A <strong>client</strong> starts each exchange. Clients come and go, and they talk to the server, not to each other.</li>
+  <li>The web (browser and web server), email (mail program and mail server), DNS, FTP and Internet chat all work this way. Chat looks like person to person, but every message passes through a chat server.</li>
+ </ul></div>
+ <h3>Peer to peer</h3>
+ <div class="text"><p>In a <strong>peer-to-peer</strong> program there is no always-on server. Ordinary computers, the peers, ask each other directly, and each serves the others too. BitTorrent file sharing works this way: everyone who downloads a file also uploads its pieces to others. Each new peer brings work, but it also brings the capacity to do it.</p></div>
+ <figure><div id="fig-cs"></div><figcaption>Left: clients talk only to the server, which is always on. Right: peers talk to each other directly; each one both asks and serves.</figcaption></figure>
+ <h3>Ping is not a client–server program</h3>
+ <div class="text"><p><strong>Ping</strong> checks whether a host is reachable. It sends ICMP echo request messages and waits for echo replies. ICMP works beside IP in the network layer, and the reply comes from the other host’s operating system. No server program runs and no port is used, so ping is a tool, not a client–server application.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Which one of these is not a client–server application? (A) Internet chat (B) Web browsing (C) E-mail (D) Ping</p></div>
+ <div class="text"><p>Ping, option (D). Chat, the web and email each have a server program that clients talk to. Ping sends ICMP echo requests, which the other host’s operating system answers; there is no server program.</p></div>
+ <h3>Which transport each protocol uses</h3>
+ <div class="text"><p>An application protocol chooses TCP when every byte must arrive, in order. It chooses UDP for one short question and answer, where asking again is cheaper than setting up a connection, or when it must reach hosts it does not yet know. The fifth networks book, “TCP and UDP, made simple”, explains ports and sockets in its Chapter 1.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Transport</th><th>Port</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>DNS</td><td>UDP; TCP for long replies and zone transfers</td><td>53</td><td>One short question and answer; a lost one is simply asked again</td></tr>
+   <tr><td>DHCP</td><td>UDP</td><td>67 server, 68 client</td><td>The new host has no IP address yet, so it cannot open a connection; it broadcasts</td></tr>
+   <tr><td>SNMP</td><td>UDP</td><td>161</td><td>Short status messages to and from network devices</td></tr>
+   <tr><td>TFTP</td><td>UDP</td><td>69</td><td>A tiny file copier with its own acknowledgements</td></tr>
+   <tr><td>HTTP</td><td>TCP</td><td>80</td><td>A page must arrive whole and in order</td></tr>
+   <tr><td>HTTPS</td><td>TCP</td><td>443</td><td>HTTP sent over TLS, which encrypts it</td></tr>
+   <tr><td>FTP</td><td>TCP</td><td>21 commands, 20 data</td><td>Files must arrive whole</td></tr>
+   <tr><td>SMTP</td><td>TCP</td><td>25</td><td>Mail must arrive whole</td></tr>
+   <tr><td>POP3</td><td>TCP</td><td>110</td><td>Fetching mail: it must arrive whole</td></tr>
+   <tr><td>IMAP</td><td>TCP</td><td>143</td><td>Fetching mail: it must arrive whole</td></tr>
+   <tr><td>Telnet</td><td>TCP</td><td>23</td><td>Remote login: every keystroke must arrive, in order</td></tr>
+   <tr><td>SSH</td><td>TCP</td><td>22</td><td>Remote login, encrypted</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Remember</b><p>UDP: DNS, DHCP, SNMP, TFTP. TCP: HTTP, HTTPS, FTP, SMTP, POP3, IMAP, Telnet, SSH.</p></div>
+ <div class="box trick"><b>Trick</b><p>Ask what happens if a message is lost. If the program must then start again or hand the user broken data, it needs TCP. If it can just ask again, UDP is enough, and faster.</p></div>
+ <h3>Stateful and stateless</h3>
+ <div class="text"><p>A protocol is <strong>stateless</strong> if the server keeps nothing about a client between one request and the next: each request carries all the server needs. It is <strong>stateful</strong> if the server remembers where each client has got to.</p><ul class="pts">
+  <li><strong>HTTP</strong> is stateless. The server forgets a client after each reply; cookies (Chapter 7) build a memory on top of it.</li>
+  <li><strong>DNS</strong> is stateless: each query stands alone.</li>
+  <li><strong>FTP</strong> is stateful. For the whole session the server remembers who logged in, the current directory and the transfer type.</li>
+  <li><strong>POP3</strong> and <strong>IMAP</strong> are stateful. A session moves from logging in, to reading, to updating the mailbox, and IMAP also keeps folders and read marks from one session to the next.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>TCP keeps state too: sequence numbers, windows, timers. But TCP is a transport protocol. When a question asks for stateful application-layer protocols, TCP is not one of them.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Which of these are examples of stateful application-layer protocols? (i) HTTP (ii) FTP (iii) TCP (iv) POP3. (A) (i) and (ii) only (B) (ii) and (iii) only (C) (ii) and (iv) only (D) (iv) only</p></div>
+ <div class="text"><p>(ii) and (iv), option (C). FTP and POP3 remember each client’s session. HTTP forgets the client after each reply, and TCP, though it keeps state, works in the transport layer.</p></div>
+ <h3>Who can broadcast</h3>
+ <div class="text"><p>A <strong>broadcast</strong> goes to every host on the local network. Only a protocol that runs over UDP can broadcast at all, because a TCP connection joins exactly two hosts.</p><ul class="pts">
+  <li><strong>DHCP</strong> gives a new host its IP address. The new host has no address yet and does not know where the DHCP server is, so its first message, DHCP Discover, goes from 0.0.0.0 to the broadcast address 255.255.255.255.</li>
+  <li><strong>ARP</strong> also broadcasts its request, “who has this IP address?”, but ARP is not an application protocol: it works between IP and the link layer. The third networks book explains ARP and DHCP in its Chapter 8.</li>
+  <li><strong>SMTP</strong>, <strong>FTP</strong> and <strong>HTTP</strong> run over TCP, from one sender to one receiver.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2026</b><p>Which one of these protocols may need to broadcast some of its messages? (A) SMTP (B) FTP (C) DHCP (D) HTTP</p></div>
+ <div class="text"><p>DHCP, option (C). A new host broadcasts its Discover message, since it has no address and does not know the server’s. SMTP, FTP and HTTP run over TCP, which joins exactly two hosts.</p></div>
+ <h3>Twelve questions the earlier books work</h3>
+ <div class="text"><p>Twelve of the 30 past questions on these chapters are about which transport a protocol uses, the packets that fetch a web page, address resolution, firewalls and layered encryption. The earlier networks books work them in full: the first, “Network layers, delays and Ethernet, made simple”, the third, “IP addresses and the IP header, made simple”, and the fifth, “TCP and UDP, made simple”.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td>2007</td><td>Which of HTTP, Telnet, DNS and SMTP uses UDP</td><td>DNS, option (C)</td><td>The fifth book, Chapter 2</td></tr>
+   <tr><td>2011</td><td>What a layer-4 firewall cannot do</td><td>Block TCP traffic from one user of a multi-user system, option (D)</td><td>The first book, Chapter 3</td></tr>
+   <tr><td>2012</td><td>The transport protocol that carries email</td><td>TCP, option (C)</td><td>The fifth book, Chapter 2</td></tr>
+   <tr><td>2013</td><td>The transport protocols of live media, file transfer, DNS and email</td><td>UDP, TCP, UDP and TCP, option (C)</td><td>The fifth book, Chapter 2</td></tr>
+   <tr><td>2014</td><td>The order of the DNS lookup, the TCP connection, the request and the reply</td><td>4, 2, 1, 3, option (A)</td><td>The fifth book, Chapter 13</td></tr>
+   <tr><td>2014</td><td>The requests and connections for a page with one image</td><td>Two requests; one connection is enough, option (B)</td><td>The fifth book, Chapter 13</td></tr>
+   <tr><td>2014</td><td>What a sniffer at a middle router learns under session-layer encryption</td><td>The TCP ports and the IP addresses, option (C)</td><td>The first book, Chapter 3</td></tr>
+   <tr><td>2016</td><td>The protocol that does not turn one form of address into another</td><td>DHCP, option (C)</td><td>The third book, Chapter 8</td></tr>
+   <tr><td>2016</td><td>The order of the DNS query, TCP SYN and HTTP GET after a restart</td><td>DNS query, TCP SYN, HTTP GET, option (C)</td><td>The fifth book, Chapter 13</td></tr>
+   <tr><td>2020</td><td>The TCP connections for a page with five images, in non-persistent mode</td><td>6</td><td>The fifth book, Chapter 13</td></tr>
+   <tr><td>2024</td><td>The order of the packets that fetch a page over one connection</td><td>(ii), (iv), (i), (iii), option (C)</td><td>The fifth book, Chapter 13</td></tr>
+   <tr><td>2026</td><td>What HTTP 1.1 allows</td><td>(A), (C) and (D)</td><td>The fifth book, Chapter 13</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 2 DNS ============ -->
+<section id="dns" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>DNS: names, servers and records</h2>
+ <div class="text"><p>Hosts find each other by IP address, but people use names such as www.example.com. The <strong>Domain Name System</strong>, DNS, turns names into addresses. It is a database spread over a very large number of servers, run by many organisations, with no single copy anywhere.</p></div>
+ <h3>How a name is built</h3>
+ <div class="text"><p>A name is a list of <strong>labels</strong> joined by dots: www.cs.example.ac.in has five labels. Read it from the right:</p><ul class="pts">
+  <li>in is the <strong>top-level domain</strong>. Top-level domains are generic, such as com, org, net and edu, or country codes, such as in, uk and jp.</li>
+  <li>ac.in is a domain inside in, example.ac.in a domain inside ac.in, and so on down to the host www.cs.example.ac.in.</li>
+  <li>Each label may be up to 63 characters long, and a whole name up to 253.</li>
+  <li>Case does not matter: WWW.Example.COM is the same name as www.example.com.</li>
+ </ul></div>
+ <figure><div id="fig-tree"></div><figcaption>The names form a tree under a root that has no name. A node’s full name is its own label followed by its parent’s name: the leaf www under example.ac.in is www.example.ac.in. Each dashed box is a zone, run by its own name servers.</figcaption></figure>
+ <h3>Zones and name servers</h3>
+ <div class="text"><p>The tree is cut into <strong>zones</strong>. A zone is a piece of the tree run by one organisation, which keeps the zone’s records on its own name servers. A parent zone keeps only a pointer to each child zone’s servers: the in servers do not know the addresses of the hosts under example.ac.in, but they know which servers to ask.</p><ul class="pts">
+  <li><strong>Root servers</strong> sit at the top. There are 13 root server names, a.root-servers.net to m.root-servers.net, each answered by many machines around the world. They know the servers of every top-level domain.</li>
+  <li><strong>Top-level domain (TLD) servers</strong>, one set for each top-level domain, know the servers of the zones just below it.</li>
+  <li><strong>Authoritative servers</strong> hold the real records of a zone, such as the addresses of its hosts.</li>
+  <li>The <strong>local DNS server</strong> belongs to your network: your college, office or Internet provider. Hosts send their questions to it, and it does the searching. It is not part of the tree, but it caches what it learns.</li>
+ </ul></div>
+ <h3>Resource records</h3>
+ <div class="text"><p>DNS stores <strong>resource records</strong>. Each has a name, a type, a value and a time to live, TTL. The type says what the value means.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Example</th></tr></thead>
+  <tbody>
+   <tr><td>A</td><td>A host name</td><td>Its IPv4 address</td><td>www.example.com A 192.0.2.10</td></tr>
+   <tr><td>AAAA</td><td>A host name</td><td>Its IPv6 address</td><td>www.example.com AAAA 2001:db8::10</td></tr>
+   <tr><td>NS</td><td>A zone</td><td>The name of one of the zone’s name servers</td><td>example.com NS ns1.example.com</td></tr>
+   <tr><td>CNAME</td><td>An alias</td><td>The real, or canonical, name</td><td>shop.example.com CNAME www.example.com</td></tr>
+   <tr><td>MX</td><td>A mail domain</td><td>A mail server of the domain, with a preference number</td><td>example.com MX 10 mail.example.com</td></tr>
+   <tr><td>PTR</td><td>An address, reversed, under in-addr.arpa</td><td>The host’s name</td><td>10.2.0.192.in-addr.arpa PTR www.example.com</td></tr>
+   <tr><td>SOA</td><td>A zone</td><td>Facts about the zone: its main server, a contact address, a serial number and timers</td><td>One at the top of every zone</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><ul class="pts">
+  <li>A domain may have several MX records. The sender tries the server with the lowest preference number first.</li>
+  <li>A CNAME lets one host answer to several names: a browser that asks for shop.example.com is told to look up www.example.com instead, and then gets that name’s address.</li>
+ </ul></div>
+ <div class="box key"><b>Remember</b><p>A: name to IPv4 address. AAAA: name to IPv6 address. NS: zone to its name server. CNAME: alias to real name. MX: mail domain to mail server. PTR: address to name.</p></div>
+ <div class="box trap"><b>Trap</b><p>An MX or NS record gives a name, not an address. The asker still needs that name’s A record, unless the reply already carries it.</p></div>
+ <h3>TTL and caching</h3>
+ <div class="text"><p>A server that receives a record may keep it in its <strong>cache</strong> for the record’s TTL, in seconds, and answer later questions from the cache. A TTL of 3600 means the record may be kept for one hour. With caching, most lookups never reach the root: the local DNS server already knows the servers of com, in and the popular zones. A “no such name” answer is cached too, for a time the zone sets in its SOA record.</p></div>
+ <h3>The DNS message</h3>
+ <div class="text"><p>Questions and replies have the same format: a 12-byte header, then four sections.</p><ul class="pts">
+  <li>The header holds a 16-bit <strong>identification</strong>, which the reply copies so that the asker can match it to its question; flags, which say whether it is a query or a reply, whether the answer is authoritative, whether it was cut short, and whether recursion is wanted and offered; and four counts, one for each section.</li>
+  <li>The <strong>question</strong> section holds the name and the type asked for.</li>
+  <li>The <strong>answer</strong> section holds the records that answer it.</li>
+  <li>The <strong>authority</strong> section holds NS records: the servers to ask next.</li>
+  <li>The <strong>additional</strong> section holds other helpful records, such as the addresses of those servers.</li>
+ </ul><p>DNS messages go over UDP to port 53. A plain UDP message carries at most 512 bytes of DNS; a longer reply is cut short and marked <strong>truncated</strong>, and the asker tries again over TCP. Copying a whole zone to a backup server, a <strong>zone transfer</strong>, also uses TCP.</p></div>
+ <div class="box trick"><b>Trick</b><p>Read a name from the right. Each dot is one step down the tree, and each step may be one more server to ask.</p></div>
+</div></section>
+
+<!-- ============ 3 LOOKUPS ============ -->
+<section id="lookup" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Resolving a name: iterative and recursive</h2>
+ <div class="text"><p>A browser needs the address of www.example.ac.in. It asks the host’s resolver, a small part of the operating system, which asks the local DNS server. Suppose nothing is cached anywhere, and every domain is its own zone.</p></div>
+ <h3>Iterative: the local server does the walking</h3>
+ <div class="text"><ol class="pts">
+  <li>The local server asks a root server. The root does not know the address, but it knows the servers of in: it replies with a <strong>referral</strong>, their NS records and addresses.</li>
+  <li>It asks an in server, which refers it to the servers of ac.in.</li>
+  <li>It asks an ac.in server, which refers it to the servers of example.ac.in.</li>
+  <li>It asks an example.ac.in server. That server is authoritative for the zone, and replies with the A record of www.example.ac.in.</li>
+ </ol><p>The local server hands the address to the host. Four query–response pairs went into the hierarchy, one for each server asked. Each server answers at once with what it knows, the address or a referral, and the asker goes on by itself. Such a query is <strong>iterative</strong>.</p></div>
+ <h3>Recursive: each server passes the question on</h3>
+ <div class="text"><p>A server that receives a <strong>recursive</strong> query must return the final answer. It asks the next server itself, that one asks the next, and the answer comes back along the same chain.</p><ul class="pts">
+  <li>The host’s question to its local server is always recursive: the host wants the address, not a referral.</li>
+  <li>Root and TLD servers take only iterative queries. They serve the whole Internet and cannot search on everyone’s behalf.</li>
+ </ul></div>
+ <figure><div id="fig-iter"></div><figcaption>Resolving a name over a three-level hierarchy. Iterative (left): the local server asks the root, the TLD server and the authoritative server in turn. Recursive (right): each server asks the next. Either way, 8 messages, counting the host’s question and the final answer.</figcaption></figure>
+ <h3>Counting pairs and round trips</h3>
+ <div class="text"><ul class="pts">
+  <li>An iterative lookup with nothing cached makes one query–response pair with each server asked: the root, then one server for each zone, down to the zone that holds the name.</li>
+  <li>When every domain is its own zone, that is as many pairs as the name has labels: www.example.ac.in has 4 labels and needs 4 pairs, since the last label, www, is a host inside example.ac.in.</li>
+  <li>Each pair costs one round trip between the local server and that server. Add the host’s round trip to the local server if the question counts it.</li>
+  <li>A recursive lookup asks the same servers, so it makes the same number of pairs; each pair is between two servers next to each other in the chain.</li>
+  <li>Caching cuts the walk short. If the local server already knows the servers of ac.in, it starts there: 2 pairs.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Name</th><th>Cached</th><th>Servers asked</th><th>Pairs</th></tr></thead>
+  <tbody>
+   <tr><td>www.example.com</td><td>Nothing</td><td>Root, com, example.com</td><td>3</td></tr>
+   <tr><td>www.example.ac.in</td><td>Nothing</td><td>Root, in, ac.in, example.ac.in</td><td>4</td></tr>
+   <tr><td>mail.cs.example.ac.in</td><td>Nothing</td><td>Root, in, ac.in, example.ac.in, cs.example.ac.in</td><td>5</td></tr>
+   <tr><td>www.example.ac.in</td><td>The servers of ac.in</td><td>ac.in, example.ac.in</td><td>2</td></tr>
+   <tr><td>www.example.ac.in</td><td>The address itself</td><td>None</td><td>0</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>Formulas</b><p>Iterative lookup, nothing cached, every domain its own zone: pairs = labels in the name. Time = pairs × RTT to the DNS servers, plus the host’s round trip to its local server if it counts.</p></div>
+ <div class="text"><p>With a round trip of 20 ms to each server, the lookup of www.example.ac.in takes 4 × 20 = 80 ms.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>A DNS resolver resolves the name www.gate.org.in. No resource records are cached anywhere across the DNS servers, and queries are iterative. How many DNS query–response pairs are involved in resolving the name completely?</p></div>
+ <div class="text"><p>The root, then in, then org.in, then gate.org.in: 4 pairs. The last server is authoritative for gate.org.in and returns the address of www.gate.org.in.</p></div>
+ <div class="box trap"><b>Trap</b><p>When GATE counts the pairs of an iterative lookup, it counts the servers in the hierarchy. The host’s own question to its local server is not one of them unless the question says so.</p></div>
+ <h3>Reverse lookup</h3>
+ <div class="text"><p>To find the name of an address, DNS writes the address backwards under the special domain in-addr.arpa: for 192.0.2.10 it looks up 10.2.0.192.in-addr.arpa and reads its PTR record. The bytes are reversed so that, as in every name, the most general part comes last.</p></div>
+ <div class="box key"><b>Remember</b><p>Iterative: the asker does the walking, and each server replies with the answer or a referral. Recursive: the server asked does the walking and must return the answer.</p></div>
+ <div class="box trick"><b>Trick</b><p>Count the labels. With nothing cached, an iterative lookup asks that many servers; strike off a server for each level whose servers are already in the cache.</p></div>
+</div></section>
+
+<!-- ============ 4 HTTP ============ -->
+<section id="http" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>HTTP: requests and responses</h2>
+ <div class="text"><p>The web is made of <strong>objects</strong>: an HTML file, an image, a style sheet, a script. Each has its own address, its URL. A web page is a base HTML file that names other objects. <strong>HTTP</strong>, the hypertext transfer protocol, is how a browser asks a server for an object and how the server sends it back. It runs over TCP.</p></div>
+ <h3>A URL</h3>
+ <div class="text"><p>Take http://<wbr>www.example.com:8080/<wbr>docs/<wbr>intro.html.</p><ul class="pts">
+  <li><strong>http</strong> is the scheme: the protocol to use. With https the same request goes over an encrypted connection.</li>
+  <li><strong>www.example.com</strong> is the host. DNS turns it into an address.</li>
+  <li><strong>8080</strong> is the port. When the URL leaves it out, it is 80 for http and 443 for https.</li>
+  <li><strong>/docs/intro.html</strong> is the path of the object on that server.</li>
+ </ul></div>
+ <h3>The request</h3>
+ <div class="text"><p>An HTTP 1.1 request is plain text. Its first line, the <strong>request line</strong>, holds the method, the path and the version. <strong>Header lines</strong> follow, each a name and a value. A blank line ends the headers, and a body may follow. Every line ends with two characters, carriage return and line feed, CR LF.</p></div>
+<pre class="calc">GET /docs/intro.html HTTP/1.1
+Host: www.example.com
+User-Agent: Mozilla/5.0
+Accept: text/html
+Connection: keep-alive
+(a blank line)</pre>
+ <div class="text"><ul class="pts">
+  <li><strong>Host</strong> names the server. HTTP 1.1 requires it in every request, since one machine may serve many names.</li>
+  <li><strong>Connection: keep-alive</strong> asks the server to keep the TCP connection open after its reply; <strong>Connection: close</strong> asks it to close it.</li>
+  <li>Other headers say what the browser accepts (Accept, Accept-Language), and carry cookies (Cookie).</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>GET</td><td>Fetches an object. Any data goes in the URL, after a question mark.</td></tr>
+   <tr><td>POST</td><td>Sends data to the server in the body of the request, such as a filled-in form.</td></tr>
+   <tr><td>HEAD</td><td>Like GET, but the reply carries only the headers. It checks an object without downloading it.</td></tr>
+   <tr><td>PUT</td><td>Stores the body of the request at the URL.</td></tr>
+   <tr><td>DELETE</td><td>Removes the object at the URL.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>GET, HEAD, PUT and DELETE are <strong>idempotent</strong>: doing one twice has the same effect as doing it once. POST is not: posting a form twice may place two orders.</p></div>
+ <h3>The response</h3>
+ <div class="text"><p>The reply starts with a <strong>status line</strong>: the version, a three-digit status code and a short phrase. Header lines follow, then a blank line, then the object itself.</p></div>
+<pre class="calc">HTTP/1.1 200 OK
+Server: Apache
+Last-Modified: (a date)
+Content-Type: text/html
+Content-Length: 5120
+(a blank line)
+(the 5120 bytes of the page)</pre>
+ <figure><div id="fig-msg"></div><figcaption>An HTTP request and its response, line by line. Both have a first line, header lines and a blank line; the response then carries the object as its body.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code</th><th>Phrase</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td>200</td><td>OK</td><td>The object is in the body.</td></tr>
+   <tr><td>301</td><td>Moved Permanently</td><td>The object has a new URL, given in the Location header; the browser goes there.</td></tr>
+   <tr><td>302</td><td>Found</td><td>The object is at another URL for now.</td></tr>
+   <tr><td>304</td><td>Not Modified</td><td>The reply to a conditional GET: the cached copy is still good. No body.</td></tr>
+   <tr><td>400</td><td>Bad Request</td><td>The server could not understand the request.</td></tr>
+   <tr><td>403</td><td>Forbidden</td><td>The server refuses to send it.</td></tr>
+   <tr><td>404</td><td>Not Found</td><td>No object at that URL.</td></tr>
+   <tr><td>500</td><td>Internal Server Error</td><td>Something failed inside the server.</td></tr>
+   <tr><td>503</td><td>Service Unavailable</td><td>The server is overloaded or down for now.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>The first digit of a status code gives its class: 1 information, 2 success, 3 look elsewhere, 4 the client’s mistake, 5 the server’s failure.</p></div>
+ <h3>Counting the bytes of a request</h3>
+ <div class="text"><p>The shortest useful request is the request line, the Host line and the blank line. Each line costs its characters plus 2 for CR LF.</p></div>
+<pre class="calc">GET / HTTP/1.1            14 + 2
+Host: www.example.com     21 + 2
+blank line                     2
+total                         41</pre>
+ <h3>HTTP is stateless</h3>
+ <div class="text"><p>The server answers each request on its own and then forgets it. Ask for the same page twice, and it is sent twice. This keeps servers simple: a server that crashes loses nothing, and any of many servers can answer any request. When a site must remember a visitor, for a login or a shopping cart, it uses cookies (Chapter 7).</p></div>
+ <div class="box key"><b>Remember</b><p>Request line: method, path, version. Status line: version, code, phrase. A blank line ends the headers in both, and every line ends with CR LF.</p></div>
+ <div class="box trap"><b>Trap</b><p>Some replies have no body: a 304 Not Modified, and the reply to a HEAD request. HTTP being stateless does not make it unreliable: it runs over TCP, which delivers every byte.</p></div>
+</div></section>
+
+<!-- ============ 5 CONNECTIONS ============ -->
+<section id="conn" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>HTTP connections: one per object, or one for all</h2>
+ <div class="text"><p>Before its first request, the browser opens a TCP connection to port 80 of the server, with the three-way handshake. What happens after the first object arrives depends on the kind of connection.</p></div>
+ <h3>Non-persistent connections</h3>
+ <div class="text"><p>In <strong>non-persistent</strong> HTTP, the default of HTTP 1.0, the server closes the connection as soon as it has sent the object. Every object costs a new connection: a handshake, then the request and the reply.</p><ul class="pts">
+  <li>A page with 3 images costs 4 connections, one after another or several at a time.</li>
+  <li>Each connection also starts again in TCP’s slow start, and needs buffers and variables at both ends: a real cost for a busy server.</li>
+ </ul></div>
+ <h3>Persistent connections</h3>
+ <div class="text"><p>In <strong>persistent</strong> HTTP, the default of HTTP 1.1, the server leaves the connection open after replying. The browser sends its next request over the same connection: the base page, then each image, and even later pages from the same server. The server closes the connection once it has been idle for a while, or when a side sends Connection: close.</p><ul class="pts">
+  <li><strong>Without pipelining</strong>, the browser sends the next request only when the reply to the last one has arrived: one round trip for each object.</li>
+  <li><strong>With pipelining</strong>, the browser sends its requests back to back, without waiting, and the server replies in the same order. Requests sent together share one round trip. One slow reply holds up the ones behind it.</li>
+ </ul></div>
+ <h3>Parallel connections</h3>
+ <div class="text"><p>Browsers also open several TCP connections to the same server at once, often up to 6, to fetch objects side by side. With non-persistent HTTP each of them carries one object and closes, and the browser opens another one for the next object.</p></div>
+ <figure><div id="fig-conn"></div><figcaption>A page that names two images, one connection at a time. Non-persistent: three connections, each with its own handshake, 6 round trips. Persistent without pipelining: one handshake, then one round trip for each request, 4 in all. Pipelined: the two image requests go out together, 3 round trips.</figcaption></figure>
+ <h3>Counting connections and requests</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Requests</strong>: one for each object, the base page and the objects it names: n + 1 for n named objects. Persistence saves connections, not requests.</li>
+  <li><strong>Connections, non-persistent</strong>: one for each object, n + 1.</li>
+  <li><strong>Connections, persistent</strong>: one for each server, when each server’s objects share one connection.</li>
+  <li>An object on another server needs a connection to that server: a TCP connection joins exactly two hosts.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>A page on server A that names</th><th>Requests</th><th>Connections, non-persistent</th><th>Connections, persistent</th></tr></thead>
+  <tbody>
+   <tr><td>3 images on A</td><td>4</td><td>4</td><td>1</td></tr>
+   <tr><td>4 images on A and 3 on B</td><td>8</td><td>8</td><td>2</td></tr>
+   <tr><td>6 images on A, 2 on B and 1 on C</td><td>10</td><td>10</td><td>3</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>GATE 2014, 2020 and 2026 asked about these rules; the fifth networks book works all three in its Chapter 13.</p></div>
+ <h3>Later versions</h3>
+ <div class="text"><p>HTTP/2 keeps one connection to each server and sends many requests and replies over it at the same time, as separate streams, so one slow reply no longer holds up the rest; it also compresses the headers. HTTP/3 does the same over QUIC, which runs on UDP. GATE has asked only about HTTP 1.0 and 1.1.</p></div>
+ <div class="box key"><b>Remember</b><p>HTTP 1.0: non-persistent, one connection for each object. HTTP 1.1: persistent by default, and pipelining allowed.</p></div>
+ <div class="box trick"><b>Trick</b><p>Persistence saves connections, never requests: a page that names n objects always needs n + 1 requests. Count connections by servers when persistent, by objects when not.</p></div>
+ <div class="box trap"><b>Trap</b><p>Pipelining needs a persistent connection: requests can go back to back only on a connection that stays open. And the replies come back in the order of the requests.</p></div>
+</div></section>
+
+<!-- ============ 6 PAGE TIME ============ -->
+<section id="timing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>How long a page takes: counting round trips</h2>
+ <div class="text"><p>GATE often asks how long a browser takes to show a page. Take the round trip time, RTT, as the unit, and the answer becomes a count.</p></div>
+ <h3>The rules</h3>
+ <div class="text"><ol class="pts">
+  <li><strong>DNS</strong>: one round trip for each server asked (Chapter 3); none if the address is already cached.</li>
+  <li><strong>Each new TCP connection</strong>: one round trip for the handshake. The first request goes out with the last segment of the handshake, the ACK.</li>
+  <li><strong>Each request</strong>: one round trip until its reply arrives, plus the time to send the reply, its size divided by the rate. For small objects that time is too small to count.</li>
+  <li><strong>Messages sent together share their round trip</strong>: requests on parallel connections, or pipelined on one connection.</li>
+  <li><strong>The page comes first.</strong> The browser learns which objects it needs only when the base page has arrived.</li>
+ </ol></div>
+ <div class="box key"><b>Formulas</b><p>D round trips for DNS, n small objects named by the page, k parallel connections. Non-persistent, one at a time: D + 2(n + 1). Non-persistent, k in parallel: D + 2 + 2⌈n/k⌉. Persistent without pipelining: D + 2 + n. Persistent with pipelining: D + 2 + 1.</p></div>
+ <div class="text"><p>Take a page that names 6 small images. The local DNS server knows the com servers, so the lookup asks two servers: D = 2. The round trip is 25 ms, and the browser may open 3 connections at once.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>How</th><th>Round trips</th><th>Time</th></tr></thead>
+  <tbody>
+   <tr><td>Non-persistent, one at a time</td><td>2 + 2 × 7 = 16</td><td>400 ms</td></tr>
+   <tr><td>Non-persistent, 3 in parallel</td><td>2 + 2 + 2 × 2 = 8</td><td>200 ms</td></tr>
+   <tr><td>Persistent, without pipelining</td><td>2 + 2 + 6 = 10</td><td>250 ms</td></tr>
+   <tr><td>Persistent, with pipelining</td><td>2 + 2 + 1 = 5</td><td>125 ms</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-time"></div><figcaption>The four ways for the page above, one round trip to a block: DNS, then the handshake and the request for the page, then the images. With 3 parallel connections the 6 images go in 2 rounds, each a handshake and a request.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>Write the count as DNS + handshake + page + objects. Then price the objects: 2 round trips each without persistence, 1 each with it, divided among k when they go k at a time, and 1 for all of them when pipelined.</p></div>
+ <h3>When sending time counts</h3>
+ <div class="text"><p>For large objects, add the time to send each one. A 40 KB object (1 KB = 1000 bytes) on a 4 Mbps link takes 40 × 1000 × 8 / (4 × 10<sup>6</sup>) s = 80 ms. Take a page and 3 images of 40 KB each, an RTT of 20 ms and the address already cached.</p></div>
+<pre class="calc">send time    320 000 / 4 000 000
+             = 0.08 s = 80 ms
+persistent, no pipelining:
+  handshake                   20
+  4 objects × (20 + 80)      400
+  total                   420 ms
+non-persistent, one at a time:
+  4 × (20 + 20 + 80)  =   480 ms
+pipelined:
+  handshake                   20
+  page          20 + 80  =   100
+  3 images      20 + 3 × 80 = 260
+  total                   380 ms</pre>
+ <div class="text"><p>With pipelining the three images leave the server back to back, so their sending times add up, but they wait for only one round trip.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>In a web browser, you click on the URL www.gate-2023.in. The browser cache is empty. The IP address is not cached on your host, so a DNS lookup is started by the local DNS server on your host, over the three-tier DNS hierarchy, in iterative mode; no records are cached anywhere. The round trip between your host and each DNS server is RTT, and so is the round trip to the web server. The HTML file is small enough to take negligible time to send and to render, and it names 10 equally small objects on the same web server. Which statements are correct about the least time between the click and the page being fully shown? (A) 7 RTTs, with non-persistent HTTP and 5 parallel TCP connections. (B) 5 RTTs, with persistent HTTP and pipelining. (C) 9 RTTs, with non-persistent HTTP and 5 parallel TCP connections. (D) 6 RTTs, with persistent HTTP and pipelining.</p></div>
+<pre class="calc">DNS: root, TLD, authoritative  3
+non-persistent, 5 in parallel:
+  page: handshake + request    2
+  10 objects, 2 rounds of 5    4
+  total            3 + 2 + 4 = 9
+persistent, with pipelining:
+  page: handshake + request    2
+  all 10 objects together      1
+  total            3 + 2 + 1 = 6</pre>
+ <div class="text"><p>(C) and (D). (A) is 2 round trips short: each new round of connections needs a handshake as well as a request. (B) is 1 round trip short.</p></div>
+ <div class="box trap"><b>Trap</b><p>Parallel non-persistent connections still cost 2 round trips for each round of objects, since every new connection needs its own handshake. And the base page is not one of the n objects: it is fetched first, on its own.</p></div>
+</div></section>
+
+<!-- ============ 7 COOKIES AND CACHES ============ -->
+<section id="cookies" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Cookies, caches and conditional GET</h2>
+ <div class="text"><p>HTTP forgets every client after each reply. Yet a shop remembers your cart, and a site keeps you logged in. Cookies make this possible. This chapter also shows how web caches cut the waiting time and the traffic.</p></div>
+ <h3>How cookies work</h3>
+ <div class="text"><ol class="pts">
+  <li>On your first visit, the server makes up an identity number for you, say 7310, stores it in its database, and sends it in a header of its reply: Set-Cookie: id=7310.</li>
+  <li>The browser keeps the cookie in its cookie file, with the site’s name and the cookie’s expiry time.</li>
+  <li>On every later request to that site, the browser sends it back in a request header: Cookie: id=7310.</li>
+  <li>The server looks up 7310 in its database and finds your cart, your login, or the pages you looked at before.</li>
+ </ol></div>
+ <figure><div id="fig-cookie"></div><figcaption>The first reply sets the cookie; every later request carries it back. The server keeps the visitor’s state in its own database, under the number in the cookie.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>A cookie is a short piece of text, a name and a value. It is data, not a program, and it cannot run on your computer.</li>
+  <li>It has an expiry date and time, set with Expires or Max-Age. A cookie without one is a session cookie, deleted when the browser closes.</li>
+  <li>It goes back only to the site, the domain and path, that set it.</li>
+  <li>Cookies let a site follow a visitor’s path through its pages. Cookies set by an advertiser whose images sit on many sites, third-party cookies, let it follow a visitor across those sites.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2015</b><p>Which one of these statements about HTTP cookies is NOT correct? (A) A cookie is a piece of code that has the potential to compromise the security of an Internet user. (B) A cookie gains entry to the user’s work area through an HTTP header. (C) A cookie has an expiry date and time. (D) Cookies can be used to track the browsing pattern of a user at a particular site.</p></div>
+ <div class="text"><p>Option (A). A cookie is data, a name and a value, not code, so it cannot run. (B), (C) and (D) are true: it arrives in the Set-Cookie header, it expires, and a site can use it to follow a user’s visits.</p></div>
+ <h3>Web caches</h3>
+ <div class="text"><p>A <strong>web cache</strong>, or <strong>proxy server</strong>, sits between a group of browsers, in a college, an office or an Internet provider, and the rest of the Internet. Each browser sends its requests to the cache.</p><ul class="pts">
+  <li>If the cache holds a fresh copy of the object, a <strong>hit</strong>, it replies at once.</li>
+  <li>If not, a <strong>miss</strong>, it fetches the object from the origin server, sends it on to the browser and keeps a copy.</li>
+  <li>So a cache is a server to the browsers and a client to the origin servers.</li>
+ </ul></div>
+ <figure><div id="fig-proxy"></div><figcaption>A hit is answered inside the college. A miss goes out over the access link to the origin server, and the cache keeps a copy of the object on its way back.</figcaption></figure>
+ <h3>How much a cache saves</h3>
+ <div class="text"><p>Let h be the <strong>hit rate</strong>, the fraction of requests the cache answers itself.</p><ul class="pts">
+  <li>Average time per request = h × (time of a hit) + (1 − h) × (time of a miss).</li>
+  <li>Only misses cross the access link: its traffic falls to (1 − h) of what it was.</li>
+ </ul><p>A college makes 25 requests a second, for objects of 0.4 Mb on average, over an access link of 12.5 Mbps. A hit takes 10 ms and a miss 1.2 s. A cache is added with a hit rate of 0.4.</p></div>
+<pre class="calc">demand    25 × 0.4 Mb = 10 Mbps
+busy      10 / 12.5   = 80%
+misses    0.6 × 10    = 6 Mbps
+busy      6 / 12.5    = 48%
+average   0.4 × 10 ms + 0.6 × 1.2 s
+          = 0.004 + 0.72 = 0.724 s</pre>
+ <div class="text"><p>A link busy 80% of the time builds long queues; at 48% they almost vanish, so in practice the misses get faster too.</p></div>
+ <div class="box key"><b>Formulas</b><p>Average time = h × hit time + (1 − h) × miss time. Traffic on the access link = (1 − h) × demand. Link busy = traffic ÷ link rate.</p></div>
+ <h3>Conditional GET</h3>
+ <div class="text"><p>A cached copy may be out of date. To check it, the cache sends a <strong>conditional GET</strong>: a GET with the header If-Modified-Since, carrying the date of its copy.</p><ul class="pts">
+  <li>If the object has not changed since then, the server replies <strong>304 Not Modified</strong>, with no body, and the cache sends its own copy.</li>
+  <li>If it has changed, the server replies 200 OK with the new object.</li>
+  <li>The same works with version tags: the server labels each version of an object with an ETag, and the cache asks with If-None-Match.</li>
+ </ul></div>
+ <h3>HTTPS</h3>
+ <div class="text"><p><strong>HTTPS</strong> is HTTP sent over TLS, on port 443. TLS encrypts the whole HTTP message: the path, the headers, the cookies and the body. Before the first request, after TCP’s handshake, a TLS handshake agrees on keys, which costs one or two more round trips. A sniffer still sees the IP addresses and the ports (Chapter 13).</p></div>
+ <div class="box key"><b>Remember</b><p>Set-Cookie goes from server to browser, once. Cookie goes from browser to server, with every later request to that site.</p></div>
+ <div class="box trick"><b>Trick</b><p>With a cache, average the hit and miss times by the hit rate, and multiply the link’s traffic by the miss rate, 1 − h.</p></div>
+ <div class="box trap"><b>Trap</b><p>A cookie holds an identity number, not your data: the cart itself sits in the server’s database. And a cache saves the time of a miss only for the requests that hit.</p></div>
+</div></section>
+
+<!-- ============ 8 FTP ============ -->
+<section id="ftp" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>FTP: one connection to talk, others to send</h2>
+ <div class="text"><p><strong>FTP</strong>, the file transfer protocol, copies files between a client and a server. It runs over TCP, and it is unusual: it keeps its commands and its data apart, on different connections.</p></div>
+ <h3>Two kinds of connection</h3>
+ <div class="text"><ul class="pts">
+  <li>The <strong>control connection</strong>: the client opens it to port 21 of the server, and it stays open for the whole session. Commands go one way and replies come back, as lines of text.</li>
+  <li>A <strong>data connection</strong>: a new one for each file sent or received, and for each directory listing. It carries the data and closes at the end of the transfer; the close marks the end of the file.</li>
+ </ul><p>Because the commands travel apart from the data, FTP is said to send its control information <strong>out of band</strong>. HTTP and SMTP send it <strong>in band</strong>: commands and data share one connection.</p></div>
+ <figure><div id="fig-ftp"></div><figcaption>One control connection to port 21 lasts the whole session. Each listing and each file gets its own data connection, which closes when the transfer ends.</figcaption></figure>
+ <h3>Active and passive mode</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Active mode</strong>: the client names, with the PORT command, a port on which it is listening; the server opens the data connection from its own port 20 to that port.</li>
+  <li><strong>Passive mode</strong>: the client sends PASV; the server replies with a port number on its side, and the client opens the data connection to it. This works even when the client sits behind a firewall or a NAT box, which would block a connection coming in from outside.</li>
+ </ul></div>
+ <h3>Commands and replies</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td>USER name</td><td>Gives the user name</td></tr>
+   <tr><td>PASS password</td><td>Gives the password</td></tr>
+   <tr><td>CWD directory</td><td>Changes the current directory on the server</td></tr>
+   <tr><td>LIST</td><td>Lists a directory, over a data connection</td></tr>
+   <tr><td>RETR file</td><td>Downloads a file, over a data connection</td></tr>
+   <tr><td>STOR file</td><td>Uploads a file, over a data connection</td></tr>
+   <tr><td>TYPE A or TYPE I</td><td>Sends files as text or as raw bytes</td></tr>
+   <tr><td>PORT or PASV</td><td>Chooses active or passive mode for the next data connection</td></tr>
+   <tr><td>QUIT</td><td>Ends the session</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Each reply starts with a three-digit code, as in HTTP: 220 service ready, 331 user name accepted and password needed, 230 logged in, 150 about to open the data connection, 226 transfer complete and data connection closed, 425 the data connection could not be opened, 530 not logged in, 221 goodbye.</p></div>
+<pre class="calc">C: USER asha
+S: 331 Password required
+C: PASS ******
+S: 230 Logged in
+C: PASV
+S: 227 Entering passive mode
+C: RETR notes.pdf
+S: 150 Opening data connection
+   (the file arrives on it)
+S: 226 Transfer complete
+C: QUIT
+S: 221 Goodbye</pre>
+ <h3>FTP is stateful</h3>
+ <div class="text"><p>For the whole session the server keeps track of the client: who has logged in, the current directory, the transfer type. HTTP keeps none of this.</p></div>
+ <h3>Counting connections</h3>
+ <div class="text"><p>One control connection for the session, and one data connection for each file and each listing. A user who logs in, lists 2 directories, downloads 3 files and uploads 1 opens 1 + 2 + 3 + 1 = 7 TCP connections to the same server.</p><ul class="pts">
+  <li>HTTP too may use several connections between the same client and server: one for each object without persistence, and several in parallel even with it.</li>
+  <li>A Telnet session lives on a single connection, and SMTP sends all its waiting mail over one.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2015</b><p>In one of these pairs of protocols, both protocols can use multiple TCP connections between the same client and the server. Which one is it? (A) HTTP, FTP (B) HTTP, TELNET (C) FTP, SMTP (D) HTTP, SMTP</p></div>
+ <div class="text"><p>HTTP and FTP, option (A). FTP opens a data connection for each file beside its control connection; HTTP opens one connection for each object without persistence, and parallel connections even with it. A Telnet session uses one connection, and SMTP sends all its mail over one.</p></div>
+ <h3>TFTP</h3>
+ <div class="text"><p><strong>TFTP</strong>, trivial FTP, is a tiny file copier over UDP, port 69, with no login and no listings. It sends a file in blocks of 512 bytes, numbered from 1, and waits for an acknowledgement after each one: stop and wait. A block shorter than 512 bytes marks the end of the file, so a file that fills its last block exactly is followed by one empty block.</p></div>
+<pre class="calc">blocks = ⌊size / 512⌋ + 1
+1300 bytes: 512, 512, 276     3
+1536 bytes: 512, 512, 512, 0  4</pre>
+ <div class="box key"><b>Remember</b><p>FTP: control on port 21, for the whole session; data on port 20 in active mode, one connection for each file or listing. Commands out of band.</p></div>
+ <div class="box trick"><b>Trick</b><p>Count FTP’s connections as 1 + files + listings, all to the same server.</p></div>
+ <div class="box trap"><b>Trap</b><p>The data connection closes after every file; the control connection stays open, and closing it ends the session. And a TFTP file of exactly k × 512 bytes needs k + 1 blocks, the last one empty.</p></div>
+</div></section>
+
+<!-- ============ 9 SENDING MAIL ============ -->
+<section id="mail" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Sending email: SMTP and MIME</h2>
+ <div class="text"><p>An email from Asha to Ravi passes through four programs and at least two protocols before Ravi reads it.</p></div>
+ <h3>The parts</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>User agents</strong>: the mail programs people use, on a phone, on a computer, or in a web page.</li>
+  <li><strong>Mail servers</strong>: each one holds the <strong>mailboxes</strong> of its users and a <strong>queue</strong> of mail waiting to go out.</li>
+  <li><strong>SMTP</strong>, the simple mail transfer protocol, which pushes mail from a user agent to its server, and from server to server.</li>
+ </ul></div>
+ <h3>The journey</h3>
+ <div class="text"><ol class="pts">
+  <li>Asha writes the mail in a user agent, which sends it with SMTP to Asha’s own mail server. There it waits in the queue.</li>
+  <li>Asha’s server looks up the MX record of Ravi’s domain in DNS, to find Ravi’s mail server.</li>
+  <li>Asha’s server opens a TCP connection to port 25 of Ravi’s server and pushes the mail across with SMTP. If Ravi’s server is down, it tries again later, for days if need be.</li>
+  <li>Ravi’s server puts the mail in Ravi’s mailbox.</li>
+  <li>Ravi’s user agent fetches it with POP3 or IMAP, or Ravi reads it in a web page served over HTTP (Chapter 10).</li>
+ </ol></div>
+ <figure><div id="fig-mail"></div><figcaption>SMTP pushes the mail from Asha’s user agent to Asha’s server, and from there to Ravi’s server. Ravi’s user agent pulls it out of the mailbox with POP3 or IMAP, or a browser shows it over HTTP.</figcaption></figure>
+ <h3>An SMTP dialogue</h3>
+ <div class="text"><p>SMTP commands are short lines of text, and each reply starts with a three-digit code. Here Asha’s server, the client C, hands one mail to Ravi’s server, S.</p></div>
+<pre class="calc">S: 220 mail.example.in ready
+C: HELO mail.example.com
+S: 250 Hello
+C: MAIL FROM:&lt;asha@example.com&gt;
+S: 250 OK
+C: RCPT TO:&lt;ravi@example.in&gt;
+S: 250 OK
+C: DATA
+S: 354 End data with a dot
+C: Subject: Lunch
+C:
+C: See you at one.
+C: .
+S: 250 Message accepted
+C: QUIT
+S: 221 Bye</pre>
+ <div class="text"><ul class="pts">
+  <li>The client sends one RCPT TO for each receiver on that server.</li>
+  <li>The mail itself follows DATA and ends with a line that holds a single dot.</li>
+  <li>The connection is persistent: several mails can go over it, each with its own MAIL FROM, before QUIT.</li>
+ </ul></div>
+ <h3>Three rules of SMTP</h3>
+ <div class="text"><ul class="pts">
+  <li>It is a <strong>push</strong> protocol: the side that has the mail opens the connection and sends it. HTTP is a <strong>pull</strong> protocol: the side that wants the object opens the connection and asks for it.</li>
+  <li>The whole message, headers and body, must be 7-bit ASCII text.</li>
+  <li>Mail normally goes straight from the sender’s server to the receiver’s server, with no mail servers in between.</li>
+ </ul></div>
+ <h3>The message itself</h3>
+ <div class="text"><p>A mail is a set of header lines, From, To, Subject and Date among them, then a blank line, then the body. The addresses in MAIL FROM and RCPT TO are the <strong>envelope</strong>: they steer the mail. The From and To lines inside the message are for the reader, and they need not match the envelope; that is how a blind copy, Bcc, reaches someone whose name is in no header.</p></div>
+ <h3>MIME: attachments in plain text</h3>
+ <div class="text"><p>SMTP carries only 7-bit ASCII, so a photo or a PDF must first be turned into ASCII text. <strong>MIME</strong>, the Multipurpose Internet Mail Extensions, adds header lines that say what the body holds and how it was encoded:</p><ul class="pts">
+  <li><strong>MIME-Version</strong>: 1.0.</li>
+  <li><strong>Content-Type</strong>: what the content is, such as text/plain, text/html, image/jpeg or application/pdf; or multipart/mixed, for a mail of several parts, a text and its attachments, each part with its own headers.</li>
+  <li><strong>Content-Transfer-Encoding</strong>: how it was turned into ASCII: base64 for binary files, quoted-printable for text that is mostly ASCII already.</li>
+ </ul><p>MIME is a format for the message, not a protocol for sending or fetching it. SMTP, POP3, IMAP and HTTP all carry MIME messages.</p></div>
+ <h3>Base64</h3>
+ <div class="text"><p><strong>Base64</strong> takes the data 3 bytes, 24 bits, at a time and cuts them into 4 groups of 6 bits. Each group, a number from 0 to 63, becomes one character: A to Z for 0 to 25, a to z for 26 to 51, 0 to 9 for 52 to 61, then + and /. So every 3 bytes become 4 characters, and the data grows by a third. If the last group has only 1 or 2 bytes, = signs pad it to 4 characters.</p></div>
+ <figure><div id="fig-b64"></div><figcaption>The three letters C, a and t are the bytes 67, 97 and 116. Their 24 bits, cut into groups of 6, give 16, 54, 5 and 52: the characters Q, 2, F and 0.</figcaption></figure>
+<pre class="calc">characters = 4 × ⌈bytes / 3⌉
+3000 bytes: 4 × 1000 = 4000
+1000 bytes: 4 × 334  = 1336
+   (the last group has 1 byte:
+    2 characters and ==)</pre>
+ <div class="text"><p>Real mail also breaks base64 text into lines of at most 76 characters, each ending with CR LF, which adds a little more.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Which of these protocol pairs can be used to send and retrieve e-mails, in that order? (A) IMAP, POP3 (B) SMTP, POP3 (C) SMTP, MIME (D) IMAP, SMTP</p></div>
+ <div class="text"><p>SMTP to send, POP3 to retrieve: option (B). IMAP and POP3 both retrieve, MIME is a message format rather than a protocol for retrieving, and SMTP cannot fetch mail out of a mailbox.</p></div>
+ <div class="text"><p>GATE 2012 asked which transport protocol carries email: TCP, since SMTP is the application protocol that runs over it. The fifth networks book works it in its Chapter 2.</p></div>
+ <div class="box key"><b>Remember</b><p>SMTP: TCP port 25, push, 7-bit ASCII, persistent connections. Its commands: HELO, MAIL FROM, RCPT TO, DATA, QUIT.</p></div>
+ <div class="box trick"><b>Trick</b><p>Base64 size: 4 × ⌈n/3⌉ characters for n bytes, about four thirds of the file.</p></div>
+ <div class="box trap"><b>Trap</b><p>SMTP never fetches mail from a mailbox to a reader: it only pushes. Fetching is the job of POP3 or IMAP, or of HTTP in a browser.</p></div>
+</div></section>
+
+<!-- ============ 10 READING MAIL ============ -->
+<section id="pop" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Reading email: POP3, IMAP and webmail</h2>
+ <div class="text"><p>Ravi’s mail now sits in Ravi’s mailbox, on the mail server. Ravi’s phone cannot be a mail server, since it is not always on and online, so the user agent on the phone must fetch the mail. SMTP cannot do this: it pushes mail towards a server, never out of a mailbox to a reader. Three protocols can.</p></div>
+ <h3>POP3</h3>
+ <div class="text"><p><strong>POP3</strong>, the post office protocol, version 3, runs over TCP, port 110. A session passes through three phases:</p><ol class="pts">
+  <li><strong>Authorisation</strong>: the user agent logs in with USER and PASS.</li>
+  <li><strong>Transaction</strong>: it looks at the mailbox (STAT gives the number of messages and their total size, LIST the size of each one), fetches messages (RETR n) and marks some for deletion (DELE n).</li>
+  <li><strong>Update</strong>: after QUIT, the server deletes the marked messages and ends the session.</li>
+ </ol></div>
+<pre class="calc">S: +OK POP3 server ready
+C: USER ravi
+S: +OK
+C: PASS ******
+S: +OK 3 messages
+C: STAT
+S: +OK 3 5400
+C: LIST
+S: +OK
+S: 1 1200
+S: 2 3000
+S: 3 1200
+S: .
+C: RETR 1
+S: +OK 1200 octets
+   (message 1)
+C: DELE 1
+S: +OK
+C: QUIT
+S: +OK Bye</pre>
+ <div class="text"><ul class="pts">
+  <li>The replies start with <code>+OK</code> or <code>-ERR</code>, not with three-digit codes as in SMTP and FTP.</li>
+  <li>STAT’s total is the sum of the sizes that LIST gives: 1200 + 3000 + 1200 = 5400 bytes.</li>
+  <li>In the usual <strong>download and delete</strong> mode, no copy stays on the server; in <strong>download and keep</strong> mode, one does.</li>
+  <li>Either way, POP3 keeps nothing on the server from one session to the next: no folders, no marks of which messages were read. Reading the same mailbox on two devices is awkward.</li>
+ </ul></div>
+ <h3>IMAP</h3>
+ <div class="text"><p><strong>IMAP</strong>, the internet message access protocol, runs over TCP, port 143, and keeps the mail on the server.</p><ul class="pts">
+  <li>The user can make folders on the server and move messages between them.</li>
+  <li>The server remembers, between sessions, which messages are read, flagged or deleted, and what each folder holds, so every device sees the same mailbox.</li>
+  <li>A user agent can fetch just part of a message, such as its headers, before deciding to download the rest: useful on a slow link.</li>
+ </ul></div>
+ <h3>Webmail</h3>
+ <div class="text"><p>With <strong>webmail</strong>, the browser is the user agent. It fetches and sends mail over HTTP, or HTTPS, to the mail provider’s web servers. Between mail servers, the mail still travels by SMTP.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Protocol</th><th>Port</th><th>Job</th><th>Where the mail stays</th><th>Kept between sessions</th></tr></thead>
+  <tbody>
+   <tr><td>SMTP</td><td>25</td><td>Push: user agent to server, and server to server</td><td>It passes through to the receiver’s mailbox</td><td>Nothing</td></tr>
+   <tr><td>POP3</td><td>110</td><td>Pull: server to user agent</td><td>Usually taken off the server</td><td>Nothing</td></tr>
+   <tr><td>IMAP</td><td>143</td><td>Pull: server to user agent</td><td>On the server, in folders</td><td>Folders and read marks</td></tr>
+   <tr><td>HTTP</td><td>80, or 443 with TLS</td><td>Pull for reading, push for sending, from a browser</td><td>On the server</td><td>Kept by the webmail program</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2011</b><p>Consider these activities related to email. m1: send an email from a mail client to a mail server. m2: download an email from a mailbox server to a mail client. m3: check email in a web browser. Which application-level protocol is used in each activity? (A) m1: HTTP, m2: SMTP, m3: POP (B) m1: SMTP, m2: FTP, m3: HTTP (C) m1: SMTP, m2: POP, m3: HTTP (D) m1: POP, m2: SMTP, m3: IMAP</p></div>
+ <div class="text"><p>SMTP to send, POP to download, HTTP in the browser: option (C).</p></div>
+ <div class="box key"><b>Remember</b><p>POP3 on port 110: download, usually delete, and keep nothing between sessions. IMAP on port 143: the mail stays on the server, in folders, with its read marks.</p></div>
+ <div class="box trick"><b>Trick</b><p>Sending is always SMTP, except from a browser, where HTTP carries the mail up to the webmail server. Reading is POP3 or IMAP, or HTTP in a browser.</p></div>
+ <div class="box trap"><b>Trap</b><p>POP3 is stateful within a session, logging in, then reading, then updating, even though it keeps nothing between sessions. It counts as a stateful protocol.</p></div>
+</div></section>
+
+<!-- ============ 11 KEYS AND RSA ============ -->
+<section id="crypto" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Keeping secrets: secret keys, public keys and RSA</h2>
+ <div class="text"><p>Network security left the GATE CS syllabus in 2021, but GATE asked 11 questions on it before that. These last three chapters cover what those questions need, briefly.</p></div>
+ <h3>What security means</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Confidentiality</strong>: only the intended receiver can read the message.</li>
+  <li><strong>Integrity</strong>: the message was not changed on the way.</li>
+  <li><strong>Authentication</strong>: the receiver knows who sent it.</li>
+  <li><strong>Non-repudiation</strong>: the sender cannot later deny having sent it.</li>
+ </ul><p>The words: the readable message is the <strong>plaintext</strong>; <strong>encryption</strong> turns it, with a <strong>key</strong>, into <strong>ciphertext</strong>; <strong>decryption</strong> turns it back.</p></div>
+ <h3>Secret-key cryptography</h3>
+ <div class="text"><p>In <strong>secret-key</strong>, or <strong>symmetric</strong>, cryptography both sides share one key, used both to encrypt and to decrypt.</p><ul class="pts">
+  <li>A toy example: shift every letter 3 places, so CAB becomes FDE. With only 26 possible shifts, anyone can try them all.</li>
+  <li><strong>DES</strong> encrypts 64-bit blocks with a 56-bit key, in 16 rounds. Trying all 2<sup>56</sup> keys is now easy, so DES is retired; triple DES applies it three times.</li>
+  <li><strong>AES</strong>, the standard today, encrypts 128-bit blocks with keys of 128, 192 or 256 bits.</li>
+  <li>Secret-key ciphers are fast, so they encrypt the bulk of the data. Their weakness: the two sides must first share the key, secretly.</li>
+ </ul></div>
+ <h3>How many keys</h3>
+ <div class="text"><p>If every pair in a group of N people needs its own secret key, the group needs one key for each pair: N(N − 1)/2 keys. With public keys, each person needs only one key pair: N pairs, 2N keys in all.</p></div>
+ <figure><div id="fig-keys"></div><figcaption>Five people. With secret keys every pair shares its own key: 5 × 4 / 2 = 10 keys, one for each line. With public keys each person has one pair, a public key and a private key: 10 keys, but only 5 pairs, and a new member adds just one pair.</figcaption></figure>
+<pre class="calc">people   secret keys   public keys
+  4           6             8
+ 10          45            20
+100        4950           200</pre>
+ <div class="box key"><b>GATE 2015</b><p>Everyone in a group of N people wants to talk secretly with the N − 1 others, using a symmetric-key cryptographic system. Talk between any two persons should not be readable by the others in the group. How many keys does the system as a whole need? (A) 2N (B) N(N − 1) (C) N(N − 1)/2 (D) (N − 1)<sup>2</sup></p></div>
+ <div class="text"><p>One key for each pair: N(N − 1)/2, option (C).</p></div>
+ <h3>Public-key cryptography</h3>
+ <div class="text"><p>Each person has two keys: a <strong>public key</strong>, which anyone may know, and a <strong>private key</strong>, which only its owner knows. What one of them encrypts, only the other can decrypt.</p><ul class="pts">
+  <li>To send Ravi a secret, encrypt it with Ravi’s public key; only Ravi’s private key can decrypt it.</li>
+  <li>To sign, encrypt with your own private key; anyone can check it with your public key (Chapter 12).</li>
+  <li>Public-key ciphers are slow, so in practice they are used to agree on a fresh secret key, a <strong>session key</strong>, which then encrypts the data. HTTPS works this way.</li>
+ </ul></div>
+ <h3>RSA</h3>
+ <div class="text"><ol class="pts">
+  <li>Choose two large primes p and q, and compute n = p × q.</li>
+  <li>Compute φ(n) = (p − 1)(q − 1).</li>
+  <li>Choose e, smaller than φ(n), with no common factor with φ(n).</li>
+  <li>Find d with e × d ≡ 1 (mod φ(n)): e × d leaves remainder 1 when divided by φ(n).</li>
+ </ol><p>The public key is (e, n), the private key (d, n). To encrypt a number M with 0 ≤ M &lt; n: C = M<sup>e</sup> mod n. To decrypt: M = C<sup>d</sup> mod n.</p></div>
+ <div class="text"><p>A small example, with p = 5 and q = 11:</p></div>
+<pre class="calc">n    = 5 × 11 = 55
+φ(n) = 4 × 10 = 40
+e    = 3   no common factor with 40
+d    = 27  3 × 27 = 81 = 2 × 40 + 1
+encrypt M = 9:
+C = 9^3 mod 55 = 729 mod 55 = 14</pre>
+ <div class="text"><p>To decrypt, compute 14<sup>27</sup> mod 55 by repeated squaring: square again and again, reducing mod 55 each time, then multiply the powers that make up 27 = 16 + 8 + 2 + 1.</p></div>
+<pre class="calc">14^2  = 196 mod 55 = 31
+14^4  = 31^2 = 961 mod 55 = 26
+14^8  = 26^2 = 676 mod 55 = 16
+14^16 = 16^2 = 256 mod 55 = 36
+14^27 = 36 × 16 × 31 × 14
+      36 × 16 = 576 mod 55 = 26
+      26 × 31 = 806 mod 55 = 36
+      36 × 14 = 504 mod 55 = 9</pre>
+ <figure><div id="fig-rsa"></div><figcaption>The example above: 9 encrypted with the public key (3, 55) gives 14, and 14 decrypted with the private key (27, 55) gives 9 back.</figcaption></figure>
+ <h3>Finding d quickly</h3>
+ <div class="text"><p>d is the number for which e × d = k × φ(n) + 1, for some whole number k. Try k = 1, 2, 3, and so on, until k × φ(n) + 1 divides exactly by e. With e = 7 and φ(n) = 160 (p = 11, q = 17): k = 1 gives 161 = 7 × 23, so d = 23. For big numbers the extended Euclidean algorithm finds d in a few steps; GATE’s numbers are small enough to try k.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>In an RSA cryptosystem, a participant A uses two prime numbers p = 13 and q = 17 to make the public and private keys of A. If the public key of A is 35, what is the private key of A?</p></div>
+<pre class="calc">φ(n) = 12 × 16 = 192
+35 × d = 192k + 1
+k = 1: 193 / 35   not whole
+k = 2: 385 / 35 = 11</pre>
+ <div class="text"><p>The private key is 11. Check: 35 × 11 = 385 = 2 × 192 + 1.</p></div>
+ <h3>Breaking RSA means factoring n</h3>
+ <div class="text"><p>Anyone who knows φ(n) can find d. And anyone who knows n and φ(n) can find p and q. Since φ(n) = (p − 1)(q − 1) = n − (p + q) + 1:</p><ul class="pts">
+  <li>p + q = n − φ(n) + 1,</li>
+  <li>p and q are the two roots of x<sup>2</sup> − (p + q)x + n = 0.</li>
+ </ul><p>That is why φ(n), p and q must stay secret. Finding p and q from n alone is the hard part: for an n of 2048 bits, no known method does it in any reasonable time.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>In an RSA cryptosystem, the public modulus n is 3007. It is also known that φ(n) = 2880, where φ is Euler’s totient function. What is the prime factor of n that is greater than 50?</p></div>
+<pre class="calc">p + q = 3007 − 2880 + 1 = 128
+x^2 − 128x + 3007 = 0
+128^2 − 4 × 3007 = 4356 = 66^2
+x = (128 ± 66)/2 = 97 or 31</pre>
+ <div class="text"><p>The factor above 50 is 97. Check: 31 × 97 = 3007, and 30 × 96 = 2880.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>In the RSA public key cryptosystem, the private and public keys are (e, n) and (d, n), where n = p × q and p and q are large primes; n is public, p and q are private. Let M be an integer with 0 &lt; M &lt; n, and φ(n) = (p − 1)(q − 1). Which of these represent RSA correctly? I. M′ = M<sup>e</sup> mod n and M = (M′)<sup>d</sup> mod n. II. ed ≡ 1 mod n. III. ed ≡ 1 mod φ(n). IV. M′ = M<sup>e</sup> mod φ(n) and M = (M′)<sup>d</sup> mod φ(n). (A) I and II (B) I and III (C) II and IV (D) III and IV</p></div>
+ <div class="text"><p>I and III, option (B). Encryption and decryption work mod n, and e and d are inverses mod φ(n). This question calls (e, n) the private key, the other way round from this chapter; that changes nothing, since each key undoes the other.</p></div>
+ <div class="box key"><b>Remember</b><p>RSA: n = pq, φ(n) = (p − 1)(q − 1), ed ≡ 1 (mod φ(n)). Encrypt C = M<sup>e</sup> mod n; decrypt M = C<sup>d</sup> mod n.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find d, try k = 1, 2, 3: the first k × φ(n) + 1 that divides exactly by e gives d. To find p and q, use p + q = n − φ(n) + 1 and pq = n.</p></div>
+ <div class="box trap"><b>Trap</b><p>e and d are inverses mod φ(n), not mod n; but encryption and decryption are done mod n, not mod φ(n).</p></div>
+</div></section>
+
+<!-- ============ 12 DIGESTS AND SIGNATURES ============ -->
+<section id="sign" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Message digests and digital signatures</h2>
+ <div class="text"><p>Encryption hides a message. Often the need is different: to prove that a message is unchanged, and that it comes from the one who claims to have sent it. Digests and signatures do this.</p></div>
+ <h3>Message digests</h3>
+ <div class="text"><p>A <strong>hash function</strong> turns a message of any length into a short <strong>digest</strong> of fixed length, a fingerprint of the message.</p><ul class="pts">
+  <li>The same message always gives the same digest, and changing even one bit of the message changes about half the bits of the digest.</li>
+  <li><strong>One-way</strong>: from a digest, no one can find a message that gives it.</li>
+  <li><strong>Collision-resistant</strong>: no one can find two different messages with the same digest.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Digest</th><th>Today</th></tr></thead>
+  <tbody>
+   <tr><td>MD5</td><td>128 bits</td><td>Collisions are easy to make: unsafe</td></tr>
+   <tr><td>SHA-1</td><td>160 bits</td><td>A collision was made in 2017: retired</td></tr>
+   <tr><td>SHA-256</td><td>256 bits</td><td>In wide use</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>RSA is a public-key cipher and DES a secret-key cipher; neither makes digests.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Which of these are used to generate a message digest by network security protocols? (P) RSA (Q) SHA-1 (R) DES (S) MD5. (A) P and R only (B) Q and R only (C) Q and S only (D) R and S only</p></div>
+ <div class="text"><p>SHA-1 and MD5, option (C).</p></div>
+ <h3>A digest with a secret: the MAC</h3>
+ <div class="text"><p>A digest alone proves nothing about the sender: whoever changes the message can compute a new digest for it. If the two sides share a secret key s, the sender sends m with the digest of m and s together, H(m + s). The receiver, who also knows s, computes the same digest and compares. This is a <strong>message authentication code</strong>, MAC; HMAC is the standard way to make one.</p></div>
+ <h3>Digital signatures</h3>
+ <div class="text"><p>With public keys, a sender can sign so that anyone can check the signature, and only the sender could have made it. Write K<sup>+</sup> for a public key and K<sup>−</sup> for a private key.</p><ol class="pts">
+  <li>Asha computes the digest H(m) of the message m.</li>
+  <li>Asha encrypts the digest with Asha’s private key: σ = K<sub>A</sub><sup>−</sup>(H(m)). That is the <strong>signature</strong>.</li>
+  <li>Asha sends m and σ together.</li>
+  <li>Ravi computes H(m) from the m received, and decrypts σ with Asha’s public key, K<sub>A</sub><sup>+</sup>.</li>
+  <li>If the two digests match, the message is unchanged and was signed with Asha’s private key.</li>
+ </ol><p>Asha cannot later deny the message, since only Asha holds that private key: non-repudiation. Signing the short digest instead of the whole message keeps the slow public-key step small.</p></div>
+ <figure><div id="fig-sign"></div><figcaption>Asha signs the digest of m with Asha’s private key and sends m with the signature. Ravi decrypts the signature with Asha’s public key and compares the result with the digest Ravi computes from m.</figcaption></figure>
+ <div class="box key"><b>GATE 2016</b><p>Anarkali digitally signs a message and sends it to Salim. Verification of the signature by Salim requires (A) Anarkali’s public key. (B) Salim’s public key. (C) Salim’s private key. (D) Anarkali’s private key.</p></div>
+ <div class="text"><p>Anarkali’s public key, option (A). The signature was made with Anarkali’s private key, and only the matching public key undoes it; anyone may have that key.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>B wants to send a message m, digitally signed, to A. The private and public keys of A and B are K<sub>x</sub><sup>−</sup> and K<sub>x</sub><sup>+</sup> for x = A, B. K<sub>x</sub>(m) means encrypting m with the key K<sub>x</sub>, and H(m) is the message digest. Which is the correct way to send m with its digital signature to A? (A) {m, K<sub>B</sub><sup>+</sup>(H(m))} (B) {m, K<sub>B</sub><sup>−</sup>(H(m))} (C) {m, K<sub>A</sub><sup>−</sup>(H(m))} (D) {m, K<sub>A</sub><sup>+</sup>(m)}</p></div>
+ <div class="text"><p>The sender B signs the digest with B’s own private key: {m, K<sub>B</sub><sup>−</sup>(H(m))}, option (B). (C) needs A’s private key, which B does not have; (A) and (D) use public keys, which anyone could have used.</p></div>
+ <h3>Signed and secret</h3>
+ <div class="text"><p>To send a message that is both signed and secret, X signs it with X’s private key, then encrypts the message and the signature with Y’s public key. Y undoes the steps in the opposite order.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Step</th><th>Who</th><th>Key</th></tr></thead>
+  <tbody>
+   <tr><td>1. Sign</td><td>X</td><td>X’s private key</td></tr>
+   <tr><td>2. Encrypt</td><td>X</td><td>Y’s public key</td></tr>
+   <tr><td>3. Decrypt</td><td>Y</td><td>Y’s private key</td></tr>
+   <tr><td>4. Check the signature</td><td>Y</td><td>X’s public key</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2013</b><p>Using public key cryptography, X adds a digital signature σ to message M, encrypts ⟨M, σ⟩, and sends it to Y, where it is decrypted. Which sequence of keys is used for the operations? (A) Encryption: X’s private key followed by Y’s private key; Decryption: X’s public key followed by Y’s public key (B) Encryption: X’s private key followed by Y’s public key; Decryption: X’s public key followed by Y’s private key (C) Encryption: X’s public key followed by Y’s private key; Decryption: Y’s public key followed by X’s private key (D) Encryption: X’s private key followed by Y’s public key; Decryption: Y’s private key followed by X’s public key</p></div>
+ <div class="text"><p>Option (D). The last step done is the first undone: Y removes the encryption with its own private key, then checks X’s signature with X’s public key.</p></div>
+ <h3>The birthday attack</h3>
+ <div class="text"><p>How many people must be in a room before two of them probably share a birthday? Only 23.</p></div>
+<pre class="calc">P(no two share, 23 people)
+  = 365/365 × 364/365 × … × 343/365
+  = 0.493
+P(two share) = 1 − 0.493 = 0.507</pre>
+ <div class="text"><p>Among values with N possibilities, a repeat becomes likely after about √N tries. For a digest of n bits, N = 2<sup>n</sup>, so two messages with the same digest turn up after about 2<sup>n/2</sup> tries: 2<sup>64</sup> for MD5, and only 2<sup>32</sup>, about 4.3 billion, for a 64-bit digest.</p><ul class="pts">
+  <li>The attack: make many small variations of a fair contract (an extra space, a comma) and many of a false one, until a fair version and a false version have the same digest. Get the victim to sign the fair one: the signature fits the false one too.</li>
+  <li>It needs both messages to be chosen before the signature is made. The signer S can do that: S prepares both versions, signs the fair one, and later swaps in the other, or claims to have signed it.</li>
+  <li>The receiver R, or a third party, comes only after S has signed m. To replace m, they need another message with m’s own digest, which takes about 2<sup>n</sup> tries, not 2<sup>n/2</sup>.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2017</b><p>A sender S sends a message m to receiver R, digitally signed by S with its private key. Which of these security violations can take place? (I) S can launch a birthday attack to replace m with a fraudulent message. (II) A third-party attacker can launch a birthday attack to replace m with a fraudulent message. (III) R can launch a birthday attack to replace m with a fraudulent message. (A) (I) and (II) only (B) (I) only (C) (II) only (D) (II) and (III) only</p></div>
+ <div class="text"><p>(I) only, option (B). A birthday attack needs both messages chosen before the signing, and only the signer chooses what is signed.</p></div>
+ <div class="box key"><b>Remember</b><p>Sign with your own private key; anyone checks with your public key. Encrypt with the receiver’s public key; only the receiver decrypts, with their private key.</p></div>
+ <div class="box trick"><b>Trick</b><p>Whose keys? For secrecy, the receiver’s pair. For a signature, the sender’s pair. A private key is only ever used by its owner.</p></div>
+ <div class="box trap"><b>Trap</b><p>A signature does not hide the message: m travels in the clear beside it unless it is encrypted as well. And a birthday attack finds two messages with the same digest; it does not find a match for a digest that is already fixed.</p></div>
+</div></section>
+
+<!-- ============ 13 FIREWALLS ============ -->
+<section id="wall" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Firewalls, and what an eavesdropper can see</h2>
+ <div class="text"><p>A <strong>firewall</strong> stands between a private network and the Internet and decides which packets may pass. Encryption decides how much a sniffer can read of the packets that do pass. Both depend on the layers.</p></div>
+ <h3>Packet filters</h3>
+ <div class="text"><p>The simplest firewall, a <strong>packet filter</strong>, checks each packet on its own against a list of rules. It looks at:</p><ul class="pts">
+  <li>the IP header: the source and destination addresses, and the protocol (TCP, UDP or ICMP);</li>
+  <li>the TCP or UDP header: the ports, and TCP’s flags, such as SYN and ACK;</li>
+  <li>the way the packet is going: in from the Internet, or out.</li>
+ </ul><p>The rules are tried in order, and the first one that matches decides. If none matches, a last rule decides, usually to drop.</p></div>
+ <div class="text"><p>A college runs a web server at 203.0.113.80 and wants no other connections opened from outside. Its rules:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Rule</th><th>Matches</th><th>Action</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>In, TCP, to 203.0.113.80 port 80</td><td>Allow</td></tr>
+   <tr><td>2</td><td>In, TCP, SYN set and ACK clear</td><td>Drop</td></tr>
+   <tr><td>3</td><td>Out, TCP</td><td>Allow</td></tr>
+   <tr><td>4</td><td>In, TCP, ACK set</td><td>Allow</td></tr>
+   <tr><td>5</td><td>ICMP, either way</td><td>Drop</td></tr>
+   <tr><td>6</td><td>Anything else</td><td>Drop</td></tr>
+  </tbody>
+ </table></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Packet</th><th>Decided by</th><th>Result</th></tr></thead>
+  <tbody>
+   <tr><td>A SYN from outside to the web server’s port 80</td><td>Rule 1</td><td>Allow</td></tr>
+   <tr><td>A SYN from outside to port 22 of a computer inside</td><td>Rule 2</td><td>Drop</td></tr>
+   <tr><td>A SYN from a computer inside to a web server outside</td><td>Rule 3</td><td>Allow</td></tr>
+   <tr><td>That server’s SYN+ACK coming back</td><td>Rule 4</td><td>Allow</td></tr>
+   <tr><td>A ping, ICMP echo request, from outside</td><td>Rule 5</td><td>Drop</td></tr>
+   <tr><td>A UDP datagram from outside to a computer inside</td><td>Rule 6</td><td>Drop</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Rules 2 and 4 together let the college open connections out and let the replies in, but stop anyone outside from opening one in, except to the web server. The order matters: with rule 2 placed above rule 1, the web server could never be reached.</p></div>
+ <h3>Stateful filters and application gateways</h3>
+ <div class="text"><ul class="pts">
+  <li>A <strong>stateful filter</strong> remembers the TCP connections it has seen opened. It lets a packet in only if it belongs to one of them, instead of trusting the ACK flag, which an attacker can set at will.</li>
+  <li>An <strong>application gateway</strong>, or proxy, works at the application layer. Every connection is made to it, and it opens its own connection onwards, so it can read the application’s data: user names, URLs, mail addresses, FTP commands. Only it can carry out a rule such as “only these users may use FTP” or “block these websites”.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Firewall</th><th>Looks at</th><th>Can block</th><th>Cannot block</th></tr></thead>
+  <tbody>
+   <tr><td>Packet filter, layers 3 and 4</td><td>Addresses, protocol, ports, TCP flags, direction</td><td>A whole protocol such as ICMP; a service by its port, such as HTTP on port 80, at set hours; traffic from one address; connections opened from outside</td><td>One user of a computer that many people share, since no header up to layer 4 names the user; a page by its URL; a virus inside a file</td></tr>
+   <tr><td>Stateful filter</td><td>The same, and the connections that are open</td><td>Packets that belong to no open connection</td><td>The same as a packet filter</td></tr>
+   <tr><td>Application gateway</td><td>The application data too</td><td>Users, URLs, commands, content</td><td>Data encrypted from end to end, unless it decrypts it</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>GATE 2011 asked which of four rules a layer-4 firewall cannot carry out. The first networks book works it in its Chapter 3: it cannot block the TCP traffic of one user of a multi-user system, since no header up to the transport layer names the user.</p></div>
+ <h3>What an eavesdropper sees</h3>
+ <div class="text"><p>A packet carries its headers in layers: the link-layer header outside, then the IP header, then TCP or UDP, then the application’s data. Encryption at one layer hides that layer’s payload, everything above it. Everything below stays readable, since every hop needs it to deliver the packet.</p></div>
+ <figure><div id="fig-wall"></div><figcaption>An HTTPS request on the wire. TLS encrypts everything above TCP: the request line with its path, the headers and the cookies. The link-layer, IP and TCP headers stay in the clear.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Encryption done</th><th>Hidden from a sniffer on the path</th><th>Still visible</th></tr></thead>
+  <tbody>
+   <tr><td>By the application: encrypted mail, end-to-end chat</td><td>The message body</td><td>The application’s own headers, such as a mail’s From and To; the ports and IP addresses</td></tr>
+   <tr><td>By TLS, between TCP and the application, as in HTTPS</td><td>The whole HTTP message: the path, the headers, the cookies, the body</td><td>The TCP ports and the IP addresses, and the server’s name in TLS’s first message</td></tr>
+   <tr><td>By IPsec in tunnel mode, as in a VPN</td><td>The whole original packet: its addresses, ports and data</td><td>The addresses of the two ends of the tunnel</td></tr>
+   <tr><td>On one link, such as Wi-Fi with WPA2</td><td>Everything inside the frame, on that link only</td><td>Everything, on every other link</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Link-layer addresses live on one link only. A router takes the packet out of the frame it received and puts it in a new frame, with its own address as the source and the next hop’s address as the destination. A sniffer at a router in the middle of a path sees the link-layer addresses of that link, not those of the two end hosts.</p></div>
+ <div class="text"><p>GATE 2014 asked what a sniffer at a middle router learns when a download uses session-layer encryption with DES. The first networks book works it in its Chapter 3: the TCP ports and the IP addresses, option (C). The URL is encrypted, and the link-layer addresses there are those of the routers.</p></div>
+ <div class="box key"><b>Remember</b><p>A packet filter sees layers 3 and 4: addresses, protocol, ports, flags and direction. It cannot see users, URLs or content.</p></div>
+ <div class="box trick"><b>Trick</b><p>Encryption hides what lies above its layer and leaves what lies below. Find the layer, then read off what stays visible.</p></div>
+ <div class="box trap"><b>Trap</b><p>Rules are tried in order and the first match wins: a broad drop rule placed above a narrow allow rule makes the allow rule useless.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Application layer</td><td>The programs themselves, and the rules they use to talk: HTTP, SMTP, DNS, FTP and more.</td></tr>
+   <tr><td>Client–server</td><td>The server is always on, at a known address; clients start every exchange and talk only to the server.</td></tr>
+   <tr><td>Peer to peer</td><td>No always-on server: peers ask and serve each other directly, as in BitTorrent.</td></tr>
+   <tr><td>Ping</td><td>ICMP echo request and reply, answered by the operating system: not a client–server application.</td></tr>
+   <tr><td>UDP or TCP</td><td>UDP: DNS, DHCP, SNMP, TFTP. TCP: HTTP, HTTPS, FTP, SMTP, POP3, IMAP, Telnet, SSH.</td></tr>
+   <tr><td>Ports</td><td>FTP 20 and 21, SSH 22, Telnet 23, SMTP 25, DNS 53, DHCP 67 and 68, TFTP 69, HTTP 80, POP3 110, IMAP 143, SNMP 161, HTTPS 443.</td></tr>
+   <tr><td>Stateless</td><td>HTTP and DNS: the server keeps nothing between requests.</td></tr>
+   <tr><td>Stateful</td><td>FTP, POP3 and IMAP track each session. TCP keeps state too, but it is not an application protocol.</td></tr>
+   <tr><td>Broadcast</td><td>Only over UDP. DHCP Discover goes from 0.0.0.0 to 255.255.255.255.</td></tr>
+   <tr><td>DNS</td><td>Turns names into addresses: a database spread over many servers, with no single copy.</td></tr>
+   <tr><td>Reading a name</td><td>From the right: the top-level domain, then each domain inside it, then the host.</td></tr>
+   <tr><td>Name lengths</td><td>A label of up to 63 characters; a whole name of up to 253.</td></tr>
+   <tr><td>Root servers</td><td>13 root server names, a to m, each answered by many machines.</td></tr>
+   <tr><td>Kinds of DNS server</td><td>Root, top-level domain and authoritative; and the local DNS server, which searches for its hosts and caches what it learns.</td></tr>
+   <tr><td>Record types</td><td>A: IPv4 address. AAAA: IPv6 address. NS: a zone’s name server. CNAME: the real name of an alias. MX: mail server, lowest preference first. PTR: the name of an address.</td></tr>
+   <tr><td>TTL</td><td>How many seconds a record may be cached.</td></tr>
+   <tr><td>DNS message</td><td>A 12-byte header with a 16-bit identification, then the question, answer, authority and additional sections.</td></tr>
+   <tr><td>DNS transport</td><td>UDP port 53; TCP for replies over 512 bytes and for zone transfers.</td></tr>
+   <tr><td>Iterative query</td><td>The asker does the walking; each server replies with the answer or a referral.</td></tr>
+   <tr><td>Recursive query</td><td>The server asked must return the answer. The host’s query to its local server is recursive; root and TLD servers take only iterative ones.</td></tr>
+   <tr><td>Counting pairs</td><td>Nothing cached, every domain its own zone: as many query–response pairs as the name has labels.</td></tr>
+   <tr><td>With a cache</td><td>Strike off one server for each level whose servers are already cached.</td></tr>
+   <tr><td>Lookup time</td><td>Pairs × RTT to the DNS servers, plus the host’s round trip to its local server if it counts.</td></tr>
+   <tr><td>Reverse lookup</td><td>The address written backwards under in-addr.arpa; read its PTR record.</td></tr>
+   <tr><td>URL</td><td>Scheme, host, port (80 for http and 443 for https when left out) and path.</td></tr>
+   <tr><td>HTTP request</td><td>Request line (method, path, version), header lines, a blank line, then any body. Every line ends with CR LF.</td></tr>
+   <tr><td>Host header</td><td>Required in every HTTP 1.1 request.</td></tr>
+   <tr><td>Methods</td><td>GET fetches, POST sends data in the body, HEAD gets the headers only, PUT stores, DELETE removes.</td></tr>
+   <tr><td>Idempotent</td><td>GET, HEAD, PUT and DELETE: twice is the same as once. POST is not.</td></tr>
+   <tr><td>Status codes</td><td>2 success, 3 look elsewhere, 4 the client’s mistake, 5 the server’s failure. 200 OK, 301 moved, 304 not modified, 404 not found, 500 server error.</td></tr>
+   <tr><td>Request size</td><td>Each line’s characters plus 2 for CR LF, and 2 more for the blank line.</td></tr>
+   <tr><td>Stateless HTTP</td><td>The server forgets each request; cookies add a memory on top.</td></tr>
+   <tr><td>Non-persistent</td><td>HTTP 1.0: one TCP connection for each object.</td></tr>
+   <tr><td>Persistent</td><td>The HTTP 1.1 default: one connection for many objects, even several pages, on one server.</td></tr>
+   <tr><td>Pipelining</td><td>Requests back to back on a persistent connection; the replies come in the same order.</td></tr>
+   <tr><td>Requests</td><td>n + 1 for a page that names n objects, persistent or not.</td></tr>
+   <tr><td>Connections</td><td>Non-persistent: n + 1. Persistent: one for each server.</td></tr>
+   <tr><td>Other servers</td><td>An object on another server needs a connection of its own.</td></tr>
+   <tr><td>Page time</td><td>DNS + 1 for the handshake + 1 for the page + the objects.</td></tr>
+   <tr><td>Non-persistent time</td><td>D + 2(n + 1) one at a time; D + 2 + 2⌈n/k⌉ with k in parallel.</td></tr>
+   <tr><td>Persistent time</td><td>D + 2 + n without pipelining; D + 3 with it.</td></tr>
+   <tr><td>Sending time</td><td>Size ÷ rate for each object; objects sent back to back add their sending times.</td></tr>
+   <tr><td>Cookies</td><td>Set-Cookie in a reply, Cookie in every later request to that site. A cookie is data with an expiry time, not code; the state stays in the server’s database.</td></tr>
+   <tr><td>Web cache</td><td>A server to the browsers and a client to the origin servers.</td></tr>
+   <tr><td>Cache time</td><td>h × hit time + (1 − h) × miss time.</td></tr>
+   <tr><td>Access link</td><td>Only misses cross it: its traffic is (1 − h) × demand.</td></tr>
+   <tr><td>Conditional GET</td><td>If-Modified-Since; the reply 304 Not Modified has no body.</td></tr>
+   <tr><td>HTTPS</td><td>HTTP over TLS, port 443. Hides the path, headers and cookies, not the addresses and ports.</td></tr>
+   <tr><td>FTP connections</td><td>Control on port 21, for the whole session; a new data connection for each file or listing.</td></tr>
+   <tr><td>Out of band</td><td>FTP keeps its commands apart from its data. HTTP and SMTP are in band.</td></tr>
+   <tr><td>Active and passive</td><td>Active: the server connects from port 20 to a port the client names. Passive: the client connects to a port the server names.</td></tr>
+   <tr><td>Counting FTP connections</td><td>1 + files + listings.</td></tr>
+   <tr><td>TFTP</td><td>UDP port 69, blocks of 512 bytes, stop and wait: ⌊size/512⌋ + 1 blocks.</td></tr>
+   <tr><td>Mail path</td><td>User agent, SMTP, the sender’s server, SMTP, the receiver’s server; then POP3, IMAP or HTTP to the reader.</td></tr>
+   <tr><td>SMTP</td><td>TCP port 25, push, 7-bit ASCII, persistent connections.</td></tr>
+   <tr><td>SMTP commands</td><td>HELO, MAIL FROM, RCPT TO (one for each receiver), DATA (ending with a lone dot), QUIT.</td></tr>
+   <tr><td>Envelope</td><td>MAIL FROM and RCPT TO steer the mail; the From and To headers are for the reader.</td></tr>
+   <tr><td>MIME</td><td>Content-Type and Content-Transfer-Encoding headers: a message format, not a protocol.</td></tr>
+   <tr><td>Base64</td><td>3 bytes become 4 characters: 4 × ⌈n/3⌉, padded with =.</td></tr>
+   <tr><td>POP3</td><td>TCP port 110: authorisation, transaction, update. Usually download and delete; nothing kept between sessions. Replies +OK or -ERR.</td></tr>
+   <tr><td>IMAP</td><td>TCP port 143: the mail stays on the server, in folders, with its read marks.</td></tr>
+   <tr><td>Webmail</td><td>The browser speaks HTTP to the mail provider; the servers still use SMTP between them.</td></tr>
+   <tr><td>Security goals</td><td>Confidentiality, integrity, authentication, non-repudiation.</td></tr>
+   <tr><td>DES and AES</td><td>DES: 64-bit blocks, 56-bit key. AES: 128-bit blocks, keys of 128, 192 or 256 bits.</td></tr>
+   <tr><td>Key counts</td><td>Secret keys: N(N − 1)/2. Public keys: N pairs, 2N keys.</td></tr>
+   <tr><td>Public keys</td><td>Encrypt with the receiver’s public key; only the receiver’s private key decrypts.</td></tr>
+   <tr><td>RSA</td><td>n = pq, φ(n) = (p − 1)(q − 1), ed ≡ 1 (mod φ(n)). C = M<sup>e</sup> mod n, M = C<sup>d</sup> mod n.</td></tr>
+   <tr><td>Finding d</td><td>Try k = 1, 2, 3: the first k × φ(n) + 1 that divides exactly by e gives d.</td></tr>
+   <tr><td>Factoring with φ(n)</td><td>p + q = n − φ(n) + 1 and pq = n.</td></tr>
+   <tr><td>Digests</td><td>Fixed length, one-way, collision-resistant: MD5 128 bits, SHA-1 160, SHA-256 256. RSA and DES make no digests.</td></tr>
+   <tr><td>MAC</td><td>The digest of the message with a shared secret: H(m + s).</td></tr>
+   <tr><td>Signature</td><td>The sender’s private key on the digest; anyone checks it with the sender’s public key.</td></tr>
+   <tr><td>Signed and secret</td><td>Sign with your private key, then encrypt with the receiver’s public key; the receiver undoes them in the opposite order.</td></tr>
+   <tr><td>Birthday attack</td><td>About 2<sup>n/2</sup> tries for an n-bit digest; only the signer can use it. With 23 people, two share a birthday with chance 0.507.</td></tr>
+   <tr><td>Packet filter</td><td>Addresses, protocol, ports, flags and direction; rules in order, the first match wins.</td></tr>
+   <tr><td>Layer-4 limits</td><td>A packet filter cannot pick out a user, a URL or the content.</td></tr>
+   <tr><td>Stateful filter</td><td>Lets in only the packets of connections it saw opened.</td></tr>
+   <tr><td>Application gateway</td><td>Reads the application’s data, so it can filter by user, URL or command.</td></tr>
+   <tr><td>Encryption and layers</td><td>Hides what lies above its layer; the headers below stay visible.</td></tr>
+   <tr><td>Link-layer addresses</td><td>Change at every router; a sniffer in the middle sees only that link’s.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Not client–server <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these is a peer-to-peer application rather than a client–server one?</p>
+  <ol class="op"><li>(A) Fetching a page from a web server</li><li>(B) Sharing a file with BitTorrent, where every downloader also uploads pieces to others</li><li>(C) Sending a mail through a mail server</li><li>(D) Asking a DNS server for an address</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>In BitTorrent the peers serve each other, with no always-on server in the middle. The web, mail and DNS all have servers that clients ask.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Which keep state <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these application-layer protocols keep state about a client during a session?</p>
+  <ol class="op"><li>(A) FTP</li><li>(B) HTTP, without cookies</li><li>(C) IMAP</li><li>(D) DNS</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>FTP remembers the user, the current directory and the transfer type; IMAP remembers the session and even keeps folders and read marks between sessions. HTTP and DNS answer each request on its own.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Over UDP <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these protocols runs over UDP?</p>
+  <ol class="op"><li>(A) SMTP</li><li>(B) IMAP</li><li>(C) FTP</li><li>(D) SNMP</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>SNMP sends short status messages over UDP, port 161. SMTP, IMAP and FTP all need every byte to arrive, so they use TCP.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Three mail ports <span class="meta">NAT · 1 mark</span></h3>
+  <p>A mail server runs SMTP, POP3 and IMAP on their well-known ports. What is the sum of the three port numbers?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 278</p>
+  <p>SMTP 25, POP3 110 and IMAP 143: 25 + 110 + 143 = 278.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Where the mail goes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A mail server must deliver a mail to ravi@example.in. Which DNS record does it look up first?</p>
+  <ol class="op"><li>(A) MX</li><li>(B) A</li><li>(C) CNAME</li><li>(D) PTR</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The MX record of example.in names its mail server. Only then does the sender look up that server’s A record, for its address.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · DNS on the wire <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are true of DNS?</p>
+  <ol class="op"><li>(A) Queries normally go over UDP to port 53.</li><li>(B) A reply too long for a UDP message is marked truncated, and the asker may try again over TCP.</li><li>(C) A zone transfer to a backup server uses UDP.</li><li>(D) The 16-bit identification lets the asker match a reply to its query.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>A zone transfer copies a whole zone, which must arrive complete, so it uses TCP.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Six labels <span class="meta">NAT · 1 mark</span></h3>
+  <p>Nothing is cached anywhere, every domain is its own zone, and the local DNS server resolves names iteratively. How many query–response pairs does it need to resolve www.lab.cs.example.ac.in?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>One for each label: the root, then in, ac.in, example.ac.in, cs.example.ac.in and lab.cs.example.ac.in, which holds the host www.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · With a cache <span class="meta">NAT · 1 mark</span></h3>
+  <p>As in Q7, but the local DNS server already has the name servers of ac.in, and their addresses, in its cache. How many query–response pairs does it need now?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>It skips the root and in, and starts at ac.in: ac.in, example.ac.in, cs.example.ac.in and lab.cs.example.ac.in.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Messages of a recursive lookup <span class="meta">NAT · 2 marks</span></h3>
+  <p>A host asks its local DNS server for www.example.com. Nothing is cached. The local server asks the root recursively, the root asks a com server, and the com server asks the authoritative server of example.com, each recursively. How many DNS messages are sent in all, counting the host’s query and the answer to it?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">host → local                 1
+local → root                 2
+root → com                   3
+com → example.com            4
+4 replies, back the same way 4
+total                        8</pre></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · How long a lookup takes <span class="meta">NAT · 1 mark</span></h3>
+  <p>A host asks its local DNS server for www.example.co.in. The local server resolves it iteratively; nothing is cached and every domain is its own zone. Each round trip between the local server and a DNS server takes 15 ms, and the host’s round trip to its local server takes 2 ms. After how many milliseconds does the host have the address?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 62</p>
+<pre class="calc">root, in, co.in,
+example.co.in:   4 pairs
+4 × 15 ms                   60
+host to local server         2
+total                    62 ms</pre></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Bytes in a request <span class="meta">NAT · 1 mark</span></h3>
+  <p>An HTTP request is the line GET /index.html HTTP/1.1, the header lines Host: www.example.in and Connection: close, and the blank line that ends the headers. Every line ends with CR LF, and there is no body. How many bytes long is the request?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 69</p>
+<pre class="calc">GET /index.html HTTP/1.1  24 + 2
+Host: www.example.in      20 + 2
+Connection: close         17 + 2
+blank line                     2
+total                         69</pre></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Still fresh <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A web cache sends a conditional GET for an image that has not changed since its copy was made. What does the server reply?</p>
+  <ol class="op"><li>(A) 200 OK, with the image</li><li>(B) 301 Moved Permanently</li><li>(C) 404 Not Found</li><li>(D) 304 Not Modified, with no body</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The object has not changed since the date in If-Modified-Since, so the server sends no body, and the cache uses its own copy.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Methods and headers <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are true of HTTP 1.1?</p>
+  <ol class="op"><li>(A) A HEAD request gets an object’s headers without its body.</li><li>(B) Data sent with POST travels in the body of the request.</li><li>(C) Every request must carry a Host header.</li><li>(D) A server must remember a client’s earlier requests to answer a GET.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (C)</p>
+  <p>(D) is false: HTTP is stateless, and each GET is answered on its own.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Two servers <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A page on server A names 6 images on A and 3 images on server B. Which of these are true about fetching the page with all its images?</p>
+  <ol class="op"><li>(A) With persistent connections, the browser needs only 2 HTTP requests.</li><li>(B) The browser sends 10 HTTP requests, persistent or not.</li><li>(C) With non-persistent connections, it opens 10 TCP connections.</li><li>(D) With persistent connections, one to each server, it opens 2 TCP connections.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C) and (D)</p>
+  <p>The page and its 9 images are 10 objects, so 10 requests. Without persistence each object has its own connection: 10. With persistence, one connection to A and one to B: 2. (A) is false: persistence saves connections, not requests.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Connections without persistence <span class="meta">NAT · 1 mark</span></h3>
+  <p>A page on server A names 5 images on A, 4 on server B and 2 on server C. The browser uses non-persistent HTTP. How many TCP connections does it open in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>One for each object: the page and 5 + 4 + 2 = 11 images, so 12.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · One object at a time <span class="meta">NAT · 1 mark</span></h3>
+  <p>A page names 5 small objects on the same server. The server’s address is cached, and sending times are negligible. The browser uses non-persistent HTTP and fetches one object at a time. The RTT is 30 ms. How many milliseconds does the whole page take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 360</p>
+<pre class="calc">objects  page + 5 objects    6
+each     handshake + request 2
+6 × 2 = 12 RTTs
+12 × 30 ms = 360 ms</pre></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Four at a time <span class="meta">NAT · 2 marks</span></h3>
+  <p>A page names 11 small objects on its server. The DNS lookup takes 2 RTTs. The browser uses non-persistent HTTP with up to 4 parallel connections, and sending times are negligible. How many RTTs does the whole page take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">DNS                         2
+page: handshake + request   2
+11 objects, 4 at a time:
+⌈11/4⌉ = 3 rounds × 2       6
+total                      10</pre></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Pipelined <span class="meta">NAT · 1 mark</span></h3>
+  <p>A page names 20 small objects on its server. The address is cached, the browser uses persistent HTTP with pipelining, sending times are negligible, and the RTT is 40 ms. How many milliseconds does the whole page take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 120</p>
+<pre class="calc">handshake                   1
+page                        1
+20 objects, pipelined       1
+3 RTTs × 40 ms = 120 ms</pre></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · When sending time counts <span class="meta">NAT · 2 marks</span></h3>
+  <p>A page and the 3 images it names are each 50 KB (1 KB = 1000 bytes). The link runs at 10 Mbps, the RTT is 20 ms, and the server’s address is cached. With persistent HTTP without pipelining, how many milliseconds after the browser starts does the last image arrive in full?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 260</p>
+<pre class="calc">send   50 000 × 8 / 10^7 s
+       = 0.04 s = 40 ms
+handshake                  20
+4 objects × (20 + 40)     240
+total                  260 ms</pre></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Cookies <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are true of HTTP cookies?</p>
+  <ol class="op"><li>(A) The server sends a cookie in a Set-Cookie header.</li><li>(B) The browser sends it back in a Cookie header with its later requests to the same site.</li><li>(C) A cookie can run code on the user’s computer.</li><li>(D) A cookie with no expiry time is deleted when the browser closes.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>A cookie is data, a name and a value, so (C) is false.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Average with a cache <span class="meta">NAT · 1 mark</span></h3>
+  <p>A web cache answers 60% of the requests itself. A hit takes 20 ms and a miss 800 ms. What is the average time of a request, in milliseconds?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 332</p>
+<pre class="calc">0.6 × 20 + 0.4 × 800
+= 12 + 320 = 332 ms</pre></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · The access link <span class="meta">NAT · 2 marks</span></h3>
+  <p>An office makes 30 requests a second for objects of 400 kilobits on average, over an access link of 16 Mbps. A web cache with a hit rate of 0.5 is added. For what percentage of the time is the access link busy now?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 37.5</p>
+<pre class="calc">demand  30 × 0.4 Mb = 12 Mbps
+misses  0.5 × 12    = 6 Mbps
+busy    6 / 16      = 37.5%</pre>
+  <p>Before the cache, the link was busy 12/16 = 75% of the time.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · An FTP session <span class="meta">NAT · 1 mark</span></h3>
+  <p>In one FTP session a user lists 2 directories, downloads 4 files and uploads 1 file. How many TCP connections are opened in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>One control connection, and one data connection for each listing and each file: 1 + 2 + 4 + 1 = 8.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Active mode <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which one of these is true of FTP in active mode?</p>
+  <ol class="op"><li>(A) Commands and file data share the connection to port 21.</li><li>(B) The client opens each data connection to port 20 of the server.</li><li>(C) The server opens each data connection from its port 20 to a port the client has named.</li><li>(D) The data connection stays open for the whole session.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The client names its port with PORT, and the server connects to it from port 20. Commands go on the separate control connection, and each data connection closes after its transfer.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · TFTP blocks <span class="meta">NAT · 1 mark</span></h3>
+  <p>TFTP sends a file of 2048 bytes. How many data blocks does it send?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">⌊2048 / 512⌋ + 1 = 4 + 1 = 5</pre>
+  <p>Four full blocks of 512 bytes, then an empty block to mark the end, since the last full block cannot.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · SMTP commands <span class="meta">NAT · 1 mark</span></h3>
+  <p>A mail server sends one mail to 3 receivers on the same destination server, in one SMTP session. Counting HELO, MAIL FROM, each RCPT TO, DATA and QUIT, but not the lines of the mail itself, how many commands does it send?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>HELO 1, MAIL FROM 1, RCPT TO 3, DATA 1, QUIT 1: 7.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Base64 size <span class="meta">NAT · 1 mark</span></h3>
+  <p>A 2000-byte file is attached to a mail in base64. How many characters does it become, padding included, without line breaks?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2668</p>
+<pre class="calc">4 × ⌈2000 / 3⌉ = 4 × 667 = 2668</pre>
+  <p>The last group holds 2000 − 3 × 666 = 2 bytes, so it ends with one = sign.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Base64 by hand <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The three bytes 4D 61 70, in hexadecimal, are the letters Map. What is their base64 encoding?</p>
+  <ol class="op"><li>(A) TWFw</li><li>(B) TWFu</li><li>(C) TWFw==</li><li>(D) TWE=</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">4D  01001101
+61  01100001
+70  01110000
+010011 010110 000101 110000
+19     22     5      48
+T      W      F      w</pre>
+  <p>Three bytes make exactly four characters, so there is no padding.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A mail’s journey <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Asha mails Ravi, who reads it with IMAP. In which order do these happen? (i) Asha’s server opens a TCP connection to port 25 of Ravi’s server. (ii) Asha’s user agent hands the mail to Asha’s server with SMTP. (iii) Ravi’s user agent fetches the mail with IMAP. (iv) Asha’s server looks up the MX record of Ravi’s domain.</p>
+  <ol class="op"><li>(A) (iv), (ii), (i), (iii)</li><li>(B) (ii), (iv), (i), (iii)</li><li>(C) (ii), (i), (iv), (iii)</li><li>(D) (iv), (i), (ii), (iii)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The mail first reaches Asha’s server. That server needs the MX record before it can connect to Ravi’s server, and Ravi can fetch the mail only once it is in Ravi’s mailbox.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Two devices <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Ravi reads mail on a phone and on a laptop, and wants both to show the same folders and the same read marks. Which protocol should the two mail programs use?</p>
+  <ol class="op"><li>(A) SMTP</li><li>(B) POP3, in download and delete mode</li><li>(C) IMAP</li><li>(D) MIME</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>IMAP keeps the mail, its folders and its read marks on the server. POP3 takes the mail off the server, SMTP only sends, and MIME is a message format.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · STAT <span class="meta">NAT · 1 mark</span></h3>
+  <p>A POP3 mailbox holds 4 messages of 1500, 2200, 800 and 3500 bytes. What total size does the reply to STAT give?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8000</p>
+  <p>1500 + 2200 + 800 + 3500 = 8000. The reply reads +OK 4 8000.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Secret keys for a group <span class="meta">NAT · 1 mark</span></h3>
+  <p>A group of 25 people uses secret-key cryptography, with a separate key for each pair of people. How many keys does the group need?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 300</p>
+<pre class="calc">25 × 24 / 2 = 300</pre>
+  <p>With public keys, the same group needs only 25 key pairs: 50 keys.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · The private key <span class="meta">NAT · 2 marks</span></h3>
+  <p>In RSA, p = 7, q = 19 and the public key is e = 5. What is the private key d?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65</p>
+<pre class="calc">φ(n) = 6 × 18 = 108
+5d = 108k + 1
+k = 1: 109   not divisible by 5
+k = 2: 217   not divisible by 5
+k = 3: 325 / 5 = 65</pre>
+  <p>Check: 5 × 65 = 325 = 3 × 108 + 1.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Encrypting <span class="meta">NAT · 2 marks</span></h3>
+  <p>In RSA with n = 33 and e = 7, what is the ciphertext of M = 4?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+<pre class="calc">4^2 = 16
+4^4 = 256 mod 33 = 25
+4^7 = 4^4 × 4^2 × 4
+    = 25 × 16 × 4 = 1600
+1600 mod 33 = 16</pre></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Decrypting <span class="meta">NAT · 2 marks</span></h3>
+  <p>The RSA system of Q34 was made with p = 3 and q = 11. Find the private key d, and use it to decrypt the ciphertext C = 2. What is M?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">φ(n) = 2 × 10 = 20
+7d = 20k + 1
+k = 1: 21 / 7 = 3, so d = 3
+M = 2^3 mod 33 = 8</pre>
+  <p>Check: 8<sup>7</sup> mod 33 = 2 097 152 mod 33 = 2.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Factoring with φ(n) <span class="meta">NAT · 2 marks</span></h3>
+  <p>In RSA, n = 391 and φ(n) = 352. What is the larger prime factor of n?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 23</p>
+<pre class="calc">p + q = 391 − 352 + 1 = 40
+x^2 − 40x + 391 = 0
+40^2 − 4 × 391 = 36 = 6^2
+x = (40 ± 6)/2 = 23 or 17</pre>
+  <p>Check: 17 × 23 = 391, and 16 × 22 = 352.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · A short digest <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system signs 64-bit message digests. A birthday attack is likely to find two messages with the same digest after about 2<sup>k</sup> tries. What is k?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 32</p>
+  <p>About 2<sup>n/2</sup> tries for an n-bit digest: 2<sup>64/2</sup> = 2<sup>32</sup>.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Signed and secret <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Asha sends Ravi a message that is signed and then encrypted, using public-key cryptography only. Which keys does Ravi use to read the message and check the signature?</p>
+  <ol class="op"><li>(A) Ravi’s private key</li><li>(B) Ravi’s public key</li><li>(C) Asha’s public key</li><li>(D) Asha’s private key</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Asha encrypted with Ravi’s public key, so Ravi decrypts with Ravi’s private key; Asha signed with Asha’s private key, so Ravi checks with Asha’s public key. A private key is used only by its owner.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Through the firewall <span class="meta">NAT · 2 marks</span></h3>
+  <p>A firewall tries these rules in order: 1. In, TCP, to 198.51.100.25 port 25: allow. 2. In, TCP, SYN set and ACK clear: drop. 3. Out, TCP or UDP: allow. 4. In, TCP, ACK set: allow. 5. In, UDP, from port 53: allow. 6. Anything else: drop. How many of these packets does it let through? (i) A SYN from an outside mail server to 198.51.100.25 port 25. (ii) A SYN from outside to port 80 of a computer inside. (iii) A DNS query from a computer inside to port 53 of an outside server. (iv) The DNS reply, from port 53. (v) A ping from outside. (vi) A segment with ACK set from an outside web server, answering a computer inside.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">(i)    rule 1    allow
+(ii)   rule 2    drop
+(iii)  rule 3    allow
+(iv)   rule 5    allow
+(v)    rule 6    drop
+(vi)   rule 4    allow</pre></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · What TLS hides <span class="meta">MSQ · 1 mark</span></h3>
+  <p>A browser fetches https://<wbr>www.example.com/<wbr>account/<wbr>settings, sending a cookie with the request. Which of these can a sniffer on the path between the browser and the server read?</p>
+  <ol class="op"><li>(A) The path /account/settings</li><li>(B) The server’s IP address</li><li>(C) The destination port, 443</li><li>(D) The cookie</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>TLS encrypts the whole HTTP message, path and cookie included. The IP and TCP headers below it stay readable.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every number in this book was checked by a script: each DNS lookup was walked server by server, the round trips of every page were counted again, the request sizes and base64 lengths were added up character by character, the RSA keys were worked out and every message encrypted and decrypted again, the firewall rules were run packet by packet, and the figures were drawn and measured.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* a box centred at (cx, cy) */
+const cbox=(cx,cy,wd,h,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',rx=6)=>rect(cx-wd/2,cy-h/2,wd,h,st,rx);
+/* how far a line from (x, y) in direction (dx, dy) runs before it leaves the box b = [cx, cy, w, h] */
+const exitT=(b,x,y,dx,dy)=>{const T=[];if(Math.abs(dx)>1e-9)T.push(((dx>0?b[0]+b[2]/2:b[0]-b[2]/2)-x)/dx);if(Math.abs(dy)>1e-9)T.push(((dy>0?b[1]+b[3]/2:b[1]-b[3]/2)-y)/dy);return Math.min(...T.filter(t=>t>=0));};
+/* two arrows between boxes A and B, side by side: A to B (number n1, colour c1) and B to A (n2, c2), each with a numbered badge on it, a fraction f from its start */
+const pair=(A,B,n1,n2,c1,c2,o=5,gap=3,f=.32)=>{
+ const L=Math.hypot(B[0]-A[0],B[1]-A[1]),nx=-(B[1]-A[1])/L,ny=(B[0]-A[0])/L;let s='';
+ for(const [k,from,to,n,c] of [[1,A,B,n1,c1],[-1,B,A,n2,c2]]){
+  const px=from[0]+nx*o*k,py=from[1]+ny*o*k,qx=to[0]+nx*o*k,qy=to[1]+ny*o*k,vx=(qx-px)/L,vy=(qy-py)/L;
+  const t1=exitT(from,px,py,vx,vy)+gap,t2=exitT(to,qx,qy,-vx,-vy)+gap,p=[px+vx*t1,py+vy*t1],q=[qx-vx*t2,qy-vy*t2],m=mid(p,q,f);
+  s+=ar(p,q,c,1.8,0)+badge(m[0],m[1],n,c);}
+ return s;};
+const modpow=(b,e,m)=>{let r=1;b%=m;while(e>0){if(e&1)r=r*b%m;b=b*b%m;e>>=1;}return r;};
+/* a number with a raised exponent, then mod n */
+const pmod=(bs,ex,n)=>`${bs}<tspan dy="-6" style="font-size:10px">${ex}</tspan><tspan dy="6"> mod ${n}</tspan>`;
+
+/* hero: an iterative lookup of www.example.in, one round trip for each level */
+{const W='#fff',g='#ffd166',xL=78,XS=[212,316,412],NM=['root','in','example.in'],RP=['referral: in','referral: example.in','the address'],t0=58,k=11,Y=t=>t0+t*k,end=Y(15);
+ const hl=c=>`opacity:1;fill:${c};font-weight:700;paint-order:stroke;stroke:var(--band);stroke-width:5px;stroke-linejoin:round`;
+ let b=tx(xL,26,'local server','middle','lab',`fill:${W}`);
+ NM.forEach((n,i)=>{b+=tx(XS[i],26,n,'middle','lab',`fill:${W}`);});
+ for(const x of [xL,...XS])b+=line(x,36,x,end-6,`stroke:${W};stroke-width:2;stroke-opacity:.75`)+head(x,end,Math.PI/2,W);
+ XS.forEach((x,i)=>{const a=i*5,q1=[xL,Y(a)],q2=[x,Y(a+2)],s1=[x,Y(a+2.5)],s2=[xL,Y(a+4.5)],q=mid(q1,q2),r=mid(s1,s2);
+  b+=ar(q1,q2,g,2,0)+ar(s1,s2,W,2,0)+tx(q[0],q[1]+4,'www.example.in?','middle','sm',hl(g))+tx(r[0],r[1]+4,RP[i],'middle','sm',hl(W));
+  b+=vbrace(xL-10,Y(a),Y(a+4.5),1,W)+tx(xL-16,Y(a+2.25)+4,'1 RTT','end','sm',`opacity:1;fill:${W}`);});
+ put('hero',svg(`0 0 460 ${end+10}`,'Four time lines: the local DNS server, a root server, an in server and a server of example.in. The local server asks the root for www.example.in and gets a referral to the in servers. It asks an in server and gets a referral to the servers of example.in. It asks one of those and gets the address. Each question and its answer take one round trip: 3 in all.',b));
+ centre('hero');}
+
+/* chapter 1: client–server and peer to peer */
+{const box=(x,y,wd,h,t,bold)=>cbox(x,y,wd,h)+tx(x,y+4.5,t,'middle','sm',`opacity:1${bold?';font-weight:700':''}`);
+ const S=[110,116],C=[[42,52],[178,52],[42,184],[178,184]],P=[0,1,2,3,4].map(i=>{const a=-Math.PI/2+i*2*Math.PI/5;return [350+80*Math.cos(a),122+80*Math.sin(a)];});
+ let b=tx(110,20,'Client–server','middle','lab')+tx(350,20,'Peer to peer','middle','lab');
+ for(const c of C)b+=line(...c,...S,'stroke:currentColor;stroke-width:1.6;stroke-opacity:.6');
+ for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)b+=line(...P[i],...P[j],'stroke:currentColor;stroke-width:1.6;stroke-opacity:.6');
+ b+=box(...S,76,40,'server',true)+tx(S[0],S[1]+36,'always on','middle','ix','opacity:.85');
+ for(const c of C)b+=box(...c,58,26,'client');
+ for(const p of P)b+=box(...p,50,26,'peer');
+ put('fig-cs',svg('0 0 460 216','Left, client–server: four clients, each joined only to the server, which is always on. Right, peer to peer: five peers, each joined to every other one; each peer both asks and serves.',b,460));
+ centre('fig-cs');}
+
+/* chapter 2: the tree of names, and its zones */
+{const N={root:[230,32,''],com:[100,90,'com'],org:[230,90,'org'],in:[360,90,'in'],exc:[100,146,'example'],ac:[360,146,'ac'],wwwc:[100,202,'www'],exa:[320,202,'example'],wwwa:[280,258,'www'],cs:[416,258,'cs'],mail:[416,314,'mail']};
+ const E=[['root','com'],['root','org'],['root','in'],['com','exc'],['exc','wwwc'],['in','ac'],['ac','exa'],['exa','wwwa'],['exa','cs'],['cs','mail']];
+ const Z=[['root'],['com'],['org'],['in'],['exc','wwwc'],['ac'],['exa','wwwa'],['cs','mail']],pw=t=>t?t.length*8.5+20:16,ph=24;
+ let b='';
+ for(const z of Z){const x1=Math.min(...z.map(k=>N[k][0]-pw(N[k][2])/2))-8,x2=Math.max(...z.map(k=>N[k][0]+pw(N[k][2])/2))+8,y1=Math.min(...z.map(k=>N[k][1]))-ph/2-8,y2=Math.max(...z.map(k=>N[k][1]))+ph/2+8;
+  b+=rect(x1,y1,x2-x1,y2-y1,'fill:none;stroke:var(--blue);stroke-width:1.4;stroke-dasharray:5 4',8);}
+ for(const [a,c] of E)b+=line(N[a][0],N[a][1],N[c][0],N[c][1],'stroke:currentColor;stroke-width:1.6');
+ for(const [x,y,t] of Object.values(N))b+=t?rect(x-pw(t)/2,y-ph/2,pw(t),ph,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',ph/2)+tx(x,y+5,t,'middle','sm',`${mono};opacity:1;font-weight:700`):`<circle cx="${x}" cy="${y}" r="8" style="fill:currentColor"/>`;
+ b+=tx(N.root[0]+24,N.root[1]+5,'the root: no label','start','sm','opacity:1');
+ b+=tx(100,242,'www.example.com','middle','sm',strong('var(--blue)'))+tx(280,298,'www.example.ac.in','middle','sm',strong('var(--blue)'))+tx(451,356,'mail.cs.example.ac.in','end','sm',strong('var(--blue)'));
+ put('fig-tree',svg('0 0 460 366','The tree of names. Under the root, which has no label, are com, org and in. Under com is example, and under it www: www.example.com. Under in is ac, under it example, and under that www and cs; under cs is mail. So the leaves are www.example.ac.in and mail.cs.example.ac.in. Dashed boxes mark the zones: the root, com, org, in, example.com, ac.in, example.ac.in and cs.example.ac.in.',b,460));
+ centre('fig-tree');}
+
+/* chapter 3: the same lookup, iterative and recursive */
+{const BL='var(--blue)';
+ const panel=(x0,title,P)=>{const B={root:[x0+176,46,80,30],tld:[x0+176,128,80,30],auth:[x0+168,210,104,30],local:[x0+34,128,56,30],host:[x0+34,210,56,30]},T={root:'root',tld:'TLD',auth:'authoritative',local:'local',host:'host'};
+  let s=tx(x0+108,18,title,'middle','lab');
+  for(const [a,c,n1,n2] of P)s+=pair(B[a],B[c],n1,n2,GOLD,BL);
+  for(const k in B)s+=cbox(...B[k])+tx(B[k][0],B[k][1]+4.5,T[k],'middle','sm','opacity:1;font-weight:700');
+  return s;};
+ let b=panel(0,'Iterative',[['host','local',1,8],['local','root',2,3],['local','tld',4,5],['local','auth',6,7]])
+  +panel(236,'Recursive',[['host','local',1,8],['local','root',2,7],['root','tld',3,6],['tld','auth',4,5]]);
+ b+=line(229,30,229,236,'stroke:currentColor;stroke-opacity:.25;stroke-width:1.2');
+ b+=key(40,262,`stroke:${GOLD};stroke-width:2`,'question')+key(200,262,`stroke:${BL};stroke-width:2`,'answer or referral');
+ put('fig-iter',svg('0 0 460 272','Two drawings of the same lookup. Iterative: 1, the host asks the local server; 2 and 3, the local server asks the root and gets a referral; 4 and 5, the same with the TLD server; 6 and 7, the same with the authoritative server, which gives the address; 8, the local server answers the host. Recursive: 1, the host asks the local server; 2, it asks the root; 3, the root asks the TLD server; 4, the TLD server asks the authoritative server; 5 to 7, the answer comes back the same way; 8, the local server answers the host. 8 messages either way.',b,460));
+ centre('fig-iter');}
+
+/* chapter 4: a request and its response, line by line */
+{const x0=14,wd=300,rh=22,xr=x0+wd;
+ const block=(y,title,rows,groups)=>{let s=tx(x0,y-10,title,'start','lab'),yy=y;const top=[];
+  rows.forEach(([t,kind,h=1])=>{const H=rh*h,f={first:TB,head:'var(--bg)',blank:'var(--bg)',body:TN}[kind];top.push(yy);
+   s+=rect(x0,yy,wd,H,`fill:${f};stroke:currentColor;stroke-opacity:.45;stroke-width:1.2${kind==='blank'?';stroke-dasharray:5 4':''}`);
+   if(t)s+=tx(x0+8,yy+H/2+4.5,t,'start','sm',`${mono};font-size:12px;opacity:1${kind==='first'?';font-weight:700':''}`);
+   if(kind!=='body')s+=tx(xr-6,yy+H/2+4,'CR LF','end','ix',`${mono};opacity:1;fill:${GOLD}`);
+   yy+=H;});
+  top.push(yy);
+  for(const [a,z,t] of groups)s+=vbrace(xr+10,top[a]+3,top[z]-3,-1)+tx(xr+16,(top[a]+top[z])/2+4.5,t,'start','sm','opacity:1');
+  return s;};
+ let b=block(32,'Request',[['GET /docs/intro.html HTTP/1.1','first'],['Host: www.example.com','head'],['Connection: keep-alive','head'],['','blank']],[[0,1,'request line'],[1,3,'header lines'],[3,4,'blank line']]);
+ b+=block(162,'Response',[['HTTP/1.1 200 OK','first'],['Content-Type: text/html','head'],['Content-Length: 5120','head'],['','blank'],['(the 5120 bytes of the page)','body',2]],[[0,1,'status line'],[1,3,'header lines'],[3,4,'blank line'],[4,5,'body: the object']]);
+ put('fig-msg',svg('0 0 460 304','A request: the request line GET /docs/intro.html HTTP/1.1, the header lines Host: www.example.com and Connection: keep-alive, and a blank line, each line ending with CR LF. Its response: the status line HTTP/1.1 200 OK, the header lines Content-Type: text/html and Content-Length: 5120, a blank line, then the body, the 5120 bytes of the page.',b,460));
+ centre('fig-msg');}
+
+/* chapter 5: a page with two images, three ways */
+{const BL='var(--blue)',u=34,y0=62,cw=142,xa=30,Y=r=>y0+r*u,maxR=6;
+ const msgS=(x1,y1,x2,y2,l,c)=>{const p=mid([x1,y1],[x2,y2]);return ar([x1,y1],[x2,y2],c,1.8,0)+tx(p[0],p[1]+4,l,'middle','sm',halo(c)+';font-weight:700;font-size:12px');};
+ const COLS=[['Non-persistent',[['SYN','SYN+ACK'],['GET page','page'],['SYN','SYN+ACK'],['GET image 1','image 1'],['SYN','SYN+ACK'],['GET image 2','image 2']]],
+  ['Persistent',[['SYN','SYN+ACK'],['GET page','page'],['GET image 1','image 1'],['GET image 2','image 2']]],
+  ['Pipelined',[['SYN','SYN+ACK'],['GET page','page'],['both GETs','both images']]]];
+ let b=tx(14,y0-10,'RTT','middle','ix','opacity:.85');
+ for(let r=0;r<=maxR;r++)b+=line(xa-6,Y(r),456,Y(r),'stroke:currentColor;stroke-opacity:.15;stroke-width:1');
+ for(let r=0;r<maxR;r++)b+=tx(14,Y(r)+u/2+4,String(r+1),'middle','ix','opacity:.85');
+ COLS.forEach(([name,R],i)=>{const c=xa+i*cw,xc=c+22,xs=c+cw-22,n=R.length;
+  b+=tx(c+cw/2,24,name,'middle','sm',strong('currentColor'))+tx(xc,y0-10,'client','middle','ix','opacity:.85')+tx(xs,y0-10,'server','middle','ix','opacity:.85');
+  b+=tline(xc,y0-4,Y(n)+12)+tline(xs,y0-4,Y(n)+12);
+  R.forEach(([q,a],r)=>{const y=Y(r);b+=msgS(xc,y+3,xs,y+14,q,GOLD)+msgS(xs,y+19,xc,y+30,a,BL);});
+  b+=tx(c+cw/2,Y(n)+32,`${n} RTTs`,'middle','sm',strong(BL));});
+ put('fig-conn',svg(`0 0 460 ${Y(maxR)+44}`,'Three ways to fetch a page that names two images, with time running down and one round trip to a band. Non-persistent: SYN and SYN+ACK, GET page and page, then the same for image 1 and for image 2: 6 round trips. Persistent: one handshake, then GET page, GET image 1 and GET image 2, a round trip each: 4. Pipelined: one handshake, GET page, then both image requests together: 3.',b,460));
+ centre('fig-conn');}
+
+/* chapter 6: the four ways, one round trip to a block */
+{const D=2,n=6,k=3,rtt=25,u=25,x0=22,img=[...Array(n)].map((_,i)=>String(i+1)),pre=[...Array(D).fill('D'),'H','P'];
+ const R=[['Non-persistent, one at a time',[...pre,...img.flatMap(i=>['H',i])]],
+  ['Non-persistent, 3 in parallel',[...pre,...[...Array(Math.ceil(n/k))].flatMap((_,j)=>['H',`${j*k+1}–${Math.min(n,(j+1)*k)}`])]],
+  ['Persistent, without pipelining',[...pre,...img]],
+  ['Persistent, with pipelining',[...pre,`1–${n}`]]];
+ const F={D:TG,H:TB,P:'var(--bx)'};
+ let b='';
+ R.forEach(([name,B],i)=>{const y=24+i*58;
+  b+=tx(x0,y,`${name}: ${B.length} RTTs, ${B.length*rtt} ms`,'start','sm','opacity:1');
+  B.forEach((t,j)=>{b+=rect(x0+j*u,y+8,u,26,`fill:${F[t]||TN};stroke:currentColor;stroke-opacity:.45;stroke-width:1.2`)+tx(x0+j*u+u/2,y+25,t,'middle','ix',`${mono};opacity:1;font-weight:700`);});});
+ const ya=250;b+=line(x0,ya,x0+16*u,ya,'stroke:currentColor;stroke-width:1.2;stroke-opacity:.7');
+ for(let j=0;j<=16;j+=4)b+=line(x0+j*u,ya,x0+j*u,ya+5,'stroke:currentColor;stroke-width:1.2')+tx(x0+j*u,ya+18,String(j*rtt),'middle','ix','opacity:.85');
+ b+=tx(x0+16*u+12,ya+18,'ms','start','ix','opacity:.85');
+ b+=legend(x0,296,[[TG,'D: DNS',84],[TB,'H: handshake',118],['var(--bx)','P: the page',108],[TN,'1–6: images',100]]);
+ put('fig-time',svg('0 0 460 306',`Four bars, one round trip of 25 ms to a block, for the page with 6 images. ${R.map(([nm,B])=>`${nm}: ${B.join(' ')}, ${B.length} round trips, ${B.length*rtt} ms`).join('. ')}.`,b,460));
+ centre('fig-time');}
+
+/* chapter 7: a cookie set, then sent back */
+{const xb=64,xs=254,xd=400,t0=58,k=12,Y=t=>t0+t*k,BL='var(--blue)',end=22.5,id=7310;
+ let b=tx(xb,24,'Browser','middle','lab')+tx(xs,24,'Server','middle','lab')+tx(xd,24,'Database','middle','lab');
+ for(const x of [xb,xs,xd])b+=tline(x,34,Y(end));
+ b+=msg(xb,Y(0),xs,Y(2.5),'GET /cart','',GOLD)+msg(xs,Y(3),xd,Y(4.5),`store id ${id}`,'',GOLD)+msg(xs,Y(5),xb,Y(7.5),'200 OK',`Set-Cookie: id=${id}`,BL);
+ b+=rect(xb+8,Y(8)+2,160,22,`fill:${TG};stroke:var(--gold);stroke-width:1.2`,5)+tx(xb+88,Y(8)+17.5,`cookie file: id=${id}`,'middle','sm',`${mono};font-size:12px;opacity:1`);
+ b+=line(xb-30,Y(11),xd+30,Y(11),'stroke:currentColor;stroke-width:1.2;stroke-dasharray:4 5;opacity:.6')+tx((xb+xs)/2,Y(11)+4,'a day later','middle','sm',halo('currentColor'));
+ b+=msg(xb,Y(12),xs,Y(14.5),'GET /cart',`Cookie: id=${id}`,GOLD)+msg(xs,Y(15),xd,Y(16.5),`look up ${id}`,'',GOLD)+msg(xd,Y(17),xs,Y(18.5),'the cart','',BL)+msg(xs,Y(19),xb,Y(21.5),'200 OK','the cart page',BL);
+ put('fig-cookie',svg(`0 0 460 ${Y(end)+12}`,`Three time lines: the browser, the server and its database. The browser sends GET /cart with no cookie. The server stores a new id, ${id}, in its database and replies 200 OK with Set-Cookie: id=${id}; the browser keeps id=${id} in its cookie file. A day later the browser sends GET /cart with Cookie: id=${id}. The server looks up ${id} in the database, gets the cart, and replies 200 OK with the cart page.`,b,460));
+ centre('fig-cookie');}
+
+/* chapter 7: a web cache on a college network */
+{const BL='var(--blue)',GR='var(--green)',BR=[[50,58],[50,116],[50,174]],CA=[178,116,88,42],OR=[404,116,92,42];
+ let b=rect(8,24,236,180,'fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1.4;stroke-dasharray:6 5',10)+tx(16,198,'college network','start','ix','opacity:.85');
+ for(const p of BR)b+=line(p[0],p[1],CA[0],CA[1],'stroke:currentColor;stroke-width:1.6;stroke-opacity:.6');
+ b+=line(CA[0],CA[1],OR[0],OR[1],'stroke:currentColor;stroke-width:4;stroke-opacity:.7');
+ for(const p of BR)b+=cbox(p[0],p[1],72,26)+tx(p[0],p[1]+4.5,'browser','middle','sm','opacity:1');
+ b+=cbox(...CA)+tx(CA[0],CA[1]+5,'web cache','middle','sm','opacity:1;font-weight:700');
+ b+=cbox(...OR)+tx(OR[0],OR[1]-2,'origin','middle','sm','opacity:1;font-weight:700')+tx(OR[0],OR[1]+13,'server','middle','sm','opacity:1;font-weight:700');
+ b+=tx(290,120,'access link','middle','sm',halo('currentColor'));
+ b+=bow([146,94],[88,52],22,GR,'',false,0)+tx(132,56,'hit','middle','sm',strong(GR));
+ b+=bow([196,94],[384,94],70,GOLD,'',false,0)+tx(290,50,'miss: fetch it','middle','sm',strong(GOLD));
+ b+=bow([384,138],[196,138],70,BL,'',false,0)+tx(290,190,'the object; a copy is kept','middle','sm',strong(BL));
+ put('fig-proxy',svg('0 0 460 212','A college network holds three browsers and a web cache. A thick access link joins the cache to the rest of the Internet and an origin server. A hit goes from the cache straight back to the browser. A miss goes out over the access link to the origin server, and the object comes back to the cache, which keeps a copy.',b,460));
+ centre('fig-proxy');}
+
+/* chapter 8: one control connection, a data connection for each transfer */
+{const x0=24,CMD=[['login',62],['LIST',112],['RETR',160],['RETR',208],['LIST',256],['RETR',304],['STOR',352],['QUIT',406]],yc=78,yd=138,BL='var(--blue)',DT=CMD.filter(c=>/^(LIST|RETR|STOR)$/.test(c[0]));
+ let b=tx(x0,30,'Control connection to port 21: open for the whole session','start','sm',strong(GOLD));
+ b+=rect(x0+10,yc,400,20,`fill:${TG};stroke:var(--gold);stroke-width:1.4`,10);
+ for(const [c,x] of CMD)b+=tx(x,yc-8,c,'middle','sm',`${mono};font-size:12px;opacity:1`);
+ for(const [,x] of DT)b+=line(x,yc+20,x,yd-4,'stroke:currentColor;stroke-width:1.2;stroke-dasharray:3 3;opacity:.6')+rect(x-17,yd,34,20,`fill:${TB};stroke:${BL};stroke-width:1.4`,10);
+ b+=line(x0+10,yd+32,436,yd+32,'stroke:currentColor;stroke-width:1.2;stroke-opacity:.6')+head(442,yd+32,0)+tx(442,yd+22,'time','end','ix','opacity:.85');
+ b+=tx(x0,yd+52,'A data connection for each listing and each file','start','sm',strong(BL));
+ b+=tx(x0,yd+78,`1 control + ${DT.length} data = ${DT.length+1} TCP connections`,'start','sm','opacity:1;font-weight:700');
+ put('fig-ftp',svg(`0 0 460 ${yd+90}`,`Time runs to the right. The control connection to port 21 is one bar that lasts the whole session, from the login to QUIT, and carries the commands ${DT.map(c=>c[0]).join(', ')}. Under each of those ${DT.length} commands is a short data connection, which opens for the transfer and closes when it ends. In all, 1 control and ${DT.length} data connections: ${DT.length+1} TCP connections.`,b,460));
+ centre('fig-ftp');}
+
+/* chapter 9: the path of a mail */
+{const BL='var(--blue)',bw=140,bh=54,A=[12,26],B=[308,26],C=[308,172],D=[12,172];
+ const box=(p,t,sub)=>rect(p[0],p[1],bw,bh,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',8)+tx(p[0]+bw/2,p[1]+(sub?22:31),t,'middle','sm','opacity:1;font-weight:700')+(sub?tx(p[0]+bw/2,p[1]+41,sub,'middle','sm','opacity:1'):'');
+ let b=box(A,'Asha’s user agent')+box(B,'Asha’s mail server','outgoing queue')+box(C,'Ravi’s mail server','Ravi’s mailbox')+box(D,'Ravi’s user agent');
+ const yt=A[1]+bh/2,xm=(A[0]+bw+B[0])/2,xv=B[0]+bw/2,ym=(B[1]+bh+C[1])/2,yb=C[1]+bh/2;
+ b+=ar([A[0]+bw+4,yt],[B[0]-4,yt],GOLD,2,0)+tx(xm,yt-8,'SMTP','middle','sm',strong(GOLD))+tx(xm,yt+20,'push','middle','ix','opacity:.85');
+ b+=ar([xv,B[1]+bh+4],[xv,C[1]-4],GOLD,2,0)+tx(xv-10,ym-2,'SMTP, to port 25','end','sm',strong(GOLD))+tx(xv-10,ym+14,'push','end','ix','opacity:.85');
+ b+=ar([C[0]-4,yb],[D[0]+bw+4,yb],BL,2,0)+tx(xm,yb-8,'POP3, IMAP or HTTP','middle','sm',strong(BL))+tx(xm,yb+20,'pull','middle','ix','opacity:.85');
+ put('fig-mail',svg('0 0 460 236','Four boxes in a U. Asha’s user agent pushes the mail with SMTP to Asha’s mail server, where it waits in the outgoing queue. Asha’s server pushes it with SMTP, to port 25, down to Ravi’s mail server, which puts it in Ravi’s mailbox. Ravi’s user agent pulls it out of the mailbox with POP3, IMAP or HTTP.',b,460));
+ centre('fig-mail');}
+
+/* chapter 9: base64, three bytes to four characters */
+{const S='Cat',B=[...S].map(c=>c.charCodeAt(0)),bs=B.map(v=>v.toString(2).padStart(8,'0')).join(''),G=[0,1,2,3].map(i=>parseInt(bs.slice(6*i,6*i+6),2)),AL='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',cw=17,x0=26,y0=76,h=30,BL='var(--blue)';
+ let b=tx(x0,20,'3 bytes, 24 bits','start','sm',strong('currentColor'));
+ b+=bits(x0,y0,bs,cw,h,i=>({f:Math.floor(i/6)%2?TG:TB}));
+ for(const k of [8,16])b+=line(x0+k*cw,y0-4,x0+k*cw,y0+h+4,'stroke:currentColor;stroke-width:2.4');
+ B.forEach((v,i)=>{const a=x0+8*i*cw,z=a+8*cw;b+=brace(a+3,z-3,y0-10,1)+tx((a+z)/2,y0-18,`${S[i]} = ${v}`,'middle','sm',`${mono};opacity:1;font-weight:700`);});
+ G.forEach((v,i)=>{const a=x0+6*i*cw,z=a+6*cw;b+=brace(a+3,z-3,y0+h+10,-1)+tx((a+z)/2,y0+h+30,String(v),'middle','sm',`${mono};opacity:1;font-weight:700`)+tx((a+z)/2,y0+h+58,AL[v],'middle','lab',`${mono};font-size:20px;fill:${BL}`);});
+ b+=tx(x0,y0+h+92,`4 groups of 6 bits: “${S}” becomes “${G.map(v=>AL[v]).join('')}”`,'start','sm',strong('currentColor'));
+ put('fig-b64',svg(`0 0 460 ${y0+h+104}`,`The bytes of ${[...S].join(', ').replace(/, (?=[^,]*$)/,' and ')}, ${B.join(', ').replace(/, (?=[^,]*$)/,' and ')}, written as 24 bits: ${B.map(v=>v.toString(2).padStart(8,'0')).join(' ')}. Cut into groups of 6 bits they read ${[0,1,2,3].map(i=>bs.slice(6*i,6*i+6)).join(', ')}: ${G.join(', ')}, which base64 writes as ${G.map(v=>AL[v]).join(', ')}.`,b,460));
+ centre('fig-b64');}
+
+/* chapter 11: keys for five people */
+{const BL='var(--blue)',NM=['A','B','C','D','E'],pent=(cx,cy,R)=>NM.map((_,i)=>{const a=-Math.PI/2+i*2*Math.PI/5;return [cx+R*Math.cos(a),cy+R*Math.sin(a)];});
+ const L=pent(112,128,74),Rt=pent(330,128,74),sq=(x,y,c,f)=>rect(x,y,12,12,`fill:${f};stroke:${c};stroke-width:1.6`,3);
+ let b=tx(112,22,'Secret keys','middle','lab')+tx(348,22,'Public keys','middle','lab'),nk=0;
+ for(let i=0;i<5;i++)for(let j=i+1;j<5;j++){b+=line(...L[i],...L[j],`stroke:${GOLD};stroke-width:2`);nk++;}
+ L.forEach((p,i)=>{b+=nd(p,NM[i]);});
+ Rt.forEach((p,i)=>{b+=nd(p,NM[i])+sq(p[0]+21,p[1]-14,BL,TB)+sq(p[0]+21,p[1]+2,GOLD,TG);});
+ b+=tx(112,234,`${nk} keys, one for each pair`,'middle','sm','opacity:1;font-weight:700')+tx(348,234,`${NM.length} pairs: ${2*NM.length} keys`,'middle','sm','opacity:1;font-weight:700');
+ b+=key(14,264,`stroke:${GOLD};stroke-width:2`,'a shared secret key')+sq(214,252,BL,TB)+sm(232,262,'public key','start','opacity:1')+sq(330,252,GOLD,TG)+sm(348,262,'private key','start','opacity:1');
+ put('fig-keys',svg('0 0 460 274',`Left: five people, A to E, with a line between every two of them: ${nk} lines, each a secret key that only those two share. Right: the same five people, each with one key pair, a public key and a private key: ${NM.length} pairs, ${2*NM.length} keys.`,b,460));
+ centre('fig-keys');}
+
+/* chapter 11: the RSA example */
+{const p=5,q=11,n=p*q,e=3,d=27,M=9,C=modpow(M,e,n),M2=modpow(C,d,n),BL='var(--blue)',y=74;
+ const circ=(x,t,sub,c)=>`<circle cx="${x}" cy="${y}" r="20" style="fill:var(--bg);stroke:${c};stroke-width:2"/>`+tx(x,y+5.5,String(t),'middle','lab',`${mono};fill:${c}`)+tx(x,y+42,sub,'middle','sm','opacity:1');
+ const box=(x1,x2,t,f,kt,c)=>rect(x1,y-22,x2-x1,44,`fill:var(--bg);stroke:${c};stroke-width:1.6`,8)+tx((x1+x2)/2,y-4,t,'middle','sm','opacity:1;font-weight:700')+tx((x1+x2)/2,y+14,f,'middle','sm',`${mono};font-size:12px;opacity:1`)+tx((x1+x2)/2,y-32,kt,'middle','sm',strong(c));
+ let b=circ(36,M,'plaintext','currentColor')+box(88,188,'encrypt',pmod(M,e,n),`public key (${e}, ${n})`,BL)+circ(236,C,'ciphertext',GOLD)+box(284,384,'decrypt',pmod(C,d,n),`private key (${d}, ${n})`,GOLD)+circ(428,M2,'plaintext','currentColor');
+ for(const [a,z] of [[56,88],[188,216],[256,284],[384,408]])b+=ar([a+2,y],[z-2,y],'currentColor',1.6,0);
+ put('fig-rsa',svg('0 0 460 132',`The number ${M} goes into encrypt, which works out ${M} to the power ${e} mod ${n} with the public key (${e}, ${n}), and comes out as ${C}. ${C} goes into decrypt, which works out ${C} to the power ${d} mod ${n} with the private key (${d}, ${n}), and comes out as ${M2} again.`,b,460));
+ centre('fig-rsa');}
+
+/* chapter 12: signing a digest, and checking it */
+{const BL='var(--blue)',yT=62,yB=146,xs=236;
+ const pill2=(x,y,t,wd,c='currentColor')=>rect(x-wd/2,y-13,wd,26,`fill:var(--bg);stroke:${c};stroke-width:1.6`,13)+tx(x,y+5,t,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+ const box=(x1,x2,y,l1,l2,c='currentColor')=>rect(x1,y-20,x2-x1,40,`fill:var(--bg);stroke:${c};stroke-width:1.6`,6)+(l2?tx((x1+x2)/2,y-3,l1,'middle','sm',`opacity:1;font-size:12px;fill:${c}`)+tx((x1+x2)/2,y+13,l2,'middle','sm',`opacity:1;font-size:12px;font-weight:700;fill:${c}`):tx((x1+x2)/2,y+4.5,l1,'middle','sm','opacity:1;font-weight:700'));
+ let b=tx(118,22,'Asha','middle','lab')+tx(352,22,'Ravi','middle','lab')+line(xs,34,xs,210,'stroke:currentColor;stroke-opacity:.3;stroke-width:1.4;stroke-dasharray:5 5');
+ b+=pill2(40,yT,'m',44)+ar([40,yT+15],[40,yB-22],'currentColor',1.6,0)+box(10,66,yB,'hash','')+ar([68,yB],[84,yB],'currentColor',1.6,0)+box(86,206,yB,'encrypt with','Asha’s private key',GOLD);
+ b+=ar([208,yB],[260,yB],GOLD,1.8,0)+tx(234,yB-8,'σ','middle','sm',strong(GOLD));
+ b+=box(262,382,yB,'decrypt with','Asha’s public key',BL)+ar([384,yB],[398,yB],'currentColor',1.6,0)+pill2(426,yB,'H(m)',52,BL);
+ b+=ar([64,yT],[292,yT],'currentColor',1.6,0)+tx(xs-2,yT-8,'m','middle','sm',strong('currentColor'))+box(294,350,yT,'hash','')+ar([352,yT],[398,yT],'currentColor',1.6,0)+pill2(426,yT,'H(m)',52);
+ b+=line(426,yT+15,426,yB-15,'stroke:var(--green);stroke-width:1.6;stroke-dasharray:4 3')+tx(418,(yT+yB)/2+4,'equal?','end','sm',strong(OK));
+ b+=tx(452,190,'equal: unchanged,','end','sm',strong(OK))+tx(452,206,'and signed by Asha','end','sm',strong(OK));
+ put('fig-sign',svg('0 0 460 218','Asha hashes the message m and encrypts the digest with Asha’s private key; the result is the signature σ. Asha sends m and σ. Ravi hashes the m that arrives, and decrypts σ with Asha’s public key. If the two digests H(m) are equal, the message is unchanged and was signed by Asha.',b,460));
+ centre('fig-sign');}
+
+/* chapter 13: an HTTPS request on the wire */
+{const BL='var(--blue)',y=76,h=40,SEG=[['link',10,86,'this link’s','addresses'],['IP',86,176,'IP','addresses'],['TCP',176,266,'ports','and flags'],['HTTP request',266,448,'path, headers,','cookies, body']];
+ let b='';
+ SEG.forEach(([t,x1,x2,u1,u2],i)=>{const enc=i===3;
+  b+=rect(x1,y,x2-x1,h,`fill:${enc?TG:'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.4`);
+  if(enc)for(let s=x1-h+6;s<x2;s+=10){const a=Math.max(x1,s),z=Math.min(x2,s+h);b+=line(a,y+h-(a-s),z,y+h-(z-s),'stroke:var(--gold);stroke-width:1.2;stroke-opacity:.45');}
+  b+=tx((x1+x2)/2,y+h/2+5,t,'middle','sm',enc?halo('currentColor')+';font-weight:700':'opacity:1;font-weight:700');
+  b+=tx((x1+x2)/2,y+h+20,u1,'middle','sm','opacity:1')+tx((x1+x2)/2,y+h+36,u2,'middle','sm','opacity:1');});
+ b+=brace(12,264,y-10,1,'var(--green)')+tx(138,y-18,'readable on the wire','middle','sm',strong(OK))+brace(268,446,y-10,1,GOLD)+tx(357,y-18,'encrypted by TLS','middle','sm',strong(GOLD));
+ b+=tx(10,24,'one packet, outermost header first','start','ix','opacity:.85');
+ put('fig-wall',svg(`0 0 460 ${y+h+48}`,'One packet of an HTTPS request, outermost header first: the link-layer header, with the addresses of this link; the IP header, with the IP addresses; the TCP header, with the ports and flags; then the HTTP request, encrypted by TLS, hiding the path, the headers, the cookies and the body. The first three are readable on the wire.',b,460));
+ centre('fig-wall');}
+}
+</script>
+</body>
+</html>
