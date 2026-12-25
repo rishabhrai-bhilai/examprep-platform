@@ -283,5 +283,15 @@ export const BOOKS = [
     chapters: { 'Process Management II (synchronization)': '' },
     summary: 'Race conditions and lost updates, finding every result a race can give, the critical-section problem and its three requirements, the early attempts and why they fail, Peterson’s solution and the changes that break it, the bakery algorithm, interrupts and atomic instructions, spinlocks, the bounded-waiting hand-over and the ticket lock, semaphores and how to count with them, semaphores around shared variables, ordering with semaphores, precedence graphs, rings, rendezvous and barriers, deadlock, starvation and priority inversion, the producer–consumer, readers–writers and dining-philosophers problems, and monitors with condition variables, with 24 of the 26 past GATE questions on the chapter worked in full and the other 2 answered, in plain words with diagrams.',
     stats: ['14 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-os-deadlocks',
+    branch: 'CS',
+    subject: 'Operating Systems',
+    title: 'Deadlocks, safe states and the banker’s algorithm, made simple',
+    file: '/book-content/cs/os/deadlocks.html',
+    chapters: { 'Deadlocks': '' },
+    summary: 'What a deadlock is, the four conditions that must all hold, resource-allocation graphs and when a cycle means a deadlock, reducing a graph, wait-for graphs, the four ways to deal with deadlocks, prevention by breaking each condition and ordering the resources, safe and unsafe states, the banker’s safety and request algorithms, how many units of one resource are enough, detecting a deadlock with several instances and over a time line, recovery by aborting or preempting, and livelock and starvation, with all 19 past GATE questions on the chapter worked in full, in plain words with diagrams.',
+    stats: ['11 chapters', 'Trick sheet', '30 solved questions']
   }
 ]
