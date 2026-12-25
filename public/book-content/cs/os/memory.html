@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Memory management, paging and virtual memory for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: logical and physical addresses and the MMU, contiguous allocation and the fits, paging and page tables, page-table size, the TLB, multi-level, hashed and inverted page tables, segmentation, translation and the cache, demand paging and page faults, page replacement with FIFO, optimal, LRU and other policies, Belady’s anomaly, and thrashing and the working set, with all 46 past GATE questions on the chapter worked in full.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Operating Systems</p>
+   <h1>Memory management, paging and virtual memory, made simple</h1>
+   <p class="lead">Every process sees a long row of addresses that is its own. This book shows how the operating system and the hardware turn those addresses into places in real memory, and how they keep many processes in a memory too small for all of them: contiguous allocation, paging, the TLB, multi-level and inverted page tables, segmentation, demand paging, page replacement and thrashing.</p>
+   <div class="kpis"><div><b>12</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 46 past questions on this chapter, in every one of the 20 years from 2007 to 2026. This book works all 46 in full, each in the chapter it belongs to.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Virtual address 3000, 1 KB pages: page 2, offset 952. Page 2 is in frame 5: 5 × 1024 + 952 = 6072.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#addr">Addresses</a><a href="#contig">Contiguous</a><a href="#paging">Paging</a><a href="#size">Table size</a><a href="#tlb">TLB</a><a href="#multi">Multi-level</a><a href="#inverted">Inverted</a><a href="#cache">Cache</a><a href="#fault">Page faults</a><a href="#replace">Replacement</a><a href="#belady">Belady</a><a href="#thrash">Thrashing</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 ADDRESSES AND THE MMU ============ -->
+<section id="addr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Addresses, the MMU and swapping</h2>
+ <div class="text"><p>A program can run only while its instructions and data are in main memory, because main memory and the registers are the only storage the CPU can reach directly. Many processes sit in memory at the same time, so the operating system has to decide where each one goes, keep each one out of the others’ memory, and find room when a new one arrives. That is <strong>memory management</strong>.</p></div>
+ <h3>Logical and physical addresses</h3>
+ <div class="text"><p>The addresses a program uses are <strong>logical addresses</strong>, also called <strong>virtual addresses</strong>. The addresses that go out to the memory chips are <strong>physical addresses</strong>. A piece of hardware between the CPU and memory, the <strong>memory management unit</strong> (MMU), turns each logical address into a physical one, on every access, while the program runs.</p>
+ <p>The set of logical addresses a process may use is its <strong>logical address space</strong>. Its size comes from the width of an address, not from the memory installed: with 32-bit addresses it is 2<sup>32</sup> bytes = 4 GB, even on a machine with 1 GB of memory.</p></div>
+ <h3>When an address is fixed</h3>
+ <div class="text"><p>A variable in a program has to end up at a real memory address. That <strong>binding</strong> can happen at one of three times:</p><ul class="pts">
+  <li><strong>Compile time.</strong> If the compiler knows where the process will sit, it writes absolute addresses into the code. The program must then always be loaded at that place.</li>
+  <li><strong>Load time.</strong> The compiler writes <strong>relocatable</strong> code, with addresses counted from the start of the program, and the loader adds the real start address when it loads it. Once loaded, the process cannot move.</li>
+  <li><strong>Execution time.</strong> The addresses stay logical, and the MMU translates each one as it is used. The process can be moved even while it runs, just by changing the MMU’s settings. Nearly every system works this way, and only here do logical and physical addresses differ.</li>
+ </ul></div>
+ <h3>The simplest MMU: base and limit</h3>
+ <div class="text"><p>The simplest MMU has two registers. The <strong>relocation register</strong>, or <strong>base register</strong>, holds where the process starts in physical memory. The <strong>limit register</strong> holds the size of its logical address space. For every logical address a:</p></div>
+<pre class="calc">if a &lt; limit: physical = base + a
+otherwise:    trap: addressing error</pre>
+ <div class="text"><p>For example, with base 40 000 and limit 12 000:</p></div>
+<pre class="calc">logical  9000 &lt; 12 000
+physical 40 000 + 9000 = 49 000
+logical 12 500 ≥ 12 000: trap</pre>
+ <figure><div id="fig-mmu"></div><figcaption>The MMU with a base and a limit register. The logical address is checked against the limit first; only an address that passes gets the base added.</figcaption></figure>
+ <div class="text"><p>The limit check is what keeps processes apart: a process cannot even name memory outside its own block. Loading the base and limit registers is a privileged instruction, so only the kernel can do it, and the dispatcher loads them for the next process at every context switch.</p></div>
+ <h3>Swapping</h3>
+ <div class="text"><p>When memory is full, the operating system can move a whole process out to a fast disk area, the <strong>backing store</strong>, and bring it back later. This is <strong>swapping</strong>. Its cost is the transfer time: a 100 MB process on a disk that moves 50 MB a second takes 2 s to go out and 2 s to come back, 4 s in all. With execution-time binding, the process may come back to a different place in memory. Modern systems move single pages instead of whole processes, as Chapter 9 shows.</p></div>
+ <h3>Dynamic loading and dynamic linking</h3>
+ <div class="text"><p>Two more ways to save memory. With <strong>dynamic loading</strong>, a routine stays on disk until it is first called, so code that a run never uses, such as rare error handling, never takes memory. With <strong>dynamic linking</strong>, a library is linked when the program runs, not when it is built: a small stub in the program finds the library routine in memory, so all the processes that use the library share one copy of it. These are the <strong>shared libraries</strong>, such as .dll and .so files.</p></div>
+ <div class="box trap"><b>Trap</b><p>The limit is compared with the logical address, before the base is added, not with the physical address. And the size of the logical address space comes from the address width: 32-bit addresses give every process 4 GB of logical addresses, whatever the size of the real memory.</p></div>
+ <div class="box key"><b>Remember</b><p>A program uses logical (virtual) addresses; memory sees physical addresses; the MMU translates every access at run time (execution-time binding). Base and limit: if the logical address is below the limit, physical = base + logical, otherwise a trap. Only the kernel can load these registers.</p></div>
+</div></section>
+
+<!-- ============ 2 CONTIGUOUS ALLOCATION ============ -->
+<section id="contig" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Contiguous allocation and the fits</h2>
+ <div class="text"><p>In <strong>contiguous allocation</strong>, each process gets one unbroken block of physical memory, and the base and limit registers of Chapter 1 map it. There are two ways to cut memory into such blocks.</p></div>
+ <h3>Fixed partitions</h3>
+ <div class="text"><p>Memory is cut into <strong>partitions</strong> in advance, of equal or of different sizes. Each partition holds at most one process, so the number of partitions limits how many processes can be in memory. A process gets a whole partition even when it is smaller than the partition, and the part it leaves unused cannot go to anyone else. A 300 KB process in a 400 KB partition wastes 100 KB. Waste inside a block that has been given out is <strong>internal fragmentation</strong>.</p></div>
+ <h3>Variable partitions</h3>
+ <div class="text"><p>Here memory starts as one large free block. Each process gets a block of exactly its size, cut from a free block, a <strong>hole</strong>. When a process ends, its block becomes a hole again and joins any hole next to it. After a while memory is a mix of processes and holes of many sizes, and the operating system keeps a list of the holes.</p></div>
+ <h3>Choosing a hole: the four fits</h3>
+ <div class="text"><p>When a process arrives, the operating system needs a hole at least as big as the process. Four rules choose among the holes that are big enough:</p><ul class="pts">
+  <li><strong>First fit</strong> takes the first one, searching from the start of the list.</li>
+  <li><strong>Next fit</strong> is first fit that starts searching where the last search ended, going round to the start of the list when it reaches the end.</li>
+  <li><strong>Best fit</strong> takes the smallest one. It leaves the smallest leftover, and must search the whole list, unless the list is kept sorted by size.</li>
+  <li><strong>Worst fit</strong> takes the largest one. It leaves the largest leftover, in the hope that the leftover is still big enough to be useful.</li>
+ </ul><p>The process takes what it needs from the chosen hole, and the rest stays a hole. Take holes of 10, 25, 14, 30 and 13 KB, in that order, and a request for 12 KB, and say that next fit’s search starts this time at the third hole:</p></div>
+ <table class="stack"><thead><tr><th>Rule</th><th>Hole taken</th><th>Hole left</th></tr></thead><tbody>
+  <tr><td data-l="Rule">First fit</td><td data-l="Hole taken">25 KB</td><td data-l="Hole left">13 KB</td></tr>
+  <tr><td data-l="Rule">Next fit</td><td data-l="Hole taken">14 KB</td><td data-l="Hole left">2 KB</td></tr>
+  <tr><td data-l="Rule">Best fit</td><td data-l="Hole taken">13 KB</td><td data-l="Hole left">1 KB</td></tr>
+  <tr><td data-l="Rule">Worst fit</td><td data-l="Hole taken">30 KB</td><td data-l="Hole left">18 KB</td></tr>
+ </tbody></table>
+ <figure><div id="fig-fits"></div><figcaption>One 12 KB request and five holes. The 10 KB hole is too small; each rule picks a different one of the other four.</figcaption></figure>
+ <div class="text"><p>With fixed partitions the same rules choose a partition instead of a hole, but the process takes the whole partition, so nothing is left over as a hole.</p></div>
+<div class="box key"><b>GATE 2015</b><p>Consider six memory partitions of sizes 200 KB, 400 KB, 600 KB, 500 KB, 300 KB and 250 KB, where KB refers to kilobyte. These partitions need to be allotted to four processes of sizes 357 KB, 210 KB, 468 KB and 491 KB in that order. If the best fit algorithm is used, which partitions are NOT allotted to any process?</p><p>(A) 200 KB and 300 KB (B) 200 KB and 250 KB (C) 250 KB and 300 KB (D) 300 KB and 400 KB</p></div>
+ <div class="text"><p>Option (A). With best fit each process takes the smallest free partition that is big enough:</p></div>
+<pre class="calc">357 KB: 400 500 600      → 400
+210 KB: 250 300 500 600  → 250
+468 KB: 500 600          → 500
+491 KB: 600              → 600
+never used: 200 KB and 300 KB</pre>
+ <div class="text"><p>A partition that is taken is gone, even when the process is smaller: the 400 KB partition holds the 357 KB process and wastes 43 KB inside it. The 200 KB partition is too small for every process, and the 300 KB partition is never the smallest fit.</p></div>
+<div class="box key"><b>GATE 2026</b><p>Consider contiguous allocation of physical memory to processes using variable partitioning scheme. Suppose there are 8 holes in the memory of sizes 20 KB, 4 KB, 25 KB, 18 KB, 7 KB, 9 KB, 15 KB, and 12 KB. Assume that no two holes are adjacent. Two processes P1 of size 16 KB and P2 of size 9 KB arrive in that order, and they are allocated memory using the best-fit technique. After allocating space to P1 and P2, the number of holes of size less than 8 KB is __________. (answer in integer)</p><p>Note: 1K=2<sup>10</sup></p></div>
+ <div class="text"><p>3. Here the processes take holes of variable partitions, so a hole is split and its leftover stays a hole:</p></div>
+<pre class="calc">P1 16 KB: smallest fit is 18
+  18 − 16 → a hole of 2 KB
+P2  9 KB: 9 fits exactly
+  9 − 9 → no hole left
+holes: 20 4 25 2 7 15 12
+below 8 KB: 4, 2 and 7 → 3</pre>
+ <div class="text"><p>Before the two requests, two holes were below 8 KB (4 and 7). P1 adds a 2 KB hole, and P2 uses up the 9 KB hole completely, so three holes are now below 8 KB.</p></div>
+ <h3>External fragmentation and compaction</h3>
+ <div class="text"><p>Variable partitions waste nothing inside a block, but the holes between blocks can become too small to use. The five holes of the fits example add up to 92 KB, yet a request for 31 KB fails, because no single hole is that big. Free memory that adds up to enough, but is split into holes that are each too small, is <strong>external fragmentation</strong>. Studies of first fit found that for every N blocks given out, about another 0.5 N blocks are lost this way, so up to a third of memory may be unusable: the <strong>50-percent rule</strong>.</p>
+ <p>The cure is <strong>compaction</strong>: move the processes together so that all the free memory forms one big hole. It needs execution-time binding, because every process that moves gets a new base, and it is slow, because it copies memory. Paging, in Chapter 3, avoids the problem altogether.</p></div>
+ <h3>Which fit is best?</h3>
+ <div class="text"><p>Simulations show that first fit and best fit both use memory better than worst fit, and first fit is usually the fastest, because it stops at the first hole that fits. Best fit tends to leave many tiny holes that are too small for anything. What can be said for certain is only this: no rule leaves a smaller hole than best fit, and none leaves a larger one than worst fit.</p></div>
+<div class="box key"><b>GATE 2020</b><p>Consider allocation of memory to a new process. Assume that none of the existing holes in the memory will exactly fit the process’s memory requirement. Hence, a new hole of smaller size will be created if allocation is made in any of the existing holes. Which one of the following statements is TRUE?</p><p>(A) The hole created by first fit is always larger than the hole created by next fit. (B) The hole created by worst fit is always larger than the hole created by first fit. (C) The hole created by best fit is never larger than the hole created by first fit. (D) The hole created by next fit is never larger than the hole created by best fit.</p></div>
+ <div class="text"><p>Option (C). Best fit takes the smallest hole that is big enough, so its leftover is the smallest that any rule can leave. First fit takes one of the holes that are big enough, so its leftover is never smaller than best fit’s. The other three statements can fail. Take holes of 10 KB and 30 KB, in that order, and a request for 8 KB:</p></div>
+<pre class="calc">holes 10, 30; request 8
+first fit  10 → 2 left
+best fit   10 → 2 left
+worst fit  30 → 22 left
+next fit   30 → 22 left
+  (if its search starts at the 30)</pre>
+ <div class="text"><p>(A) fails, because the hole first fit leaves (2) is smaller than the one next fit leaves (22). (D) fails, because next fit’s hole (22) is larger than best fit’s (2). For (B), put the 30 KB hole first: first fit and worst fit then both take it and leave the same 22 KB, so worst fit’s hole is not always larger.</p></div>
+ <div class="box trick"><b>Trick</b><p>In “which rule leaves the larger hole” questions, only two facts are certain: best fit’s leftover is the smallest possible and worst fit’s the largest possible. First fit and next fit can tie with either of them, so any “always larger” claim about a pair of rules is false; look for the case where both pick the same hole.</p></div>
+ <div class="box trap"><b>Trap</b><p>Keep the two wastes apart. Waste inside a block that a process was given (a fixed partition, or the last page in paging) is internal fragmentation. Free memory split into holes too small to use is external fragmentation. And a request that fills a hole exactly removes it: it does not leave a hole of size 0.</p></div>
+ <div class="box key"><b>Remember</b><p>First fit: the first hole big enough. Next fit: the same, starting where the last search ended. Best fit: the smallest hole big enough. Worst fit: the largest hole. Fixed partitions waste space inside the partitions (internal fragmentation); variable partitions waste space between the blocks (external fragmentation), which compaction cures.</p></div>
+</div></section>
+
+<!-- ============ 3 PAGING ============ -->
+<section id="paging" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Paging</h2>
+ <div class="text"><p>Contiguous allocation needs one hole big enough for the whole process. <strong>Paging</strong> removes that need. Physical memory is cut into equal blocks called <strong>frames</strong>, and the logical address space of every process into blocks of the same size called <strong>pages</strong>. Any page can go into any free frame, so the pages of a process can be scattered all over memory, in any order. The page size is always a power of 2, such as 4 KB.</p></div>
+ <h3>Splitting an address</h3>
+ <div class="text"><p>Because the page size is a power of 2, splitting an address costs nothing. With pages of 2<sup>d</sup> bytes and m-bit logical addresses, the low d bits of an address are the <strong>offset</strong> inside the page, and the high m − d bits are the <strong>page number</strong>:</p></div>
+<pre class="calc">| page number p | offset d |
+    m − d bits      d bits</pre>
+ <div class="text"><p>In decimal it is just a division: the page number is the address divided by the page size, rounded down, and the offset is the remainder.</p>
+ <p>For every process the operating system keeps a <strong>page table</strong>: entry p holds the number of the frame that holds page p. The MMU replaces the page number p with the frame number f and keeps the offset as it is, because a page and its frame have the same size:</p></div>
+<pre class="calc">physical = f × page size + d</pre>
+ <div class="text"><p>The example at the top of this book, with 1 KB pages:</p></div>
+<pre class="calc">3000 = 2 × 1024 + 952
+page 2, offset 952
+page 2 is in frame 5
+5 × 1024 + 952 = 6072</pre>
+ <figure><div id="fig-paging"></div><figcaption>A process of four pages in a memory of eight frames. The page table says where each page is; the pages need not be in order, or next to each other.</figcaption></figure>
+ <div class="text"><p>A register, the <strong>page-table base register</strong> (PTBR), holds the address of the running process’s page table. At a context switch the dispatcher just loads the next process’s value into it, and the whole memory map changes.</p></div>
+<div class="box key"><b>GATE 2024</b><p>Consider a memory management system that uses a page size of 2 KB. Assume that both the physical and virtual addresses start from 0. Assume that the pages 0, 1, 2, and 3 are stored in the page frames 1, 3, 2, and 0, respectively. The physical address (in decimal format) corresponding to the virtual address 2500 (in decimal format) is _________</p></div>
+ <div class="text"><p>6596. With 2 KB pages the page size is 2048:</p></div>
+<pre class="calc">2500 = 1 × 2048 + 452
+page 1, offset 452
+page 1 is in frame 3
+3 × 2048 + 452 = 6596</pre>
+ <div class="text"><p>The trap is to use the page number as the frame number: page 1 is in frame 3, not in frame 1.</p></div>
+ <h3>What a page table entry holds</h3>
+ <div class="text"><p>The page number is not stored in the entry: it is the entry’s position in the table, its index. An entry holds:</p><ul class="pts">
+  <li>the <strong>frame number</strong>, the one thing every entry must have;</li>
+  <li>a <strong>valid</strong> (present) bit: is the page in memory, and part of the process at all? (Chapter 9);</li>
+  <li><strong>protection bits</strong>: may the page be read, written, run as code?</li>
+  <li>a <strong>dirty</strong> (modified) bit: has the page been written since it was loaded?</li>
+  <li>a <strong>referenced</strong> (accessed) bit: has the page been used lately? (Chapter 11);</li>
+  <li>often a bit that turns caching off for the page.</li>
+ </ul><p>The hardware sets the dirty and referenced bits as the process runs; the operating system reads and clears them.</p></div>
+<div class="box key"><b>GATE 2009</b><p>The essential content(s) in each entry of a page table is/are</p><p>(A) virtual page number. (B) page frame number. (C) both virtual page number and page frame number. (D) access right information.</p></div>
+ <div class="text"><p>Option (B). Translation is nothing more than putting the frame number in place of the page number, so the frame number is the one essential field. The virtual page number is never stored, because it is the index of the entry, so (A) and (C) are wrong. Access rights (D) are useful, and most systems keep them, but a page table can work without them.</p></div>
+ <h3>The frame table and fragmentation</h3>
+ <div class="text"><p>The operating system also keeps a <strong>frame table</strong>, with one entry per frame, saying whether the frame is free and, if not, which page of which process is in it.</p>
+ <p>Paging has no external fragmentation: every free frame fits every page. It does have internal fragmentation, but only in the last page of each process, which a process rarely fills. A process of 10 000 bytes with 4096-byte pages needs 3 pages:</p></div>
+<pre class="calc">10 000 = 2 × 4096 + 1808
+3 pages; the last holds 1808 bytes
+waste: 4096 − 1808 = 2288 bytes</pre>
+ <div class="text"><p>On average the waste is half a page per process, which is an argument for small pages. Chapter 4 gives the argument the other way.</p></div>
+ <h3>Sharing pages</h3>
+ <div class="text"><p>Paging makes sharing easy: two page tables can hold the same frame number. Code that never changes itself, called <strong>reentrant</strong> or pure code, can be shared like this, so 30 users of one editor need only one copy of its code. If the editor has 120 KB of code and 20 KB of data for each user:</p></div>
+<pre class="calc">no sharing: 30 × (120 + 20) = 4200 KB
+sharing:    120 + 30 × 20   =  720 KB</pre>
+<div class="box key"><b>GATE 2021</b><p>In the context of operating systems, which of the following statements is/are correct with respect to paging?</p><p>(A) Paging helps solve the issue of external fragmentation. (B) Page size has no impact on internal fragmentation. (C) Paging incurs memory overheads. (D) Multi-level paging is necessary to support pages of different sizes.</p></div>
+ <div class="text"><p>(A) and (C). (A) is true: every free frame fits every page, so there is never a request that free memory could hold but cannot. (C) is true: the page tables take memory, and each access needs an extra memory access to read the page table (Chapter 5 shows how the TLB hides most of it).</p>
+ <p>(B) is false: the last page of a process is on average half empty, so a larger page wastes more. (D) is false: multi-level page tables are there to keep page tables small (Chapter 6), not to allow pages of different sizes; a system with a single page size can use them, and they are not needed to have several page sizes.</p></div>
+ <h3>The MMU’s work and the operating system’s</h3>
+ <div class="text"><p>Translation happens on every memory access, so it must be done in hardware. The MMU looks up the page table, forms the physical address, and raises a trap when something is wrong: a page that is not valid (a <strong>page fault</strong>, Chapter 9), or a write to a page whose protection bits forbid it. Everything that happens less often is the operating system’s work, done in software: making a page table for a new process, choosing frames, loading pages from disk, and handling the traps that the MMU raises.</p></div>
+<div class="box key"><b>GATE 2024</b><p>Which of the following tasks is/are the responsibility/responsibilities of the memory management unit (MMU) in a system with paging-based memory management?</p><p>(A) Allocate a new page table for a newly created process (B) Translate a virtual address to a physical address using the page table (C) Raise a trap when a virtual address is not found in the page table (D) Raise a trap when a process tries to write to a page marked with read-only permission in the page table</p></div>
+ <div class="text"><p>(B), (C) and (D). Translation (B) and the two traps (C) and (D) happen during memory accesses, so the MMU does them. Making a page table for a new process (A) happens once, when the process is created, and is the operating system’s work. “Processes, threads and CPU scheduling, made simple” has this question too, in its Chapter 3.</p></div>
+ <div class="box trick"><b>Trick</b><p>Page and offset from a decimal address: divide by the page size; the quotient is the page and the remainder is the offset. From a binary or hex address with a power-of-2 page size, just cut the bits: a 4 KB page has a 12-bit offset, which is the last 3 hex digits.</p></div>
+ <div class="box trap"><b>Trap</b><p>The page table is indexed by the page number; it does not store it. And never reuse the page number as the frame number: look the frame up in the table, then put the same offset after it.</p></div>
+ <div class="box key"><b>Remember</b><p>Pages (logical) and frames (physical) have the same size, a power of 2. Address = page number | offset; physical address = frame × page size + offset. One page table per process maps its pages to frames, and the PTBR points to it. No external fragmentation; on average half a page of internal fragmentation per process.</p></div>
+</div></section>
+
+<!-- ============ 4 PAGE TABLE SIZE ============ -->
+<section id="size" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>How big is a page table?</h2>
+ <div class="text"><p>A single-level page table has one entry for every page of the logical address space, whether the process uses that page or not. Three numbers give its size:</p><ul class="pts">
+  <li><strong>Entries</strong> = logical address space ÷ page size = 2<sup>m − d</sup>, for m-bit addresses and pages of 2<sup>d</sup> bytes.</li>
+  <li><strong>Entry size</strong>: the frame number needs (physical address bits − d) bits. Add the other bits the entry holds (valid, dirty, protection and so on) and round up to whole bytes, unless the question gives the entry size.</li>
+  <li><strong>Table size</strong> = entries × entry size.</li>
+ </ul><p>The sizes in these questions are powers of 2: 1 K = 2<sup>10</sup>, 1 M = 2<sup>20</sup>, 1 G = 2<sup>30</sup>, 1 T = 2<sup>40</sup>. Write every size as a power of 2 first; dividing is then subtracting exponents, and multiplying is adding them.</p>
+ <p>For example, with 24-bit logical addresses, 20-bit physical addresses, 1 KB pages, and entries that hold the frame number, a valid bit and a dirty bit:</p></div>
+<pre class="calc">offset: 1 KB = 2^10 → 10 bits
+entries: 2^24 / 2^10 = 2^14
+frame number: 20 − 10 = 10 bits
+entry: 10 + 2 = 12 bits → 2 bytes
+table: 2^14 × 2 B = 2^15 B = 32 KB</pre>
+<div class="box key"><b>GATE 2015</b><p>Consider a system with byte-addressable memory, 32-bit logical addresses, 4 kilobyte page size and page table entries of 4 bytes each. The size of the page table in the system in megabytes is ________.</p></div>
+ <div class="text"><p>4. A 4 KB page is 2<sup>12</sup> bytes, so:</p></div>
+<pre class="calc">entries: 2^32 / 2^12 = 2^20
+table: 2^20 × 4 B = 2^22 B = 4 MB</pre>
+<div class="box key"><b>GATE 2016</b><p>Consider a computer system with 40-bit virtual addressing and page size of sixteen kilobytes. If the computer system has a one-level page table per process and each page table entry requires 48 bits, then the size of the per-process page table is _________ megabytes.</p></div>
+ <div class="text"><p>384. Sixteen kilobytes is 2<sup>14</sup> bytes, and 48 bits is 6 bytes:</p></div>
+<pre class="calc">entries: 2^40 / 2^14 = 2^26
+table: 2^26 × 6 B = 6 × 64 MB
+     = 384 MB</pre>
+ <div class="text"><p>Note that 6 is not a power of 2: keep it as a factor, 2<sup>26</sup> × 6 = 64 M × 6.</p></div>
+<div class="box key"><b>GATE 2025</b><p>Consider a demand paging memory management system with 32-bit logical address, 20-bit physical address, and page size of 2048 bytes. Assuming that the memory is byte addressable, what is the maximum number of entries in the page table?</p><p>(A) 2<sup>21</sup> (B) 2<sup>20</sup> (C) 2<sup>22</sup> (D) 2<sup>24</sup></p></div>
+ <div class="text"><p>Option (A). The number of entries depends only on the logical address space and the page size:</p></div>
+<pre class="calc">page: 2048 = 2^11
+entries: 2^32 / 2^11 = 2^21</pre>
+ <div class="text"><p>The 20-bit physical address is there to tempt you. It sets the size of each entry (20 − 11 = 9 bits of frame number), not how many entries there are.</p></div>
+ <h3>Working backwards</h3>
+ <div class="text"><p>Some questions give the size of the table and ask for an address size. Work out the size of an entry first, then the number of entries, and then the bits.</p></div>
+<div class="box key"><b>GATE 2015</b><p>A computer system implements 8 kilobyte pages and a 32-bit physical address space. Each page table entry contains a valid bit, a dirty bit, three permission bits, and the translation. If the maximum size of the page table of a process is 24 megabytes, the length of the virtual address supported by the system is __________ bits.</p></div>
+ <div class="text"><p>36. The translation is the frame number. An 8 KB page is 2<sup>13</sup> bytes, so:</p></div>
+<pre class="calc">frame number: 32 − 13 = 19 bits
+entry: 1 + 1 + 3 + 19 = 24 bits
+     = 3 bytes
+entries: 24 MB / 3 B = 8 M = 2^23
+page number: 23 bits
+virtual address: 23 + 13 = 36 bits</pre>
+ <h3>Choosing the page size</h3>
+ <div class="text"><p>Larger pages mean fewer pages, so a smaller page table and fewer misses in the TLB of Chapter 5, but more internal fragmentation, since on average half of each process’s last page is wasted. For a process of s bytes and entries of e bytes, the overhead is about</p></div>
+<pre class="calc">overhead = s × e / p  +  p / 2
+           page table    last page</pre>
+ <div class="text"><p>which is smallest when p = √(2se). For s = 1 MB and e = 8 bytes, p = √(2 × 2<sup>20</sup> × 8) = √(2<sup>24</sup>) = 2<sup>12</sup>, a 4 KB page. Real systems also offer huge pages, such as 2 MB, for programs that use very large blocks of memory.</p></div>
+ <div class="box trick"><b>Trick</b><p>Entries = 2<sup>(logical bits − offset bits)</sup>, and the table size is that times the entry size: add the exponents. 2<sup>20</sup> entries of 4 bytes are 2<sup>22</sup> bytes = 4 MB. If the entry size is not a power of 2, such as 6 bytes, keep it as a plain factor.</p></div>
+ <div class="box trap"><b>Trap</b><p>The physical memory size changes the size of an entry (how many bits the frame number needs), never the number of entries. And if a question gives the entry size, use it: do not rebuild it from the frame number.</p></div>
+ <div class="box key"><b>Remember</b><p>Entries = 2<sup>m − d</sup>. Frame-number bits = physical address bits − d. Table size = entries × entry size. A single-level table covers the whole logical address space, used or not. The best page size for overhead is √(2se).</p></div>
+</div></section>
+
+<!-- ============ 5 TLB ============ -->
+<section id="tlb" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>The TLB</h2>
+ <div class="text"><p>The page table is in main memory, so plain paging doubles the cost of every access: one memory access to read the page table entry, then one for the data itself. The fix is a small, very fast memory inside the MMU that keeps the translations used most recently: the <strong>translation look-aside buffer</strong>, or <strong>TLB</strong>. It usually has between 32 and a few thousand entries. Each entry holds a page number, its frame number, and the protection bits.</p></div>
+ <h3>A hit and a miss</h3>
+ <div class="text"><p>The TLB compares the page number with all its entries at once. On a <strong>TLB hit</strong>, the frame number comes straight from the TLB, and only one memory access is needed, for the data. On a <strong>TLB miss</strong>, the MMU reads the entry from the page table in memory, uses it, and also puts it into the TLB, throwing out an older entry if the TLB is full, so that the next access to the page hits.</p></div>
+ <figure><div id="fig-tlb"></div><figcaption>Translation with a TLB. A hit gives the frame at once; a miss costs a page-table access in memory, and the translation is then kept in the TLB.</figcaption></figure>
+ <div class="text"><p>A TLB miss is not a page fault. On a TLB miss the page is still in memory, and its entry is in the page table; only the copy in the TLB is missing. Chapter 9 adds the case where the page itself is not in memory.</p></div>
+ <h3>Effective access time</h3>
+ <div class="text"><p>Let t be the time to search the TLB, m the time of one memory access, and h the <strong>hit ratio</strong>, the fraction of accesses whose page is found in the TLB. The TLB is searched on every access, hit or miss, so:</p></div>
+<pre class="calc">EAT = h(t + m) + (1 − h)(t + 2m)
+    = t + m + (1 − h) × m</pre>
+ <div class="text"><p>With t = 20 ns and m = 100 ns, raising the hit ratio from 0.8 to 0.98 takes the effective access time from 140 ns to 122 ns:</p></div>
+<pre class="calc">h = 0.8:  0.8 × 120 + 0.2 × 220
+        = 96 + 44 = 140 ns
+h = 0.98: 0.98 × 120 + 0.02 × 220
+        = 117.6 + 4.4 = 122 ns</pre>
+ <div class="text"><p>Two variations appear in questions. If the TLB search overlaps with the memory access, or its time is to be ignored, drop t. And with a page table of k levels (Chapter 6), a miss reads k entries before the data, so it costs t + k × m + m.</p></div>
+<div class="box key"><b>GATE 2014</b><p>Consider a paging hardware with a TLB. Assume that the entire page table and all the pages are in the physical memory. It takes 10 milliseconds to search the TLB and 80 milliseconds to access the physical memory. If the TLB hit ratio is 0.6, the effective memory access time (in milliseconds) is _________.</p></div>
+ <div class="text"><p>122. A hit costs a TLB search and one memory access; a miss costs a TLB search, a memory access for the page table and one for the data:</p></div>
+<pre class="calc">hit:  10 + 80      =  90 ms
+miss: 10 + 80 + 80 = 170 ms
+EAT = 0.6 × 90 + 0.4 × 170
+    = 54 + 68 = 122 ms</pre>
+ <h3>TLB entries and process ids</h3>
+ <div class="text"><p>Every process has its own page table, so page 5 of one process and page 5 of another live in different frames. Either the TLB is flushed (emptied) at every context switch, or each entry also stores an <strong>address-space identifier</strong> (ASID), a process id, and a hit needs both the page number and the id to match. With ids, the TLB keeps its entries across context switches.</p>
+ <p>The <strong>TLB reach</strong> is the memory that the TLB can map at once: entries × page size. A TLB of 64 entries with 4 KB pages reaches 256 KB; the same TLB with 2 MB pages reaches 128 MB. When the pages a program is using fit in the reach, nearly every access hits.</p></div>
+<div class="box key"><b>GATE 2026</b><p>A system has a Translation Lookaside Buffer (TLB) that has a reach of 1 MB. TLB reach is defined as the total amount of physical memory that can be accessed through the TLB entries. The paging system uses pages of size 4 KB. The virtual address space is 64 GB and physical address space is 1 GB. If each TLB entry stores a 4-bit process id, page number, frame number, and a 2-bit control field, then the size of the TLB (in bytes) is __________. (answer in integer)</p><p>Note: 1K=2<sup>10</sup>, 1M=2<sup>20</sup>, 1G=2<sup>30</sup></p></div>
+ <div class="text"><p>1536. The reach gives the number of entries, and the address spaces give the sizes of the page and frame numbers. 64 GB is 2<sup>36</sup> bytes and 1 GB is 2<sup>30</sup> bytes:</p></div>
+<pre class="calc">entries: 2^20 / 2^12 = 2^8 = 256
+page number: 36 − 12 = 24 bits
+frame number: 30 − 12 = 18 bits
+entry: 4 + 24 + 18 + 2 = 48 bits
+     = 6 bytes
+TLB: 256 × 6 = 1536 bytes</pre>
+ <h3>A set-associative TLB</h3>
+ <div class="text"><p>A large TLB is often set-associative, like a cache. With S sets, the low log<sub>2</sub> S bits of the page number choose the set, and the rest of the page number is the <strong>tag</strong> that is compared with the entries of that set. The offset plays no part in the lookup:</p></div>
+<pre class="calc">| tag | set index | offset |
+page number = tag + set index</pre>
+<div class="box key"><b>GATE 2015</b><p>A computer system implements a 40-bit virtual address, page size of 8 kilobytes, and a 128-entry translation look-aside buffer (TLB) organized into 32 sets each having four ways. Assume that the TLB tag does not store any process id. The minimum length of the TLB tag in bits is __________.</p></div>
+ <div class="text"><p>22. The 128 entries in sets of four make 32 sets, which the question also says directly:</p></div>
+<pre class="calc">8 KB = 2^13 → offset 13 bits
+page number: 40 − 13 = 27 bits
+32 sets = 2^5 → set index 5 bits
+tag: 27 − 5 = 22 bits</pre>
+ <div class="text"><p>A fully associative TLB, with one set, would need the whole 27-bit page number as its tag.</p></div>
+<div class="box key"><b>GATE 2019</b><p>Assume that in a certain computer, the virtual addresses are 64 bits long and the physical addresses are 48 bits long. The memory is word addressible. The page size is 8 kB and the word size is 4 bytes. The Translation Look-aside Buffer (TLB) in the address translation path has 128 valid entries. At most how many distinct virtual addresses can be translated without any TLB miss?</p><p>(A) 16 × 2<sup>10</sup> (B) 256 × 2<sup>10</sup> (C) 4 × 2<sup>20</sup> (D) 8 × 2<sup>20</sup></p></div>
+ <div class="text"><p>Option (B). In a word-addressable memory every address names a word, not a byte, so a page holds 8 kB ÷ 4 B = 2<sup>11</sup> addresses. Each of the 128 valid entries can translate every address in its page without a miss:</p></div>
+<pre class="calc">page: 2^13 B / 2^2 B = 2^11 words
+128 × 2^11 = 2^7 × 2^11 = 2^18
+           = 256 × 2^10</pre>
+ <div class="text"><p>The 64-bit and 48-bit address sizes do not matter here.</p></div>
+ <h3>The TLB in the pipeline</h3>
+<div class="box key"><b>GATE 2008</b><p>In an instruction execution pipeline, the earliest that the data TLB (Translation Lookaside Buffer) can be accessed is</p><p>(A) before effective address calculation has started (B) during effective address calculation (C) after effective address calculation has completed (D) after data cache lookup has completed</p></div>
+ <div class="text"><p>Option (C). The data TLB translates the address of the data that an instruction reads or writes, which is its effective address, for example a base register plus an offset. The page number is part of that address, so the TLB cannot be searched before the address is complete. With a physically addressed cache, the cache needs the translated address, so the TLB comes before the data cache lookup, not after it.</p></div>
+ <div class="box trick"><b>Trick</b><p>EAT = t + m + (1 − h) × k × m for a k-level page table: every access pays one TLB search and one data access, and only the misses pay for the walk. Check it by the long form: h(t + m) + (1 − h)(t + km + m).</p></div>
+ <div class="box trap"><b>Trap</b><p>Pay the TLB search on misses too, unless the question says it overlaps. A TLB miss is not a page fault. And in a word-addressable memory, divide the page size by the word size before counting addresses.</p></div>
+ <div class="box key"><b>Remember</b><p>The TLB caches recent page-to-frame translations. EAT = h(t + m) + (1 − h)(t + 2m) for one level. TLB reach = entries × page size. A TLB entry holds the page number (or its tag), the frame number, control bits and often a process id. Set-associative TLB: tag = page-number bits − log<sub>2</sub>(sets).</p></div>
+</div></section>
+
+<!-- ============ 6 MULTI-LEVEL PAGE TABLES ============ -->
+<section id="multi" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Multi-level page tables</h2>
+ <div class="text"><p>The single-level table of Chapter 4 is too big. For 32-bit addresses, 4 KB pages and 4-byte entries it is 4 MB for every process, all in one block. For 48-bit addresses with 8-byte entries it would be 2<sup>36</sup> × 8 bytes = 512 GB. And most of it is empty: a process uses some code and data at the bottom of its address space and a stack at the top, and nothing in between.</p></div>
+ <h3>Paging the page table</h3>
+ <div class="text"><p>The answer is to page the page table itself. Cut it into page-sized pieces, keep only the pieces that hold valid entries, and add a small outer table, the <strong>page directory</strong>, that says where each piece is. With 32-bit addresses, 4 KB pages and 4-byte entries, one page holds 4096 ÷ 4 = 1024 entries, so each level is chosen by 10 bits:</p></div>
+<pre class="calc">| p1: 10 bits | p2: 10 bits | d: 12 |</pre>
+ <div class="text"><p>p1 picks an entry of the outer table, which gives the frame of an inner table. p2 picks an entry of that inner table, which gives the frame of the page. The offset d picks the byte in the page.</p></div>
+ <figure><div id="fig-multi"></div><figcaption>A two-level walk. The PTBR points to the outer table; p1 and p2 each choose one entry; only the inner tables that are in use exist.</figcaption></figure>
+ <div class="text"><p>Each inner table covers 1024 pages, 4 MB of the address space. A process with 4 MB of code and data at the bottom and 4 MB of stack at the top needs only the outer table and two inner tables: 3 pages, 12 KB, instead of 4 MB.</p></div>
+<div class="box key"><b>GATE 2009</b><p>A multilevel page table is preferred in comparison to a single level page table for translating virtual address to physical address because</p><p>(A) it reduces the memory access time to read or write a memory location. (B) it helps to reduce the size of page table needed to implement the virtual address space of a process. (C) it is required by the translation lookaside buffer. (D) it helps to reduce the number of page faults in page replacement algorithms.</p></div>
+ <div class="text"><p>Option (B). Only the parts of the table that are in use need to exist, so a sparse address space needs little memory for its tables. (A) is the wrong way round: each extra level adds a memory access on a TLB miss. The TLB does not need levels (C), and the number of pages in memory, and so of page faults (D), does not depend on the shape of the table.</p></div>
+ <h3>How many levels?</h3>
+ <div class="text"><p>Each table is normally exactly one page. A table then holds page size ÷ entry size entries, and each level of the address takes log<sub>2</sub> of that many bits. The levels share the page-number bits:</p></div>
+<pre class="calc">bits per level = log2(page / entry)
+levels = ⌈(m − d) / bits per level⌉</pre>
+ <div class="text"><p>With 48-bit addresses, 4 KB pages and 8-byte entries, a table holds 512 entries, which is 9 bits per level. The page number has 48 − 12 = 36 bits, so 36 ÷ 9 = 4 levels: the four-level page tables of x86-64.</p></div>
+<div class="box key"><b>GATE 2023</b><p>Consider a computer system with 57-bit virtual addressing using multi-level tree-structured page tables with L levels for virtual to physical address translation. The page size is 4 KB (1 KB = 1024 B) and a page table entry at any of the levels occupies 8 bytes.</p><p>The value of L is ________.</p></div>
+ <div class="text"><p>5. A table of one page holds 4096 ÷ 8 = 512 = 2<sup>9</sup> entries:</p></div>
+<pre class="calc">offset: 4 KB = 2^12 → 12 bits
+page number: 57 − 12 = 45 bits
+per level: 9 bits
+L = 45 / 9 = 5</pre>
+ <div class="text"><p>When the bits do not divide evenly, the outer table takes what is left and is smaller than a page.</p></div>
+<div class="box key"><b>GATE 2025</b><p>A computer system supports a logical address space of 2<sup>32</sup> bytes. It uses two-level hierarchical paging with a page size of 4096 bytes. A logical address is divided into a b-bit index to the outer page table, an offset within the page of the inner page table, and an offset within the desired page. Each entry of the inner page table uses eight bytes. All the pages in the system have the same size.</p><p>The value of b is ___________ . (Answer in integer)</p></div>
+ <div class="text"><p>11. An inner table fills one page, so it holds 4096 ÷ 8 = 512 entries and takes 9 bits. The offset takes 12 bits, and the outer index takes the rest:</p></div>
+<pre class="calc">b = 32 − 9 − 12 = 11</pre>
+<div class="box key"><b>GATE 2013</b><p>A computer uses 46-bit virtual address, 32-bit physical address, and a three-level paged page table organization. The page table base register stores the base address of the first-level table (T<sub>1</sub>), which occupies exactly one page. Each entry of T<sub>1</sub> stores the base address of a page of the second-level table (T<sub>2</sub>). Each entry of T<sub>2</sub> stores the base address of a page of the third-level table (T<sub>3</sub>). Each entry of T<sub>3</sub> stores a page table entry (PTE). The PTE is 32 bits in size. The processor used in the computer has a 1 MB 16-way set associative virtually indexed physically tagged cache. The cache block size is 64 bytes.</p><p>What is the size of a page in KB in this computer?</p><p>(A) 2 (B) 4 (C) 8 (D) 16</p></div>
+ <div class="text"><p>Option (C). Here the page size is unknown: call it 2<sup>p</sup> bytes. Each table fills one page and an entry is 4 bytes, so each table holds 2<sup>p − 2</sup> entries, and each of the three levels takes p − 2 bits:</p></div>
+<pre class="calc">3(p − 2) + p = 46
+4p − 6 = 46
+p = 13 → 2^13 B = 8 KB
+check: 3 × 11 + 13 = 46</pre>
+ <div class="text"><p>The cache in the question is for the second question on this computer, in Chapter 8.</p></div>
+ <h3>What an upper-level entry holds</h3>
+ <div class="text"><p>An entry of an upper-level table points to a table of the next level. When every table is one page and starts at a page boundary, that pointer is a frame number, just like the one in a last-level entry. When a table is smaller than a page, it can start at a finer boundary, and the pointer needs more bits.</p></div>
+<div class="box key"><b>GATE 2008</b><p>A processor uses 36 bit physical addresses and 32 bit virtual addresses, with a page frame size of 4 Kbytes. Each page table entry is of size 4 bytes. A three level page table is used for virtual-to-physical address translation, where the virtual address is used as follows</p><ul class="pts"><li>bits 30-31 are used to index into the first level page table,</li><li>bits 21-29 are used to index into the second level page table,</li><li>bits 12-20 are used to index into the third level page table, and</li><li>bits 0-11 are used as offset within the page.</li></ul><p>The number of bits required for addressing the next level page table (or page frame) in the page table entry of the first, second and third level page tables are respectively</p><p>(A) 20, 20 and 20 (B) 24, 24 and 24 (C) 24, 24 and 20 (D) 25, 25 and 24</p></div>
+ <div class="text"><p>Option (D). The second- and third-level tables are indexed by 9 bits each, so each holds 2<sup>9</sup> entries of 4 bytes:</p></div>
+<pre class="calc">table: 2^9 × 4 B = 2^11 B = 2 KB
+to a 2 KB table: 36 − 11 = 25 bits
+to a 4 KB frame: 36 − 12 = 24 bits</pre>
+ <div class="text"><p>A 2 KB table can start at any 2 KB boundary of the 36-bit physical memory, so the entries of the first and second levels need 25 bits to point to one. A third-level entry points to a page frame, which starts at a 4 KB boundary, so it needs 24 bits.</p></div>
+ <h3>How much memory the tables take</h3>
+ <div class="text"><p>Only the tables that hold a valid entry need to exist. To find the least memory the tables of a process can take, count tables from the bottom up. Each last-level table covers as many pages as it has entries, each table above covers as many tables of the level below, and there is always one table at the top. The count is smallest when the pages in use are in one block, so that they fill whole tables.</p></div>
+<div class="box key"><b>GATE 2021</b><p>Consider a three-level page table to translate a 39-bit virtual address to a physical address as shown below.</p><p>The page size is 4KB (1KB = 2<sup>10</sup> bytes) and page table entry size at every level is 8 bytes. A process P is currently using 2GB (1GB = 2<sup>30</sup> bytes) virtual memory which is mapped to 2GB of physical memory. The minimum amount of memory required for the page table of P across all levels is ________ KB.</p></div>
+<pre class="calc">39-bit virtual address
+Level 1 offset   9 bits
+Level 2 offset   9 bits
+Level 3 offset   9 bits
+Page offset     12 bits</pre>
+ <div class="text"><p>4108. Each table has 2<sup>9</sup> entries of 8 bytes, which is 4 KB, one page. Put the 2 GB in one aligned block:</p></div>
+<pre class="calc">pages: 2^31 / 2^12 = 2^19
+level 3: 2^19 / 2^9 = 1024 tables
+level 2: 1024 / 512 = 2 tables
+level 1: 1 table
+1027 tables × 4 KB = 4108 KB</pre>
+<div class="box key"><b>GATE 2024</b><p>Consider a 32-bit system with 4 KB page size and page table entries of size 4 bytes each. Assume 1 KB = 2<sup>10</sup> bytes. The OS uses a 2-level page table for memory management, with the page table containing an outer page directory and an inner page table. The OS allocates a page for the outer page directory upon process creation. The OS uses demand paging when allocating memory for the inner page table, i.e., a page of the inner page table is allocated only if it contains at least one valid page table entry.</p><p>An active process in this system accesses 2000 unique pages during its execution, and none of the pages are swapped out to disk. After it completes the page accesses, let X denote the minimum and Y denote the maximum number of pages across the two levels of the page table of the process.</p><p>The value of X+Y is __________</p></div>
+ <div class="text"><p>1028. A page holds 4096 ÷ 4 = 1024 entries, so an inner page table maps 1024 pages, and the directory has 1024 entries, one for each possible inner page.</p>
+ <p>The fewest inner pages: pack the 2000 pages into as few inner pages as possible, ⌈2000 ÷ 1024⌉ = 2. The most: put every page under a different inner page, but there are only 1024 possible inner pages. Add the directory to each:</p></div>
+<pre class="calc">X = 1 + ⌈2000 / 1024⌉ = 1 + 2 = 3
+Y = 1 + min(2000, 1024) = 1025
+X + Y = 1028</pre>
+ <h3>The cost of more levels</h3>
+ <div class="text"><p>Each level adds one memory access to a TLB miss: with k levels a miss reads k entries before the data. With t = 10 ns, m = 100 ns, a hit ratio of 0.95 and four levels:</p></div>
+<pre class="calc">hit:  10 + 100            = 110 ns
+miss: 10 + 4 × 100 + 100  = 510 ns
+EAT = 0.95 × 110 + 0.05 × 510
+    = 104.5 + 25.5 = 130 ns</pre>
+ <div class="text"><p>That is why a TLB matters even more with many levels: almost every access must hit.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bits per level = log<sub>2</sub>(page size ÷ entry size). Levels = page-number bits ÷ bits per level, rounded up; the top level takes whatever is left over. For the least table memory, count from the bottom: pages ÷ entries per table, rounded up, then the same again for each level above, until one table is left.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table is a whole page even if it holds a single valid entry, so the memory for tables is counted in whole tables. And an upper-level entry points to a table: if tables are smaller than a page, the pointer needs more bits than a frame number.</p></div>
+ <div class="box key"><b>Remember</b><p>A multi-level table pages the page table, so only the parts in use exist: it saves memory, and costs one extra memory access per level on a TLB miss. With one-page tables, each level takes log<sub>2</sub>(page ÷ entry) bits. EAT with k levels: h(t + m) + (1 − h)(t + (k + 1)m).</p></div>
+</div></section>
+
+<!-- ============ 7 HASHED, INVERTED, SEGMENTATION ============ -->
+<section id="inverted" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Hashed and inverted page tables, and segmentation</h2>
+ <h3>Hashed page tables</h3>
+ <div class="text"><p>With 64-bit addresses even multi-level tables get deep. A <strong>hashed page table</strong> hashes the virtual page number into an array of buckets. Each bucket holds a chain of entries, and each entry holds a page number, its frame number and a pointer to the next entry. A lookup hashes the page number, then walks the chain, comparing page numbers until one matches. Pages whose numbers hash to the same bucket share a chain, and the ones further down the chain take longer to find.</p></div>
+ <h3>Inverted page tables</h3>
+ <div class="text"><p>An ordinary page table has an entry for every page of a process, and there is one table per process. An <strong>inverted page table</strong> turns this round: it has one entry for every <em>frame</em> of physical memory, saying which page of which process is in that frame, as a pair (process id, page number). There is one table for the whole system, and its size depends only on the size of physical memory.</p>
+ <p>For example, 1 GB of memory in 4 KB frames has 2<sup>30</sup> ÷ 2<sup>12</sup> = 2<sup>18</sup> frames, so the table has 2<sup>18</sup> entries. If an entry holds a 16-bit process id and a 20-bit page number, 36 bits rounded up to 5 bytes, the table is 2<sup>18</sup> × 5 bytes = 1.25 MB, for all the processes together.</p>
+ <p>The catch is the lookup. The MMU has the process id and the page number and wants the frame, but the table is in frame order. So it must search for the entry that holds (pid, p), and the position where it finds it is the frame number. A search through 2<sup>18</sup> entries is far too slow, so the table is used with a hash table, and the TLB catches most accesses before that. The time to find an entry still depends on where it sits in its chain, so it is not the same for every address. Sharing is hard too: a frame has one entry, holding one (pid, page) pair, so two processes cannot simply map the same frame.</p></div>
+ <figure><div id="fig-inverted"></div><figcaption>An inverted page table has one entry per frame. The MMU searches for the entry holding (pid, p); the index where it is found is the frame number.</figcaption></figure>
+<div class="box key"><b>GATE 2022</b><p>Which one of the following statements is FALSE?</p><p>(A) The TLB performs an associative search in parallel on all its valid entries using page number of incoming virtual address. (B) If the virtual address of a word given by CPU has a TLB hit, but the subsequent search for the word results in a cache miss, then the word will always be present in the main memory. (C) The memory access time using a given inverted page table is always same for all incoming virtual addresses. (D) In a system that uses hashed page tables, if two distinct virtual addresses V1 and V2 map to the same value while hashing, then the memory access time of these addresses will not be the same.</p></div>
+ <div class="text"><p>Option (C). The entry for a page must be searched for, and how long that takes depends on where the entry is found, so the access time is not the same for all addresses.</p>
+ <p>The other three are true. (A) is how a TLB works. (B): a TLB hit means the page is in memory, since the TLB only holds translations of pages in memory, so on a cache miss the word is read from main memory. (D): V1 and V2 land in the same bucket and sit at different places on its chain, so one of them takes longer to find.</p></div>
+ <h3>Segmentation</h3>
+ <div class="text"><p>Paging cuts a process into equal pieces that mean nothing to the programmer. <strong>Segmentation</strong> cuts it into the pieces the programmer sees: the code, the global data, the heap, the stack, each library. Each segment has a number and a length, and a logical address is a pair (segment s, offset d). The <strong>segment table</strong> holds, for each segment, its <strong>base</strong>, where it starts in physical memory, and its <strong>limit</strong>, its length:</p></div>
+<pre class="calc">if d &lt; limit[s]:
+    physical = base[s] + d
+otherwise: trap</pre>
+ <table class="stack"><thead><tr><th>Segment</th><th>Base</th><th>Limit</th></tr></thead><tbody>
+  <tr><td data-l="Segment">0</td><td data-l="Base">2000</td><td data-l="Limit">600</td></tr>
+  <tr><td data-l="Segment">1</td><td data-l="Base">5200</td><td data-l="Limit">1500</td></tr>
+  <tr><td data-l="Segment">2</td><td data-l="Base">8000</td><td data-l="Limit">300</td></tr>
+ </tbody></table>
+ <div class="text"><p>With this segment table:</p></div>
+<pre class="calc">(1, 1200): 1200 &lt; 1500
+           5200 + 1200 = 6400
+(0, 599):  599 &lt; 600
+           2000 + 599 = 2599
+(2, 350):  350 ≥ 300 → trap</pre>
+ <div class="text"><p>Each segment is one contiguous block, so segmentation brings back external fragmentation, just as variable partitions do. What it does well is protection and sharing: a code segment can be marked read-only and shared as a whole, and a stack segment can be checked against its own limit.</p></div>
+ <h3>Segmentation with paging</h3>
+ <div class="text"><p>Many systems combine the two: every segment is paged, with a page table of its own. A logical address is then (segment, page, offset). The segment table gives the page table of the segment, and the page table gives the frame. There is no external fragmentation, and each segment keeps its own limit and protection. The 32-bit Intel processors worked this way.</p></div>
+ <div class="box trap"><b>Trap</b><p>An inverted page table is in frame order, not page order: a lookup is a search, and the frame number is the place where the match is found. Its size depends on physical memory only, and the whole system has one, not one per process. In segmentation the offset is compared with the limit before the base is added.</p></div>
+ <div class="box key"><b>Remember</b><p>Hashed page table: hash the page number, then follow the chain. Inverted page table: one entry per frame, holding (pid, page), one table for the system; small, but every lookup is a search, and sharing is hard. Segmentation: (s, d) → base[s] + d if d &lt; limit[s]; segments vary in size, so it has external fragmentation.</p></div>
+</div></section>
+
+<!-- ============ 8 TRANSLATION AND THE CACHE ============ -->
+<section id="cache" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Translation and the cache</h2>
+ <div class="text"><p>A memory access meets three lookups: the TLB, the page table and the data cache. When the cache works with physical addresses, they happen in this order:</p><ol class="pts">
+  <li><strong>TLB.</strong> On a hit, the frame number comes from the TLB. On a miss, go to the page table.</li>
+  <li><strong>Page table.</strong> If the entry is valid, the page is in memory: take the frame number and put the translation in the TLB. If not, it is a <strong>page fault</strong>: the operating system loads the page (Chapter 9), and the access starts again.</li>
+  <li><strong>Cache</strong>, with the physical address. On a hit, the data comes from the cache; on a miss, from main memory.</li>
+ </ol><p>So the possible sequences for one access are few:</p></div>
+ <table class="stack"><thead><tr><th>Sequence</th><th>When</th></tr></thead><tbody>
+  <tr><td data-l="Sequence">TLB hit, cache hit</td><td data-l="When">the fastest case</td></tr>
+  <tr><td data-l="Sequence">TLB hit, cache miss</td><td data-l="When">the page is in memory, the block is not in the cache</td></tr>
+  <tr><td data-l="Sequence">TLB miss, page table hit, cache hit</td><td data-l="When">translation from the table, data from the cache</td></tr>
+  <tr><td data-l="Sequence">TLB miss, page table hit, cache miss</td><td data-l="When">translation from the table, data from memory</td></tr>
+  <tr><td data-l="Sequence">TLB miss, page table miss, cache miss</td><td data-l="When">a page fault; the page comes in from disk</td></tr>
+ </tbody></table>
+ <div class="text"><p>Two sequences are missing. A TLB hit is never followed by a page table lookup, because the translation is already known. And a page fault is never followed by a cache hit, if the system throws a page’s blocks out of the cache when the page leaves memory: a page that is not in memory has no blocks in the cache.</p></div>
+<div class="box key"><b>GATE 2026</b><p>Consider a system that has a cache memory unit and a memory management unit (MMU). The address input to the cache memory is a physical address. The MMU has a translation lookaside buffer (TLB). Assume that when a page is evicted from the main memory, the corresponding blocks in the cache are marked as invalid.</p><p>For a given memory reference, which of the following sequences of events can NEVER happen?</p><p>(A) TLB miss, Page table hit, Cache hit (B) TLB hit, Page table miss, Cache hit (C) TLB miss, Page table miss, Cache hit (D) TLB miss, Page table miss, Cache miss</p></div>
+ <div class="text"><p>(B) and (C). In (B), a TLB hit means the translation is known, so the page table is not consulted at all, and the TLB holds only pages that are in memory. In (C), a page table miss means the page is not in memory; its blocks were marked invalid in the cache when it was evicted, so the access cannot hit in the cache. (A) is a normal TLB miss, and (D) is a page fault followed by a cache miss, as it should be.</p></div>
+ <h3>Virtually indexed, physically tagged caches</h3>
+ <div class="text"><p>Waiting for the TLB before starting the cache lookup is slow. A <strong>virtually indexed, physically tagged</strong> (VIPT) cache chooses the set with bits of the virtual address, while the TLB translates the page number at the same time, and then compares the physical tag. This is safe when all the set-index bits lie in the page offset, because the offset is the same in the virtual and the physical address. That holds when</p></div>
+<pre class="calc">cache size ÷ ways ≤ page size</pre>
+ <div class="text"><p>For example, a 32 KB 8-way cache with 4 KB pages: 32 KB ÷ 8 = 4 KB, so every index bit is an offset bit.</p></div>
+ <h3>Synonyms and page colours</h3>
+ <div class="text"><p>If the cache is bigger than that, some index bits come from the page number. Two virtual addresses that map to the same physical address, called <strong>synonyms</strong> (for example a shared page mapped at different places by two processes), may then pick different sets. The same data is then cached twice, and a write to one copy is not seen in the other.</p>
+ <p>One fix is <strong>page colouring</strong>. The index bits that lie above the page offset are the <strong>colour</strong> of a page. The operating system puts a virtual page only in a frame of the same colour, so those bits agree in the virtual and physical addresses, and synonyms always share a set. The number of colours is 2 to the power of the number of such bits:</p></div>
+<pre class="calc">colours
+  = 2^(index bits + block bits − d)
+  = (cache size ÷ ways) ÷ page size</pre>
+ <figure><div id="fig-vipt"></div><figcaption>GATE 2013’s cache: the set index and block offset take the low 16 bits, but the page offset is only 13 bits, so 3 index bits come from the page number: 8 colours.</figcaption></figure>
+<div class="box key"><b>GATE 2013</b><p>A computer uses 46-bit virtual address, 32-bit physical address, and a three-level paged page table organization. The page table base register stores the base address of the first-level table (T<sub>1</sub>), which occupies exactly one page. Each entry of T<sub>1</sub> stores the base address of a page of the second-level table (T<sub>2</sub>). Each entry of T<sub>2</sub> stores the base address of a page of the third-level table (T<sub>3</sub>). Each entry of T<sub>3</sub> stores a page table entry (PTE). The PTE is 32 bits in size. The processor used in the computer has a 1 MB 16-way set associative virtually indexed physically tagged cache. The cache block size is 64 bytes.</p><p>What is the minimum number of page colours needed to guarantee that no two synonyms map to different sets in the processor cache of this computer?</p><p>(A) 2 (B) 4 (C) 8 (D) 16</p></div>
+ <div class="text"><p>Option (C). Chapter 6 found the page size of this computer: 8 KB, a 13-bit offset. The cache:</p></div>
+<pre class="calc">sets: 2^20 / (16 × 64) = 2^10
+index 10 bits + block 6 bits = 16
+page offset: 13 bits
+16 − 13 = 3 bits → 2^3 = 8 colours</pre>
+ <div class="text"><p>Or by the second form: 1 MB ÷ 16 = 64 KB per way, and 64 KB ÷ 8 KB = 8.</p></div>
+ <div class="box trick"><b>Trick</b><p>For a VIPT cache, divide the cache size by its ways. If that is at most the page size, there are no synonym problems. If not, that number divided by the page size is the number of page colours needed.</p></div>
+ <div class="box trap"><b>Trap</b><p>On a TLB hit the page table is never read, and with a physical cache the translation comes before the cache lookup, never after it. A page fault cannot end in a cache hit if the blocks of evicted pages are thrown out of the cache.</p></div>
+ <div class="box key"><b>Remember</b><p>Order with a physical cache: TLB, then (on a miss) the page table, then (on a fault) the operating system, then the cache with the physical address. VIPT: index with the virtual address while the TLB translates; safe when cache size ÷ ways ≤ page size. Otherwise synonyms need page colouring: colours = (cache size ÷ ways) ÷ page size.</p></div>
+</div></section>
+
+<!-- ============ 9 DEMAND PAGING AND PAGE FAULTS ============ -->
+<section id="fault" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Demand paging and page faults</h2>
+ <div class="text"><p>So far every page of a process sat in memory. <strong>Virtual memory</strong> drops that rule: only the pages a process is using need to be in memory, and the rest wait on disk, in an area called <strong>swap space</strong>. A process can then be larger than physical memory, and more processes fit in memory at once.</p></div>
+ <h3>Demand paging</h3>
+ <div class="text"><p>With <strong>demand paging</strong>, a page is loaded only when it is first used. The valid bit of Chapter 3 now means “in memory”: an entry is valid if its page is in a frame, and invalid if the page is on disk, or not part of the process at all. A process that starts with no pages in memory, and brings in every page at its first use, runs under <strong>pure demand paging</strong>.</p></div>
+ <h3>A page fault, step by step</h3>
+ <div class="text"><ol class="pts">
+  <li>The process touches a page whose entry is invalid. The MMU traps to the operating system: a <strong>page fault</strong>.</li>
+  <li>The operating system checks the address. If it is not part of the process at all, the process is stopped with an error.</li>
+  <li>Otherwise it finds a free frame. If there is none, it picks a victim page to throw out (Chapters 10 and 11), and writes the victim to disk first if it is dirty.</li>
+  <li>It asks the disk to read the page into the frame. The process waits, and the CPU runs another process meanwhile.</li>
+  <li>When the read is done, it fills in the entry: the frame number, and the valid bit on.</li>
+  <li>The process runs the instruction that faulted again, from the start, and this time finds its page.</li>
+ </ol><p>Step 6 needs instructions that can be restarted: the hardware must be able to run a faulting instruction again as if it had never begun.</p></div>
+ <figure><div id="fig-fault"></div><figcaption>The six steps of a page fault. Only the first and the last are in the process; the rest is the operating system and the disk.</figcaption></figure>
+ <h3>Effective access time with page faults</h3>
+ <div class="text"><p>Let p be the <strong>page fault rate</strong>, the fraction of accesses that fault, m the memory access time, and s the <strong>page fault service time</strong>. Then</p></div>
+<pre class="calc">EAT = (1 − p) × m + p × s
+    = m + p × (s − m)</pre>
+ <div class="text"><p>The service time is enormous next to m: milliseconds against nanoseconds. With m = 100 ns and s = 8 ms = 8 000 000 ns, one fault in a thousand accesses makes memory about eighty times slower:</p></div>
+<pre class="calc">0.999 × 100 + 0.001 × 8 000 000
+= 99.9 + 8000 = 8099.9 ns</pre>
+ <div class="text"><p>To keep the slowdown under 10%, the access time must stay below 110 ns:</p></div>
+<pre class="calc">100 + p × (8 000 000 − 100) &lt; 110
+p &lt; 10 / 7 999 900 ≈ 1.25 × 10^−6</pre>
+ <div class="text"><p>That is fewer than one fault in about 800 000 accesses.</p></div>
+<div class="box key"><b>GATE 2011</b><p>Let the page fault service time be 10 ms in a computer with average memory access time being 20 ns. If one page fault is generated for every 10<sup>6</sup> memory accesses, what is the effective access time for the memory?</p><p>(A) 21 ns (B) 30 ns (C) 23 ns (D) 35 ns</p></div>
+ <div class="text"><p>Option (B). Put both times in nanoseconds: 10 ms = 10<sup>7</sup> ns, and p = 10<sup>−6</sup>:</p></div>
+<pre class="calc">p = 10^−6, s = 10^7 ns
+EAT = (1 − p) × 20 + p × 10^7
+    = 19.99998 + 10 ≈ 30 ns</pre>
+<div class="box key"><b>GATE 2018</b><p>Consider a process executing on an operating system that uses demand paging. The average time for a memory access in the system is M units if the corresponding memory page is available in memory, and D units if the memory access causes a page fault. It has been experimentally measured that the average time taken for a memory access in the process is X units.</p><p>Which one of the following is the correct expression for the page fault rate experienced by the process?</p><p>(A) (D − M) / (X − M) (B) (X − M) / (D − M) (C) (D − X) / (D − M) (D) (X − M) / (D − X)</p></div>
+ <div class="text"><p>Option (B). Call the page fault rate p. A fraction 1 − p of accesses take M, and a fraction p take D, so</p></div>
+<pre class="calc">X = (1 − p) M + p D = M + p (D − M)
+p = (X − M) / (D − M)</pre>
+ <div class="text"><p>A quick check: if X = M, no access faults and p = 0; if X = D, every access faults and p = 1. Only (B) gives both.</p></div>
+ <h3>Dirty pages</h3>
+ <div class="text"><p>If the victim is dirty, it has to be written to disk before the new page can be read in, so that fault costs two disk transfers instead of one. A clean victim, such as a page of code, is still an exact copy of what is on disk, so it is just dropped: that is why the dirty bit exists. If a fraction q of faults find a dirty victim, the average service time is (1 − q) × one transfer + q × two transfers.</p></div>
+<div class="box key"><b>GATE 2020</b><p>Consider a paging system that uses 1-level page table residing in main memory and a TLB for address translation. Each main memory access takes 100 ns and TLB lookup takes 20 ns. Each page transfer to/from the disk takes 5000 ns. Assume that the TLB hit ratio is 95%, page fault rate is 10%. Assume that for 20% of the total page faults, a dirty page has to be written back to disk before the required page is read in from disk. TLB update time is negligible. The average memory access time in ns (round off to 1 decimal places) is ______.</p></div>
+ <div class="text"><p>155. Every access searches the TLB. A TLB hit means the page is in memory, so page faults can happen only on TLB misses: the 10% is a fraction of the page-table lookups. A fault costs one transfer, or two when a dirty page goes out first, and then the access itself:</p></div>
+<pre class="calc">fault: 0.8 × 5000 + 0.2 × 10 000
+     = 6000; + 100 for the data
+TLB miss: 100 (page table)
+  + 0.9 × 100 + 0.1 × 6100 = 800
+EAT = 20 + 0.95 × 100 + 0.05 × 800
+    = 20 + 95 + 40 = 155.0 ns</pre>
+ <h3>Copy-on-write</h3>
+ <div class="text"><p>Page faults are also useful on purpose. After a fork, the parent and the child can share all their pages, marked read-only. When either one writes to a shared page, the write faults, and only then does the operating system copy that one page and give the writer its own copy. This is <strong>copy-on-write</strong>: a child that soon calls exec never copies the parent’s memory at all.</p></div>
+ <h3>Why demand paging works</h3>
+ <div class="text"><p>Programs show <strong>locality of reference</strong>: over a short time a program uses a small set of pages, such as the code of a loop and the data it works on, and it moves slowly from one such set to the next. While those pages fit in memory, faults are rare. Chapter 12 shows what happens when they do not fit.</p></div>
+ <div class="box trick"><b>Trick</b><p>Put every time in the same unit first: 1 ms = 10<sup>6</sup> ns. Then EAT = m + p × (s − m), which is about m + p × s. For a slowdown limit, solve m + p × (s − m) &lt; the limit for p.</p></div>
+ <div class="box trap"><b>Trap</b><p>When a question has both a TLB and page faults, check what the fault rate is a fraction of. A TLB hit means the page is in memory, so GATE 2020 takes the fault rate as a fraction of the TLB misses. And a dirty victim doubles the disk work of that fault: write it out, then read the new page in.</p></div>
+ <div class="box key"><b>Remember</b><p>Demand paging loads a page at its first use; an invalid entry traps as a page fault, and the faulting instruction is restarted once the page is in. EAT = (1 − p) × m + p × s. A dirty victim must be written out first. Locality of reference is why it works.</p></div>
+</div></section>
+
+<!-- ============ 10 PAGE REPLACEMENT ============ -->
+<section id="replace" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Page replacement: FIFO, optimal and LRU</h2>
+ <div class="text"><p>When a page fault finds no free frame, some page must leave memory. The <strong>page replacement policy</strong> chooses this victim. A good policy throws out a page that will not be needed for a long time, so that the process faults rarely. Policies are compared on a <strong>reference string</strong>, the list of pages a process touches, in order, for a given number of frames.</p></div>
+ <h3>Counting faults</h3>
+ <div class="text"><p>Keep the frames as a small table and go along the string. A page that is already in a frame is a <strong>hit</strong>. Any other page is a <strong>fault</strong>: it goes into an empty frame if there is one, and otherwise it takes the victim’s frame. Every policy faults on the first use of every page, so the number of different pages in the string is the least number of faults any policy can have, when the frames start empty.</p></div>
+ <h3>FIFO</h3>
+ <div class="text"><p><strong>First in, first out</strong> throws out the page that has been in memory longest, whether or not it is still in use. It needs only a queue of the pages in the order they were loaded. A hit does not change the queue.</p></div>
+ <h3>Optimal</h3>
+ <div class="text"><p>The <strong>optimal</strong> policy (OPT, or MIN) throws out the page that will not be used for the longest time: the one whose next use is furthest ahead, or that is never used again. No policy has fewer faults on any string. It needs to know the future, so it cannot be built, but it is the yardstick for the others. When several pages are never used again, any of them may go; the number of faults is the same.</p></div>
+ <h3>LRU</h3>
+ <div class="text"><p><strong>Least recently used</strong> throws out the page whose last use is furthest in the past. It uses the past as a guess at the future: a page that has not been used for a long time is probably not needed soon. It works well in practice, but needs hardware help to know the order of use: either a clock value stored in the page’s entry on every access, so that the victim is the page with the smallest value, or a stack of page numbers in which every access moves its page to the top, so that the victim is at the bottom.</p></div>
+ <figure><div id="fig-repl"></div><figcaption>One string, three policies, three frames. A tinted cell is a page just loaded by a fault; FIFO faults 6 times, LRU 9 times and the optimal policy 5 times.</figcaption></figure>
+<div class="box key"><b>GATE 2012</b><p>Consider the virtual page reference string</p><p>1, 2, 3, 2, 4, 1, 3, 2, 4, 1</p><p>on a demand paged virtual memory system running on a computer system that has main memory size of 3 page frames which are initially empty. Let LRU, FIFO and OPTIMAL denote the number of page faults under the corresponding page replacement policy. Then</p><p>(A) OPTIMAL &lt; LRU &lt; FIFO (B) OPTIMAL &lt; FIFO &lt; LRU (C) OPTIMAL = LRU (D) OPTIMAL = FIFO</p></div>
+ <div class="text"><p>Option (B). The figure above shows the frames after every reference. The faults:</p></div>
+<pre class="calc">ref   1 2 3 2 4 1 3 2 4 1
+FIFO  F F F . F F . F . .   6
+LRU   F F F . F F F F F F   9
+OPT   F F F . F . . F . .   5</pre>
+ <div class="text"><p>So OPTIMAL &lt; FIFO &lt; LRU. LRU does badly on this string because the string always comes back to the page that LRU has just thrown out: at the 4 it throws out 1, which comes next; at the 1 it throws out 3, which comes next; and so on to the end.</p></div>
+ <div class="text"><p>The next two questions share one reference string.</p></div>
+<div class="box key"><b>GATE 2007</b><p>A process has been allocated 3 page frames. Assume that none of the pages of the process are available in the memory initially. The process makes the following sequence of page references (reference string): 1, 2, 1, 3, 7, 4, 5, 6, 3, 1</p><p>If optimal page replacement policy is used, how many page faults occur for the above reference string?</p><p>(A) 7 (B) 8 (C) 9 (D) 10</p></div>
+ <div class="text"><p>Option (A). At 7, the pages in memory are 1, 2 and 3; 2 is never used again, so it goes. After that, 7, 4 and 5 are never used again either, and each is thrown out in turn, while 1 and 3 stay for their uses at the end:</p></div>
+<pre class="calc">ref  1 2 1 3 7 4 5 6 3 1
+OPT  F F . F F F F F . .   7
+out          2 7 4 5</pre>
+<div class="box key"><b>GATE 2007</b><p>A process has been allocated 3 page frames. Assume that none of the pages of the process are available in the memory initially. The process makes the following sequence of page references (reference string): 1, 2, 1, 3, 7, 4, 5, 6, 3, 1</p><p>Least Recently Used (LRU) page replacement policy is a practical approximation to optimal page replacement. For the above reference string, how many more page faults occur with LRU than with the optimal page replacement policy?</p><p>(A) 0 (B) 1 (C) 2 (D) 3</p></div>
+ <div class="text"><p>Option (C). LRU keeps the pages used most recently, which here are the wrong ones: by the time 3 and 1 come back, it has thrown them out.</p></div>
+<pre class="calc">ref  1 2 1 3 7 4 5 6 3 1
+LRU  F F . F F F F F F F   9
+out          2 1 3 7 4 5
+9 − 7 = 2 more faults</pre>
+<div class="box key"><b>GATE 2014</b><p>Assume that there are 3 page frames which are initially empty. If the page reference string is 1, 2, 3, 4, 2, 1, 5, 3, 2, 4, 6, the number of page faults using the optimal replacement policy is __________.</p></div>
+ <div class="text"><p>7. At each fault, look ahead and throw out the page used furthest ahead:</p></div>
+<pre class="calc">ref  1 2 3 4 2 1 5 3 2 4 6
+OPT  F F F F . . F F . . F   7
+out        3     1 5     *</pre>
+ <div class="text"><p>At the 4, the next uses are 2, then 1, then 3, so 3 goes. At the 5, page 1 is never used again. At the 3, page 5 is never used again. At the 6 (*) no page is used again, so any one may go.</p></div>
+<div class="box key"><b>GATE 2014</b><p>A system uses 3 page frames for storing process pages in main memory. It uses the Least Recently Used (LRU) page replacement policy. Assume that all the page frames are initially empty. What is the total number of page faults that will occur while processing the page reference string given below?</p><p>4, 7, 6, 1, 7, 6, 1, 2, 7, 2</p></div>
+ <div class="text"><p>6. At each fault, look back and throw out the page used furthest back:</p></div>
+<pre class="calc">ref  4 7 6 1 7 6 1 2 7 2
+LRU  F F F F . . . F F .   6
+out        4       7 6</pre>
+ <div class="text"><p>At the 2, reading back from it gives 1, 6, 7: 7 is met last, so 7 goes. At the next 7, reading back gives 2, 1, 6, so 6 goes.</p></div>
+<div class="box key"><b>GATE 2015</b><p>Consider a main memory with five page frames and the following sequence of page references: 3, 8, 2, 3, 9, 1, 6, 3, 8, 9, 3, 6, 2, 1, 3. Which one of the following is true with respect to page replacement policies First In First Out (FIFO) and Least Recently Used (LRU)?</p><p>(A) Both incur the same number of page faults (B) FIFO incurs 2 more page faults than LRU (C) LRU incurs 2 more page faults than FIFO (D) FIFO incurs 1 more page faults than LRU</p></div>
+ <div class="text"><p>Option (A). With five frames there are only four replacements under each policy:</p></div>
+<pre class="calc">ref   3 8 2 3 9 1 6 3 8 9 3 6 2 1 3
+FIFO  F F F . F F F F F . . . F . .
+LRU   F F F . F F F . F . . . F F .</pre>
+ <div class="text"><p>Both make 9 faults. FIFO throws out 3, 8, 2 and 9, in loading order; LRU throws out 8, 2, 1 and 8.</p></div>
+<div class="box key"><b>GATE 2022</b><p>Consider a demand paging system with four page frames (initially empty) and LRU page replacement policy. For the following page reference string</p><p>7, 2, 7, 3, 2, 5, 3, 4, 6, 7, 7, 1, 5, 6, 1</p><p>the page fault rate, defined as the ratio of number of page faults to the number of memory accesses (rounded off to one decimal place) is __________.</p></div>
+ <div class="text"><p>0.6. With four frames:</p></div>
+<pre class="calc">ref  7 2 7 3 2 5 3 4 6 7 7 1 5 6 1
+LRU  F F . F . F . F F F . F F . .
+9 faults / 15 accesses = 0.6</pre>
+ <h3>Long strings: think, do not simulate</h3>
+ <div class="text"><p>When a string is long but regular, follow what the policy keeps rather than drawing every step.</p></div>
+<div class="box key"><b>GATE 2010</b><p>A system uses FIFO policy for page replacement. It has 4 page frames with no pages loaded to begin with. The system first accesses 100 distinct pages in some order and then accesses the same 100 pages but now in the reverse order. How many page faults will occur?</p><p>(A) 196 (B) 192 (C) 197 (D) 195</p></div>
+ <div class="text"><p>Option (A). The first pass loads 100 different pages, so all 100 references fault, and at the end the four frames hold the last four pages loaded. The reverse pass starts with exactly those four pages, so its first 4 references hit, and the other 96 pages were all thrown out long ago:</p></div>
+<pre class="calc">first pass:  100 faults
+reverse: 4 hits, then 96 faults
+total: 100 + 96 = 196</pre>
+ <h3>Reading a table of frames</h3>
+<div class="box key"><b>GATE 2025</b><p>Consider a demand paging system with three frames, and the following page reference string: 1 2 3 4 5 4 1 6 4 5 1 3 2. The contents of the frames are as follows initially and after each reference (from left to right).</p><p>The *-marked references cause page replacements.</p><p>Which one or more of the following could be the page replacement policy/policies in use?</p><p>(A) Least Recently Used page replacement policy (B) Least Frequently Used page replacement policy (C) Most Frequently Used page replacement policy (D) Optimal page replacement policy</p></div>
+<pre class="calc">ref       1 2 3 4 5 4 1 6 4 5 1 3 2
+          * * * * *     *     * * *
+frame 1 - 1 1 1 1 1 1 1 6 6 6 6 6 2
+frame 2 - - 2 2 4 4 4 4 4 4 4 1 1 1
+frame 3 - - - 3 3 5 5 5 5 5 5 5 3 3</pre>
+ <div class="text"><p>(D), the official key. Test each policy at the replacements (the 4th reference onward), where the table shows which page went:</p><ul class="pts">
+  <li><strong>LRU</strong> fails at the 4th reference: 1 was used longest ago, but the table throws out 2.</li>
+  <li><strong>LFU</strong> fails at the 8th reference (6): page 5 has been used once, 1 and 4 twice each, so LFU must throw out 5, but the table throws out 1.</li>
+  <li><strong>Optimal</strong> fits every step. At the 4th reference, 2 is used furthest ahead; at the 5th, 3; at the 8th, 1. At the last three replacements no page in memory is ever used again, and the table throws out the oldest one each time.</li>
+ </ul><p>MFU is the close call. If counts start again when a page is reloaded, every choice in the table is allowed by MFU, but four of them are ties, and the first one, at the 4th reference, picks 2 out of 1, 2 and 3, all used once. No fixed tie rule gives that: oldest first, least recently used first and lowest number first all give 1, and their opposites all give 3. So with a fixed rule, as GATE intends, MFU is out.</p></div>
+ <h3>Optimal with a short look-ahead</h3>
+<div class="box key"><b>GATE 2025</b><p>In optimal page replacement algorithm, information about all future page references is available to the operating system (OS). A modification of the optimal page replacement algorithm is as follows:</p><p>The OS correctly predicts only up to next 4 page references (including the current page) at the time of allocating a frame to a page.</p><p>A process accesses the pages in the following order of page numbers:</p><p>1, 3, 2, 4, 2, 3, 1, 2, 4, 3, 1, 4.</p><p>If the system has three memory frames that are initially empty, the number of page faults that will occur during execution of the process is ________ . (Answer in integer)</p></div>
+ <div class="text"><p>6. At each fault, the operating system looks at the current reference and the next three, and throws out the page whose next use within that window is furthest ahead, or not in the window at all:</p></div>
+<pre class="calc">#    1 2 3 4 5 6 7 8 9 10 11 12
+page 1 3 2 4 2 3 1 2 4 3  1  4
+     F F F F . . F . . F  .  .
+#4:  sees 4 2 3 1 → 1 goes
+#7:  sees 1 2 4 3 → 3 goes
+#10: sees 3 1 4   → 2 goes</pre>
+ <div class="text"><p>Three faults fill the frames, and three more make 6. Here the short look-ahead happens to make the same choices as the full optimal policy, which also faults 6 times.</p></div>
+ <div class="box trick"><b>Trick</b><p>For LRU, at a fault read the string backwards from the current place: of the pages in the frames, the last one you meet is the victim. For optimal, read forwards: the last one you meet, or one you never meet, is the victim. For FIFO, keep the queue of loads, and ignore hits.</p></div>
+ <div class="box trap"><b>Trap</b><p>A hit moves a page to the front for LRU, but changes nothing for FIFO. The first use of each page is a fault under every policy, so count those too, unless the question says the frames start full. And “faults” is not “replacements”: the faults that fill empty frames replace nothing.</p></div>
+ <div class="box key"><b>Remember</b><p>FIFO: throw out the oldest page loaded. Optimal: throw out the page used furthest ahead; fewest faults possible, needs the future. LRU: throw out the page used furthest back; good in practice, needs hardware help. Every policy faults once per different page at the start.</p></div>
+</div></section>
+
+<!-- ============ 11 BELADY AND OTHER POLICIES ============ -->
+<section id="belady" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Belady’s anomaly and other policies</h2>
+ <h3>More frames, more faults</h3>
+ <div class="text"><p>You would expect more frames to mean fewer faults, or at least no more. For FIFO this is false. On the string 1 2 3 4 1 2 5 1 2 3 4 5, FIFO makes 9 faults with 3 frames and 10 faults with 4 frames:</p></div>
+<pre class="calc">ref  1 2 3 4 1 2 5 1 2 3 4 5
+3    F F F F F F F . . F F .   9
+4    F F F F . . F F F F F F  10</pre>
+ <div class="text"><p>This is <strong>Belady’s anomaly</strong>: with FIFO, giving a process more frames can raise its number of page faults.</p></div>
+ <figure><div id="fig-belady"></div><figcaption>Faults on the string 1 2 3 4 1 2 5 1 2 3 4 5 for 1 to 6 frames. FIFO goes up from 9 to 10 at four frames; LRU and the optimal policy never go up.</figcaption></figure>
+ <h3>Stack algorithms</h3>
+ <div class="text"><p>Why does FIFO misbehave, while LRU and the optimal policy never do? Look at which pages are in memory. Under LRU, n frames hold the n pages used most recently, and n + 1 frames hold the n + 1 pages used most recently. So at every moment, every page held with n frames is also held with n + 1 frames, and every reference that hits with n frames also hits with n + 1. A policy with this <strong>inclusion property</strong> is a <strong>stack algorithm</strong>, and a stack algorithm can never show Belady’s anomaly.</p>
+ <p>LRU, the optimal policy, MRU and LIFO are stack algorithms (for the optimal policy, when ties are broken by page number, say lowest first). FIFO is not. In the string above, after the 7th reference (page 5), 3 frames hold 5, 1 and 2, but 4 frames hold 5, 2, 3 and 4. Page 1 is in the smaller memory and not in the larger one, and the next reference is 1.</p></div>
+<div class="box key"><b>GATE 2009</b><p>In which one of the following page replacement policies, Belady’s anomaly may occur?</p><p>(A) FIFO (B) Optimal (C) LRU (D) MRU</p></div>
+ <div class="text"><p>Option (A). The optimal policy, LRU and MRU are stack algorithms, so more frames never give them more faults. FIFO is not, and the string above shows the anomaly.</p></div>
+<div class="box key"><b>GATE 2016</b><p>In which one of the following page replacement algorithms it is possible for the page fault rate to increase even when the number of allocated frames increases?</p><p>(A) LRU (Least Recently Used) (B) OPT (Optimal Page Replacement) (C) MRU (Most Recently Used) (D) FIFO (First In First Out)</p></div>
+ <div class="text"><p>Option (D), FIFO, for the same reason: LRU, the optimal policy and MRU are stack algorithms.</p></div>
+<div class="box key"><b>GATE 2007</b><p>A virtual memory system uses First In First Out (FIFO) page replacement policy and allocates a fixed number of frames to a process. Consider the following statements:</p><p>P: Increasing the number of page frames allocated to a process sometimes increases the page fault rate.</p><p>Q: Some programs do not exhibit locality of reference.</p><p>Which one of the following is TRUE?</p><p>(A) Both P and Q are true, and Q is the reason for P. (B) Both P and Q are true, but Q is not the reason for P. (C) P is false, but Q is true. (D) Both P and Q are false.</p></div>
+ <div class="text"><p>Option (B). P is Belady’s anomaly, which FIFO shows. Q is also true: a program that jumps around at random, for example through a huge hash table, has little locality. But Q is not the reason for P. The anomaly comes from the way FIFO chooses its victims, and it happens even on strings with plenty of locality, such as 1 2 3 4 1 2 5 1 2 3 4 5, which keeps coming back to pages 1 and 2.</p></div>
+ <h3>Other policies</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>LIFO</strong>, last in, first out, throws out the page loaded last.</li>
+  <li><strong>MRU</strong>, most recently used, throws out the page used last. That is usually a poor choice, but it is the best one for a loop over more pages than there are frames.</li>
+  <li><strong>LFU</strong>, least frequently used, counts the uses of each page and throws out the page with the smallest count. A page that was used heavily long ago keeps its high count and stays, so counts are often made to fade with time.</li>
+  <li><strong>MFU</strong>, most frequently used, throws out the page with the largest count, on the idea that a page with a small count has just arrived and is about to be used.</li>
+  <li><strong>Random</strong> replacement throws out any page, chosen at random.</li>
+ </ul><p>In questions on LFU and MFU, read how ties are broken and whether a page keeps its count after it leaves memory. Usually a reloaded page starts again from a count of 1, and ties go to the oldest page.</p></div>
+<div class="box key"><b>GATE 2017</b><p>Recall that Belady’s anomaly is that the page-fault rate may increase as the number of allocated frames increases. Now, consider the following statements:</p><p>S1: Random page replacement algorithm (where a page chosen at random is replaced) suffers from Belady’s anomaly</p><p>S2: LRU page replacement algorithm suffers from Belady’s anomaly</p><p>Which of the following is CORRECT?</p><p>(A) S1 is true, S2 is true (B) S1 is true, S2 is false (C) S1 is false, S2 is true (D) S1 is false, S2 is false</p></div>
+ <div class="text"><p>Option (B). S1 is true: random replacement is not a stack algorithm. Its random choices may be exactly the ones FIFO makes, and then it makes FIFO’s 9 faults with 3 frames and 10 with 4 on the string above. S2 is false: LRU is a stack algorithm.</p></div>
+ <h3>Second chance, the clock</h3>
+ <div class="text"><p>Real hardware cannot keep the exact order of use that LRU needs, but it can keep a <strong>referenced bit</strong> in every page table entry, set to 1 whenever the page is used. The <strong>second-chance</strong> policy is FIFO that looks at this bit. At a fault, look at the oldest page. If its bit is 0, throw it out. If its bit is 1, clear the bit, give the page a second chance by treating it as newly loaded, and look at the next oldest page.</p>
+ <p>Keep the pages in a circle with a hand pointing at the oldest one, and this is the <strong>clock</strong> policy: the hand moves round, clearing 1 bits, until it finds a 0 bit; that page goes, and the hand moves on past the new page. A page that is used often always has its bit set again before the hand comes round, so it stays. If every bit is 1, the hand goes once round the circle clearing them all, and the clock becomes plain FIFO.</p></div>
+ <figure><div id="fig-clock"></div><figcaption>The clock at a fault. The hand clears the 1 bits of pages 7 and 3 as it passes them, and stops at page 9, whose bit is 0: page 9 goes.</figcaption></figure>
+ <div class="text"><p>With 3 frames and the string 1 2 3 4 2 5 2, setting a page’s bit to 1 whenever it is used, including the use that loads it:</p></div>
+<pre class="calc">1 2 3: loaded, bits 1 1 1
+4: the hand clears 1, 2 and 3 and
+   comes back to 1: 1 goes
+2: a hit, so 2’s bit is 1 again
+5: 2 has bit 1: cleared, skipped;
+   3 has bit 0: 3 goes
+2: a hit
+clock: 5 faults, FIFO: 6</pre>
+ <div class="text"><p>FIFO would throw out 2 at the 5, since it was loaded before 3, and then fault on the 2 that follows. The second chance keeps it.</p>
+ <p>The <strong>enhanced second chance</strong> policy also looks at the dirty bit, and sorts pages into four classes by the pair (referenced, dirty): (0, 0) is the best victim, being neither used lately nor in need of a write; then (0, 1); then (1, 0); and (1, 1) is the worst.</p></div>
+ <h3>Loops longer than memory</h3>
+ <div class="text"><p>A program that loops over more pages than it has frames is the worst case for LRU and FIFO. Each page is thrown out shortly before it is needed again, so every reference faults. With 3 frames and the loop 1 2 3 4 repeated three times, LRU and FIFO fault on all 12 references. MRU keeps most of the loop in memory and loses one page per pass: it faults only 6 times, as few as the optimal policy.</p></div>
+<div class="box key"><b>GATE 2016</b><p>Consider a computer system with ten physical page frames. The system is provided with an access sequence (a<sub>1</sub>, a<sub>2</sub>, …, a<sub>20</sub>, a<sub>1</sub>, a<sub>2</sub>, …, a<sub>20</sub>), where each a<sub>i</sub> is a distinct virtual page number. The difference in the number of page faults between the last-in-first-out page replacement policy and the optimal page replacement policy is _________ .</p></div>
+ <div class="text"><p>1. LIFO fills the ten frames with a<sub>1</sub> to a<sub>10</sub>; after that every new page replaces the page loaded just before it, so a<sub>1</sub> to a<sub>9</sub> stay for good and the tenth frame keeps changing. The optimal policy keeps a<sub>1</sub> to a<sub>9</sub> too, because they come back soonest, so at the end of the first pass both hold a<sub>1</sub> to a<sub>9</sub> and a<sub>20</sub>. In the second pass LIFO throws a<sub>20</sub> out at once, for a<sub>10</sub>, and faults again on it at the end. The optimal policy throws out pages that are never used again instead, keeps a<sub>20</sub>, and hits it at the end:</p></div>
+<pre class="calc">first pass: 20 faults (both)
+LIFO, pass 2: a1–a9 hit,
+  a10 … a20 fault: 11
+OPT, pass 2: a1–a9 hit,
+  a10 … a19 fault, a20 hits: 10
+31 − 30 = 1</pre>
+<div class="box key"><b>GATE 2014</b><p>A computer has twenty physical page frames which contain pages numbered 101 through 120. Now a program accesses the pages numbered 1, 2, …, 100 in that order, and repeats the access sequence THRICE. Which one of the following page replacement policies experiences the same number of page faults as the optimal page replacement policy for this program?</p><p>(A) Least-recently-used (B) First-in-first-out (C) Last-in-first-out (D) Most-recently-used</p></div>
+ <div class="text"><p>(D), the official key. Once the frames hold the program’s own pages, the optimal policy always throws out the page just used, because in a loop the page used last is the one needed furthest ahead. That is exactly what MRU does. After the first pass both hold pages 1 to 19 and page 100, and in each later pass 20 references hit and the other 80 fault:</p></div>
+<pre class="calc">OPT, MRU: 100 + 80 + 80 = 260
+LRU, FIFO: every reference
+  faults: 300</pre>
+ <div class="text"><p>LRU and FIFO always throw out the page that is needed next, so they fault 300 times. One catch, read literally: the old pages 101 to 120 are in the frames at the start. The optimal policy throws them out first, since they are never used, but MRU would throw out only the most recently used one and then keep throwing out the page it has just loaded, keeping 19 useless pages for good and faulting all 300 times. The key reads the question as intending the frames to be used for the program, as they are under the optimal policy; under that reading only MRU matches.</p></div>
+ <div class="box trick"><b>Trick</b><p>“Which policy can show Belady’s anomaly?”: FIFO (and random, and second chance). Never LRU, optimal, MRU or LIFO, which are stack algorithms. For a loop over more pages than frames, LRU and FIFO fault every time and MRU matches the optimal policy.</p></div>
+ <div class="box trap"><b>Trap</b><p>Belady’s anomaly is about FIFO’s way of choosing, not about programs without locality. And for LFU and MFU, check how ties are broken and whether counts survive a page leaving memory; the answer often depends on it.</p></div>
+ <div class="box key"><b>Remember</b><p>Belady’s anomaly: more frames, more faults, under FIFO; 1 2 3 4 1 2 5 1 2 3 4 5 gives 9 faults with 3 frames and 10 with 4. Stack algorithms (LRU, optimal, MRU, LIFO) keep with n + 1 frames every page they keep with n, so they never show it. The clock gives each page with its referenced bit set a second chance.</p></div>
+</div></section>
+
+<!-- ============ 12 THRASHING AND THE WORKING SET ============ -->
+<section id="thrash" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Frames, thrashing and the working set</h2>
+ <h3>How many frames each process gets</h3>
+ <div class="text"><p>Every process needs a <strong>minimum</strong> number of frames: all the pages that one instruction can touch, or the instruction could never finish. An instruction that copies one memory word to another can touch six pages: the instruction itself, its source and its destination, each of which may cross a page boundary.</p>
+ <p>Above the minimum, the frames can be shared out in two simple ways. <strong>Equal allocation</strong> gives each of n processes m ÷ n of the m frames. <strong>Proportional allocation</strong> gives each process a share in proportion to its size: a process of s<sub>i</sub> pages, out of S pages in all, gets s<sub>i</sub> ÷ S × m frames. With 100 frames and processes of 30, 90 and 130 pages, S = 250:</p></div>
+<pre class="calc">30 / 250 × 100  = 12 frames
+90 / 250 × 100  = 36 frames
+130 / 250 × 100 = 52 frames</pre>
+ <div class="text"><p>When a process faults, the victim can come from its own frames only (<strong>local replacement</strong>) or from any process (<strong>global replacement</strong>). Global replacement usually gives better throughput, but a process can then lose frames because of what other processes do.</p></div>
+ <h3>Thrashing</h3>
+ <div class="text"><p>A process that has fewer frames than the pages it is actively using faults, throws out a page that it needs, faults on that page soon after, and so on. It spends more time waiting for the disk than running. This is <strong>thrashing</strong>.</p>
+ <p>It feeds on itself. While processes wait for the disk, the CPU is idle, and a scheduler that sees low CPU use may start more processes to keep the CPU busy. They take frames from the others, which then fault even more. As the number of processes grows, CPU use first rises, then collapses. The cure is to run fewer processes, so that each one has enough frames.</p></div>
+ <h3>The working set</h3>
+ <div class="text"><p>How many frames is enough? Programs work in <strong>localities</strong>, sets of pages used together, such as a function, its data and its stack. The <strong>working set</strong> of a process at time t is the set of pages it used in its last Δ references, written W(t, Δ), where Δ is the working-set <strong>window</strong>. Its size, the WSS, is how many frames the process needs right now. With Δ = 5 and the string 3 1 3 2 3 1 5 6 5 6 6 5 7 5:</p></div>
+<pre class="calc">after the 6th reference:
+  last 5: 1 3 2 3 1 → W = {1, 2, 3}
+after the 12th reference:
+  last 5: 6 5 6 6 5 → W = {5, 6}</pre>
+ <figure><div id="fig-ws"></div><figcaption>A window of the last Δ = 5 references, at two moments. The working set is the set of different pages in the window: three pages early on, two once the program has moved into a tight loop on 5 and 6.</figcaption></figure>
+ <div class="text"><p>If Δ is too small, the window misses part of the locality; if it is too large, it covers several localities; if it is infinite, it holds every page the process ever used. The operating system adds up the working-set sizes of all the processes, D = WSS<sub>1</sub> + WSS<sub>2</sub> + … + WSS<sub>n</sub>. If D is more than the number of frames, some process will thrash, so the operating system suspends a process, swapping it out and giving its frames to the others. If there are frames to spare, it can start another process.</p></div>
+ <h3>Page-fault frequency</h3>
+ <div class="text"><p>A simpler way to control thrashing watches each process’s page fault rate directly. If the rate rises above an upper bound, the process needs more frames, so it gets one; if it falls below a lower bound, it has more than it needs, so one is taken away. If a process needs a frame and none is free, a process is suspended.</p></div>
+ <h3>Program structure</h3>
+ <div class="text"><p>The order in which a program walks through its data changes its faults. C stores a two-dimensional array row by row, in <strong>row-major order</strong>. Take int A[64][1024] with 4-byte ints and 4 KB pages: one row is 1024 × 4 = 4096 bytes, exactly one page. A loop that walks along the rows finishes each page before moving on: 64 faults, even with a single frame. A loop that walks down the columns touches all 64 rows, all 64 pages, for every column. With 10 frames and LRU, each page is gone again by the time the next column needs it:</p></div>
+<pre class="calc">rows first:    64 faults
+columns first: 64 × 1024
+             = 65 536 faults</pre>
+<div class="box key"><b>GATE 2023</b><p>Consider the following two-dimensional array D in the C programming language, which is stored in row-major order.</p><p>Demand paging is used for allocating memory and each physical page frame holds 512 elements of the array D. The Least Recently Used (LRU) page-replacement policy is used by the operating system. A total of 30 physical page frames are allocated to a process which executes the following code snippet.</p><p>The number of page faults generated during the execution of this code snippet is ________.</p></div>
+<pre class="calc">int D[128][128];</pre>
+<pre class="calc">for (int i = 0; i &lt; 128; i++)
+   for (int j = 0; j &lt; 128; j++)
+         D[j][i] *= 10;</pre>
+ <div class="text"><p>4096. A row has 128 elements and a frame holds 512, so a page holds 4 rows, and the array fills 128 ÷ 4 = 32 pages. The loop walks down column i: D[0][i], D[1][i], …, D[127][i]. That touches the 32 pages in order, each 4 times in a row:</p></div>
+<pre class="calc">one column: pages 0, 1, …, 31
+  (4 rows each: 1 fault + 3 hits)
+32 pages, 30 frames, LRU: each
+  page is gone when needed again
+faults: 32 per column × 128
+      = 4096</pre>
+ <div class="text"><p>The 32 pages of a column do not fit in 30 frames, and LRU always throws out the page used longest ago, which is exactly the one the loop needs next. So no page survives from one column to the next. With 32 frames or more there would be only 32 faults in all.</p></div>
+ <div class="box trick"><b>Trick</b><p>Array loops: work out how many elements fit in a page, and how many pages one pass of the inner loop touches. If the inner loop goes along a row, each page faults once in all. If it goes down a column and touches more pages than there are frames, then with LRU or FIFO every page faults once per column.</p></div>
+ <div class="box trap"><b>Trap</b><p>Thrashing is not cured by more processes or a faster CPU: low CPU use during thrashing comes from waiting for the disk, and more processes make it worse. The cure is enough frames for each working set, which may mean fewer processes.</p></div>
+ <div class="box key"><b>Remember</b><p>Equal allocation: m ÷ n frames each; proportional: s<sub>i</sub> ÷ S × m. Thrashing: too few frames, so the process faults all the time. Working set W(t, Δ): the pages used in the last Δ references; if the working-set sizes add up to more than the frames, suspend a process. Page-fault frequency: keep each fault rate between two bounds.</p></div>
+</div></section>
+
+<!-- ============ 13 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Logical and physical</td><td>A program uses logical (virtual) addresses; memory sees physical ones; the MMU translates on every access.</td></tr>
+   <tr><td>Execution-time binding</td><td>The MMU translates while the program runs, so a process can move; only then do logical and physical addresses differ.</td></tr>
+   <tr><td>Base and limit</td><td>If logical &lt; limit, physical = base + logical; otherwise a trap. The limit is checked first.</td></tr>
+   <tr><td>Logical address space</td><td>2<sup>m</sup> bytes for m-bit addresses, whatever memory is installed: 32 bits give 4 GB.</td></tr>
+   <tr><td>Swapping</td><td>A whole process goes out to the backing store and comes back: two transfers of its whole size.</td></tr>
+   <tr><td>Fixed partitions</td><td>One process per partition; the unused part of a partition is internal fragmentation. GATE 2015: best fit leaves the 200 KB and 300 KB partitions unused.</td></tr>
+   <tr><td>Variable partitions</td><td>A block of exactly the process’s size, cut from a hole; holes too small to use are external fragmentation.</td></tr>
+   <tr><td>First fit and next fit</td><td>The first hole big enough, from the start of the list, or from where the last search ended.</td></tr>
+   <tr><td>Best fit</td><td>The smallest hole big enough, so the smallest leftover possible. GATE 2020: its hole is never larger than first fit’s.</td></tr>
+   <tr><td>Worst fit</td><td>The largest hole, so the largest leftover possible.</td></tr>
+   <tr><td>A hole filled exactly</td><td>It disappears. GATE 2026: after 16 KB and 9 KB by best fit, the holes below 8 KB are 4, 2 and 7: 3.</td></tr>
+   <tr><td>50-percent rule</td><td>Under first fit, N blocks in use lose about 0.5 N more to fragmentation: up to a third of memory.</td></tr>
+   <tr><td>Compaction</td><td>Move the processes together into one block; needs execution-time binding, and is slow.</td></tr>
+   <tr><td>Paging</td><td>Pages (logical) and frames (physical) of one size, a power of 2; any page in any free frame; no external fragmentation.</td></tr>
+   <tr><td>Splitting an address</td><td>Offset = the low d bits for 2<sup>d</sup>-byte pages; the rest is the page number. In decimal, page = address ÷ page size and offset = the remainder.</td></tr>
+   <tr><td>Translation</td><td>Physical = frame × page size + offset. GATE 2024: 2500 = 1 × 2048 + 452; page 1 is in frame 3, so 6596.</td></tr>
+   <tr><td>A page table entry</td><td>The frame number is the one essential field; then valid, protection, dirty and referenced bits. The page number is the index, never stored.</td></tr>
+   <tr><td>Fragmentation in paging</td><td>Only internal, in the last page of a process: half a page on average.</td></tr>
+   <tr><td>Shared pages</td><td>Reentrant code is shared by putting the same frame in several page tables.</td></tr>
+   <tr><td>MMU or operating system</td><td>The MMU translates and raises traps (page fault, protection). The operating system makes page tables, picks frames, loads pages and handles the traps.</td></tr>
+   <tr><td>Entries in a page table</td><td>2<sup>m − d</sup>, from the logical address space and the page size alone. GATE 2025: 2<sup>32</sup> ÷ 2<sup>11</sup> = 2<sup>21</sup>.</td></tr>
+   <tr><td>Entry size</td><td>Frame bits = physical bits − d, plus the other bits, rounded up to bytes, unless the size is given.</td></tr>
+   <tr><td>Table size</td><td>Entries × entry size. 32-bit, 4 KB pages, 4-byte entries: 2<sup>20</sup> × 4 B = 4 MB. GATE 2016: 2<sup>26</sup> × 6 B = 384 MB.</td></tr>
+   <tr><td>Working backwards</td><td>Entry size, then entries = table ÷ entry size, then address bits. GATE 2015: 24 bits = 3 B; 24 MB ÷ 3 B = 2<sup>23</sup>; 23 + 13 = 36.</td></tr>
+   <tr><td>Best page size</td><td>p = √(2se), for processes of s bytes and entries of e bytes.</td></tr>
+   <tr><td>TLB</td><td>A small, fast store of recent page-to-frame translations, searched all at once.</td></tr>
+   <tr><td>EAT with a TLB</td><td>h(t + m) + (1 − h)(t + 2m). GATE 2014: 0.6 × 90 + 0.4 × 170 = 122.</td></tr>
+   <tr><td>EAT with k levels</td><td>A miss costs t + k × m + m, so EAT = t + m + (1 − h) × k × m.</td></tr>
+   <tr><td>A TLB miss</td><td>Not a page fault: the page is in memory, only its translation is missing from the TLB.</td></tr>
+   <tr><td>Process ids in the TLB</td><td>With an id in every entry, the TLB need not be flushed at a context switch.</td></tr>
+   <tr><td>TLB reach</td><td>Entries × page size. GATE 2026: 1 MB ÷ 4 KB = 256 entries of 48 bits = 1536 bytes.</td></tr>
+   <tr><td>Set-associative TLB</td><td>Tag = page-number bits − log<sub>2</sub>(sets). GATE 2015: 27 − 5 = 22.</td></tr>
+   <tr><td>Word-addressable memory</td><td>A page holds page size ÷ word size addresses. GATE 2019: 128 × 2<sup>11</sup> = 256 × 2<sup>10</sup>.</td></tr>
+   <tr><td>The data TLB in a pipeline</td><td>After the effective address is computed, and before a physically addressed cache.</td></tr>
+   <tr><td>Why multi-level</td><td>Only the parts of the table in use exist: less memory, but one more memory access per level on a TLB miss.</td></tr>
+   <tr><td>Bits per level</td><td>log<sub>2</sub>(page size ÷ entry size), when every table is one page.</td></tr>
+   <tr><td>Number of levels</td><td>Page-number bits ÷ bits per level, rounded up. GATE 2023: 45 ÷ 9 = 5. The top level takes what is left: GATE 2025, 32 − 9 − 12 = 11.</td></tr>
+   <tr><td>Unknown page size</td><td>Three levels of one-page tables with 4-byte entries: 3(p − 2) + p = 46, so p = 13, 8 KB (GATE 2013).</td></tr>
+   <tr><td>Pointer to a table</td><td>Physical bits − log<sub>2</sub>(table size). GATE 2008: 2 KB tables need 25 bits, 4 KB frames 24.</td></tr>
+   <tr><td>Least table memory</td><td>Count tables from the bottom up to one. GATE 2021: 1024 + 2 + 1 = 1027 tables of 4 KB = 4108 KB.</td></tr>
+   <tr><td>Directory on demand</td><td>GATE 2024: X = 1 + ⌈2000 ÷ 1024⌉ = 3 and Y = 1 + min(2000, 1024) = 1025, so 1028.</td></tr>
+   <tr><td>Hashed page table</td><td>Hash the page number, then walk the bucket’s chain; entries further down take longer.</td></tr>
+   <tr><td>Inverted page table</td><td>One entry per frame, holding (pid, page); one table for the system; its size is set by physical memory; a lookup is a search, so its time varies.</td></tr>
+   <tr><td>Segmentation</td><td>(s, d): if d &lt; limit[s], physical = base[s] + d, else a trap. Segments vary in size: external fragmentation.</td></tr>
+   <tr><td>Order with a physical cache</td><td>TLB, then on a miss the page table, then on a fault the operating system, then the cache with the physical address.</td></tr>
+   <tr><td>Sequences that never happen</td><td>A TLB hit followed by a page table lookup; a page fault followed by a cache hit, when evicted pages’ blocks are dropped (GATE 2026).</td></tr>
+   <tr><td>VIPT without synonyms</td><td>Cache size ÷ ways ≤ page size.</td></tr>
+   <tr><td>Page colours</td><td>(Cache size ÷ ways) ÷ page size. GATE 2013: 64 KB ÷ 8 KB = 8.</td></tr>
+   <tr><td>Demand paging</td><td>Load a page at its first use; an invalid entry traps as a page fault; the instruction restarts once the page is in.</td></tr>
+   <tr><td>EAT with page faults</td><td>(1 − p) × m + p × s. GATE 2011: 20 + 10<sup>−6</sup> × 10<sup>7</sup> = 30 ns.</td></tr>
+   <tr><td>The fault rate from times</td><td>p = (X − M) ÷ (D − M) (GATE 2018).</td></tr>
+   <tr><td>A dirty victim</td><td>Write it out before reading the new page in: two transfers.</td></tr>
+   <tr><td>TLB, faults and dirty pages</td><td>Faults only on TLB misses. GATE 2020: 20 + 0.95 × 100 + 0.05 × 800 = 155.0.</td></tr>
+   <tr><td>Copy-on-write</td><td>After fork the pages are shared read-only; a write faults and copies just that page.</td></tr>
+   <tr><td>FIFO</td><td>Throw out the page loaded longest ago; hits change nothing.</td></tr>
+   <tr><td>Optimal</td><td>Throw out the page used furthest ahead, or never again: the fewest faults possible.</td></tr>
+   <tr><td>LRU</td><td>Throw out the page used furthest back; read the string backwards from the fault.</td></tr>
+   <tr><td>The least number of faults</td><td>One per different page, when the frames start empty.</td></tr>
+   <tr><td>A long regular string</td><td>Follow what stays. GATE 2010: 100 faults, then 4 hits and 96 faults: 196.</td></tr>
+   <tr><td>Belady’s anomaly</td><td>More frames, more faults, under FIFO: 1 2 3 4 1 2 5 1 2 3 4 5 gives 9 faults with 3 frames and 10 with 4.</td></tr>
+   <tr><td>Stack algorithms</td><td>LRU, optimal, MRU and LIFO keep with n + 1 frames every page they keep with n, so they never show the anomaly. FIFO, random and the clock can.</td></tr>
+   <tr><td>Clock (second chance)</td><td>Bit 1: clear it and move on; bit 0: throw it out. With every bit 1, it is plain FIFO.</td></tr>
+   <tr><td>Enhanced second chance</td><td>Classes by (referenced, dirty): (0, 0) is the best victim, then (0, 1), (1, 0) and (1, 1).</td></tr>
+   <tr><td>A loop over too many pages</td><td>LRU and FIFO fault every time; MRU matches the optimal policy. GATE 2014: optimal and MRU 260, LRU and FIFO 300.</td></tr>
+   <tr><td>LIFO against optimal</td><td>GATE 2016: a<sub>1</sub> to a<sub>20</sub> twice in 10 frames: LIFO 31, optimal 30, so 1.</td></tr>
+   <tr><td>Frame allocation</td><td>Equal: m ÷ n each. Proportional: s<sub>i</sub> ÷ S × m.</td></tr>
+   <tr><td>Thrashing</td><td>Too few frames for the working set: faults all the time and the CPU idles. Cure: fewer processes, not more.</td></tr>
+   <tr><td>Working set</td><td>W(t, Δ), the pages used in the last Δ references. If the sizes add up to more than the frames, suspend a process.</td></tr>
+   <tr><td>Page-fault frequency</td><td>Keep each process’s fault rate between two bounds, adding or taking away frames.</td></tr>
+   <tr><td>Array loops</td><td>A column walk of a row-major array touches every page of the column; more pages than frames means a fault per page per column. GATE 2023: 32 × 128 = 4096.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Base and limit <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A process runs with its relocation register at 30 000 and its limit register at 8000. Which logical address causes a trap?</p>
+  <ol class="op"><li>(A) 0</li><li>(B) 7999</li><li>(C) 8000</li><li>(D) 5000</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The logical addresses that are allowed are those below the limit, 0 to 7999. Address 8000 is not below 8000, so it traps; the others become 30 000 + a.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · A relocated address <span class="meta">NAT · 1 mark</span></h3>
+  <p>With base 24 000 and limit 6000, what physical address does logical address 5321 become?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 29 321</p>
+  <p>5321 is below the limit 6000, so the base is added: 24 000 + 5321 = 29 321.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Waste in fixed partitions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Memory has fixed partitions of 100 KB, 200 KB, 300 KB and 400 KB, in that order. Processes of 90 KB, 180 KB, 250 KB and 350 KB arrive in that order and are placed by first fit, one process per partition. What is the total internal fragmentation?</p>
+  <ol class="op"><li>(A) 110 KB</li><li>(B) 130 KB</li><li>(C) 150 KB</li><li>(D) 170 KB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">90 KB  → 100 KB: 10 wasted
+180 KB → 200 KB: 20 wasted
+250 KB → 300 KB: 50 wasted
+350 KB → 400 KB: 50 wasted
+total: 130 KB</pre>
+  <p>Each process gets the first free partition that is big enough, and the rest of that partition is wasted.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Which rule fits them all <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Memory has three holes, of 50 KB, 30 KB and 20 KB, in that order. Requests for 18 KB, 28 KB and 48 KB arrive in that order. Under which rules are all three requests placed?</p>
+  <ol class="op"><li>(A) First fit</li><li>(B) Best fit</li><li>(C) Worst fit</li><li>(D) Next fit, starting at the first hole</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">best:  18 → 20, 28 → 30, 48 → 50
+first: 18 → 50 (32 left),
+       28 → 32 (4 left), 48: none
+worst: same as first fit here
+next:  same as first fit here</pre>
+  <p>Best fit saves the 50 KB hole for the 48 KB request. The other three cut the 18 KB request out of the 50 KB hole, and then no hole is big enough for 48 KB, although 54 KB is free in all: external fragmentation.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The 50-percent rule <span class="meta">MCQ · 1 mark</span></h3>
+  <p>By the 50-percent rule for first fit, for every N blocks in use about 0.5 N blocks are lost to fragmentation. What fraction of memory may then be unusable?</p>
+  <ol class="op"><li>(A) One half</li><li>(B) One third</li><li>(C) One quarter</li><li>(D) Two thirds</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Of N + 0.5 N = 1.5 N blocks, 0.5 N are lost: 0.5 ÷ 1.5 = one third.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Page number from a hex address <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system has 4 KB pages. What is the page number, in decimal, of the virtual address 0x3A7F2?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 58</p>
+  <p>A 4 KB page has a 12-bit offset, which is the last 3 hex digits:</p>
+<pre class="calc">0x3A7F2 → page 0x3A, offset 0x7F2
+0x3A = 3 × 16 + 10 = 58</pre></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Translating an address <span class="meta">NAT · 1 mark</span></h3>
+  <p>Pages are 1 KB. Pages 0, 1, 2 and 3 of a process are in frames 7, 2, 9 and 4. What physical address does logical address 3100 become?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4124</p>
+<pre class="calc">3100 = 3 × 1024 + 28
+page 3, offset 28
+page 3 → frame 4
+4 × 1024 + 28 = 4124</pre></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Address widths <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A logical address space of 64 pages of 2 KB each is mapped onto a physical memory of 32 frames. How many bits are there in a logical address and in a physical address?</p>
+  <ol class="op"><li>(A) 17 and 16</li><li>(B) 16 and 17</li><li>(C) 17 and 15</li><li>(D) 18 and 16</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">logical:  64 × 2 KB = 2^6 × 2^11
+        = 2^17 → 17 bits
+physical: 32 × 2 KB = 2^5 × 2^11
+        = 2^16 → 16 bits</pre></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · A shared editor <span class="meta">NAT · 1 mark</span></h3>
+  <p>Forty users run an editor with 160 KB of reentrant code and 40 KB of data for each user. With the code shared, how much memory, in KB, do the forty copies need?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1760</p>
+  <p>One copy of the code and forty copies of the data: 160 + 40 × 40 = 1760 KB, against 40 × 200 = 8000 KB without sharing.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Size of a page table <span class="meta">NAT · 2 marks</span></h3>
+  <p>A system has 36-bit virtual addresses, 32-bit physical addresses and 16 KB pages. A page table entry holds the frame number, a valid bit, a dirty bit and 2 protection bits, rounded up to whole bytes. What is the size of a single-level page table, in MB?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+<pre class="calc">16 KB = 2^14 → offset 14 bits
+entries: 2^36 / 2^14 = 2^22
+frame: 32 − 14 = 18 bits
+entry: 18 + 4 = 22 bits → 3 bytes
+table: 2^22 × 3 B = 4 M × 3 B
+     = 12 MB</pre></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Twice the memory <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A machine’s physical memory is doubled; its virtual address size and page size stay the same. What happens to a process’s single-level page table?</p>
+  <ol class="op"><li>(A) It has twice as many entries.</li><li>(B) It has the same number of entries, and each entry may need one more bit.</li><li>(C) It has half as many entries.</li><li>(D) Nothing changes at all.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The number of entries is the number of virtual pages, which does not change. There are twice as many frames, so a frame number needs one more bit, which may or may not make the entry larger once it is rounded to bytes.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · The best page size <span class="meta">NAT · 2 marks</span></h3>
+  <p>The average process is 512 KB and a page table entry is 4 bytes. Counting the page table and the half page wasted at the end of a process, which page size, in bytes, gives the least overhead?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2048</p>
+<pre class="calc">p = √(2se) = √(2 × 2^19 × 4)
+  = √(2^22) = 2^11 = 2048</pre></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Access time with a TLB <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A TLB search takes 10 ns, a memory access takes 120 ns, and the TLB hit ratio is 0.9. The page table has one level and is in memory. What is the effective memory access time?</p>
+  <ol class="op"><li>(A) 130 ns</li><li>(B) 142 ns</li><li>(C) 150 ns</li><li>(D) 154 ns</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">hit:  10 + 120       = 130
+miss: 10 + 120 + 120 = 250
+0.9 × 130 + 0.1 × 250
+= 117 + 25 = 142 ns</pre></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The hit ratio needed <span class="meta">NAT · 2 marks</span></h3>
+  <p>A system has a two-level page table in memory and a TLB. A TLB search takes 20 ns and a memory access takes 100 ns. What TLB hit ratio gives an effective access time of exactly 150 ns?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.85</p>
+  <p>A miss reads two page table entries before the data, so it costs 2 × 100 ns more than a hit:</p>
+<pre class="calc">EAT = 20 + 100 + (1 − h) × 200
+150 = 120 + (1 − h) × 200
+1 − h = 30 / 200 = 0.15
+h = 0.85</pre></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · A TLB tag <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system has 48-bit virtual addresses, 4 KB pages, and a 256-entry TLB that is 8-way set-associative. Entries hold no process id. How many bits is the TLB tag?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+<pre class="calc">page number: 48 − 12 = 36 bits
+sets: 256 / 8 = 32 → 5 bits
+tag: 36 − 5 = 31 bits</pre></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Splitting for two levels <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 32-bit system has 8 KB pages and 4-byte page table entries, and uses a two-level page table in which each inner table fills exactly one page. How many bits are the outer index, the inner index and the offset?</p>
+  <ol class="op"><li>(A) 8, 11 and 13</li><li>(B) 9, 10 and 13</li><li>(C) 10, 10 and 12</li><li>(D) 7, 12 and 13</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">offset: 8 KB = 2^13 → 13 bits
+inner: 8 KB / 4 B = 2^11 entries
+       → 11 bits
+outer: 32 − 11 − 13 = 8 bits</pre></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · How many levels <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system has 48-bit virtual addresses, 16 KB pages and 8-byte page table entries, and every page table fills at most one page. How many levels does its page table need?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">offset: 16 KB = 2^14 → 14 bits
+page number: 48 − 14 = 34 bits
+per level: 16 KB / 8 B = 2^11
+           → 11 bits
+levels: ⌈34 / 11⌉ = 4</pre>
+  <p>Three full levels take 33 bits, and the top level takes the 1 bit that is left.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Tables for a sparse process <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 32-bit system uses a two-level page table, split 10 + 10 + 12, with 4-byte entries. A process uses 8 MB of code and data at the bottom of its address space and 2 MB of stack at the very top, and nothing else. How much memory, in KB, do its page tables need?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>An inner table has 1024 entries, so it covers 1024 pages of 4 KB, which is 4 MB:</p>
+<pre class="calc">bottom 8 MB: 2 inner tables
+top 2 MB: inside one 4 MB area,
+  1 inner table
+outer table: 1
+4 tables × 4 KB = 16 KB</pre></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · An inverted page table <span class="meta">NAT · 2 marks</span></h3>
+  <p>A system has 2 GB of physical memory, 8 KB pages and 40-bit virtual addresses. Each entry of its inverted page table holds a 12-bit process id and the virtual page number, rounded up to whole bytes. What is the size of the table, in KB?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1280</p>
+<pre class="calc">entries = frames
+        = 2^31 / 2^13 = 2^18
+page number: 40 − 13 = 27 bits
+entry: 12 + 27 = 39 bits → 5 B
+table: 2^18 × 5 B = 256 K × 5 B
+     = 1280 KB</pre></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Inverted page tables <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about an inverted page table are true?</p>
+  <ol class="op"><li>(A) It has one entry for each frame of physical memory.</li><li>(B) Each process has its own inverted page table.</li><li>(C) Its size grows with the size of the virtual address space.</li><li>(D) Finding the frame of a page needs a search, usually through a hash table.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>There is one table for the whole system (not (B)), with one entry per frame, so its size depends on physical memory only (not (C)). It is in frame order, so the entry for (pid, page) must be searched for.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · A segment table <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A segment table has segment 0 at base 1000 with limit 500, segment 1 at base 3000 with limit 1200, and segment 2 at base 6000 with limit 250. What does the logical address (1, 1100) become?</p>
+  <ol class="op"><li>(A) 4100</li><li>(B) A trap</li><li>(C) 1100</li><li>(D) 7100</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The offset 1100 is below segment 1’s limit of 1200, so the address is 3000 + 1100 = 4100. The address (2, 300) would trap, since 300 is not below 250.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · External fragmentation <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these schemes suffer from external fragmentation?</p>
+  <ol class="op"><li>(A) Paging</li><li>(B) Segmentation</li><li>(C) Contiguous allocation with variable partitions</li><li>(D) Segmentation with paging</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>Segments and variable partitions are blocks of different sizes, each needing one hole, so free memory can split into holes that are too small. With paging, and with paged segments, every free frame fits every page.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · What can happen <span class="meta">MSQ · 2 marks</span></h3>
+  <p>A system has a TLB and a physically addressed cache, and when a page leaves memory its blocks are removed from the cache. Which of these sequences can happen for one memory reference?</p>
+  <ol class="op"><li>(A) TLB hit, cache miss</li><li>(B) TLB miss, page table hit, cache hit</li><li>(C) TLB hit, page table hit, cache hit</li><li>(D) TLB miss, page table miss, cache hit</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>On a TLB hit the page table is not read at all, so (C) cannot happen. A page table miss means the page is not in memory, so none of its blocks are in the cache, and (D) cannot happen.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The largest safe VIPT cache <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system has 4 KB pages and a 4-way set-associative, virtually indexed, physically tagged cache. What is the largest cache size, in KB, for which synonyms can never land in different sets?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>The index bits must lie in the page offset, so cache size ÷ ways ≤ page size: cache size ≤ 4 × 4 KB = 16 KB.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Page colours <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 2 MB, 8-way set-associative cache is virtually indexed and physically tagged, and pages are 4 KB. How many page colours does the operating system need so that synonyms always share a set?</p>
+  <ol class="op"><li>(A) 16</li><li>(B) 32</li><li>(C) 64</li><li>(D) 128</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">one way: 2 MB / 8 = 256 KB
+colours: 256 KB / 4 KB = 64</pre></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Access time with page faults <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A memory access takes 200 ns, a page fault takes 8 ms to service, and one access in 100 000 faults. What is the effective access time, to the nearest of these values?</p>
+  <ol class="op"><li>(A) 208 ns</li><li>(B) 280 ns</li><li>(C) 2200 ns</li><li>(D) 8200 ns</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">p = 10^−5, s = 8 × 10^6 ns
+(1 − p) × 200 + p × 8 × 10^6
+= 199.998 + 80 ≈ 280 ns</pre></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · How rare must faults be <span class="meta">NAT · 2 marks</span></h3>
+  <p>A memory access takes 100 ns and a page fault takes 10 ms to service. Using EAT ≈ m + p × s, at most one fault in how many accesses keeps the effective access time within 20% of the memory access time?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 500 000</p>
+<pre class="calc">100 + p × 10^7 ≤ 120
+p ≤ 20 / 10^7 = 2 × 10^−6
+one fault per 1 / p = 500 000</pre></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Dirty victims <span class="meta">NAT · 2 marks</span></h3>
+  <p>A memory access takes 100 ns. A page fault takes 8 ms when the victim is clean and 20 ms when it is dirty, and 70% of victims are dirty. If one access in a million faults, what is the effective access time in ns, to one decimal place?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 116.4</p>
+<pre class="calc">s = 0.3 × 8 + 0.7 × 20 = 16.4 ms
+  = 16 400 000 ns
+(1 − 10^−6) × 100
+  + 10^−6 × 16 400 000
+= 99.9999 + 16.4 ≈ 116.4 ns</pre></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · FIFO <span class="meta">NAT · 1 mark</span></h3>
+  <p>A process has 3 frames, initially empty, and FIFO replacement. How many page faults does the string 1 2 3 1 4 2 5 3 1 2 cause?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">ref  1 2 3 1 4 2 5 3 1 2
+     F F F . F . F . F F
+out          1   2   3 4</pre>
+  <p>FIFO throws out pages in the order they came in, 1, 2, 3, 4, whatever the hits in between.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · LRU <span class="meta">NAT · 1 mark</span></h3>
+  <p>A process has 3 frames, initially empty, and LRU replacement. How many page faults does the string 2 7 2 4 7 1 7 3 1 4 2 7 cause?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">ref  2 7 2 4 7 1 7 3 1 4 2 7
+     F F . F . F . F . F F F
+out            2   4   7 3 1</pre>
+  <p>At the 1, reading back gives 7, 4, 2: 2 goes. At the 3, reading back gives 7, 1, 7, 4: 4 goes.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Three policies <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A process has 4 frames, initially empty. For the string 4 2 6 2 1 4 3 6 2 1 5 4, let FIFO, LRU and OPT be the numbers of page faults under each policy. Which is true?</p>
+  <ol class="op"><li>(A) OPT &lt; FIFO &lt; LRU</li><li>(B) OPT = FIFO &lt; LRU</li><li>(C) OPT &lt; LRU &lt; FIFO</li><li>(D) OPT = LRU &lt; FIFO</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">ref   4 2 6 2 1 4 3 6 2 1 5 4
+FIFO  F F F . F . F . . . F F   7
+LRU   F F F . F . F F F F F F  10
+OPT   F F F . F . F . . . F F   7</pre>
+  <p>FIFO and the optimal policy throw out the same pages here (4, then 2, then 6), so they tie at 7. LRU keeps throwing out the page the string needs next.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · The anomaly string <span class="meta">MSQ · 2 marks</span></h3>
+  <p>For the reference string 1 2 3 4 1 2 5 1 2 3 4 5, with the frames empty at the start, which statements are true?</p>
+  <ol class="op"><li>(A) FIFO makes more faults with 4 frames than with 3.</li><li>(B) LRU makes more faults with 4 frames than with 3.</li><li>(C) The optimal policy makes 7 faults with 3 frames.</li><li>(D) With 5 frames, every policy makes exactly 5 faults.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>FIFO makes 9 and then 10 faults. LRU makes 10 with 3 frames and 8 with 4, so (B) is false. With 5 frames all five pages fit, so the only faults are their first uses, whatever the policy.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Stack algorithms <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) LRU is a stack algorithm.</li><li>(B) FIFO is a stack algorithm.</li><li>(C) A stack algorithm never shows Belady’s anomaly.</li><li>(D) The optimal policy can show Belady’s anomaly.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>FIFO does not keep the inclusion property, and it is the policy that shows the anomaly. The optimal policy is a stack algorithm, so it never does.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · LFU <span class="meta">NAT · 2 marks</span></h3>
+  <p>A process has 4 frames, initially empty, and LFU replacement. A page’s count is its number of uses since it was last loaded, and a tie goes to the page loaded earliest. How many page faults does the string 1 5 2 5 3 1 4 5 2 3 1 4 cause?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">ref  1 5 2 5 3 1 4 5 2 3 1 4
+     F F F . F . F . F F . F
+out              2   3 4   2</pre>
+  <p>At the 4, the counts are 1: 2, 5: 2, 2: 1, 3: 1, so 2 or 3 goes, and 2 was loaded first. At the next 2, the counts are 1: 2, 5: 3, 3: 1, 4: 1, and 3 was loaded first. At the 3, the counts of 4 and 2 are both 1, and 4 was loaded first. At the last 4, 3 and 2 have 1 each, and 2 was loaded first.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · The clock <span class="meta">NAT · 2 marks</span></h3>
+  <p>A process has 3 frames, initially empty, and the clock policy. A page’s referenced bit is set to 1 whenever it is used, including the use that loads it, and the hand starts at the oldest page. How many page faults does the string 5 4 5 3 1 4 5 4 5 1 4 cause?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+<pre class="calc">5 4 5 3: 3 faults; bits 1 1 1
+1: the hand clears all three and
+   comes back to 5: 5 goes
+4: a hit, so 4’s bit is 1
+5: 4 has bit 1: cleared; 3 has
+   bit 0: 3 goes
+4 5 1 4: all hits</pre>
+  <p>FIFO and LRU each make 6 faults on this string. The second chance keeps 4, which is used again right after.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · MRU on a loop <span class="meta">NAT · 2 marks</span></h3>
+  <p>A process has 4 frames, initially empty, and MRU replacement. It runs through pages 1 2 3 4 5 four times, 20 references in all. How many page faults occur?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">pass 1: 5 faults; 5 replaces 4
+pass 2: 1 fault (4 replaces 3)
+pass 3: 1 fault (3 replaces 2)
+pass 4: 1 fault (2 replaces 1)
+total: 5 + 1 + 1 + 1 = 8</pre>
+  <p>MRU loses only one page of the loop per pass, and matches the optimal policy here; LRU would fault on all 20 references.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Proportional allocation <span class="meta">NAT · 1 mark</span></h3>
+  <p>A system has 200 free frames and three processes of 50, 150 and 300 pages. With proportional allocation, how many frames does the largest process get?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 120</p>
+  <p>S = 50 + 150 + 300 = 500 pages, so the largest gets 300 ÷ 500 × 200 = 120 frames; the others get 20 and 60.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Thrashing <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about thrashing are true?</p>
+  <ol class="op"><li>(A) Starting more processes when CPU use is low cures thrashing.</li><li>(B) It happens when processes have fewer frames than their working sets need.</li><li>(C) Local replacement stops a thrashing process from taking frames from the others.</li><li>(D) A faster CPU cures thrashing.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (C)</p>
+  <p>During thrashing the CPU idles because processes wait for the disk; more processes take even more frames, so (A) makes it worse. A faster CPU does not make the disk faster, so (D) is false.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · A working set <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A process makes the references 2 4 2 5 6 5 6 6 3 4. With a window of Δ = 4, what is its working set just after the 8th reference?</p>
+  <ol class="op"><li>(A) {5, 6}</li><li>(B) {2, 5, 6}</li><li>(C) {4, 5, 6}</li><li>(D) {3, 5, 6}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The last 4 references up to the 8th are the 5th to the 8th: 6 5 6 6. The different pages among them are 5 and 6.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Walking down columns <span class="meta">NAT · 2 marks</span></h3>
+  <p>An array int A[256][256] is stored in row-major order, with 4-byte ints and 1 KB pages. A process with 100 frames and LRU replacement runs a loop that walks the array column by column: for each column j, it touches A[0][j] to A[255][j]. How many page faults occur?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 65 536</p>
+  <p>A row is 256 × 4 = 1024 bytes, exactly one page, so one column touches 256 different pages. With only 100 frames, LRU throws each page out long before the next column needs it:</p>
+<pre class="calc">256 pages per column × 256
+= 65 536 faults</pre>
+  <p>Walking row by row would fault only once per page: 256 faults.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: each past GATE question and each solved question was written as a model, with every replacement policy run reference by reference and every way of breaking its ties tried, the fits run on every hole list, and the address splits, table sizes and access times computed again from the sizes given. The figures were drawn and measured too.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* the fill of each page, the same in every figure: blue, amber, green, red */
+const FILLS=['var(--be)','var(--bm)','var(--bx)','var(--bs)'];
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+/* the point d along the way from p to q */
+const toward=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]);return [p[0]+(q[0]-p[0])/L*d,p[1]+(q[1]-p[1])/L*d];};
+/* a field of an address: a box with a value, and its name above it */
+const fld=(x,y,wd,h,v,name,f='var(--bg)')=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-width:1.4`)+tx(x+wd/2,y+h/2+5.5,String(v),'middle','sm',`${mono};font-size:15px;opacity:1;font-weight:700`)+(name?tx(x+wd/2,y-7,name,'middle','sm','opacity:1;font-size:12px'):'');
+/* a column of table rows: values vs, row height h; o.hi the row to tint, o.idx index labels on the left */
+const col=(x,y,wd,h,vs,o={})=>vs.map((v,i)=>cell(x,y+i*h,wd,h,v,{f:i===o.hi?(o.hf||TB):'var(--bg)',so:.5,b:i===o.hi})+(o.idx?tx(x-7,y+i*h+h/2+4.5,String(o.idx[i]),'end','ix','opacity:.8'):'')).join('');
+/* a numbered step: a small disc with the number */
+const step=(x,y,n,c='var(--blue)')=>badge(x,y,n,c);
+
+/* ---------- hero: one translation (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LB='#cde2f7',LA='#f5e2b0',LW='#f4f6fa',PG=1024,va=3000,p=Math.floor(va/PG),d=va%PG,ft=[3,7,5,0,2],f=ft[p],pa=f*PG+d;
+ const ty=60,rh=24,ix0=186,iw=22,tx0=ix0+iw,tw=56,ry=ty+p*rh+rh/2;
+ const hf=(x,y,wd,h,v,name,fl)=>rect(x,y,wd,h,`fill:${fl};stroke:${INK};stroke-opacity:.35;stroke-width:1.2`)+tx(x+wd/2,y+h/2+5.5,String(v),'middle','sm',`${mono};font-size:15px;opacity:1;font-weight:700;fill:${INK}`)+tx(x+wd/2,y-7,name,'middle','sm',`opacity:1;font-size:12px;fill:${W}`);
+ let b=hf(20,30,50,32,p,'page',LB)+hf(70,30,80,32,d,'offset',LW)+hf(310,30,50,32,f,'frame',LA)+hf(360,30,80,32,d,'offset',LW);
+ b+=tx(110,82,`virtual ${va}`,'middle','sm',`opacity:1;fill:${W}`)+tx(400,82,`physical ${pa}`,'middle','sm',`opacity:1;fill:${W}`)+tx(400,99,`${f} × ${PG} + ${d}`,'middle','sm',`${mono};opacity:1;font-size:12px;fill:${W}`);
+ ft.forEach((v,i)=>{const on=i===p;b+=rect(ix0,ty+i*rh,iw,rh,`fill:${on?LB:'#9fb3c8'};stroke:${INK};stroke-opacity:.3;stroke-width:1`)+tx(ix0+iw/2,ty+i*rh+rh/2+4.5,String(i),'middle','ix',`opacity:1;fill:${INK}${on?';font-weight:700':''}`);
+  b+=rect(tx0,ty+i*rh,tw,rh,`fill:${on?LB:LW};stroke:${INK};stroke-opacity:.3;stroke-width:1`)+tx(tx0+tw/2,ty+i*rh+rh/2+5,String(v),'middle','sm',`${mono};font-size:14px;opacity:1;fill:${INK}${on?';font-weight:700':''}`);});
+ b+=tx(ix0+(iw+tw)/2,ty+ft.length*rh+18,'page table','middle','sm',`opacity:1;fill:${W}`);
+ b+=par([[45,62],[45,ry],[ix0-2,ry]],LB,2)+par([[tx0+tw+2,ry],[335,ry],[335,64]],LA,2);
+ b+=par([[140,30],[140,12],[430,12],[430,28]],W,1.6,true)+tx(225,28,'the offset is copied','middle','sm',`opacity:1;font-size:12px;fill:${W}`);
+ b+=hit(20,30,130,32,`virtual address ${va}: page ${p}, offset ${d}`)+hit(ix0,ty+p*rh,iw+tw,rh,`row ${p} of the page table: frame ${f}`)+hit(310,30,130,32,`physical address ${pa}`);
+ put('hero',svg('0 0 460 214',`Translating virtual address ${va} with ${PG}-byte pages: page ${p}, offset ${d}. Row ${p} of the page table holds frame ${f}, and the offset is copied, so the physical address is ${f} × ${PG} + ${d} = ${pa}.`,b));
+ centre('hero');}
+
+/* ---------- Chapter 1: base and limit ---------- */
+{const base=40000,lim=12000,a=9000,sp=n=>n<10000?String(n):String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+ let b=sbox(40,96,56,40,'CPU')+sbox(400,96,72,40,'memory');
+ b+=rect(122,72,76,48,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(160,92,'a &lt; limit?','middle','sm','opacity:1')+tx(160,110,'compare','middle','ix','opacity:.8');
+ b+=`<circle cx="270" cy="96" r="20" style="fill:var(--bg);stroke:currentColor;stroke-width:1.6"/>`+tx(270,102,'+','middle','lab','');
+ b+=sbox(160,30,96,30,`limit ${sp(lim)}`,`fill:${TB};stroke:currentColor;stroke-width:1.4`)+sbox(270,30,96,30,`base ${sp(base)}`,`fill:${TG};stroke:currentColor;stroke-width:1.4`);
+ b+=par([[160,45],[160,70]])+par([[270,45],[270,74]]);
+ b+=par([[68,96],[120,96]])+tx(94,88,sp(a),'middle','sm',`${mono};opacity:1;font-size:12px`);
+ b+=par([[198,96],[248,96]],OK)+tx(223,88,'yes','middle','sm',`opacity:1;fill:${OK};font-weight:700`);
+ b+=par([[290,96],[362,96]])+tx(326,88,sp(base+a),'middle','sm',`${mono};opacity:1;font-size:12px`);
+ b+=par([[160,120],[160,160]],BAD)+tx(170,144,'no','start','sm',`opacity:1;fill:${BAD};font-weight:700`);
+ b+=sbox(160,180,170,34,'trap: addressing error',`fill:${TR};stroke:var(--red);stroke-width:1.6`);
+ b+=tx(94,124,'logical','middle','ix','opacity:.9')+tx(326,124,'physical','middle','ix','opacity:.9');
+ b+=hit(122,72,76,48,`${sp(a)} is below the limit ${sp(lim)}, so it passes`)+hit(250,76,40,40,`base ${sp(base)} + ${sp(a)} = ${sp(base+a)}`);
+ put('fig-mmu',svg('0 0 460 206',`The MMU with a base and a limit register. Logical address ${sp(a)} is compared with the limit ${sp(lim)}; it is smaller, so the base ${sp(base)} is added and memory gets ${sp(base+a)}. An address not below the limit traps.`,b,460));
+ centre('fig-mmu');}
+
+/* ---------- Chapter 2: the four fits ---------- */
+{const H=[10,25,14,30,13],req=12,u=4.3,gap=8,y=46,h=40;
+ const fitI=(rule,from=0)=>{const ok=H.map((s,i)=>[s,i]).filter(([s])=>s>=req);if(rule==='first')return ok[0][1];if(rule==='best')return ok.reduce((a,c)=>c[0]<a[0]?c:a)[1];if(rule==='worst')return ok.reduce((a,c)=>c[0]>a[0]?c:a)[1];for(let k=0;k<H.length;k++){const i=(from+k)%H.length;if(H[i]>=req)return i;}};
+ const pick={first:fitI('first'),next:fitI('next',2),best:fitI('best'),worst:fitI('worst')},X=[];let x=16;
+ H.forEach((s,i)=>{X.push(x);x+=s*u+gap;});
+ let b='';
+ H.forEach((s,i)=>{if(i)b+=rect(X[i]-gap,y,gap,h,'fill:currentColor;fill-opacity:.25');
+  b+=rect(X[i],y,s*u,h,`fill:var(--bg);stroke:currentColor;stroke-width:1.4${s<req?';stroke-dasharray:4 3':''}`)+tx(X[i]+s*u/2,y+h+18,`${s} KB`,'middle','sm',`${mono};opacity:1;font-size:12px`);});
+ for(const [rule,i] of Object.entries(pick)){b+=rect(X[i]+1,y+1,req*u-2,h-2,`fill:${TB}`)+tx(X[i]+req*u/2,y+h/2+5,rule,'middle','sm','opacity:1;font-weight:700;font-size:12px');
+  b+=tx(X[i]+H[i]*u/2,y+h+35,`${H[i]-req} left`,'middle','ix','opacity:.9');}
+ b+=tx(X[0]+H[0]*u/2,y+h/2+4,'small','middle','ix','opacity:.9');
+ b+=tx(16,22,'a request for 12 KB; each rule cuts it from a different hole','start','sm','opacity:1');
+ H.forEach((s,i)=>{const k=Object.keys(pick).find(r=>pick[r]===i);b+=hit(X[i],y,s*u,h,`a hole of ${s} KB`+(s<req?', too small':`: ${k} fit takes 12 KB and leaves ${s-req} KB`));});
+ put('fig-fits',svg('0 0 460 136',`Holes of ${H.join(', ')} KB and a request for ${req} KB. `+Object.entries(pick).map(([r,i])=>`${r} fit takes the ${H[i]} KB hole and leaves ${H[i]-req} KB`).join('; ')+` (next fit starting at the third hole). The ${H[0]} KB hole is too small.`,b,460));
+ centre('fig-fits');}
+
+/* ---------- Chapter 3: pages scattered over frames ---------- */
+{const map=[5,2,7,0],ph=34,fh=22,y0=34;
+ let b=tx(55,22,'logical memory','middle','sm','opacity:1')+tx(205,22,'page table','middle','sm','opacity:1')+tx(385,22,'physical memory','middle','sm','opacity:1');
+ map.forEach((f,p)=>{b+=rect(20,y0+p*ph,70,ph,`fill:${FILLS[p]};stroke:currentColor;stroke-width:1.2`)+tx(55,y0+p*ph+ph/2+5,`page ${p}`,'middle','sm','opacity:1');
+  b+=cell(180,y0+p*ph,50,ph,f,{so:.5,b:true})+tx(172,y0+p*ph+ph/2+4.5,String(p),'end','ix','opacity:.8');});
+ for(let f=0;f<8;f++){const p=map.indexOf(f);b+=rect(350,y0+f*fh,70,fh,`fill:${p<0?'var(--bg)':FILLS[p]};stroke:currentColor;stroke-width:1.2`)+tx(428,y0+f*fh+fh/2+4,String(f),'start','ix','opacity:.8')+(p<0?'':tx(385,y0+f*fh+fh/2+4.5,`page ${p}`,'middle','sm','opacity:1;font-size:12px'));}
+ map.forEach((f,p)=>{b+=par([[232,y0+p*ph+ph/2],[348,y0+f*fh+fh/2]],'currentColor',1.4);});
+ b+=hit(180,y0,50,4*ph,'the page table: '+map.map((f,p)=>`page ${p} → frame ${f}`).join(', '));
+ put('fig-paging',svg('0 0 460 220',`A process of four pages in eight frames, numbered 0 to 7. The page table maps `+map.map((f,p)=>`page ${p} to frame ${f}`).join(', ')+`; frames ${[0,1,2,3,4,5,6,7].filter(f=>!map.includes(f)).join(', ')} are free.`,b,460));
+ centre('fig-paging');}
+
+/* ---------- Chapter 5: the TLB ---------- */
+{const tlb=[[12,3],[5,9],[7,1]],hitP=5,ry=62+tlb.findIndex(e=>e[0]===hitP)*20+10;
+ let b=fld(14,34,44,30,'p','page',TB)+fld(58,34,52,30,'d','offset')+fld(350,34,44,30,'f','frame',TG)+fld(394,34,52,30,'d','offset');
+ b+=rect(170,22,110,104,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(225,38,'TLB','middle','lab','')+tx(198,57,'page','middle','ix','opacity:.8')+tx(252,57,'frame','middle','ix','opacity:.8');
+ tlb.forEach(([p,f],i)=>{const hi=p===hitP;b+=cell(178,62+i*20,40,20,p,{f:hi?TB:'var(--bg)',so:.5,b:hi})+cell(232,62+i*20,40,20,f,{f:hi?TG:'var(--bg)',so:.5,b:hi});});
+ b+=rect(170,158,110,46,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(225,178,'page table','middle','sm','opacity:1')+tx(225,194,'in memory','middle','ix','opacity:.85');
+ b+=par([[36,64],[36,ry],[168,ry]],'var(--blue)')+tx(100,ry-6,'look up p','middle','ix','opacity:.9');
+ b+=par([[282,ry],[372,ry],[372,66]],OK)+tx(318,ry-7,'hit','middle','sm',`opacity:1;fill:${OK};font-weight:700`);
+ b+=par([[225,126],[225,156]],BAD)+tx(232,145,'miss','start','sm',`opacity:1;fill:${BAD};font-weight:700`);
+ b+=par([[282,181],[384,181],[384,66]],'currentColor',1.6)+tx(334,197,'one more access','middle','ix','opacity:.9');
+ b+=par([[170,181],[150,181],[150,110],[168,110]],'currentColor',1.4,true)+tx(146,150,'fill the TLB','end','ix','opacity:.9');
+ b+=par([[104,34],[104,14],[442,14],[442,32]],'currentColor',1.4,true);
+ b+=hit(170,22,110,104,'the TLB: recent translations, searched all at once')+hit(170,158,110,46,'the page table, read only on a TLB miss');
+ put('fig-tlb',svg('0 0 460 214','Translation with a TLB. The page number p is looked up in the TLB. On a hit the frame number f comes from it at once; on a miss the page table in memory is read, which costs one more memory access, and the translation is put into the TLB. The offset d is copied unchanged.',b,460));
+ centre('fig-tlb');}
+
+/* ---------- Chapter 6: a two-level walk ---------- */
+{const rh=20,oy=96,o1=2,i1=3,iy=oy+o1*rh,py=150,by=iy+i1*rh+4;
+ let b=fld(110,32,70,30,'p1','outer index',TB)+fld(180,32,70,30,'p2','inner index',TG)+fld(250,32,90,30,'d','offset');
+ b+=sbox(44,47,64,28,'PTBR',`fill:${TN};stroke:currentColor;stroke-width:1.4`);
+ b+=col(20,oy,56,rh,['','','f','',''],{hi:o1})+tx(48,oy+5*rh+18,'outer table','middle','sm','opacity:1');
+ b+=col(196,iy,56,rh,['','','','f',''],{hi:i1,hf:TG})+tx(224,iy+5*rh+18,'inner table','middle','sm','opacity:1');
+ b+=rect(380,py,62,100,'fill:var(--bg);stroke:currentColor;stroke-width:1.4')+rect(381,by,60,14,`fill:${TB}`)+tx(411,by+11,'byte','middle','ix','opacity:1')+tx(411,py+100+18,'the page','middle','sm','opacity:1');
+ b+=rect(300,100,56,42,'fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1.2;stroke-dasharray:4 3')+tx(328,118,'unused:','middle','ix','opacity:.85')+tx(328,132,'not kept','middle','ix','opacity:.85');
+ b+=par([[44,61],[44,oy-2]]);
+ b+=par([[145,62],[145,iy+5],[78,iy+5]],'var(--blue)');
+ b+=par([[76,iy+15],[194,iy+15]],'currentColor',1.4);
+ b+=par([[215,62],[215,80],[268,80],[268,iy+i1*rh+5],[254,iy+i1*rh+5]],'var(--green)');
+ b+=par([[252,by+7],[378,by+7]],'currentColor',1.4);
+ b+=par([[295,62],[295,72],[420,72],[420,by-2]],'currentColor',1.4,true);
+ b+=hit(20,oy+o1*rh,56,rh,'p1 picks this entry of the outer table: the frame of an inner table')+hit(196,iy+i1*rh,56,rh,'p2 picks this entry of the inner table: the frame of the page');
+ put('fig-multi',svg('0 0 460 278','A two-level walk. The PTBR gives the outer table; the outer index p1 picks an entry, which gives the frame of an inner table; the inner index p2 picks an entry, which gives the frame of the page; the offset d picks the byte. Inner tables for unused parts of the address space are not kept.',b,460));
+ centre('fig-multi');}
+
+/* ---------- Chapter 7: an inverted page table ---------- */
+{const T=[[2,7],[5,0],[1,4],[3,9],[1,2],[5,3]],want=[3,9],hitI=T.findIndex(e=>e[0]===want[0]&&e[1]===want[1]),y0=40,rh=26,ix0=186,iw=26,ex=ix0+iw,ew=80;
+ let b=fld(16,58,40,30,want[0],'pid',TB)+fld(56,58,40,30,want[1],'page',TB)+fld(96,58,40,30,'d','offset');
+ b+=tx(ix0+iw/2,y0-10,'frame','middle','ix','opacity:.9')+tx(ex+ew/2,y0-10,'pid, page','middle','sm','opacity:1');
+ T.forEach(([pi,pg],i)=>{const on=i===hitI;b+=cell(ix0,y0+i*rh,iw,rh,'',{f:on?TB:'var(--bg)',so:.5})+tx(ix0+iw/2,y0+i*rh+rh/2+4.5,String(i),'middle','ix',`opacity:1${on?';font-weight:700':''}`)+cell(ex,y0+i*rh,ew,rh,`${pi}, ${pg}`,{f:on?TB:'var(--bg)',so:.5,b:on});});
+ b+=fld(340,58,40,30,hitI,'frame',TG)+fld(380,58,50,30,'d','offset');
+ b+=par([[76,88],[76,y0+hitI*rh+rh/2],[ix0-2,y0+hitI*rh+rh/2]],'var(--blue)')+tx(130,y0+hitI*rh+rh/2-6,'search','middle','ix','opacity:.9');
+ for(let i=0;i<hitI;i++)b+=tx(ex+ew+10,y0+i*rh+rh/2+4,'no','start','ix','opacity:.8');
+ b+=tx(ex+ew+10,y0+hitI*rh+rh/2+4,'match','start','sm',`opacity:1;font-weight:700;fill:${OK};font-size:12px`);
+ b+=par([[ex+ew+54,y0+hitI*rh+rh/2],[360,y0+hitI*rh+rh/2],[360,90]],OK);
+ b+=hit(ix0,y0+hitI*rh,iw+ew,rh,`entry ${hitI} holds (${want.join(', ')}): the page is in frame ${hitI}`);
+ put('fig-inverted',svg('0 0 460 210',`An inverted page table with one entry per frame. To translate page ${want[1]} of process ${want[0]}, the MMU searches the entries `+T.slice(0,hitI+1).map((e,i)=>`${i}: (${e.join(', ')})`).join(', ')+`, and finds the match in entry ${hitI}, so the page is in frame ${hitI}; the offset d is copied.`,b,460));
+ centre('fig-inverted');}
+
+/* ---------- Chapter 8: index bits and page offset ---------- */
+{const cw=20,x0=436,X=k=>x0-(k+1)*cw,xl=66,y1=56,y2=118,h=30,pg=13,idx=10,blk=6,top=idx+blk-1;
+ const bar=(y,parts)=>parts.map(([hi,lo,t,f,dash])=>{const a=hi===null?xl:X(hi);return rect(a,y,X(lo)+cw-a,h,`fill:${f};stroke:currentColor;stroke-width:1.3${dash?';stroke-dasharray:4 3':''}`)+tx((a+X(lo)+cw)/2,y+h/2+5,t,'middle','sm','opacity:1;font-size:12px');}).join('');
+ let b=rect(X(top),y1-6,(top-pg+1)*cw,y2+h-y1+12,`fill:${TR}`,4);
+ b+=bar(y1,[[null,idx+blk,'tag …','var(--bg)',true],[top,blk,'set index: 10 bits',TB],[blk-1,0,'block: 6',TN]]);
+ b+=bar(y2,[[null,pg,'page number …','var(--bg)',true],[pg-1,0,'page offset: 13 bits',TG]]);
+ for(const k of [0,6,13,16])b+=tx(X(k)+cw/2,y2+h+16,String(k),'middle','ix','opacity:.85');
+ b+=tx(X(top)+(top-pg+1)*cw/2,y1-12,'3 colour bits','middle','sm',`opacity:1;font-weight:700;fill:${BAD}`);
+ b+=tx(10,y1+h/2+5,'cache','start','sm','opacity:1')+tx(10,y2+h/2+5,'page','start','sm','opacity:1');
+ b+=hit(X(top),y1,(top-pg+1)*cw,y2+h-y1,'bits 13, 14 and 15: part of the set index, but also part of the page number');
+ put('fig-vipt',svg('0 0 460 172','GATE 2013’s cache and pages. The cache uses the low 16 bits: a 6-bit block offset and a 10-bit set index. The page offset is the low 13 bits. Bits 13 to 15 are in the set index but also in the page number, so they can differ between synonyms: 3 bits, 8 colours.',b,460));
+ centre('fig-vipt');}
+
+/* ---------- Chapter 9: a page fault ---------- */
+{let b=sbox(60,46,96,40,['process','load M']);
+ b+=rect(170,24,70,96,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(205,44,'page table','middle','sm','opacity:1;font-size:12px')+tx(205,72,'M’s entry','middle','ix','opacity:.85')+cell(178,78,54,20,'i',{f:TR,so:.5,b:true});
+ b+=rect(325,26,110,78,`fill:${TN};stroke:currentColor;stroke-width:1.6`,6)+tx(380,56,'operating','middle','sm','opacity:1')+tx(380,72,'system','middle','sm','opacity:1');
+ b+=sbox(380,188,110,40,['disk','swap space'],`fill:${TG};stroke:currentColor;stroke-width:1.6`);
+ b+=rect(150,150,110,62,'fill:var(--bg);stroke:currentColor;stroke-width:1.6',6)+tx(205,144,'memory','middle','sm','opacity:1')+rect(166,164,74,34,`fill:${TB};stroke:currentColor;stroke-width:1.2;stroke-dasharray:4 3`)+tx(203,185,'free frame','middle','ix','opacity:1');
+ b+=par([[108,40],[168,40]])+step(138,56,1);
+ b+=par([[240,48],[323,48]])+tx(282,41,'trap','middle','ix','opacity:1');
+ b+=step(446,65,2);
+ b+=par([[325,98],[242,170]],'currentColor',1.4)+step(296,142,3);
+ b+=par([[325,190],[242,190]])+step(290,206,4);
+ b+=par([[325,86],[242,86]],'currentColor',1.4)+step(282,72,5);
+ b+=par([[380,26],[380,12],[60,12],[60,24]],'currentColor',1.4,true)+step(220,12,6);
+ b+=hit(178,78,54,20,'the entry for M is invalid: the page is not in memory')+hit(325,26,110,78,'step 2: the operating system checks that M is part of the process');
+ put('fig-fault',svg('0 0 460 222','A page fault. 1: the process touches M, whose entry is invalid, and the MMU traps to the operating system. 2: it checks the address. 3: it finds a free frame. 4: the disk reads the page into it. 5: it fills in the entry: the frame number, valid. 6: the instruction runs again.',b,460));
+ centre('fig-fault');}
+
+/* ---------- Chapter 10: three policies on one string ---------- */
+{const R=[1,2,3,2,4,1,3,2,4,1],F=3,cw=37,x0=74,rh=20;
+ const run=pol=>{const fr=Array(F).fill(null),ld={},us={},rows=[],fl=[];let n=0;
+  R.forEach((p,t)=>{if(fr.includes(p)){us[p]=t;rows.push([...fr]);fl.push(-1);return;}n++;let s=fr.indexOf(null);
+   if(s<0){const nx=q=>{const k=R.indexOf(q,t+1);return k<0?1e9:k;},key=pol==='FIFO'?q=>-ld[q]:pol==='LRU'?q=>-us[q]:nx;
+    const best=Math.max(...fr.map(key)),c=fr.filter(q=>key(q)===best),g=c.reduce((a,b)=>ld[a]<=ld[b]?a:b);s=fr.indexOf(g);}
+   fr[s]=p;ld[p]=us[p]=t;rows.push([...fr]);fl.push(s);});return {rows,fl,n};};
+ let b=tx(x0-12,22,'ref','end','ix','opacity:.85')+R.map((p,t)=>tx(x0+t*cw+cw/2,22,String(p),'middle','sm',`${mono};opacity:1;font-weight:700;font-size:14px`)).join('');
+ const res={};
+ ['FIFO','LRU','OPT'].forEach((pol,k)=>{const {rows,fl,n}=run(pol),y=34+k*(F*rh+24);res[pol]=n;
+  b+=tx(10,y+F*rh/2,pol==='OPT'?'optimal':pol,'start','sm','opacity:1;font-weight:700')+tx(10,y+F*rh/2+16,`${n} faults`,'start','ix','opacity:.9');
+  rows.forEach((fr,t)=>fr.forEach((q,i)=>{b+=cell(x0+t*cw,y+i*rh,cw,rh,q===null?'':q,{f:fl[t]===i?TB:'var(--bg)',so:.35,b:fl[t]===i});}));
+  b+=hit(x0,y,R.length*cw,F*rh,`${pol}: ${n} faults`);});
+ put('fig-repl',svg(`0 0 460 ${34+3*(F*rh+24)-8}`,`The string ${R.join(' ')} with 3 frames. FIFO faults ${res.FIFO} times, LRU ${res.LRU} times and the optimal policy ${res.OPT} times; each column shows the frames after one reference.`,b,460));
+ centre('fig-repl');}
+
+/* ---------- Chapter 11: Belady’s anomaly ---------- */
+{const R=[1,2,3,4,1,2,5,1,2,3,4,5],FR=[1,2,3,4,5,6];
+ const faults=(F,pol)=>{const fr=[],ld={},us={};let n=0;R.forEach((p,t)=>{if(fr.includes(p)){us[p]=t;return;}n++;if(fr.length<F){fr.push(p);ld[p]=us[p]=t;return;}
+  const nx=q=>{const k=R.indexOf(q,t+1);return k<0?1e9:k;},key=pol==='FIFO'?q=>-ld[q]:pol==='LRU'?q=>-us[q]:nx,best=Math.max(...fr.map(key)),g=fr.filter(q=>key(q)===best).reduce((a,b)=>ld[a]<=ld[b]?a:b);
+  fr[fr.indexOf(g)]=p;ld[p]=us[p]=t;});return n;};
+ const S=[['FIFO','var(--gold)'],['LRU','var(--blue)'],['optimal','var(--green)']],V={};
+ for(const [n] of S)V[n]=FR.map(F=>faults(F,n==='optimal'?'OPT':n));
+ const X=sc(1,6,70,420),Y=sc(0,12,206,46);
+ let b='';
+ for(const v of [0,3,6,9,12])b+=line(X(1)-8,Y(v),X(6)+8,Y(v),'stroke:currentColor;stroke-opacity:.12;stroke-width:1')+tx(X(1)-16,Y(v)+4,String(v),'end','ix','opacity:.85');
+ for(const F of FR)b+=tx(X(F),Y(0)+18,String(F),'middle','ix','opacity:.85');
+ b+=tx(X(3.5),Y(0)+34,'frames','middle','sm','opacity:1')+tx(16,Y(12)-16,'faults','start','sm','opacity:1');
+ for(const [n,c] of S)b+=poly(FR.map(F=>[X(F),Y(V[n][F-1])]),`stroke:${c};stroke-width:2.2`);
+ for(const [n,c] of S)FR.forEach(F=>{b+=`<circle cx="${r1(X(F))}" cy="${r1(Y(V[n][F-1]))}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"><title>${n}, ${F} frame${F>1?'s':''}: ${V[n][F-1]} faults</title></circle>`;});
+ b+=legend(150,20,S.map(([n,c],i)=>[c,n,i<2?80:90]));
+ b+=tx(X(4)+10,Y(10)-10,'FIFO: 9 → 10','start','sm',`opacity:1;font-weight:700;font-size:12px`);
+ put('fig-belady',svg('0 0 460 250','Faults on the string '+R.join(' ')+' for 1 to 6 frames. '+S.map(([n])=>`${n}: ${V[n].join(', ')}`).join('; ')+'. Only FIFO goes up, from 9 with 3 frames to 10 with 4.',b,460));
+ centre('fig-belady');}
+
+/* ---------- Chapter 11: the clock ---------- */
+{const P=[[7,1],[3,1],[9,0],[2,1],[5,0],[8,1]],c=[230,122],r=84,n=P.length,at=i=>{const a=-Math.PI/2+i*2*Math.PI/n;return [c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)];};
+ const vic=P.findIndex(q=>q[1]===0);
+ let b=`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" style="fill:none;stroke:currentColor;stroke-opacity:.25;stroke-width:1.4;stroke-dasharray:3 4"/>`;
+ const hp=toward(c,at(0),r-30);b+=line(c[0],c[1],hp[0],hp[1]-6,'stroke:var(--blue);stroke-width:3;stroke-linecap:round')+head(hp[0],hp[1],-Math.PI/2,'var(--blue)')+`<circle cx="${c[0]}" cy="${c[1]}" r="5" style="fill:var(--blue)"/>`+tx(c[0]+10,c[1]+18,'hand','start','ix','opacity:1');
+ P.forEach(([pg,bit],i)=>{const [x,y]=at(i),passed=i<vic,isV=i===vic;
+  b+=rect(x-29,y-19,58,38,`fill:${isV?TR:passed?TB:'var(--bg)'};stroke:${isV?'var(--red)':'currentColor'};stroke-width:${isV?2.2:1.4}`,6)+tx(x,y-1,`page ${pg}`,'middle','sm','opacity:1;font-weight:700;font-size:12px')+tx(x,y+13,passed?'bit 1 → 0':`bit ${bit}`,'middle','ix','opacity:1');
+  b+=hit(x-29,y-19,58,38,`page ${pg}, referenced bit ${bit}`+(passed?': cleared, and the hand moves on':isV?': the victim':''));});
+ const lab=(i,t,col,dx)=>{const [x,y]=at(i);return tx(x+dx,y+4,t,dx>0?'start':'end','sm',`opacity:1;font-weight:700;font-size:12px;fill:${col}`);};
+ b+=lab(0,'1st look','currentColor',36)+lab(1,'2nd look','currentColor',36)+lab(vic,'goes','var(--red)',36);
+ put('fig-clock',svg('0 0 460 246','The clock at a fault. Pages in a circle, with their referenced bits: '+P.map(([p,b])=>`${p} (${b})`).join(', ')+`. The hand starts at page ${P[0][0]}: bit 1, so it is cleared and the hand moves on; the same for page ${P[1][0]}; page ${P[vic][0]} has bit 0 and is thrown out.`,b,460));
+ centre('fig-clock');}
+
+/* ---------- Chapter 12: the working set ---------- */
+{const R=[3,1,3,2,3,1,5,6,5,6,6,5,7,5],D=5,cw=30,x0=20,y=74,h=30,ends=[6,12],win=i=>ends.findIndex(t=>i>=t-D&&i<t);
+ let b='';
+ R.forEach((p,i)=>{const k=win(i);b+=cell(x0+i*cw,y,cw,h,p,{f:k<0?'var(--bg)':k?TG:TB,so:.5,b:true})+tx(x0+i*cw+cw/2,y-8,String(i+1),'middle','ix','opacity:.8');});
+ ends.forEach((t,k)=>{const a=x0+(t-D)*cw,z=x0+t*cw,W=[...new Set(R.slice(t-D,t))].sort((p,q)=>p-q),yy=k?y+h+18:y-24;
+  b+=brace(a+2,z-2,yy,k?-1:1)+tx((a+z)/2,k?yy+18:yy-8,`after the ${t}th: W = {${W.join(', ')}}`,'middle','sm','opacity:1;font-weight:700;font-size:12px');
+  b+=hit(a,y,z-a,h,`the last ${D} references up to the ${t}th: ${R.slice(t-D,t).join(' ')}; working set {${W.join(', ')}}`);});
+ put('fig-ws',svg('0 0 460 168',`The string ${R.join(' ')} with a window of ${D} references. After the 6th reference the window holds ${R.slice(1,6).join(' ')}, so W = {1, 2, 3}; after the 12th it holds ${R.slice(7,12).join(' ')}, so W = {5, 6}.`,b,460));
+ centre('fig-ws');}
+}
+</script>
+</body>
+</html>

@@ -293,5 +293,15 @@ export const BOOKS = [
     chapters: { 'Deadlocks': '' },
     summary: 'What a deadlock is, the four conditions that must all hold, resource-allocation graphs and when a cycle means a deadlock, reducing a graph, wait-for graphs, the four ways to deal with deadlocks, prevention by breaking each condition and ordering the resources, safe and unsafe states, the banker’s safety and request algorithms, how many units of one resource are enough, detecting a deadlock with several instances and over a time line, recovery by aborting or preempting, and livelock and starvation, with all 19 past GATE questions on the chapter worked in full, in plain words with diagrams.',
     stats: ['11 chapters', 'Trick sheet', '30 solved questions']
+  },
+  {
+    id: 'cs-os-memory',
+    branch: 'CS',
+    subject: 'Operating Systems',
+    title: 'Memory management, paging and virtual memory, made simple',
+    file: '/book-content/cs/os/memory.html',
+    chapters: { 'Memory Management': '' },
+    summary: 'Logical and physical addresses, the MMU, base and limit, swapping, contiguous allocation with first, next, best and worst fit, internal and external fragmentation, paging and address translation, page table sizes, the TLB and effective access time, multi-level, hashed and inverted page tables, segmentation, the TLB and the cache, page colours, demand paging and page faults, FIFO, optimal, LRU and other replacement policies, Belady’s anomaly and stack algorithms, the clock, thrashing and the working set, with all 46 past GATE questions on the chapter worked in full, in plain words with diagrams.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
