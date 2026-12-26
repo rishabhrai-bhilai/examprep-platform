@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Functional dependencies and normalization for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: redundancy and the update, insertion and deletion anomalies, functional dependencies, Armstrong’s axioms, attribute closure, finding candidate keys, counting superkeys, minimal covers, 1NF, 2NF, 3NF and BCNF, finding the normal form of a schema, lossless-join and dependency-preserving decompositions, BCNF decomposition and 3NF synthesis, multivalued dependencies, 4NF and 5NF, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%86%92%E2%86%A0%E2%8B%88%E2%8A%86%E2%8A%82%E2%8A%84%E2%8A%87%E2%88%AA%E2%88%A9%E2%88%85%E2%88%88%E2%88%89%E2%87%92%E2%89%A0%E2%89%A4%E2%89%A5%E2%80%B2%E2%86%94%E2%87%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Databases</p>
+   <h1>Functional dependencies and normalization, made simple</h1>
+   <p class="lead">A table that mixes facts about different things repeats some of them, and repeated facts can disagree. Functional dependencies say which columns decide which others; from them come the keys, the normal forms that measure how much a table repeats, and the way to split a table into smaller ones without losing data or rules. This book explains it all in small steps: anomalies, dependencies and the rules that derive them, closures and keys, covers, 1NF to BCNF, lossless and dependency-preserving splits, and 4NF.</p>
+   <div class="kpis"><div><b>14</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 34 past questions on this chapter, in 19 of the 20 years from 2007 to 2026. This book works all 34 in full, each in the chapter it belongs to; two of them are also worked in “ER diagrams and the relational model, made simple”.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Split on dept → hod, and each department’s head is stored once instead of in every student’s row.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#anomalies">Anomalies</a><a href="#fd">FDs</a><a href="#armstrong">Axioms</a><a href="#closure">Closure</a><a href="#keys">Keys</a><a href="#superkeys">Superkeys</a><a href="#cover">Cover</a><a href="#nf12">1NF and 2NF</a><a href="#nf3">3NF and BCNF</a><a href="#highest">Highest NF</a><a href="#lossless">Lossless</a><a href="#preserve">Preserving</a><a href="#decompose">Decompose</a><a href="#higher">4NF and 5NF</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 ANOMALIES ============ -->
+<section id="anomalies" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Why normalize: redundancy and anomalies</h2>
+ <div class="text"><p>A table can hold only true facts and still be badly designed. This chapter shows what goes wrong when one table holds facts about several different things, and what normalization does about it.</p></div>
+ <h3>One table for everything</h3>
+ <div class="text"><p>Suppose a college keeps its marks in one table, Enrol(roll, name, dept, hod, course, grade): who the student is, which department the student belongs to, who heads that department, and the grade in each course taken. A student takes many courses, so the key is (roll, course). The drawing below shows five rows.</p><p>Look at what the table repeats. Asha’s name and department appear once for every course Asha takes. That CSE is headed by Rao appears once for every course taken by every CSE student: three times in five rows. Storing a fact many times is called <strong>redundancy</strong>, and it causes three kinds of trouble, called <strong>anomalies</strong>.</p></div>
+ <figure><div id="fig-anom"></div><figcaption>The Enrol table and its three anomalies. Rao is stored three times, Das cannot go in without a student, and deleting Meera deletes EE.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li><strong>Update anomaly.</strong> Rao retires and Sen becomes head of CSE. Three rows must change. If one is missed, the table says that CSE has two heads, and no query can tell which is right.</li>
+  <li><strong>Insertion anomaly.</strong> A new department, ME, is opened with Das as its head. It has no students yet, so there is no roll and no course to put in the key, and a key may not be NULL. The fact “Das heads ME” cannot be stored until some ME student takes a course.</li>
+  <li><strong>Deletion anomaly.</strong> Meera, the only EE student, leaves, and Meera’s two rows are deleted. With them goes the only record that EE exists and that Iyer heads it.</li>
+ </ul></div>
+ <h3>The cure: split the table</h3>
+ <div class="text"><p>Each anomaly comes from one table holding facts about two or more things: students, departments and enrolments. Give each thing its own table:</p></div>
+ <pre class="calc">Student(roll, name, dept)
+Dept(dept, hod)
+Enrol(roll, course, grade)</pre>
+ <div class="text"><p>Now “Rao heads CSE” is one row of Dept: changing it changes one row, a new department needs no student, and deleting a student leaves Dept alone. The old table is still there when it is needed: the <strong>natural join</strong> Student ⋈ Dept ⋈ Enrol, which pairs up rows with equal values in their common columns, gives back exactly the five rows above.</p><p>Replacing one table by several smaller ones is called <strong>decomposition</strong>, and doing it to remove redundancy is <strong>normalization</strong>. A good decomposition keeps two promises:</p><ul class="pts">
+  <li><strong>Lossless join:</strong> joining the pieces gives back exactly the original rows, with no extra ones (Chapter 11).</li>
+  <li><strong>Dependency preservation:</strong> every rule about the data can still be checked inside one table, without joins (Chapter 12).</li>
+ </ul></div>
+ <h3>The normal forms in one line each</h3>
+ <div class="text"><p>A <strong>normal form</strong> is a test that a table passes or fails. Each one forbids a kind of redundancy, and each is stricter than the one before it, so a table in BCNF is also in 3NF, 2NF and 1NF. The words in this table are explained in the chapters that follow.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Normal form</th><th>Forbids</th><th>Chapter</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Normal form">1NF</td><td data-l="Forbids">A value that is a set, a list or a record, not a single value</td><td data-l="Chapter">8</td></tr>
+   <tr><td data-l="Normal form">2NF</td><td data-l="Forbids">A non-prime attribute that depends on part of a candidate key</td><td data-l="Chapter">8</td></tr>
+   <tr><td data-l="Normal form">3NF</td><td data-l="Forbids">A non-prime attribute that depends on a set that is not a superkey</td><td data-l="Chapter">9</td></tr>
+   <tr><td data-l="Normal form">BCNF</td><td data-l="Forbids">Any dependency whose left side is not a superkey</td><td data-l="Chapter">9</td></tr>
+   <tr><td data-l="Normal form">4NF</td><td data-l="Forbids">A multivalued dependency whose left side is not a superkey</td><td data-l="Chapter">14</td></tr>
+   <tr><td data-l="Normal form">5NF</td><td data-l="Forbids">A join dependency that the keys do not explain</td><td data-l="Chapter">14</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Ask of every column: which thing is it a fact about? If one table holds facts about two things, students and departments, it will repeat facts about one of them.</p></div>
+ <div class="box trap"><b>Trap</b><p>Redundancy is not only wasted space. The real harm is that copies of one fact can disagree, and then the database contradicts itself.</p></div>
+ <div class="box key"><b>Remember</b><p>Update anomaly: one fact, many copies to change. Insertion anomaly: a fact cannot go in without an unrelated one. Deletion anomaly: deleting one fact deletes another.</p></div>
+</div></section>
+
+<!-- ============ 2 FUNCTIONAL DEPENDENCIES ============ -->
+<section id="fd" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Functional dependencies</h2>
+ <div class="text"><p>In Enrol, knowing a student’s roll number tells you the student’s name: two rows with the same roll always have the same name. Facts of this kind are what normalization works with.</p><p>Let X and Y be sets of attributes of a relation R. The <strong>functional dependency</strong> (FD) X → Y holds on R when any two tuples that agree on every attribute of X also agree on every attribute of Y. Read it as “X determines Y” or “Y depends on X”. X is the <strong>left side</strong>, or determinant, and Y the <strong>right side</strong>.</p></div>
+ <pre class="calc">X → Y holds when, for any tuples
+t1 and t2 of any legal instance,
+t1[X] = t2[X]  ⇒  t1[Y] = t2[Y]</pre>
+ <div class="text"><p>Put another way: each value of X goes with exactly one value of Y. Sets are written by listing their attributes, so AB → C means {A, B} → {C}, and roll, course → grade means {roll, course} → {grade}.</p><p>In Enrol these FDs hold: roll → name, roll → dept, dept → hod and roll, course → grade. These do not: name → roll (two students may share a name), and course → grade (a course gives different grades to different students).</p></div>
+ <h3>FDs come from meaning</h3>
+ <div class="text"><p>An FD is a rule about every instance the database may ever hold, so it comes from what the data means: one head for each department, one grade for each student in each course. The designer writes the rules down, and the DBMS can be asked to enforce them.</p><p>A table you are shown can therefore <strong>disprove</strong> an FD, by two rows that agree on X and differ on Y. It can never prove one: a pattern in five rows may break when the sixth arrives.</p></div>
+ <h3>Checking an FD on a table</h3>
+ <div class="text"><p>To test X → Y on given rows, group the rows that have equal values of X. Inside every group, all rows must have equal values of Y. A single group with two different Y values breaks the FD. Groups of one row never break anything, which is why an X whose values are all different determines every attribute of the table.</p></div>
+ <div class="text"><p>Take the four rows of R(A, B, C) drawn below, grouped two ways.</p></div>
+ <figure><div id="fig-fdcheck"></div><figcaption>Group the rows by the left side. Every group agrees on B when grouped by A; the group with B = 5 has two values of A.</figcaption></figure>
+ <div class="text"><p>In these four rows, A → B holds: the two rows with A = 1 both have B = 4, and the other A values occur once. B → A fails: the rows with B = 5 have A = 2 and A = 3. A → C fails on the first two rows (C = 7 and C = 8), and so does AB → C. AC → B and BC → A hold, because no two rows agree on AC, or on BC.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Given an instance of the STUDENTS relation as shown below:</p><table class="stack"><thead><tr><th>StudentID</th><th>StudentName</th><th>StudentEmail</th><th>StudentAge</th><th>CPI</th></tr></thead><tbody><tr><td data-l="StudentID">2345</td><td data-l="StudentName">Shankar</td><td data-l="StudentEmail">shankar@math</td><td data-l="StudentAge">X</td><td data-l="CPI">9.4</td></tr><tr><td data-l="StudentID">1287</td><td data-l="StudentName">Swati</td><td data-l="StudentEmail">swati@ee</td><td data-l="StudentAge">19</td><td data-l="CPI">9.5</td></tr><tr><td data-l="StudentID">7853</td><td data-l="StudentName">Shankar</td><td data-l="StudentEmail">shankar@cse</td><td data-l="StudentAge">19</td><td data-l="CPI">9.4</td></tr><tr><td data-l="StudentID">9876</td><td data-l="StudentName">Swati</td><td data-l="StudentEmail">swati@mech</td><td data-l="StudentAge">18</td><td data-l="CPI">9.3</td></tr><tr><td data-l="StudentID">8765</td><td data-l="StudentName">Ganesh</td><td data-l="StudentEmail">ganesh@civil</td><td data-l="StudentAge">19</td><td data-l="CPI">8.7</td></tr></tbody></table><p>For (StudentName, StudentAge) to be a key for this instance, the value X should NOT be equal to _______________.</p></div>
+ <div class="text"><p>A key of this instance must take a different value in every row. Without the first row, the pairs (StudentName, StudentAge) are (Swati, 19), (Shankar, 19), (Swati, 18) and (Ganesh, 19): all different. The first row adds (Shankar, X), which repeats (Shankar, 19) exactly when X = 19; any other age keeps all five pairs different. <strong>Answer: 19</strong>.</p></div>
+ <h3>Trivial and non-trivial FDs</h3>
+ <div class="text"><p>An FD X → Y is <strong>trivial</strong> when Y ⊆ X, such as AB → A or roll, name → name. It holds in every table, because two tuples that agree on X agree on any part of X. An FD with some attribute of Y outside X is <strong>non-trivial</strong>, and one with X and Y sharing no attribute is <strong>completely non-trivial</strong>. AB → BC is non-trivial but not completely non-trivial; it says no more than AB → C.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Consider the relation X(P, Q, R, S, T, U) with the following set of functional dependencies</p><p>F = { {P, R} → {S, T}, {P, S, U} → {Q, R} }</p><p>Which of the following is the trivial functional dependency in F<sup>+</sup>, where F<sup>+</sup> is closure of F ?</p><p>(A) {P, R} → {S, T} (B) {P, R} → {R, T} (C) {P, S} → {S} (D) {P, S, U} → {Q}</p></div>
+ <div class="text"><p>A trivial FD has its right side inside its left side. {S} lies inside {P, S}, so {P, S} → {S} is trivial. (A) is an FD of F itself, (B) has T on its right but not on its left, and (D) follows from F but has Q only on its right; none of these three is trivial. <strong>Answer: (C)</strong>.</p></div>
+ <h3>Keys are FDs too</h3>
+ <div class="text"><p>A set K is a <strong>superkey</strong> of R exactly when K → R: two tuples that agree on K agree on everything, so they are the same tuple. A <strong>candidate key</strong> is a superkey with no smaller superkey inside it. In Enrol, roll, course → roll, name, dept, hod, course, grade, and neither roll nor course alone determines everything, so (roll, course) is a candidate key. Chapter 5 shows how to find every candidate key from a set of FDs.</p></div>
+ <h3>Counting FDs</h3>
+ <div class="text"><p>GATE sometimes asks how many FDs can be written on n attributes. Each count follows from one idea: an FD is a pair of sets (X, Y), and each attribute chooses where it goes.</p><ul class="pts">
+  <li><strong>All FDs</strong>, X and Y any subsets: each attribute is in X or not, and in Y or not, so there are 2<sup>n</sup> × 2<sup>n</sup> = 4<sup>n</sup>.</li>
+  <li><strong>Trivial FDs</strong>, Y ⊆ X: each attribute is in both, in X only, or in neither, so there are 3<sup>n</sup>.</li>
+  <li><strong>X and Y disjoint</strong>: each attribute is in X, in Y or in neither: 3<sup>n</sup> again. Asking also that X and Y are not empty takes away the 2<sup>n</sup> pairs with X empty and the 2<sup>n</sup> with Y empty, and adds back the one pair with both empty, counted twice: 3<sup>n</sup> − 2 × 2<sup>n</sup> + 1.</li>
+ </ul><p>For n = 3 that last count is 27 − 16 + 1 = 12: A → B, A → C, B → A, B → C, C → A, C → B, A → BC, B → AC, C → AB, AB → C, AC → B and BC → A.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>A functional dependency F: X → Y is termed as a useful functional dependency if and only if it satisfies all the following three conditions:</p><p>1. X is not the empty set.<br>2. Y is not the empty set.<br>3. Intersection of X and Y is the empty set.</p><p>For a relation R with 4 attributes, the total number of possible useful functional dependencies is __________</p></div>
+ <div class="text"><p>Each of the 4 attributes goes into X, into Y or into neither: 3<sup>4</sup> = 81 pairs of disjoint sets. Take away the 2<sup>4</sup> = 16 pairs with X empty and the 16 with Y empty. The pair with both empty was taken away twice, so add it back once: 81 − 16 − 16 + 1 = 50. <strong>Answer: 50</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To test X → Y on a table, group the rows by X and look for one group with two different values of Y. One such group breaks the FD.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table in which no two rows break X → Y does not prove that X → Y holds. FDs are rules about every instance; a given table can only disprove them.</p></div>
+ <div class="box key"><b>Remember</b><p>X → Y: equal X forces equal Y. Trivial when Y ⊆ X. K is a superkey exactly when K → R. On n attributes there are 4<sup>n</sup> FDs, 3<sup>n</sup> of them trivial.</p></div>
+</div></section>
+
+<!-- ============ 3 ARMSTRONG’S AXIOMS ============ -->
+<section id="armstrong" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Armstrong’s axioms: FDs from FDs</h2>
+ <div class="text"><p>Some FDs follow from others. If roll → dept and dept → hod, then roll → hod must hold as well: two rows with the same roll have the same dept, and so the same hod. Nobody needs to write roll → hod down; it is <strong>implied</strong>.</p><p>A set F of FDs <strong>implies</strong> an FD f when every instance that satisfies all of F also satisfies f. The set of all FDs implied by F is the <strong>closure</strong> of F, written F<sup>+</sup>. It contains F, every trivial FD and everything that follows.</p></div>
+ <h3>The three axioms</h3>
+ <div class="text"><p>Three rules, found by W. W. Armstrong in 1974, produce F<sup>+</sup> from F. X, Y, Z and W stand for sets of attributes, and XZ means X ∪ Z.</p><ul class="pts">
+  <li><strong>Reflexivity:</strong> if Y ⊆ X, then X → Y. These are the trivial FDs.</li>
+  <li><strong>Augmentation:</strong> if X → Y, then XZ → YZ, for any Z. Adding the same attributes to both sides keeps an FD true.</li>
+  <li><strong>Transitivity:</strong> if X → Y and Y → Z, then X → Z. FDs chain.</li>
+ </ul><p>The rules are <strong>sound</strong>: everything they produce is implied by F. They are also <strong>complete</strong>: every FD implied by F can be produced by applying them some number of times. So “implied by F” and “derivable from F by the axioms” mean the same thing.</p></div>
+ <h3>Four rules that follow</h3>
+ <div class="text"><p>Four more rules are used so often that they have names. Each is proved from the axioms, so each is sound too.</p><ul class="pts">
+  <li><strong>Union:</strong> if X → Y and X → Z, then X → YZ.</li>
+  <li><strong>Decomposition:</strong> if X → YZ, then X → Y and X → Z. The right side can be split.</li>
+  <li><strong>Pseudo-transitivity:</strong> if X → Y and WY → Z, then WX → Z.</li>
+  <li><strong>Composition:</strong> if X → Y and Z → W, then XZ → YW.</li>
+ </ul><p>Here is the proof of union. Every step names the rule it uses.</p></div>
+ <pre class="calc">1. X → Y      given
+2. X → XY     augment 1 by X
+3. X → Z      given
+4. XY → YZ    augment 3 by Y
+5. X → YZ     transitivity, 2 and 4</pre>
+ <div class="text"><p>Step 2 uses XX = X: adding X to the left side of X → Y changes nothing there. The other proofs are as short. Decomposition: YZ → Y by reflexivity, then transitivity with X → YZ. Pseudo-transitivity: augment X → Y by W to get WX → WY, then transitivity with WY → Z. Composition: augment X → Y by Z to get XZ → YZ, augment Z → W by Y to get YZ → YW, then transitivity.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>In the context of schema normalization in relational DBMS, consider a set F of functional dependencies. The set of all functional dependencies implied by F is called the closure of F. To compute the closure of F, Armstrong’s Axioms can be applied. Consider X, Y, and Z as sets of attributes over a relational schema. The three rules of Armstrong’s Axioms are described as follows.</p><p>Reflexivity: If Y ⊆ X, then X → Y</p><p>Augmentation: If X → Y, then XZ → YZ for any Z</p><p>Transitivity: If X → Y and Y → Z, then X → Z</p><p>The additional rule of Union is defined as follows.</p><p>Union: If X → Y and X → Z, then X → YZ</p><p>It can be proved that the additional rule of Union is also implied by the three rules of Armstrong’s Axioms. Listed below are four combinations of these three rules. Which one of these combinations is both necessary and sufficient for the proof ?</p><p>(A) Reflexivity, Augmentation, and Transitivity (B) Reflexivity and Augmentation (C) Transitivity (D) Augmentation and Transitivity</p></div>
+ <div class="text"><p>The proof above uses augmentation, in steps 2 and 4, and transitivity, in step 5, and nothing else. Both are needed. Without augmentation no step can put Y and Z together on one right side: transitivity only chains FDs, and reflexivity gives only trivial ones. Without transitivity, the two augmented FDs X → XY and XY → YZ cannot be joined into one with X on the left. Reflexivity is not needed, so (A) is sufficient but not necessary. <strong>Answer: (D)</strong>.</p></div>
+ <h3>The right side splits; the left side does not</h3>
+ <div class="text"><p>Decomposition lets you split the right side: AB → CD gives AB → C and AB → D. Nothing lets you split the left side. AB → C says that A and B <strong>together</strong> fix C; A alone may not. The two rows drawn below agree on A but not on B, so AB → C holds on them while A → C fails.</p><p>Adding attributes to a left side is always safe, though: if A → C, then AB → C, by augmentation with B and then decomposition. A bigger left side can only make fewer pairs of rows agree on it.</p></div>
+ <figure><div id="fig-split"></div><figcaption>Two rows that agree on A but differ on B and C. AB → C holds on them; A → C does not.</figcaption></figure>
+ <div class="box key"><b>GATE 2024</b><p>The symbol → indicates functional dependency in the context of a relational database. Which of the following options is/are TRUE?</p><p>(A) (X,Y) → (Z,W) implies X → (Z,W) (B) (X,Y) → (Z,W) implies (X,Y) → Z (C) ((X,Y) → Z and W → Y) implies (X,W) → Z (D) (X → Y and Y → Z) implies X → Z</p></div>
+ <div class="text"><p>(A) is false: it shrinks the left side, and the rows (x, y1, z1, w1) and (x, y2, z2, w2) satisfy (X, Y) → (Z, W) but break X → (Z, W). (B) is true: decomposition. (C) is true: augment W → Y by X to get XW → XY, then transitivity with XY → Z gives XW → Z; this is pseudo-transitivity. (D) is true: transitivity. <strong>Answer: (B), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Let P, Q, R and S be the attributes of a relation in a relational schema. Let X → Y indicate functional dependency in the context of a relational database, where X, Y ⊆ {P, Q, R, S}.</p><p>Which of the following options is/are always true?</p><p>(A) If ( {P, Q} → {R} and {P} → {R} ), then {Q} → {R} (B) If {P, Q} → {R}, then ( {P} → {R} or {Q} → {R} ) (C) If ( {P} → {R} and {Q} → {S} ), then {P, Q} → {R, S} (D) If {P} → {R}, then {P, Q} → {R}</p></div>
+ <div class="text"><p>(A) is false: the rows (P, Q, R) = (1, 1, 1) and (2, 1, 2) satisfy PQ → R and P → R, yet they agree on Q and differ on R. (B) is false: the rows (1, 1, 1), (1, 2, 2) and (2, 1, 3) satisfy PQ → R, yet the first two break P → R and the first and third break Q → R. (C) is true: it is composition. (D) is true: augmenting P → R by Q gives PQ → QR, and decomposition gives PQ → R. <strong>Answer: (C), (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To disprove an FD, draw two rows: make them agree on the left side and differ on the right, and check that the given FDs still hold. To prove one, find it inside a closure (next chapter).</p></div>
+ <div class="box trap"><b>Trap</b><p>AB → C does not give A → C or B → C. The right side splits freely; the left side never does. Growing a left side is fine, shrinking it is not.</p></div>
+ <div class="box key"><b>Remember</b><p>Axioms: reflexivity, augmentation, transitivity, sound and complete. Derived: union, decomposition, pseudo-transitivity, composition. Union needs only augmentation and transitivity.</p></div>
+</div></section>
+
+<!-- ============ 4 ATTRIBUTE CLOSURE ============ -->
+<section id="closure" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Attribute closure: everything X decides</h2>
+ <div class="text"><p>F<sup>+</sup> is huge: on 8 attributes the trivial FDs alone number 3<sup>8</sup> = 6561. Almost every question is answered by something much smaller: the <strong>closure</strong> of a set of attributes X, written X<sup>+</sup>, the set of all attributes A such that X → A is implied by F.</p></div>
+ <h3>Computing X<sup>+</sup></h3>
+ <div class="text"><p>Start with X itself, which X determines by reflexivity. Then keep looking for an FD whose left side lies wholly inside what you have, and add its right side. Stop when a full pass over F adds nothing.</p></div>
+ <pre class="calc">result = X
+repeat
+  for each FD L → R in F:
+    if L ⊆ result:
+      result = result ∪ R
+until a pass adds nothing
+X<sup>+</sup> = result</pre>
+ <div class="text"><p>Take R(A, B, C, D, E, F) with F = {A → B, C → D, BD → E, E → F}, and compute AC<sup>+</sup>:</p></div>
+ <pre class="calc">start            {A, C}
+A → B    adds B  {A, B, C}
+C → D    adds D  {A, B, C, D}
+BD → E   adds E  {A, B, C, D, E}
+E → F    adds F  {A, B, C, D, E, F}</pre>
+ <div class="text"><p>BD → E could not be used at the start: B and D were not yet in. Its turn came once A → B and C → D had added them. AC<sup>+</sup> is all of R, so AC is a superkey. Other closures in the same relation: B<sup>+</sup> = {B}, because no FD has B alone on its left; BD<sup>+</sup> = {B, D, E, F}; CE<sup>+</sup> = {C, D, E, F}.</p></div>
+ <figure><div id="fig-closure"></div><figcaption>AC<sup>+</sup> grows one FD at a time. Each step may use only attributes already in; the last step reaches all six.</figcaption></figure>
+ <h3>What a closure tells you</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Does X → Y follow from F?</strong> Yes exactly when Y ⊆ X<sup>+</sup>. With the F above, AC → EF follows, and B → E does not.</li>
+  <li><strong>Is X a superkey?</strong> Yes exactly when X<sup>+</sup> holds every attribute of R.</li>
+  <li><strong>Is X a candidate key?</strong> X must be a superkey, and no set with one attribute of X taken away may be one (Chapter 5).</li>
+  <li><strong>Are two sets of FDs equivalent,</strong> and which FDs can be dropped from a set? (Chapter 7)</li>
+  <li><strong>Which normal form is a table in?</strong> Each test asks whether some left side is a superkey (Chapters 8 to 10).</li>
+ </ul></div>
+ <h3>Why the method is right</h3>
+ <div class="text"><p>Everything it adds is implied: if L ⊆ result and X → result is implied so far, then X → L by decomposition, X → R by transitivity, and the new result by union. Nothing else is implied: take two rows that agree on every attribute of X<sup>+</sup> and differ on every other attribute. They satisfy every FD of F. An FD whose left side lies inside X<sup>+</sup> has its right side inside X<sup>+</sup> as well, or the method would have added it, so the rows agree on both sides; any other FD has a left side on which the rows differ, so it asks nothing of them. Yet these rows break X → A for every A outside X<sup>+</sup>. So X<sup>+</sup> is exactly the set of attributes that X determines.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Suppose the following functional dependencies hold on a relation U with attributes P, Q, R, S, and T:</p><p>P → QR<br>RS → T</p><p>Which of the following functional dependencies can be inferred from the above functional dependencies?</p><p>(A) PS → T (B) R → T (C) P → R (D) PS → Q</p></div>
+ <div class="text"><p>Compute closures. PS<sup>+</sup>: P → QR adds Q and R, and then RS → T adds T, so PS<sup>+</sup> = {P, Q, R, S, T}. It contains T and Q: PS → T and PS → Q follow. P<sup>+</sup> = {P, Q, R} contains R: P → R follows. R<sup>+</sup> = {R}, since RS → T needs S as well: R → T does not follow. <strong>Answer: (A), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>The following functional dependencies hold for relations R(A, B, C) and S(B, D, E):</p><p>B → A,<br>A → C</p><p>The relation R contains 200 tuples and the relation S contains 100 tuples. What is the maximum number of tuples possible in the natural join R ⋈ S ?</p><p>(A) 100 (B) 200 (C) 300 (D) 2000</p></div>
+ <div class="text"><p>In R, B<sup>+</sup> = {A, B, C}: B → A, then A → C. So B is a key of R, and no two tuples of R share a value of B. The natural join pairs each tuple of S with the tuples of R that have its value of B, and there is at most one. So R ⋈ S has at most 100 tuples, and it has exactly 100 when every value of B in S also occurs in R. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Keep going round the FDs until a whole pass adds nothing. One pass is not enough: an FD skipped early may fire once later FDs have brought its left side in.</p></div>
+ <div class="box trap"><b>Trap</b><p>An FD fires only when its whole left side is in. With RS → T and R alone, nothing happens: R<sup>+</sup> = {R}.</p></div>
+ <div class="box key"><b>Remember</b><p>X → Y follows from F exactly when Y ⊆ X<sup>+</sup>. X is a superkey exactly when X<sup>+</sup> is all of R.</p></div>
+</div></section>
+
+<!-- ============ 5 CANDIDATE KEYS ============ -->
+<section id="keys" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Finding the candidate keys</h2>
+ <div class="text"><p>Keys were defined in “ER diagrams and the relational model, made simple”: a <strong>superkey</strong> is a set of attributes on which no two tuples agree, a <strong>candidate key</strong> is a superkey with no smaller superkey inside it, and an attribute is <strong>prime</strong> when it belongs to at least one candidate key. With FDs the test is a closure: X is a superkey exactly when X<sup>+</sup> = R. This chapter turns that test into a quick way to find every candidate key.</p></div>
+ <h3>Step 1: sort the attributes</h3>
+ <div class="text"><p>Look at where each attribute appears in F. In an FD X → Y, count only the attributes of Y that are not in X as being on its right side.</p><ul class="pts">
+  <li><strong>On no right side</strong> (only on left sides, or in no FD at all): nothing but the attribute itself can determine it, so <strong>every</strong> superkey contains it. Call these attributes the <strong>core</strong>.</li>
+  <li><strong>Only on right sides:</strong> such an attribute is in <strong>no</strong> candidate key. Whatever key held it could drop it and still determine it, because no FD needs it on its left.</li>
+  <li><strong>On both sides:</strong> it may be in some keys and not in others. These attributes are where the work is.</li>
+ </ul></div>
+ <h3>Step 2: try the core</h3>
+ <div class="text"><p>Compute the closure of the core. If it is all of R, the core is a superkey that every superkey must contain, so it is the one and only candidate key, and you are done. This settles most GATE questions in one line.</p></div>
+ <h3>Step 3: grow the core</h3>
+ <div class="text"><p>Otherwise, add attributes from the both-sides group to the core: first one at a time, then two at a time, and so on. A set whose closure is R is a superkey, and it is a candidate key when no key found earlier lies inside it. Because you go by size, a set only needs checking against the smaller keys already found. Stop when every larger set would contain a key you have.</p><p>Take R(A, B, C, D) with F = {AB → C, C → D, D → A}. B is on no right side, so B is the core; A, C and D are on both sides; no attribute is only on a right side.</p></div>
+ <pre class="calc">core B:   B<sup>+</sup> = {B}          not a key
+add one: AB<sup>+</sup> = {A, B, C, D} key
+         BC<sup>+</sup> = {A, B, C, D} key
+         BD<sup>+</sup> = {A, B, C, D} key</pre>
+ <div class="text"><p>Every set of three or four attributes that contains B contains one of these three, so R has exactly three candidate keys, AB, BC and BD, and all four attributes are prime.</p></div>
+ <h3>The swap trick</h3>
+ <div class="text"><p>Once you have one key K, the others come quickly. Take an FD X → A whose right side A is in K. Then (K − {A}) ∪ X is a superkey: it determines A through X, so it determines all of K. If it holds extra attributes, drop them until it is a candidate key. Repeat with every key you find and every FD, until nothing new appears; this finds all the candidate keys.</p><p>In the example, start from AB. D → A swaps A for D and gives BD. C → D swaps D for C and gives BC. AB → C swaps C for A and B and gives AB, already known. The same three keys, found without trying every set.</p></div>
+ <figure><div id="fig-swap"></div><figcaption>Swapping inside keys. An FD whose right side is in a key gives a new key with that attribute swapped for the FD’s left side.</figcaption></figure>
+ <div class="box key"><b>GATE 2014</b><p>Consider the relation scheme R = (E, F, G, H, I, J, K, L, M, N) and the set of functional dependencies {{E,F} → {G}, {F} → {I,J}, {E,H} → {K,L}, {K} → {M}, {L} → {N}} on R. What is the key for R?</p><p>(A) {E,F} (B) {E,F,H} (C) {E,F,H,K,L} (D) {E}</p></div>
+ <div class="text"><p>E, F and H are on no right side, so every key contains all three. EFH<sup>+</sup>: EF → G adds G, F → IJ adds I and J, EH → KL adds K and L, and then K → M and L → N add M and N. That is all of R, so the core {E, F, H} is the only candidate key. (A) and (D) miss H, and (C) is a superkey with K and L to spare. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>Statement for Linked Answer Questions 54 and 55:</p><p>Relation R has eight attributes ABCDEFGH. Fields of R contain only atomic values. F = {CH → G, A → BC, B → CFH, E → A, F → EG} is a set of functional dependencies (FDs) so that F<sup>+</sup> is exactly the set of FDs that hold for R.</p><p>How many candidate keys does the relation R have?</p><p>(A) 3 (B) 4 (C) 5 (D) 6</p></div>
+ <div class="text"><p>Sort the attributes. D appears in no FD, so D is in every key. G appears only on right sides, so G is in no key. A, B, C, E, F and H are on both sides. D<sup>+</sup> = {D}, so D needs partners. Add one at a time: AD<sup>+</sup>, BD<sup>+</sup>, DE<sup>+</sup> and DF<sup>+</sup> are all of R (from E, for example: E → A → BC, B → CFH, F → EG), while CD<sup>+</sup> = {C, D} and DH<sup>+</sup> = {D, H}. A key of three attributes would have to avoid A, B, E and F, leaving only CDH, and CDH<sup>+</sup> = {C, D, G, H}. So the keys are AD, BD, DE and DF. <strong>Answer: (B)</strong>.</p></div>
+ <figure><div id="fig-sides"></div><figcaption>The attributes of GATE 2013’s R sorted by where they appear. D joins every key, G joins none, and the rest decide.</figcaption></figure>
+ <div class="box key"><b>GATE 2014</b><p>A prime attribute of a relation scheme R is an attribute that appears</p><p>(A) in all candidate keys of R. (B) in some candidate key of R. (C) in a foreign key of R. (D) only in the primary key of R.</p></div>
+ <div class="text"><p>A prime attribute belongs to at least one candidate key; it need not belong to all of them. In R(A, B, C, D) above, A is prime because of the key AB, although BC and BD do not contain it. Foreign keys have nothing to do with it. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>Consider a relational table with a single record for each registered student with the following attributes.</p><p>1. Registration_Num: Unique registration number of each registered student<br>2. UID: Unique identity number, unique at the national level for each citizen<br>3. BankAccount_Num: Unique account number at the bank. A student can have multiple accounts or joint accounts. This attribute stores the primary account number.<br>4. Name: Name of the student<br>5. Hostel_Room: Room number of the hostel</p><p>Which of the following options is INCORRECT?</p><p>(A) BankAccount_Num is a candidate key (B) Registration_Num can be a primary key (C) UID is a candidate key if all students are from the same country (D) If S is a superkey such that S ∩ UID is NULL then S ∪ UID is also a superkey</p></div>
+ <div class="text"><p>(A) is incorrect: with joint accounts, two students can have the same primary account number, so BankAccount_Num can repeat and cannot be a key. (B), (C) and (D) are correct: Registration_Num is unique for each student; UID is unique for each citizen, so it is unique when all students are citizens of one country; and any set that contains a superkey is a superkey. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>On no right side: in every key. Only on right sides: in no key. Take the closure of the first group before anything else; very often it is already the only key.</p></div>
+ <div class="box trap"><b>Trap</b><p>An attribute that appears in no FD at all is not free to leave out: nothing determines it, so it must be in every key, like D in GATE 2013.</p></div>
+ <div class="box key"><b>Remember</b><p>X is a superkey when X<sup>+</sup> = R, and a candidate key when, in addition, no attribute can be dropped from it. Prime: in at least one candidate key.</p></div>
+</div></section>
+
+<!-- ============ 6 COUNTING SUPERKEYS ============ -->
+<section id="superkeys" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Counting superkeys</h2>
+ <div class="text"><p>Every set that contains a superkey is itself a superkey: extra attributes cannot make two equal tuples out of different ones. So the superkeys of R are exactly the sets that contain at least one candidate key, and counting them is counting supersets. Let R have n attributes.</p></div>
+ <h3>One candidate key</h3>
+ <div class="text"><p>If K, of k attributes, is the only candidate key, a superkey is K together with any choice of the other n − k attributes. Each of those is in or out, so there are 2<sup>n − k</sup> superkeys. R(A, B, C, D, E) with the single key AB has 2<sup>3</sup> = 8.</p></div>
+ <h3>Two candidate keys</h3>
+ <div class="text"><p>Count the supersets of each key and add. The sets that contain both keys were counted twice; they are the supersets of K<sub>1</sub> ∪ K<sub>2</sub>, so take those away once. The count is 2<sup>n − |K<sub>1</sub>|</sup> + 2<sup>n − |K<sub>2</sub>|</sup> − 2<sup>n − |K<sub>1</sub> ∪ K<sub>2</sub>|</sup>.</p><p>R(A, B, C, D) with the keys A and B has 2<sup>3</sup> + 2<sup>3</sup> − 2<sup>2</sup> = 8 + 8 − 4 = 12 superkeys. The drawing lists them.</p></div>
+ <figure><div id="fig-venn"></div><figcaption>Superkeys of R(A, B, C, D) with the keys A and B. Each circle holds 8 sets; the 4 in the overlap contain both keys.</figcaption></figure>
+ <h3>Three or more keys</h3>
+ <div class="text"><p>The same idea, called inclusion–exclusion: add the counts for each key, take away the counts for each pair of keys, add back the counts for each three keys, and so on, always using the union of the keys in the group. The supersets of a set S number 2<sup>n − |S|</sup>. For R(A, B, C, D, E) with the keys A, B and CD:</p></div>
+ <pre class="calc">each key:  A 16, B 16, CD 8      40
+pairs:     AB 8, ACD 4, BCD 4    16
+all three: ABCD 2                 2
+superkeys = 40 − 16 + 2 = 26</pre>
+ <h3>When only FDs are given</h3>
+ <div class="text"><p>Find the candidate keys first (Chapter 5), then count. For a small R you can also check by closure: a set is a superkey exactly when its closure is R. Two extreme cases are worth knowing. If all n attributes together form the only key, there is just 1 superkey. If every single attribute is a key, every non-empty set is a superkey: 2<sup>n</sup> − 1, the most any relation can have.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>The maximum number of superkeys for the relation schema R(E, F, G, H) with E as the key is _____.</p></div>
+ <div class="text"><p>With E as the only candidate key, a superkey is E together with any choice of F, G and H, each in or out: 2<sup>3</sup> = 8. <strong>Answer: 8</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Which of the following is NOT a superkey in a relational schema with attributes V, W, X, Y, Z and primary key VY?</p><p>(A) VXYZ (B) VWXZ (C) VWXY (D) VWXYZ</p></div>
+ <div class="text"><p>VY is the only key given, so a superkey must contain both V and Y. VXYZ, VWXY and VWXYZ contain both; VWXZ has no Y. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Consider a relation R(A, B, C, D, E) with the following three functional dependencies.</p><p>AB → C; BC → D; C → E;</p><p>The number of superkeys in the relation R is __________.</p></div>
+ <div class="text"><p>A and B are on no right side, so every key contains both. AB<sup>+</sup>: AB → C adds C, BC → D adds D and C → E adds E, so AB<sup>+</sup> is all of R and AB is the only candidate key. The superkeys are AB with any choice of C, D and E: 2<sup>3</sup> = 8. <strong>Answer: 8</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider a relational database schema with a relation R(A, B, C, D). If {A, B} and {A, C} are the only two candidate keys of the relation R, then the number of superkeys of relation R is ______. (answer in integer)</p></div>
+ <div class="text"><p>Supersets of AB: C and D in or out, 2<sup>2</sup> = 4. Supersets of AC: 4 as well. Counted twice: the supersets of AB ∪ AC = ABC, which number 2<sup>1</sup> = 2. So 4 + 4 − 2 = 6: AB, AC, ABC, ABD, ACD and ABCD. <strong>Answer: 6</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>One key of k attributes among n: 2<sup>n − k</sup> superkeys. Two keys: add both counts and take away the count for their union. Write the sets out when n is small; it takes a minute and catches slips.</p></div>
+ <div class="box trap"><b>Trap</b><p>Adding the supersets of each key counts a set that contains two keys twice. ABC contains both AB and AC; it is one superkey, not two.</p></div>
+ <div class="box key"><b>Remember</b><p>Superkeys are the supersets of the candidate keys. A relation with n attributes has at least 1 and at most 2<sup>n</sup> − 1 superkeys.</p></div>
+</div></section>
+
+<!-- ============ 7 MINIMAL COVER ============ -->
+<section id="cover" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Equivalent sets and the minimal cover</h2>
+ <div class="text"><p>Different sets of FDs can say the same thing. {A → B, B → C} and {A → B, B → C, A → C} hold on exactly the same instances, because the third FD of the second set follows from the first two. Checking a table against a smaller set is less work, and the smallest form of a set, its minimal cover, is where the 3NF method of Chapter 13 starts.</p></div>
+ <h3>Equivalent sets</h3>
+ <div class="text"><p>Two sets F and G are <strong>equivalent</strong> when F<sup>+</sup> = G<sup>+</sup>: every FD of G follows from F, and every FD of F follows from G. Each check is one closure: X → Y of G follows from F when Y ⊆ X<sup>+</sup>, computed with F. Both directions are needed.</p><p>F = {A → B, B → C} and G = {A → B, B → C, A → C} are equivalent: with F, A<sup>+</sup> = {A, B, C} holds C, so A → C follows, and the other two FDs of G are in F; every FD of F is in G. F and H = {A → C, B → C} are not: with H, A<sup>+</sup> = {A, C}, so A → B does not follow. Every FD of H follows from F, but that is only one direction.</p></div>
+ <h3>The minimal cover</h3>
+ <div class="text"><p>A set G is a <strong>minimal cover</strong> of F, also called a canonical cover or an irreducible set, when G is equivalent to F and:</p><ul class="pts">
+  <li>every right side is a single attribute;</li>
+  <li>no left side has an <strong>extraneous</strong> attribute: dropping any attribute from a left side changes what the set implies;</li>
+  <li>no FD is <strong>redundant</strong>: dropping any whole FD changes what the set implies.</li>
+ </ul><p>Find one in three steps, in this order:</p><ul class="pts">
+  <li><strong>Split</strong> the right sides: X → YZ becomes X → Y and X → Z.</li>
+  <li><strong>Trim</strong> the left sides: in XA → B, the attribute A is extraneous when B ∈ X<sup>+</sup>, computed with the whole current set. Then XA → B becomes X → B.</li>
+  <li><strong>Drop</strong> redundant FDs: X → B is redundant when B ∈ X<sup>+</sup>, computed with all the other FDs but not X → B itself. Drop it, and test the next FD against what is left.</li>
+ </ul><p>Take F = {A → BC, B → C, AB → D, AD → C}.</p></div>
+ <pre class="calc">1 split: A → B, A → C, B → C,
+         AB → D, AD → C
+2 trim:  A<sup>+</sup> = {A, B, C, D}, so
+         AB → D  becomes  A → D
+         AD → C  becomes  A → C
+3 drop:  A → C, since A → B → C
+cover:   A → B, B → C, A → D</pre>
+ <div class="text"><p>In step 2, A<sup>+</sup> already holds D and C, so B is extraneous in AB → D and D is extraneous in AD → C. The second change only repeats A → C. In step 3, A → C goes, because A → B and B → C give it. The other three each add something nothing else gives: without A → B, A<sup>+</sup> = {A, D}; without B → C, B<sup>+</sup> = {B}; without A → D, A<sup>+</sup> = {A, B, C}.</p></div>
+ <figure><div id="fig-cover"></div><figcaption>The three steps on F. Changed FDs are shaded, dropped ones are struck out, and the cover keeps three.</figcaption></figure>
+ <h3>Why the order matters</h3>
+ <div class="text"><p>Trimming a left side can make another FD redundant, as AD → C became a second copy of A → C above, so dropping must come after trimming. The other way round is safe: dropping a redundant FD does not change any closure, so it never makes a left side attribute extraneous.</p></div>
+ <h3>More than one minimal cover</h3>
+ <div class="text"><p>A set can have several minimal covers, depending on the order of the tests. In F = {A → B, B → A, A → C, B → C}, A → C is redundant (A → B → C) and so is B → C (B → A → C), but not both: once one goes, the other is needed. So {A → B, B → A, A → C} and {A → B, B → A, B → C} are both minimal covers of F. All minimal covers of a set are equivalent to it, but they need not list the same FDs.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>The following functional dependencies hold true for the relational schema R{V, W, X, Y, Z}:</p><p>V → W<br>VW → X<br>Y → VX<br>Y → Z</p><p>Which of the following is irreducible equivalent for this set of functional dependencies?</p><p>(A) V → W, V → X, Y → V, Y → Z (B) V → W, W → X, Y → V, Y → Z (C) V → W, V → X, Y → V, Y → X, Y → Z (D) V → W, W → X, Y → V, Y → X, Y → Z</p></div>
+ <div class="text"><p>Split Y → VX into Y → V and Y → X. In VW → X, W is extraneous: V<sup>+</sup> = {V, W, X} already holds X, so it becomes V → X. Now Y → X is redundant, since Y → V and V → X give it. Nothing else can go: V → W, V → X, Y → V and Y → Z each add an attribute that no other FD gives. That is option (A). (B) and (D) contain W → X, which does not follow (W<sup>+</sup> = {W}), and (C) keeps the redundant Y → X. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Split, trim, drop: single right sides first, then extraneous left attributes, then whole redundant FDs. Every test is one closure.</p></div>
+ <div class="box trap"><b>Trap</b><p>To test whether an FD is redundant, compute the closure without that FD. Computed with it, the closure always contains its right side, and every FD would look redundant.</p></div>
+ <div class="box key"><b>Remember</b><p>Minimal cover: equivalent to F, single right sides, no extraneous left attributes, no redundant FDs. It need not be unique.</p></div>
+</div></section>
+
+<!-- ============ 8 1NF AND 2NF ============ -->
+<section id="nf12" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>First and second normal form</h2>
+ <h3>First normal form</h3>
+ <div class="text"><p>A relation is in <strong>first normal form</strong> (1NF) when every attribute of every tuple holds one <strong>atomic</strong> value: not a set, not a list, not a record of several parts. The relational model takes 1NF for granted, and every higher normal form builds on it.</p><p>A student with two email addresses breaks 1NF if both sit in one cell:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>roll</th><th>name</th><th>emails</th></tr></thead>
+  <tbody>
+   <tr><td data-l="roll">1</td><td data-l="name">Asha</td><td data-l="emails">asha@cs, asha@home</td></tr>
+   <tr><td data-l="roll">2</td><td data-l="name">Ravi</td><td data-l="emails">ravi@cs</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The cure is a table of its own for the many-valued fact, with one row for each value: Student(roll, name) and Email(roll, email), where Email has the key (roll, email) and holds (1, asha@cs), (1, asha@home) and (2, ravi@cs). A <strong>composite</strong> attribute, such as an address kept as one value made of a street and a city, is split into simple attributes, street and city. Columns such as email1 and email2 are a list in disguise and belong in a table of their own as well.</p><p>1NF says nothing about keys or FDs. A 1NF relation may have a key of several attributes, several candidate keys and any number of foreign keys; those matter only from 2NF on.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following statements about a relation R in first normal form (1NF) is/are TRUE ?</p><p>(A) R can have a multi-attribute key (B) R cannot have a foreign key (C) R cannot have a composite attribute (D) R cannot have more than one candidate key</p></div>
+ <div class="text"><p>1NF asks only for atomic values. (A) is true: a key of several attributes is allowed. (B) is false: 1NF says nothing about foreign keys. (C) is true: a composite attribute holds a value with parts, which is not atomic; its parts must become separate attributes. (D) is false: a relation may have many candidate keys. <strong>Answer: (A), (C)</strong>.</p></div>
+ <h3>Full and partial dependencies</h3>
+ <div class="text"><p>An FD X → A is <strong>full</strong> when no proper subset of X determines A, and <strong>partial</strong> when some proper subset does. Take Enrol(roll, course, name, title, grade) with roll → name, course → title and roll, course → grade. Its key is (roll, course). grade depends fully on the key: neither roll nor course alone fixes it. name depends on the key only partially, since roll alone fixes it; in the same way, title depends on course alone.</p></div>
+ <h3>Second normal form</h3>
+ <div class="text"><p>A relation is in <strong>second normal form</strong> (2NF) when it is in 1NF and no <strong>non-prime</strong> attribute depends partially on any candidate key. Every non-prime attribute must need the whole of every candidate key. Enrol fails twice: name and title are non-prime, and each depends on half of the key.</p></div>
+ <figure><div id="fig-partial"></div><figcaption>Enrol’s FDs drawn over its attributes. name and title hang from one part of the key each: two partial dependencies.</figcaption></figure>
+ <div class="text"><p>The cure is to move each partial dependency into a table of its own, keeping its left side in the original table to join on:</p></div>
+ <pre class="calc">Student(roll, name)
+Course(course, title)
+Enrol(roll, course, grade)</pre>
+ <div class="text"><p>Now name is stored once for each student and title once for each course, however many enrolments there are. Two quick facts save time:</p><ul class="pts">
+  <li>if every candidate key is a single attribute, no key has a proper part, so the relation is in 2NF;</li>
+  <li>if every attribute is prime, there is no non-prime attribute to test, so the relation is in 2NF.</li>
+ </ul><p>A safe test: for each candidate key K and each proper subset X of K, compute X<sup>+</sup>. If it contains a non-prime attribute, 2NF fails. With keys of two attributes this is just two closures for each key.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A database of research articles in a journal uses the following schema.</p><p>(VOLUME, NUMBER, STARTPAGE, ENDPAGE, TITLE, YEAR, PRICE)</p><p>The primary key is (VOLUME, NUMBER, STARTPAGE, ENDPAGE) and the following functional dependencies exist in the schema.</p><p>(VOLUME, NUMBER, STARTPAGE, ENDPAGE) → TITLE<br>(VOLUME, NUMBER) → YEAR<br>(VOLUME, NUMBER, STARTPAGE, ENDPAGE) → PRICE</p><p>The database is redesigned to use the following schemas.</p><p>(VOLUME, NUMBER, STARTPAGE, ENDPAGE, TITLE, PRICE)<br>(VOLUME, NUMBER, YEAR)</p><p>Which is the weakest normal form that the new database satisfies, but the old one does not?</p><p>(A) 1NF (B) 2NF (C) 3NF (D) BCNF</p></div>
+ <div class="text"><p>In the old table the key is (VOLUME, NUMBER, STARTPAGE, ENDPAGE), and YEAR depends on (VOLUME, NUMBER), a proper part of it. YEAR is non-prime, so this is a partial dependency: the old table is in 1NF but not in 2NF. In the new tables every FD has a whole key on its left: the first has the old key, and the second has the key (VOLUME, NUMBER). Both are in BCNF, so the new design is in 2NF, 3NF and BCNF. The weakest of these that the old design lacks is 2NF. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>A partial dependency has part of a key on its left and a non-prime attribute on its right. Only single-attribute keys? Then the relation is in 2NF without any work.</p></div>
+ <div class="box trap"><b>Trap</b><p>2NF only cares about non-prime attributes. If part of a key determines a prime attribute, that is no partial dependency, and 2NF allows it.</p></div>
+ <div class="box key"><b>Remember</b><p>1NF: atomic values only. 2NF: 1NF, and every non-prime attribute depends on the whole of every candidate key.</p></div>
+</div></section>
+
+<!-- ============ 9 3NF AND BCNF ============ -->
+<section id="nf3" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Third normal form and BCNF</h2>
+ <div class="text"><p>2NF stops an attribute from depending on part of a key. It does not stop an attribute from depending on something that is not a key at all, and that is where the redundancy of Chapter 1 came from.</p></div>
+ <h3>Transitive dependencies</h3>
+ <div class="text"><p>Take Student(roll, name, dept, hod) with roll → name, roll → dept and dept → hod. The only key is roll, a single attribute, so Student is in 2NF. Yet hod depends on roll only through dept: roll → dept → hod. Every student of CSE repeats “Rao heads CSE”.</p><p>A non-prime attribute A is <strong>transitively dependent</strong> on a key K when K → X and X → A for some set X that is not a superkey and does not contain A. Here X is {dept}.</p></div>
+ <figure><div id="fig-transitive"></div><figcaption>Student’s FDs. hod reaches the key only through dept, which is not a key: a transitive dependency.</figcaption></figure>
+ <h3>Third normal form</h3>
+ <div class="text"><p>A relation R is in <strong>third normal form</strong> (3NF) when, for every non-trivial FD X → A that holds on R, with A a single attribute, at least one of these is true:</p><ul class="pts">
+  <li>X is a superkey of R, or</li>
+  <li>A is prime.</li>
+ </ul><p>Put another way: R is in 2NF, and no non-prime attribute is transitively dependent on a key. Student fails, because dept → hod has a left side that is not a superkey and a right side that is not prime. Splitting it off gives Student(roll, name, dept) and Dept(dept, hod), the split drawn at the top of this book.</p></div>
+ <h3>Boyce–Codd normal form</h3>
+ <div class="text"><p>A relation R is in <strong>Boyce–Codd normal form</strong> (BCNF) when, for every non-trivial FD X → A that holds on R, X is a superkey. There is no second case: every determinant must be a superkey.</p><p>The difference shows in Teach(student, course, teacher). Each teacher teaches one course, so teacher → course, and a student takes each course from one teacher, so student, course → teacher. The candidate keys are (student, course) and (student, teacher), and all three attributes are prime.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>student</th><th>course</th><th>teacher</th></tr></thead>
+  <tbody>
+   <tr><td data-l="student">Asha</td><td data-l="course">DB</td><td data-l="teacher">Rao</td></tr>
+   <tr><td data-l="student">Ravi</td><td data-l="course">DB</td><td data-l="teacher">Rao</td></tr>
+   <tr><td data-l="student">Asha</td><td data-l="course">OS</td><td data-l="teacher">Sen</td></tr>
+   <tr><td data-l="student">Meera</td><td data-l="course">DB</td><td data-l="teacher">Iyer</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>teacher → course has a left side that is not a superkey, but its right side is prime: 3NF allows it and BCNF does not. Teach is in 3NF but not in BCNF, and the leftover redundancy is real: “Rao teaches DB” is stored once for every student Rao teaches.</p></div>
+ <h3>Testing one FD</h3>
+ <div class="text"><p>For each non-trivial FD X → A, with A a single attribute, three questions tell you which normal forms it breaks.</p></div>
+ <figure><div id="fig-test"></div><figcaption>Three questions for each FD X → A. The answer at the bottom names the first normal form that the FD breaks.</figcaption></figure>
+ <h3>Facts GATE asks about</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF.</strong> BCNF’s condition is 3NF’s first case, and a partial dependency on a non-prime attribute breaks 3NF too, so each form is stricter than the one before.</li>
+  <li><strong>Two attributes: always BCNF.</strong> With attributes A and B, the only non-trivial FDs possible are A → B and B → A. If A → B holds, A determines both attributes and is a superkey; the same goes for B.</li>
+  <li><strong>All attributes prime: always 3NF,</strong> because the second case covers every FD; but not always BCNF, as Teach shows.</li>
+  <li><strong>3NF with only single-attribute keys: BCNF.</strong> An FD X → A that breaks BCNF in a 3NF relation needs a prime A, so A is a key by itself, and then X → A makes X a superkey after all.</li>
+  <li>More generally, a relation in 3NF but not in BCNF has two candidate keys of at least two attributes each that share an attribute, like (student, course) and (student, teacher).</li>
+ </ul></div>
+ <figure><div id="fig-nested"></div><figcaption>Each normal form lies inside the one before it. Teach sits in 3NF but outside BCNF.</figcaption></figure>
+ <div class="box key"><b>GATE 2012</b><p>Which of the following is TRUE?</p><p>(A) Every relation in 3NF is also in BCNF (B) A relation R is in 3NF if every non-prime attribute of R is fully functionally dependent on every key of R (C) Every relation in BCNF is also in 3NF (D) No relation can be in both BCNF and 3NF</p></div>
+ <div class="text"><p>(C) is true: BCNF asks that every determinant be a superkey, which is the first case of 3NF, so every BCNF relation passes the 3NF test. (A) is false: Teach is in 3NF but not in BCNF. (B) is the definition of 2NF, not 3NF: it allows a transitive dependency. (D) is false: every BCNF relation is in 3NF. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Which one of the following statements is FALSE?</p><p>(A) Any relation with two attributes is in BCNF. (B) A relation in which every key has only one attribute is in 2NF. (C) A prime attribute can be transitively dependent on a key in a 3NF relation. (D) A prime attribute can be transitively dependent on a key in a BCNF relation.</p></div>
+ <div class="text"><p>(A) is true: two attributes always give BCNF. (B) is true: a partial dependency needs a key with a proper part, and one-attribute keys have none. (C) is true: 3NF allows X → A with X not a superkey when A is prime, so a prime attribute may depend on a key through a non-key; teacher → course in Teach is one. (D) is false: BCNF allows no X → A with X not a superkey, whether A is prime or not. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider a relational table R that is in 3NF, but not in BCNF. Which one of the following statements is TRUE?</p><p>(A) R has a nontrivial functional dependency X → A, where X is not a superkey and A is a prime attribute. (B) R has a nontrivial functional dependency X → A, where X is not a superkey and A is a non-prime attribute and X is not a proper subset of any key. (C) R has a nontrivial functional dependency X → A, where X is not a superkey and A is a non-prime attribute and X is a proper subset of some key. (D) A cell in R holds a set instead of an atomic value.</p></div>
+ <div class="text"><p>Not in BCNF: some non-trivial X → A has X not a superkey. In 3NF all the same: that FD must pass 3NF’s second case, so A is prime. That is (A). (B) and (C) describe a transitive and a partial dependency on a non-prime attribute, either of which breaks 3NF, and (D) breaks 1NF. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Given the following two statements:</p><p>S1: Every table with two single-valued attributes is in 1NF, 2NF, 3NF and BCNF.</p><p>S2: AB → C, D → E, E → C is a minimal cover for the set of functional dependencies AB → C, D → E, AB → E, E → C.</p><p>Which one of the following is CORRECT?</p><p>(A) S1 is TRUE and S2 is FALSE. (B) Both S1 and S2 are TRUE. (C) S1 is FALSE and S2 is TRUE. (D) Both S1 and S2 are FALSE.</p></div>
+ <div class="text"><p>S1 is true: a table with two attributes is in BCNF, and so in 3NF, 2NF and 1NF. S2 is false: with {AB → C, D → E, E → C}, AB<sup>+</sup> = {A, B, C}, which lacks E, so AB → E is lost and the two sets are not equivalent. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>3NF test for X → A: X is a superkey, or A is prime. BCNF test: X is a superkey, and nothing else will do.</p></div>
+ <div class="box trap"><b>Trap</b><p>All attributes prime gives 3NF, not BCNF. Two attributes gives BCNF. Do not mix the two up.</p></div>
+ <div class="box key"><b>Remember</b><p>2NF: no partial dependencies. 3NF: no transitive dependencies either. BCNF: every determinant a superkey. BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF.</p></div>
+</div></section>
+
+<!-- ============ 10 HIGHEST NORMAL FORM ============ -->
+<section id="highest" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Finding the normal form of a schema</h2>
+ <div class="text"><p>Most GATE questions on this chapter give a relation and its FDs and ask for the highest normal form it reaches. Four steps answer them.</p><ul class="pts">
+  <li><strong>Find every candidate key</strong> (Chapter 5).</li>
+  <li><strong>Mark the prime attributes:</strong> those in some candidate key.</li>
+  <li><strong>Give each FD a verdict.</strong> Split right sides, ignore trivial parts, and ask the three questions of Chapter 9 about each X → A. X a superkey: fine. Otherwise A prime: breaks BCNF only. Otherwise X a proper part of a key: breaks 2NF. Otherwise: breaks 3NF.</li>
+  <li><strong>The worst verdict decides.</strong> An FD that breaks 2NF puts R in 1NF. Otherwise one that breaks 3NF puts it in 2NF. Otherwise one that breaks BCNF puts it in 3NF. Otherwise R is in BCNF.</li>
+ </ul><p>Checking the given FDs is enough for 3NF and BCNF: if some implied FD breaks one of them, some given FD does too. It is not always enough for 2NF: a partial dependency can hide among the implied FDs, as the next section shows. The table works five small examples.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Relation and FDs</th><th>Keys</th><th>Worst FD</th><th>Highest form</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Relation and FDs">R(A, B, C, D): AB → C, B → D</td><td data-l="Keys">AB</td><td data-l="Worst FD">B → D, partial</td><td data-l="Highest form">1NF</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C, D): AB → C, C → D</td><td data-l="Keys">AB</td><td data-l="Worst FD">C → D, transitive</td><td data-l="Highest form">2NF</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C, D, E): AB → C, C → D, D → E</td><td data-l="Keys">AB</td><td data-l="Worst FD">C → D and D → E, transitive</td><td data-l="Highest form">2NF</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C): AB → C, C → B</td><td data-l="Keys">AB, AC</td><td data-l="Worst FD">C → B, B prime</td><td data-l="Highest form">3NF</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C, D): A → BCD, B → A</td><td data-l="Keys">A, B</td><td data-l="Worst FD">none: every left side is a key</td><td data-l="Highest form">BCNF</td></tr>
+  </tbody>
+ </table></div>
+ <h3>A partial dependency in hiding</h3>
+ <div class="text"><p>Take R(A, B, C, D) with A → C, C → A and AC → D. B is the core, and the keys are AB and BC. Looked at one by one, the given FDs show no partial dependency: A → C and C → A have prime right sides, and AC is not part of any key. But AC → D has an extraneous attribute, since A → C: it really says A → D, and A is part of the key AB while D is non-prime. R is only in 1NF. Trimming the left sides first (Chapter 7) shows this one.</p><p>A chain of FDs can hide a partial dependency that trimming does not show. Take R(A, B, C, D, E) with AB → C, AC → B and BC → D. A and E are on no right side, and the keys are ABE and ACE, so D is the only non-prime attribute. No left side can be trimmed, and the verdicts are “breaks BCNF only” for AB → C and AC → B and “breaks 3NF” for BC → D, which point to 2NF. Yet AB<sup>+</sup> = {A, B, C, D}: AB → C, then BC → D. AB is a proper part of the key ABE, so AB → D is a partial dependency, and R is only in 1NF.</p><p>So when the verdicts point to 2NF, finish with the safe test of Chapter 8: compute X<sup>+</sup> for each proper part X of each key, and look for a non-prime attribute.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Consider the following relational schemes for a library database:</p><p>Book (Title, Author, Catalog_no, Publisher, Year, Price)<br>Collection (Title, Author, Catalog_no)</p><p>with the following functional dependencies:</p><p>I. Title Author → Catalog_no<br>II. Catalog_no → Title Author Publisher Year<br>III. Publisher Title Year → Price</p><p>Assume {Author,Title} is the key for both schemes. Which of the following statements is true?</p><p>(A) Both Book and Collection are in BCNF (B) Both Book and Collection are in 3NF only (C) Book is in 2NF and Collection is in 3NF (D) Both Book and Collection are in 2NF only</p></div>
+ <div class="text"><p>Book: Catalog_no → Title Author Publisher Year, and then Publisher Title Year → Price, so Catalog_no determines everything and is a key as well as {Title, Author}. The prime attributes are Title, Author and Catalog_no. Publisher Title Year → Price has a left side that is not a superkey (it does not fix Author) and a non-prime right side, so Book is not in 3NF. No proper part of a key, Title alone or Author alone, determines anything, so there is no partial dependency: Book is in 2NF. Collection(Title, Author, Catalog_no) has Title Author → Catalog_no and Catalog_no → Title Author, both with a key on the left: it is in BCNF, and so in 3NF. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Common Data for Questions 55 and 56: Consider the following relational schema:</p><p>Suppliers(<u>sid: integer</u>, sname:string, city:string, street:string)<br>Parts(<u>pid:integer</u>, pname:string, color:string)<br>Catalog(<u>sid:integer, pid:integer</u>, cost:real)</p><p>Assume that, in the suppliers relation above, each supplier and each street within a city has a unique name, and (sname, city) forms a candidate key. No other functional dependencies are implied other than those implied by primary and candidate keys. Which one of the following is TRUE about the above schema?</p><p>(A) The schema is in BCNF. (B) The schema is in 3NF but not in BCNF. (C) The schema is in 2NF but not in 3NF. (D) The schema is not in 2NF.</p></div>
+ <div class="text"><p>The only FDs are those of the keys: sid in Suppliers, along with (sname, city); pid in Parts; (sid, pid) in Catalog. Every left side is a superkey of its relation, so each relation is in BCNF. The rule about street names adds no FD: many suppliers may share a street. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>Statement for Linked Answer Questions 54 and 55:</p><p>Relation R has eight attributes ABCDEFGH. Fields of R contain only atomic values. F = {CH → G, A → BC, B → CFH, E → A, F → EG} is a set of functional dependencies (FDs) so that F<sup>+</sup> is exactly the set of FDs that hold for R.</p><p>The relation R is</p><p>(A) in 1NF, but not in 2NF. (B) in 2NF, but not in 3NF. (C) in 3NF, but not in BCNF. (D) in BCNF.</p></div>
+ <div class="text"><p>From the question before, the keys are AD, BD, DE and DF, so A, B, D, E and F are prime and C, G and H are non-prime. A → BC has A, a proper part of the key AD, on its left and the non-prime C on its right: a partial dependency. R is not in 2NF; its values are atomic, so it is in 1NF. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Consider the following four relational schemas. For each schema, all non-trivial functional dependencies are listed. The underlined attributes are the respective primary keys.</p><p>Schema I: Registration (<u>rollno</u>, courses)<br>Field ‘courses’ is a set-valued attribute containing the set of courses a student has registered for.<br>Non-trivial functional dependency:<br>rollno → courses</p><p>Schema II: Registration (<u>rollno, courseid</u>, email)<br>Non-trivial functional dependencies:<br>rollno, courseid → email<br>email → rollno</p><p>Schema III: Registration (<u>rollno, courseid</u>, marks, grade)<br>Non-trivial functional dependencies:<br>rollno, courseid → marks, grade<br>marks → grade</p><p>Schema IV: Registration (<u>rollno, courseid</u>, credit)<br>Non-trivial functional dependencies:<br>rollno, courseid → credit<br>courseid → credit</p><p>Which one of the relational schemas above is in 3NF but not in BCNF?</p><p>(A) Schema I (B) Schema II (C) Schema III (D) Schema IV</p></div>
+ <div class="text"><p>Schema I: courses holds a set, so it is not even in 1NF. Schema II: the keys are (rollno, courseid) and (email, courseid), so all three attributes are prime. email → rollno has a left side that is not a superkey and a prime right side: 3NF holds and BCNF fails. Schema III: marks → grade has a left side that is not a superkey and a non-prime right side: 3NF fails. Schema IV: courseid → credit puts part of the key on the left and a non-prime attribute on the right: 2NF fails. <strong>Answer: (B)</strong>.</p></div>
+ <figure><div id="fig-q2018152"></div><figcaption>Schemas II to IV of GATE 2018. Of the FDs without a key on the left, only email → rollno ends at a prime attribute.</figcaption></figure>
+ <div class="box key"><b>GATE 2025</b><p>Consider the following relational schema along with all the functional dependencies that hold on them.</p><p>R1(A, B, C, D, E): {D → E, EA → B, EB → C}</p><p>R2(A, B, C, D): {A → D, A → B, C → A}</p><p>Which of the following statement(s) is/are TRUE?</p><p>(A) R1 is in 3NF (B) R2 is in 3NF (C) R1 is NOT in 3NF (D) R2 is NOT in 3NF</p></div>
+ <div class="text"><p>R1: A and D are on no right side, and AD<sup>+</sup> = {A, B, C, D, E} (D → E, EA → B, EB → C), so AD is the only key and B, C and E are non-prime. D → E has D, a proper part of the key, on its left: a partial dependency, so R1 is not in 2NF and not in 3NF. R2: C is on no right side and C<sup>+</sup> = {A, B, C, D}, so C is the only key. A → D has a left side that is not a superkey and a non-prime right side: R2 is not in 3NF (it is in 2NF, since its key has one attribute). So (C) and (D) are true, and (A) and (B) are false. <strong>Answer: (C), (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Keys first, prime attributes second, then one verdict for each FD. The lowest verdict is the answer; if it points to 2NF, confirm it with the safe test.</p></div>
+ <div class="box trap"><b>Trap</b><p>The given FDs can hide a partial dependency: with A → C, the FD AC → D is really A → D, and AB → C with BC → D gives AB → D.</p></div>
+ <div class="box key"><b>Remember</b><p>Some FD breaks 2NF: 1NF. Otherwise, some FD breaks 3NF: 2NF. Otherwise, some FD breaks BCNF: 3NF. Otherwise BCNF.</p></div>
+</div></section>
+
+<!-- ============ 11 LOSSLESS JOIN ============ -->
+<section id="lossless" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Lossless-join decomposition</h2>
+ <div class="text"><p>Splitting a table is safe only if the pieces can be put back together. This chapter is about that first promise.</p></div>
+ <h3>Spurious tuples</h3>
+ <div class="text"><p>A <strong>decomposition</strong> of R is a set of schemas R<sub>1</sub>, …, R<sub>n</sub> whose attributes together are all of R. Each piece holds the projection of R’s rows onto its attributes, with repeated rows removed. Joining the pieces back always returns every original row: each row’s parts are in the pieces, and they agree on the shared columns. The danger is <strong>extra</strong> rows.</p><p>Take Student(roll, name, dept) with the rows (1, Asha, CSE), (2, Asha, EE) and (3, Ravi, CSE), and split it into (roll, name) and (name, dept). The join pairs rows with equal names, and each Asha row of one piece meets both Asha rows of the other. Out come five rows, two of them false: (1, Asha, EE) and (2, Asha, CSE). Such rows are <strong>spurious tuples</strong>.</p></div>
+ <figure><div id="fig-spurious"></div><figcaption>Splitting on name, which is not a key of either piece. The join returns the three true rows and two spurious ones.</figcaption></figure>
+ <div class="text"><p>Nothing in the pieces says which department each Asha belongs to, so the split has lost information even though it lost no row. Split Student into (roll, name) and (roll, dept) instead: roll is a key of both pieces, each row meets exactly one partner, and the join gives back the three rows exactly.</p><p>A decomposition is <strong>lossless</strong>, or a lossless-join decomposition, when for every instance that satisfies F, the join of the projections equals the original. Otherwise it is <strong>lossy</strong>.</p></div>
+ <h3>The test for two pieces</h3>
+ <div class="text"><p>R<sub>1</sub> and R<sub>2</sub> form a lossless decomposition of R exactly when their shared attributes determine all of one piece:</p></div>
+ <pre class="calc">lossless  ⇔  R1 ∩ R2 → R1
+         or  R1 ∩ R2 → R2</pre>
+ <div class="text"><p>In words: the shared attributes must be a superkey of at least one piece. Then each row of the other piece meets at most one partner, and no spurious row can form. Compute (R<sub>1</sub> ∩ R<sub>2</sub>)<sup>+</sup> and see whether it covers either piece. For Student: (roll, name) ∩ (name, dept) = {name}, and name<sup>+</sup> = {name}, so that split is lossy; (roll, name) ∩ (roll, dept) = {roll}, a key, so that one is lossless. Pieces with no shared attribute at all join every row with every row, and are lossy.</p></div>
+ <h3>More pieces: join two at a time</h3>
+ <div class="text"><p>With three or more pieces, join them one pair at a time and check each join with the two-piece test, always using the FDs of R. If every join on the way is lossless and the last result holds every attribute, the decomposition is lossless. A badly chosen order can fail where a better one succeeds, so start with pieces whose shared attributes are a key of one of them.</p></div>
+ <h3>The chase</h3>
+ <div class="text"><p>The test that settles any number of pieces is a table called a <strong>tableau</strong>. Make one row for each piece and one column for each attribute of R. Write a where the piece has the attribute, and b with the row’s number where it does not. Then use the FDs: for X → A, whenever two rows agree on every column of X, make them agree on A. If either has a, both get a; otherwise both get the same b. Repeat until nothing changes. The decomposition is lossless exactly when some row has become all a.</p><p>Take R(A, B, C, D, E) with F = {A → B, C → D, AC → E}, split into AB, CD and ACE.</p></div>
+ <figure><div id="fig-chase"></div><figcaption>The tableau before and after the chase. Two FDs fill in row 3, the ACE piece, until it is all a.</figcaption></figure>
+ <pre class="calc">A → B: rows 1 and 3 agree on A,
+       so row 3 gets B = a
+C → D: rows 2 and 3 agree on C,
+       so row 3 gets D = a
+row 3 is now all a: lossless</pre>
+ <div class="text"><p>Joining two at a time agrees, if the order is right: AB and CD share nothing, so joining them first fails, but AB ⋈ ACE shares A, a key of AB, and the result shares C, a key of CD, with the last piece.</p><p>Why the chase works: think of the tableau as one row t of the join. t has the a values, and each piece’s row stands for a row of R that agrees with t on that piece. The FDs tell us more about those rows of R. A row that becomes all a is a row of R equal to t, so t was never spurious. With the two pieces AB and CD of R(A, B, C, D) under A → B and C → D, the rows share no a column, no FD applies, and the decomposition is lossy.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the relation R(P, Q, S, T, X, Y, Z, W) with the following functional dependencies.</p><p>PQ → X; P → YX; Q → Y; Y → ZW</p><p>Consider the decomposition of the relation R into the constituent relations according to the following two decomposition schemes.</p><p>D<sub>1</sub>: R = [(P, Q, S, T); (P, T, X); (Q, Y); (Y, Z, W)]<br>D<sub>2</sub>: R = [(P, Q, S); (T, X); (Q, Y); (Y, Z, W)]</p><p>Which one of the following options is correct?</p><p>(A) D<sub>1</sub> is a lossless decomposition, but D<sub>2</sub> is a lossy decomposition. (B) D<sub>1</sub> is a lossy decomposition, but D<sub>2</sub> is a lossless decomposition. (C) Both D<sub>1</sub> and D<sub>2</sub> are lossless decompositions. (D) Both D<sub>1</sub> and D<sub>2</sub> are lossy decompositions.</p></div>
+ <div class="text"><p>D<sub>1</sub>, joined two at a time. (Q, Y) ⋈ (Y, Z, W): they share Y, and Y → ZW makes Y a key of (Y, Z, W), so this join is lossless and gives (Q, Y, Z, W). Join that with (P, Q, S, T): they share Q, and Q<sup>+</sup> = {Q, Y, Z, W} covers (Q, Y, Z, W), so this join is lossless too. Join the result with (P, T, X): they share P and T, and P → X makes PT a key of (P, T, X). Every attribute is back, so D<sub>1</sub> is lossless. D<sub>2</sub>: (T, X) shares no attribute with the other three pieces, so its join with them is a cross product, and D<sub>2</sub> is lossy. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider a relational schema team(name, city, owner), with functional dependencies {name → city, name → owner}.</p><p>The relation team is decomposed into two relations, t1(name, city) and t2(name, owner). Which of the following statement(s) is/are TRUE?</p><p>(A) The relation team is NOT in BCNF. (B) The relations t1 and t2 are in BCNF. (C) The decomposition constitutes a lossless join. (D) The relation team is NOT in 3NF.</p></div>
+ <div class="text"><p>name → city and name → owner make name the only key of team, and every FD has it on the left, so team is in BCNF, and in 3NF: (A) and (D) are false. t1 and t2 have two attributes each, so both are in BCNF: (B) is true. They share name, a key of each: (C) is true. <strong>Answer: (B), (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Two pieces: take the closure of the shared attributes. If it covers either piece, the split is lossless; if it covers neither, it is lossy.</p></div>
+ <div class="box trap"><b>Trap</b><p>Lossy does not mean rows go missing. The join returns every original row plus spurious ones; what is lost is which rows are real.</p></div>
+ <div class="box key"><b>Remember</b><p>Two pieces: R<sub>1</sub> ∩ R<sub>2</sub> → R<sub>1</sub> or R<sub>1</sub> ∩ R<sub>2</sub> → R<sub>2</sub>. More pieces: the chase, or two-piece joins one at a time. No shared attribute: lossy.</p></div>
+</div></section>
+
+<!-- ============ 12 DEPENDENCY PRESERVATION ============ -->
+<section id="preserve" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Dependency preservation</h2>
+ <div class="text"><p>A lossless split keeps the data. The second promise keeps the rules: each FD should be checkable inside one table, so that an insert into one table can be checked without joining it to the others.</p></div>
+ <h3>What is preserved</h3>
+ <div class="text"><p>After R is split into R<sub>1</sub>, …, R<sub>n</sub>, the FDs that can be checked inside R<sub>i</sub> are the FDs of F<sup>+</sup> whose attributes all lie in R<sub>i</sub>; together they are the <strong>projection</strong> of F onto R<sub>i</sub>. The decomposition <strong>preserves dependencies</strong> when the FDs of all the projections, taken together, imply every FD of F.</p><p>The easy case: if every FD of F has all its attributes inside one piece, dependencies are preserved. An FD that crosses pieces may still follow from FDs that do not cross, so it needs a test.</p></div>
+ <h3>The test</h3>
+ <div class="text"><p>To test one FD X → Y without working out the projections, grow a set Z, one piece at a time. Each piece adds what its own FDs can derive from the part of Z it holds; closures are computed with F.</p></div>
+ <pre class="calc">Z = X
+repeat
+  for each piece Ri:
+    Z = Z ∪ ((Z ∩ Ri)<sup>+</sup> ∩ Ri)
+until Z stops growing
+preserved  ⇔  Y ⊆ Z</pre>
+ <div class="text"><p>Take R(A, B, C) with F = {A → B, B → C}.</p><ul class="pts">
+  <li>Split into AB and BC: A → B lies in AB and B → C lies in BC, so both are preserved. The split is also lossless: the shared B is a key of BC.</li>
+  <li>Split into AB and AC: B → C crosses the pieces. Test it: Z = {B}. In AB, B<sup>+</sup> ∩ AB = {B}, nothing new; AC does not hold B, so it adds nothing either. Z stays {B}, without C: B → C is lost. The split is still lossless, since A is a key of both pieces. The projection onto AC holds A → C, but that does not give B → C.</li>
+ </ul><p>After the second split, an insert into AC that breaks B → C can only be caught by joining AC with AB first.</p></div>
+ <figure><div id="fig-preserve"></div><figcaption>Two splits of R(A, B, C). On the left each FD stays inside a piece; on the right B → C crosses them and is lost.</figcaption></figure>
+ <h3>The two promises are independent</h3>
+ <div class="text"><p>A split can keep either promise without the other, so each must be checked on its own.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Relation and FDs</th><th>Pieces</th><th>Lossless</th><th>Preserves FDs</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Relation and FDs">R(A, B, C): A → B, B → C</td><td data-l="Pieces">AB, BC</td><td data-l="Lossless">Yes</td><td data-l="Preserves FDs">Yes</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C): A → B, B → C</td><td data-l="Pieces">AB, AC</td><td data-l="Lossless">Yes</td><td data-l="Preserves FDs">No: B → C is lost</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C, D): A → B, C → D</td><td data-l="Pieces">AB, CD</td><td data-l="Lossless">No: nothing shared</td><td data-l="Preserves FDs">Yes</td></tr>
+   <tr><td data-l="Relation and FDs">R(A, B, C): A → B, B → C</td><td data-l="Pieces">AC, BC</td><td data-l="Lossless">No: C fixes neither piece</td><td data-l="Preserves FDs">No: A → B is lost</td></tr>
+  </tbody>
+ </table></div>
+ <h3>BCNF cannot always preserve</h3>
+ <div class="text"><p>Teach(student, course, teacher), with student, course → teacher and teacher → course, is not in BCNF. Split on teacher → course into (teacher, course) and (student, teacher): both pieces are in BCNF, and the split is lossless, since teacher is a key of the first piece. But no piece holds student, course and teacher together, and no FD inside the pieces implies student, course → teacher: it is lost. No other split into smaller tables does better, so Teach has no BCNF decomposition that is lossless and preserves its FDs. For 3NF such a decomposition always exists (Chapter 13).</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Let the set of functional dependencies F = {QR → S, R → P, S → Q} hold on a relation schema X = (PQRS). X is not in BCNF. Suppose X is decomposed into two schemas Y and Z, where Y = (PR) and Z = (QRS).</p><p>Consider the two statements given below.</p><p>I. Both Y and Z are in BCNF</p><p>II. Decomposition of X into Y and Z is dependency preserving and lossless</p><p>Which of the above statements is/are correct?</p><p>(A) Both I and II (B) I only (C) II only (D) Neither I nor II</p></div>
+ <div class="text"><p>Keys of X: R is on no right side, and QR<sup>+</sup> = RS<sup>+</sup> = {P, Q, R, S}, so QR and RS are keys. Y(P, R) has two attributes: BCNF. Z(Q, R, S) holds QR → S and S → Q; S is not a superkey of Z, since S<sup>+</sup> ∩ QRS = {Q, S}, so Z is not in BCNF and statement I is false. Lossless: Y ∩ Z = {R}, and R → P makes R a key of Y. Preserving: R → P lies in Y, and QR → S and S → Q lie in Z. Statement II is true. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>In a relational data model, which one of the following statements is TRUE?</p><p>(A) A relation with only two attributes is always in BCNF. (B) If all attributes of a relation are prime attributes, then the relation is in BCNF. (C) Every relation has at least one non-prime attribute. (D) BCNF decompositions preserve functional dependencies.</p></div>
+ <div class="text"><p>(A) is true: two attributes always give BCNF (Chapter 9). (B) is false: in Teach every attribute is prime, and it is not in BCNF. (C) is false: Teach has no non-prime attribute at all. (D) is false: every BCNF split of Teach loses student, course → teacher. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>If every FD of F fits inside one piece, dependencies are preserved and you can stop. Only an FD that crosses pieces needs the test.</p></div>
+ <div class="box trap"><b>Trap</b><p>An FD that crosses pieces is not lost automatically: FDs inside the pieces may imply it. Run the test before calling it lost.</p></div>
+ <div class="box key"><b>Remember</b><p>Preserved: the FDs inside the pieces imply all of F. Lossless and preserving are independent. A BCNF split may have to lose an FD; a 3NF split never has to.</p></div>
+</div></section>
+
+<!-- ============ 13 DECOMPOSING ============ -->
+<section id="decompose" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Decomposing into BCNF and 3NF</h2>
+ <div class="text"><p>Two methods turn a badly designed relation into good ones. The BCNF method splits on whatever breaks BCNF, and always keeps the data. The 3NF method builds tables from a minimal cover, and keeps the data and every FD.</p></div>
+ <h3>The BCNF method</h3>
+ <div class="text"><p>Start with R as the only piece. While some piece S is not in BCNF:</p><ul class="pts">
+  <li>find a non-trivial FD X → Y that holds on S with X not a superkey of S, and take Y to be everything in S that X determines but does not contain: Y = (X<sup>+</sup> ∩ S) − X;</li>
+  <li>replace S by two pieces: X ∪ Y, and S with Y taken out.</li>
+ </ul><p>Every split is lossless, because the two new pieces share X, and X is a key of the piece X ∪ Y. So the final pieces are all in BCNF, and their join gives back R. Some FDs may be lost.</p><p>Take R(A, B, C, D, E) with F = {AB → C, C → D, D → E}; the key is AB.</p></div>
+ <pre class="calc">R = ABCDE, C → D breaks BCNF:
+  C<sup>+</sup> = CDE, so split into
+  CDE and ABC
+ABC: its key AB fixes C: BCNF
+CDE: D → E breaks BCNF:
+  split into DE and CD
+result: ABC, CD, DE</pre>
+ <div class="text"><p>Here every FD ends up inside a piece: AB → C in ABC, C → D in CD and D → E in DE, so this split happens to preserve dependencies as well. When more than one FD breaks BCNF, the order of the splits can change the pieces you end with; every order gives pieces in BCNF with a lossless join.</p></div>
+ <figure><div id="fig-bcnftree"></div><figcaption>The BCNF method as a tree. Each split names the FD it uses; the leaves are the final tables.</figcaption></figure>
+ <h3>The 3NF synthesis method</h3>
+ <div class="text"><p>This method, due to Bernstein, builds the pieces from the FDs instead of splitting:</p><ul class="pts">
+  <li>find a minimal cover G of F (Chapter 7);</li>
+  <li>for each left side X in G, make one table of X and every attribute that X determines in G;</li>
+  <li>if no table contains a candidate key of R, add one table made of a candidate key;</li>
+  <li>drop any table whose attributes all lie inside another table.</li>
+ </ul><p>The result is always in 3NF, always lossless (the table with a key makes the chase succeed), and always dependency-preserving (each FD of G lies inside its own table).</p><p>R(A, B, C, D, E) with F = {A → BC, C → D, E → A}: the minimal cover is A → B, A → C, C → D, E → A, which gives the tables ABC, CD and AE. The only key is E, and AE contains it, so no key table is needed.</p><p>R(A, B, C, D) with F = {A → B, C → D}: the tables are AB and CD, and the key AC is in neither, so the table AC is added. Without it the split would be lossy: AB and CD share nothing.</p></div>
+ <h3>Which method to use</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Property</th><th>BCNF method</th><th>3NF synthesis</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Property">Pieces are in</td><td data-l="BCNF method">BCNF</td><td data-l="3NF synthesis">3NF, often BCNF as well</td></tr>
+   <tr><td data-l="Property">Lossless join</td><td data-l="BCNF method">Always</td><td data-l="3NF synthesis">Always</td></tr>
+   <tr><td data-l="Property">Every FD preserved</td><td data-l="BCNF method">Not always</td><td data-l="3NF synthesis">Always</td></tr>
+   <tr><td data-l="Property">Redundancy left</td><td data-l="BCNF method">None caused by FDs</td><td data-l="3NF synthesis">A little is possible, as in Teach</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>Designers usually aim for BCNF, and settle for 3NF when BCNF would lose an FD that matters.</p></div>
+ <h3>Tables from an ER diagram</h3>
+ <div class="text"><p>Tables made from a well-drawn ER diagram, one for each entity set and one for each many-to-many relationship, are usually in BCNF already: their only FDs come from their keys. Normalization then catches what the diagram missed, such as an attribute placed in the wrong entity set.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>In the context of relational database normalization, which of the following statements is/are true?</p><p>(A) It is always possible to obtain a dependency-preserving 3NF decomposition of a relation (B) It is always possible to obtain a dependency-preserving 1NF decomposition of a relation (C) It is not always possible to obtain a dependency-preserving BCNF decomposition of a relation (D) It is not always possible to obtain a dependency-preserving 2NF decomposition of a relation</p></div>
+ <div class="text"><p>(A) is true: 3NF synthesis always gives a lossless, dependency-preserving 3NF decomposition. (B) is true: the relation itself, with atomic values, is a 1NF decomposition that keeps every FD. (C) is true: Teach has no dependency-preserving BCNF decomposition. (D) is false: the 3NF result of (A) is also in 2NF, so a dependency-preserving 2NF decomposition always exists. <strong>Answer: (A), (B), (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Consider an Entity-Relationship (ER) model in which entity sets E<sub>1</sub> and E<sub>2</sub> are connected by an m : n relationship R<sub>12</sub>. E<sub>1</sub> and E<sub>3</sub> are connected by a 1 : n (1 on the side of E<sub>1</sub> and n on the side of E<sub>3</sub>) relationship R<sub>13</sub>.</p><p>E<sub>1</sub> has two single-valued attributes a<sub>11</sub> and a<sub>12</sub> of which a<sub>11</sub> is the key attribute. E<sub>2</sub> has two single-valued attributes a<sub>21</sub> and a<sub>22</sub> of which a<sub>21</sub> is the key attribute. E<sub>3</sub> has two single-valued attributes a<sub>31</sub> and a<sub>32</sub> of which a<sub>31</sub> is the key attribute. The relationships do not have any attributes.</p><p>If a relational model is derived from the above ER model, then the minimum number of relations that would be generated if all the relations are in 3NF is ________.</p></div>
+ <div class="text"><p>E<sub>1</sub>, E<sub>2</sub> and E<sub>3</sub> each become a table. R<sub>12</sub> is many-to-many, so it needs a table of its own, (a<sub>11</sub>, a<sub>21</sub>). R<sub>13</sub> is one-to-many with E<sub>3</sub> on the many side, so a<sub>11</sub> goes into E<sub>3</sub>’s table as a foreign key: (a<sub>31</sub>, a<sub>32</sub>, a<sub>11</sub>). Every table has a single key that determines everything in it, so all four are in BCNF, and so in 3NF. <strong>Answer: 4</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>BCNF method: split S on a bad X into X<sup>+</sup> ∩ S and S − (X<sup>+</sup> − X). 3NF method: one table for each left side of a minimal cover, plus a key table if no table holds a key.</p></div>
+ <div class="box trap"><b>Trap</b><p>Forgetting the key table in 3NF synthesis gives a lossy split: AB and CD alone cannot rebuild R(A, B, C, D) under A → B and C → D.</p></div>
+ <div class="box key"><b>Remember</b><p>BCNF method: lossless, may lose FDs. 3NF synthesis: lossless and dependency-preserving, every time.</p></div>
+</div></section>
+
+<!-- ============ 14 4NF AND 5NF ============ -->
+<section id="higher" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>Multivalued dependencies, 4NF and 5NF</h2>
+ <div class="text"><p>BCNF removes the redundancy that FDs cause. A table can repeat facts for another reason too.</p></div>
+ <h3>Two independent lists in one table</h3>
+ <div class="text"><p>A course has several teachers and several recommended books, and every teacher of the course uses every one of its books. Keeping both lists in one table, CTB(course, teacher, book), forces every teacher–book pair: with two teachers and two books, DB needs four rows.</p></div>
+ <figure><div id="fig-mvd"></div><figcaption>CTB stores every teacher of a course with every book. Split into CT and CB, each fact is stored once and the join gives back all six rows.</figcaption></figure>
+ <div class="text"><p>A teacher may teach several courses (Rao teaches DB and OS), and a course has several teachers and books, so no non-trivial FD holds. The only key is all three attributes, and CTB is in BCNF. Yet a third teacher for DB needs two new rows, one for each book, and if one is forgotten the table says that the new teacher uses only one book.</p></div>
+ <h3>Multivalued dependencies</h3>
+ <div class="text"><p>The <strong>multivalued dependency</strong> (MVD) X ↠ Y holds on R when, for each value of X, the set of values of Y does not depend on the values of the other attributes. As a test on rows: whenever two rows t and u agree on X, the row that takes X and Y from t and every other attribute from u must also be in R. In CTB, course ↠ teacher holds: the teachers of DB are Rao and Sen, whatever the book.</p><ul class="pts">
+  <li><strong>Every FD is an MVD:</strong> if X → Y, then X ↠ Y, since there is only one Y value for each X.</li>
+  <li><strong>Complementation:</strong> if X ↠ Y, then X ↠ R − X − Y. course ↠ teacher gives course ↠ book.</li>
+  <li><strong>Trivial MVDs:</strong> X ↠ Y is trivial when Y ⊆ X or X ∪ Y = R; it then holds in every table.</li>
+  <li><strong>The lossless test:</strong> X ↠ Y holds exactly when splitting R into XY and X(R − Y) is lossless.</li>
+ </ul></div>
+ <h3>Fourth normal form</h3>
+ <div class="text"><p>R is in <strong>fourth normal form</strong> (4NF) when, for every non-trivial MVD X ↠ Y that holds on R, X is a superkey. Every FD is an MVD, so a 4NF relation is in BCNF. CTB fails: course ↠ teacher is non-trivial and course is not a superkey. Split it into CT(course, teacher) and CB(course, book): each fact is stored once, a new teacher is one new row, and the join gives back all six rows.</p></div>
+ <h3>Fifth normal form, briefly</h3>
+ <div class="text"><p>A <strong>join dependency</strong> says that R is always the join of some of its projections. R is in <strong>fifth normal form</strong> (5NF), also called project-join normal form, when every join dependency that holds on R follows from its candidate keys. It matters only for tables that can be rebuilt from three projections but not from any two, such as a rule like this one: a supplier supplies a part to a project whenever the supplier supplies that part, the project uses that part, and the supplier works with that project. Such tables are rare, and none of the 34 past questions asks about them.</p></div>
+ <div class="box trick"><b>Trick</b><p>Two independent lists about one thing in one table, such as the teachers and the books of a course, mean an MVD. Give each list its own table.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table whose only key is all its attributes is always in BCNF, yet it can still repeat facts. 4NF is the test that catches it.</p></div>
+ <div class="box key"><b>Remember</b><p>X ↠ Y: the Y values for each X do not depend on the rest. Every FD is an MVD. 4NF: every non-trivial MVD has a superkey on its left. 5NF ⊂ 4NF ⊂ BCNF.</p></div>
+</div></section>
+
+<!-- ============ 15 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Redundancy</td><td>One fact stored many times. The harm is that the copies can disagree.</td></tr>
+   <tr><td>Update anomaly</td><td>One fact in many rows: a change must reach every copy, or the table contradicts itself.</td></tr>
+   <tr><td>Insertion anomaly</td><td>A fact cannot be stored without an unrelated one: a new department cannot go in until one of its students takes a course.</td></tr>
+   <tr><td>Deletion anomaly</td><td>Deleting one fact deletes another: the last student of a department takes the department with it.</td></tr>
+   <tr><td>Decomposition</td><td>Split a table into smaller ones that join back. It must be lossless, and should preserve dependencies.</td></tr>
+   <tr><td>Functional dependency</td><td>X → Y: two tuples equal on X are equal on Y. Each value of X goes with one value of Y.</td></tr>
+   <tr><td>FDs and a given table</td><td>A table can disprove an FD (two rows equal on X, different on Y), never prove it.</td></tr>
+   <tr><td>Testing an FD on rows</td><td>Group the rows by X; every group must have a single value of Y.</td></tr>
+   <tr><td>Trivial FD</td><td>Y ⊆ X; it holds in every table. Non-trivial: some attribute of Y is outside X.</td></tr>
+   <tr><td>Superkey as an FD</td><td>K is a superkey exactly when K → R.</td></tr>
+   <tr><td>Counting FDs on n attributes</td><td>All: 4<sup>n</sup>. Trivial: 3<sup>n</sup>. X and Y disjoint and not empty: 3<sup>n</sup> − 2 × 2<sup>n</sup> + 1, which is 50 for n = 4.</td></tr>
+   <tr><td>Armstrong’s axioms</td><td>Reflexivity (Y ⊆ X gives X → Y), augmentation (X → Y gives XZ → YZ), transitivity. Sound and complete.</td></tr>
+   <tr><td>Derived rules</td><td>Union, decomposition, pseudo-transitivity (X → Y and WY → Z give WX → Z), composition (X → Y and Z → W give XZ → YW).</td></tr>
+   <tr><td>Proving union</td><td>Augmentation and transitivity only: X → XY, XY → YZ, so X → YZ.</td></tr>
+   <tr><td>Splitting sides</td><td>The right side splits; the left side never does. AB → C does not give A → C.</td></tr>
+   <tr><td>Growing a left side</td><td>Always safe: A → C gives AB → C.</td></tr>
+   <tr><td>Attribute closure</td><td>Start with X; add the right side of every FD whose left side is inside; repeat until a pass adds nothing.</td></tr>
+   <tr><td>Using X<sup>+</sup></td><td>X → Y follows exactly when Y ⊆ X<sup>+</sup>. X is a superkey exactly when X<sup>+</sup> = R.</td></tr>
+   <tr><td>When an FD fires</td><td>Only when its whole left side is in: under RS → T alone, R<sup>+</sup> = {R}.</td></tr>
+   <tr><td>Join size and keys</td><td>If the join attributes are a key of R, each tuple of S meets at most one tuple of R: |R ⋈ S| ≤ |S|.</td></tr>
+   <tr><td>Core of the keys</td><td>Attributes on no right side, including those in no FD at all, are in every key.</td></tr>
+   <tr><td>Only on right sides</td><td>Such an attribute is in no candidate key.</td></tr>
+   <tr><td>Finding the keys</td><td>Closure of the core; if it is not all of R, add both-sides attributes one at a time, then two; keep the minimal superkeys.</td></tr>
+   <tr><td>Swap trick</td><td>Key K and FD X → A with A in K: (K − {A}) ∪ X is a superkey; shrink it to a new key. Repeat until nothing new.</td></tr>
+   <tr><td>Prime attribute</td><td>In at least one candidate key, not necessarily in all.</td></tr>
+   <tr><td>Superkeys</td><td>Exactly the supersets of the candidate keys.</td></tr>
+   <tr><td>One candidate key</td><td>k attributes among n: 2<sup>n − k</sup> superkeys.</td></tr>
+   <tr><td>Two candidate keys</td><td>2<sup>n − |K1|</sup> + 2<sup>n − |K2|</sup> − 2<sup>n − |K1 ∪ K2|</sup>.</td></tr>
+   <tr><td>More keys</td><td>Inclusion–exclusion over unions of keys: add the singles, take away the pairs, add back the triples.</td></tr>
+   <tr><td>Fewest and most superkeys</td><td>1 when all n attributes form the only key; 2<sup>n</sup> − 1 when every attribute is a key.</td></tr>
+   <tr><td>Equivalent sets</td><td>F<sup>+</sup> = G<sup>+</sup>: each FD of either set follows from the other. Check both directions.</td></tr>
+   <tr><td>Minimal cover</td><td>Equivalent to F, single right sides, no extraneous left attribute, no redundant FD.</td></tr>
+   <tr><td>Order of the steps</td><td>Split the right sides, then trim the left sides, then drop redundant FDs.</td></tr>
+   <tr><td>Extraneous attribute</td><td>A in XA → B, when B ∈ X<sup>+</sup> computed with the whole set.</td></tr>
+   <tr><td>Redundant FD</td><td>X → B, when B ∈ X<sup>+</sup> computed without that FD.</td></tr>
+   <tr><td>Covers are not unique</td><td>A set can have several minimal covers, all equivalent to it.</td></tr>
+   <tr><td>1NF</td><td>Every value atomic: no sets, lists or composite values. It says nothing about keys or foreign keys.</td></tr>
+   <tr><td>Partial dependency</td><td>A proper part of a candidate key determines a non-prime attribute.</td></tr>
+   <tr><td>2NF</td><td>1NF and no partial dependency.</td></tr>
+   <tr><td>2NF for free</td><td>Every candidate key a single attribute, or every attribute prime.</td></tr>
+   <tr><td>Safe 2NF test</td><td>For every proper part X of every key, X<sup>+</sup> holds no non-prime attribute.</td></tr>
+   <tr><td>Transitive dependency</td><td>Key → X → A, with X not a superkey and A non-prime.</td></tr>
+   <tr><td>3NF</td><td>Every non-trivial X → A: X is a superkey, or A is prime.</td></tr>
+   <tr><td>BCNF</td><td>Every non-trivial X → A: X is a superkey.</td></tr>
+   <tr><td>Containment</td><td>BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF.</td></tr>
+   <tr><td>Two attributes</td><td>Always BCNF.</td></tr>
+   <tr><td>All attributes prime</td><td>Always 3NF, not always BCNF.</td></tr>
+   <tr><td>3NF but not BCNF</td><td>Needs two candidate keys of at least two attributes each that share an attribute.</td></tr>
+   <tr><td>Verdict for X → A</td><td>X a superkey: fine. A prime: breaks BCNF only. X a proper part of a key: breaks 2NF. Otherwise: breaks 3NF.</td></tr>
+   <tr><td>Highest normal form</td><td>The worst verdict decides. The given FDs are enough to test 3NF and BCNF; for 2NF, finish with the safe test.</td></tr>
+   <tr><td>Hidden partial dependency</td><td>The given FDs can hide one: with A → C, AC → D means A → D; AB → C and BC → D give AB → D. The safe 2NF test finds every one.</td></tr>
+   <tr><td>Spurious tuples</td><td>Extra rows that a lossy join adds. What is lost is which rows are real, not rows.</td></tr>
+   <tr><td>Two-piece lossless test</td><td>R1 ∩ R2 → R1 or R1 ∩ R2 → R2: the shared attributes are a superkey of one piece.</td></tr>
+   <tr><td>No shared attribute</td><td>Lossy: the join is a cross product.</td></tr>
+   <tr><td>The chase</td><td>A row for each piece, a where it has the attribute; apply the FDs; lossless when some row becomes all a.</td></tr>
+   <tr><td>Dependency preservation</td><td>The FDs inside the pieces imply all of F. Certain when every FD fits inside one piece.</td></tr>
+   <tr><td>Preservation test</td><td>Z = X; for each piece, add (Z ∩ Ri)<sup>+</sup> ∩ Ri; repeat; preserved when Y ⊆ Z.</td></tr>
+   <tr><td>Two separate promises</td><td>Lossless and preserving are independent; check each one.</td></tr>
+   <tr><td>BCNF and lost FDs</td><td>A BCNF split may have to lose an FD, as in Teach; a 3NF split never has to.</td></tr>
+   <tr><td>BCNF method</td><td>Split S on a bad X into X<sup>+</sup> ∩ S and S − (X<sup>+</sup> − X). Lossless; may lose FDs.</td></tr>
+   <tr><td>3NF synthesis</td><td>Minimal cover; a table for each left side; a key table if none holds a key; drop tables inside others. Lossless and preserving.</td></tr>
+   <tr><td>Tables from an ER diagram</td><td>One table for each entity set and each many-to-many relationship: usually in BCNF already.</td></tr>
+   <tr><td>Multivalued dependency</td><td>X ↠ Y: the Y values for each X do not depend on the rest. Every FD is an MVD.</td></tr>
+   <tr><td>4NF</td><td>Every non-trivial MVD has a superkey on its left. 4NF ⊂ BCNF.</td></tr>
+   <tr><td>5NF</td><td>Every join dependency follows from the candidate keys. Rare in practice.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>For any schema question, write the candidate keys and the prime attributes first. Almost every later step needs them.</p></div>
+ <div class="box trap"><b>Trap</b><p>3NF and BCNF are tests on the whole relation with its own FDs. For a piece of a decomposition, use the FDs that hold on the piece, not just the given FDs that happen to fit inside it.</p></div>
+ <div class="box key"><b>Remember</b><p>Closure answers almost everything: implied FDs, superkeys, candidate keys, covers, normal forms and the lossless test.</p></div>
+</div></section>
+
+<!-- ============ 16 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 16</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Which anomaly <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Enrol(roll, name, dept, hod, course, grade) has one row for each student and each course the student takes, and its key is (roll, course). The college opens a new department, Civil, with a head but no students yet. Civil’s head cannot be recorded until some student of Civil takes a course. What is this problem called?</p>
+  <ol class="op"><li>(A) An update anomaly</li><li>(B) An insertion anomaly</li><li>(C) A deletion anomaly</li><li>(D) A spurious tuple</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A fact, the head of Civil, cannot be stored until an unrelated fact, a student taking a course, exists; a row for Civil alone would leave the key (roll, course) empty, which is not allowed. That is an insertion anomaly. An update anomaly needs a fact stored many times, a deletion anomaly needs a row to be removed, and spurious tuples come from a lossy join.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Copies to change <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the same Enrol table, the CSE department has 60 students, and each of them takes 5 courses. The head of CSE changes. How many rows must be updated so that Enrol stays consistent?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 300</p>
+  <p>Each row of a CSE student carries the head’s name, and there is one row for each student and course: 60 × 5 = 300 rows. Miss even one, and Enrol gives CSE two heads: the update anomaly. After the split of Chapter 1, Dept(dept, hod) stores the head once, and one row changes.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · What four rows allow <span class="meta">MSQ · 2 marks</span></h3>
+  <p>An instance of R(A, B, C, D) holds these four rows.</p>
+  <div class="scroll tbl"><table class="stack">
+   <thead><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+   <tbody>
+    <tr><td data-l="A">1</td><td data-l="B">2</td><td data-l="C">3</td><td data-l="D">4</td></tr>
+    <tr><td data-l="A">1</td><td data-l="B">2</td><td data-l="C">5</td><td data-l="D">4</td></tr>
+    <tr><td data-l="A">2</td><td data-l="B">2</td><td data-l="C">3</td><td data-l="D">6</td></tr>
+    <tr><td data-l="A">3</td><td data-l="B">7</td><td data-l="C">5</td><td data-l="D">6</td></tr>
+   </tbody>
+  </table></div>
+  <p>Which of these FDs does the instance satisfy?</p>
+  <ol class="op"><li>(A) A → D</li><li>(B) B → A</li><li>(C) BC → D</li><li>(D) CD → A</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (D)</p>
+  <p>Group the rows by the left side and look for a group with two values on the right. A → D: the two rows with A = 1 both have D = 4, and the other values of A appear once: satisfied. B → A: the rows with B = 2 have A = 1, 1 and 2: violated. BC → D: the first and third rows have B = 2 and C = 3, but D = 4 and 6: violated. CD → A: the four rows have four different pairs, (3, 4), (5, 4), (3, 6) and (5, 6), so no group has two rows: satisfied. Satisfied means only that these rows do not break the FD; whether it holds on R depends on what the attributes mean.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Counting FDs <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many FDs X → Y can be written on R(A, B, C, D, E) with X and Y both non-empty and sharing no attribute?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 180</p>
+  <p>Each attribute goes to X, to Y or to neither: 3<sup>5</sup> = 243 ways. Take away the ways with X empty, 2<sup>5</sup> = 32, and those with Y empty, another 32. The one way with both empty was taken away twice, so add it back: 243 − 64 + 1 = 180.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Always true <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which FD holds in every relation that has the attributes A, B and C?</p>
+  <ol class="op"><li>(A) A → B</li><li>(B) AB → B</li><li>(C) A → AB</li><li>(D) AB → C</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>B is part of the left side AB, so AB → B is trivial and holds in every relation. A → AB says A → B, which may fail, as may (A) and (D): they depend on what the attributes mean.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · One step further <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B and BC → D. Which FD follows from them?</p>
+  <ol class="op"><li>(A) A → D</li><li>(B) AC → D</li><li>(C) C → D</li><li>(D) B → D</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>AC<sup>+</sup>: A → B adds B, and then BC → D adds D, so AC → D follows. This is pseudo-transitivity. A<sup>+</sup> = {A, B}, C<sup>+</sup> = {C} and B<sup>+</sup> = {B}, none of which holds D, so the other three do not follow.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Sound or not <span class="meta">MSQ · 2 marks</span></h3>
+  <p>X, Y, Z and W are sets of attributes. Which of these inference rules are sound?</p>
+  <ol class="op"><li>(A) From X → Y and Z → W, infer XZ → YW.</li><li>(B) From X → Y, infer XZ → Y.</li><li>(C) From X → YZ and Z → W, infer X → YW.</li><li>(D) From XY → Z and X → Z, infer Y → Z.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (C)</p>
+  <p>(A) is composition: augment X → Y with Z to get XZ → YZ, augment Z → W with Y to get YZ → YW, and chain the two. (B): augment X → Y with Z to get XZ → YZ, then keep Y. (C): X → YZ gives X → Z, then Z → W gives X → W, and the union with X → Y gives X → YW. (D) fails on two rows over X, Y and Z: (1, 1, 1) and (2, 1, 2). XY → Z and X → Z hold, since the rows differ on X, but the rows agree on Y and differ on Z.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · A closure <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(A, B, C, D, E, F) has the FDs A → B, B → C, CD → E and E → F. What is {B, D}<sup>+</sup>?</p>
+  <ol class="op"><li>(A) {B, C, D}</li><li>(B) {B, C, D, E}</li><li>(C) {B, C, D, E, F}</li><li>(D) {A, B, C, D, E, F}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Start with {B, D}. B → C adds C. Now C and D are both in, so CD → E adds E, and E → F adds F. A is on no right side, so nothing can add it.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Size of a closure <span class="meta">NAT · 1 mark</span></h3>
+  <p>R(A, B, C, D, E, F, G) has the FDs AB → C, C → D, DE → F, F → G and G → B. How many attributes are in {C, E}<sup>+</sup>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Start with {C, E}. C → D adds D, DE → F adds F, F → G adds G and G → B adds B. AB → C needs A, which never comes in. So {C, E}<sup>+</sup> = {B, C, D, E, F, G}: 6 attributes.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Implied or not <span class="meta">MSQ · 1 mark</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B, BC → D and D → A. Which of these FDs are implied?</p>
+  <ol class="op"><li>(A) AC → D</li><li>(B) CD → B</li><li>(C) B → D</li><li>(D) BC → A</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>One closure for each. AC<sup>+</sup> = {A, B, C, D}: A → B, then BC → D. CD<sup>+</sup> = {A, B, C, D}: D → A, then A → B. B<sup>+</sup> = {B}: no FD has B alone on its left. BC<sup>+</sup> = {A, B, C, D}: BC → D, then D → A.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · All the candidate keys <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → B, BC → E and DE → A. What are its candidate keys?</p>
+  <ol class="op"><li>(A) {A, C, D} only</li><li>(B) {A, C, D} and {B, C, D}</li><li>(C) {A, C, D}, {B, C, D} and {C, D, E}</li><li>(D) {C, D} only</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>C and D are on no right side, so they are in every key, but CD<sup>+</sup> = {C, D}. Add one more attribute. ACD<sup>+</sup>: A → B, then BC → E, which gives all five. BCD<sup>+</sup>: BC → E, then DE → A: all five. CDE<sup>+</sup>: DE → A, then A → B: all five. Each is minimal, since CD alone is not a superkey. The swap trick finds them too: in ACD, DE → A swaps A for DE and gives CDE; in CDE, BC → E swaps E for BC and gives BCD.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Two cycles <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E, F) has the FDs A → B, B → C, C → A, D → E, E → F and F → D. How many candidate keys does R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+  <p>A, B and C determine one another: the closure of each is {A, B, C}. In the same way D, E and F each give {D, E, F}. A key must reach both groups, so it needs an attribute from each, and any such pair is enough: its closure is all six attributes. No single attribute is a key, so the keys are the 3 × 3 = 9 pairs.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Prime attributes <span class="meta">NAT · 1 mark</span></h3>
+  <p>R(A, B, C, D, E, G) has the FDs AB → C, C → A, A → D and D → E. How many of its six attributes are prime?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>B and G are on no right side, and BG<sup>+</sup> = {B, G}. Adding A gives ABG<sup>+</sup> = all six (AB → C, A → D, D → E); adding C gives BCG<sup>+</sup> = all six (C → A, then the same). Adding D or E, or both, never brings in A or C. So the keys are ABG and BCG, and the prime attributes are A, B, C and G: 4. D and E are non-prime.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Only on the right <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An attribute X of R appears on the right side of some of the given FDs and on the left side of none. Which statement is always true?</p>
+  <ol class="op"><li>(A) X is in every candidate key.</li><li>(B) X is in no candidate key.</li><li>(C) X is a candidate key by itself.</li><li>(D) X is prime.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Suppose a key K contains X. X is on no left side, so it helps derive nothing, and (K − {X})<sup>+</sup> already holds every attribute but X. That includes the left side of an FD that gives X, so it holds X too: K − {X} is a superkey, and K was not minimal. So no key contains X, and X is not prime.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Superkeys from FDs <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → BCDE and BC → A. How many superkeys does R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+  <p>A<sup>+</sup> is everything, so A is a key. A key without A must still reach A, and only BC → A gives it, so such a key holds B and C; BC<sup>+</sup> is everything, and B<sup>+</sup> = {B}, C<sup>+</sup> = {C}, so BC is the other key. Supersets of A: 2<sup>4</sup> = 16. Supersets of BC: 2<sup>3</sup> = 8. Counted twice, the supersets of ABC: 2<sup>2</sup> = 4. So 16 + 8 − 4 = 20.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Three candidate keys <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E, F) has exactly three candidate keys: {A, B}, {C, D} and {E, F}. How many superkeys does R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 37</p>
+  <p>Inclusion–exclusion over the three keys. Supersets of one key: 2<sup>4</sup> = 16 each, 48 in all. Supersets of two keys, such as ABCD: 2<sup>2</sup> = 4 each, 12 in all. Supersets of all three, ABCDEF: 1. So 48 − 12 + 1 = 37.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · The most superkeys <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(A, B, C) can have one of four sets of FDs. With which set does R have the most superkeys?</p>
+  <ol class="op"><li>(A) {A → B}</li><li>(B) {A → BC}</li><li>(C) {A → B, B → C, C → A}</li><li>(D) {AB → C}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>(C) makes each attribute a key, so every non-empty set is a superkey: 2<sup>3</sup> − 1 = 7. (B) has the one key A: 2<sup>2</sup> = 4 superkeys. (A) has the key AC and (D) the key AB: 2 superkeys each.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Equivalent sets <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which set of FDs is equivalent to {A → B, B → C, C → A}?</p>
+  <ol class="op"><li>(A) {A → BC, B → A, C → A}</li><li>(B) {A → B, B → A, C → A}</li><li>(C) {A → C, C → B}</li><li>(D) {AB → C, C → AB}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Under the given set each attribute determines the other two. Under (A) too: A → BC directly, and B and C reach A and then BC. So each set implies every FD of the other. (B) gives A<sup>+</sup> = {A, B}, without C. (C) gives B<sup>+</sup> = {B}. (D) gives A<sup>+</sup> = {A}.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · A minimal cover <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which set is a minimal cover of {AB → C, A → B, BC → D, A → D}?</p>
+  <ol class="op"><li>(A) {A → B, A → C, BC → D}</li><li>(B) {A → B, AB → C, BC → D}</li><li>(C) {A → B, A → C, A → D}</li><li>(D) {A → B, A → C, BC → D, A → D}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The right sides are single already. Trim: in AB → C, A<sup>+</sup> = {A, B, C, D} holds C, so B is extraneous and the FD becomes A → C. In BC → D, B<sup>+</sup> = {B} and C<sup>+</sup> = {C}, so nothing goes. Drop: without A → D, A<sup>+</sup> still reaches D through A → B, A → C and BC → D, so A → D is redundant. Each of the other three is needed. (B) keeps the extraneous B, (C) cannot give BC → D, and (D) keeps the redundant A → D.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Size of a minimal cover <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many FDs are in a minimal cover of {A → BC, B → C, C → D, AB → D}?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>Split: A → B, A → C, B → C, C → D, AB → D. Trim: A<sup>+</sup> already holds D, so B goes from AB → D, which becomes A → D. Drop: A → C is redundant (A → B → C), and then so is A → D (A → B → C → D). What is left, {A → B, B → C, C → D}, has 3 FDs. Trimming A instead, to B → D, ends the same way, since B → D is redundant too.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Not in 1NF <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these tables is NOT in first normal form?</p>
+  <ol class="op"><li>(A) Student(roll, name, skills), where one value of skills is the list “C, SQL, Java”</li><li>(B) Student(roll, name, skill1, skill2)</li><li>(C) Skill(roll, skill)</li><li>(D) Student(roll, first_name, last_name)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A list in one cell is not atomic, so (A) breaks 1NF. (B) is in 1NF, though it is a poor design: a third skill needs a new column, and students with one skill leave a column empty. (C) is the cure, one row for each skill. (D) stores the parts of a name as separate atomic values.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Partly dependent <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(roll, course, name, credits, grade) has the FDs roll → name, course → credits and roll, course → grade, and its only key is (roll, course). Which attribute is partially dependent on the key?</p>
+  <ol class="op"><li>(A) grade</li><li>(B) credits</li><li>(C) roll</li><li>(D) None: every attribute needs the whole key</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>credits is non-prime and is fixed by course alone, a proper part of the key: a partial dependency. name is another, but it is not among the options. grade needs both roll and course, and roll is part of the key itself, so it is prime.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Keys of one attribute <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A relation in 1NF has exactly two candidate keys, {roll} and {email}. Which statement is certainly true?</p>
+  <ol class="op"><li>(A) It is in 2NF.</li><li>(B) It is in 3NF.</li><li>(C) It is in BCNF.</li><li>(D) It is not in 2NF.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A partial dependency needs a proper part of a key on its left, and a key of one attribute has no non-empty proper part. So the relation is in 2NF. It may still have a transitive dependency, such as roll → dept → hod, so 3NF and BCNF are not certain.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · 3NF but not BCNF <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which of these relations is in 3NF but not in BCNF?</p>
+  <ol class="op"><li>(A) R(A, B, C) with AB → C and C → A</li><li>(B) R(A, B, C) with A → B and B → C</li><li>(C) R(A, B, C, D) with AB → CD and C → D</li><li>(D) R(A, B, C) with A → BC and B → A</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>(A): B is on no right side; AB is a key, and so is BC, since C → A. Every attribute is prime. C → A has a left side that is not a superkey and a prime right side: 3NF, not BCNF. (B): the key is A, and B → C ends at the non-prime C: 2NF only. (C): the key is AB, and C → D ends at the non-prime D: 2NF only. (D): A and B are both keys, and every FD has a key on its left: BCNF.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · True statements <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) Every relation in BCNF is in 3NF.</li><li>(B) A relation in 3NF with exactly one candidate key is in BCNF.</li><li>(C) A relation whose attributes are all prime is in BCNF.</li><li>(D) A 1NF relation whose candidate keys each have a single attribute is in 2NF.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(A): BCNF’s condition is the first case of 3NF’s. (B): a relation in 3NF but not in BCNF has two candidate keys that share an attribute, so one key is not enough. (C) fails on Teach of Chapter 9: all three attributes are prime, and teacher → course breaks BCNF. (D): a key of one attribute has no proper part for anything to depend on.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · How many in BCNF <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many of these four relations are in BCNF?</p>
+  <ul class="pts">
+   <li>S<sub>1</sub>(A, B) with A → B</li>
+   <li>S<sub>2</sub>(A, B, C) with AB → C and C → B</li>
+   <li>S<sub>3</sub>(A, B, C) with A → B, B → A and A → C</li>
+   <li>S<sub>4</sub>(A, B, C, D) with A → BCD and C → A</li>
+  </ul>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>S<sub>1</sub> has two attributes: BCNF. S<sub>2</sub> has the keys AB and AC, and C → B has a left side that is not a superkey: 3NF, not BCNF. S<sub>3</sub>: A and B are keys, and every FD has one of them on its left: BCNF. S<sub>4</sub>: A is a key, and C → A makes C a key too, so both FDs have a key on the left: BCNF. Three of the four.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A chain of FDs <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → B, B → C, C → D and D → E. What is the highest normal form of R?</p>
+  <ol class="op"><li>(A) 1NF</li><li>(B) 2NF</li><li>(C) 3NF</li><li>(D) BCNF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A is on no right side and A<sup>+</sup> is everything, so A is the only key, and A is the only prime attribute. A key of one attribute allows no partial dependency, so R is in 2NF. B → C has a left side that is not a superkey and a non-prime right side, so R is not in 3NF.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Every attribute prime <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R(A, B, C, D) has the FDs AB → CD, C → A and D → B. What is the highest normal form of R?</p>
+  <ol class="op"><li>(A) 1NF</li><li>(B) 2NF</li><li>(C) 3NF</li><li>(D) BCNF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>AB is a key. Swapping with C → A turns AB into BC, and swapping with D → B turns AB into AD and BC into CD. Each of AB, AD, BC and CD has all four attributes in its closure, and no single attribute does, so these are the keys. Every attribute is prime, so R is in 3NF. C<sup>+</sup> = {A, C}, so C → A has a left side that is not a superkey, and R is not in BCNF.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · A partial dependency in hiding <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → B, B → A, AB → C and CD → E. What is the highest normal form of R?</p>
+  <ol class="op"><li>(A) 1NF</li><li>(B) 2NF</li><li>(C) 3NF</li><li>(D) BCNF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>D is on no right side, and D<sup>+</sup> = {D}. AD<sup>+</sup> is everything (A → B, AB → C, CD → E), and so is BD<sup>+</sup>, so the keys are AD and BD, and C and E are non-prime. No given FD has a proper part of a key on its left: AB lies inside neither AD nor BD. But AB → C has an extraneous attribute: with A → B, it says A → C. A is part of the key AD, and C is non-prime, so A → C is a partial dependency, and so is B → C. R is only in 1NF.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Which FDs break 3NF <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → B, BC → D, D → E and E → C. How many of these four FDs violate 3NF?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>A is on no right side, and A<sup>+</sup> = {A, B}. AC<sup>+</sup>, AD<sup>+</sup> and AE<sup>+</sup> are all five attributes (for AD: D → E, E → C, A → B, BC → D), so the keys are AC, AD and AE. The prime attributes are A, C, D and E, and B is the only non-prime one. BC → D, D → E and E → C end at prime attributes, so 3NF allows them, though BCNF does not. A → B has a left side that is not a superkey and ends at the non-prime B: it is the one FD that violates 3NF. As A is part of a key, it is even a partial dependency, so R is only in 1NF.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · A lossless split <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B and C → D. Which decomposition of R is lossless?</p>
+  <ol class="op"><li>(A) {AB, CD}</li><li>(B) {AB, ACD}</li><li>(C) {ABC, BD}</li><li>(D) {AC, BD}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Look at the shared attributes. AB and ACD share A, and A → B makes A a key of AB: lossless. AB and CD share nothing, and neither do AC and BD: lossy. ABC and BD share B, and B<sup>+</sup> = {B} covers neither piece: lossy.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Rows after the join <span class="meta">NAT · 2 marks</span></h3>
+  <p>Emp(eid, dept, project) holds four rows: (1, CSE, P1), (2, CSE, P2), (3, EE, P1) and (4, CSE, P3). It is split into (eid, dept) and (dept, project). How many rows does the natural join of the two pieces have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>The pieces hold (1, CSE), (2, CSE), (3, EE), (4, CSE) and (CSE, P1), (CSE, P2), (EE, P1), (CSE, P3). The join pairs rows with the same dept. CSE has 3 rows on each side: 3 × 3 = 9. EE has 1 on each side: 1. That is 10 rows, the 4 true ones and 6 spurious ones. dept is a key of neither piece, so the split is lossy.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Three pieces <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has the FDs A → C, B → D and CD → E. Which decomposition of R is lossless?</p>
+  <ol class="op"><li>(A) {AC, BD, CDE}</li><li>(B) {AC, BD, ABE}</li><li>(C) {ACE, BD, AB}</li><li>(D) {AB, CD, CE}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The key of R is AB. (B): AC and ABE share A, a key of AC, and give ABCE; that shares B with BD, a key of BD. Lossless. In the chase, the ABE row gets C from A → C and D from B → D, and becomes all a. In (A) and (D) the chase never changes a row: no two rows agree on A, on B or on CD. In (C) the AB row gets C and D the same way, but its E stays b, because CD → E needs another row with a under both C and D: lossy.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Count the lossless splits <span class="meta">NAT · 1 mark</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B, B → C and C → D. How many of these four decompositions are lossless: {AB, BCD}, {ABC, CD}, {AC, BD} and {ABD, BC}?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>{AB, BCD} share B, and B<sup>+</sup> = {B, C, D} covers BCD: lossless. {ABC, CD} share C, and C<sup>+</sup> = {C, D} covers CD: lossless. {AC, BD} share nothing: lossy. {ABD, BC} share B, and B<sup>+</sup> covers BC: lossless. So 3.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · A cycle of FDs <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B, B → C, C → D and D → A. It is split into AB, BC and CD. Which statement is true?</p>
+  <ol class="op"><li>(A) The split is lossless and preserves all four FDs.</li><li>(B) The split is lossless but loses D → A.</li><li>(C) The split is lossy but preserves all four FDs.</li><li>(D) The split is lossy and loses D → A.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Lossless: AB and BC share B, a key of BC, and the result ABC shares C with CD, a key of CD. Preservation: A → B, B → C and C → D each lie inside a piece. D → A crosses the pieces, so test it. Z = {D}. In CD, D<sup>+</sup> holds C, so Z = {C, D}. In BC, C<sup>+</sup> holds B, so Z = {B, C, D}. In AB, B<sup>+</sup> holds A, so Z = {A, B, C, D}. A is in Z, so D → A is preserved: inside the pieces, D → C, C → B and B → A hold, and they chain to D → A.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Both promises <span class="meta">MSQ · 2 marks</span></h3>
+  <p>R(A, B, C, D) has the FDs A → BC and C → D. Which decompositions are both lossless and dependency-preserving?</p>
+  <ol class="op"><li>(A) {AB, AC, CD}</li><li>(B) {ABC, AD}</li><li>(C) {ABC, CD}</li><li>(D) {AB, BC, CD}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>(A): A is a key of AB and of AC, and C is a key of CD, so the joins are lossless; A → B, A → C and C → D each lie inside a piece. (C): the pieces share C, a key of CD; A → BC lies in ABC and C → D in CD. (B) is lossless, since A is a key of both pieces, but C → D crosses them: from C, ABC adds nothing, since D is not in ABC, and AD does not hold C. (D) loses A → C: from A, AB adds B, and BC adds nothing from B alone. It is lossy as well: in the chase only C → D fires, filling D in the BC row, and no row becomes all a.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Count the lost FDs <span class="meta">NAT · 1 mark</span></h3>
+  <p>R(A, B, C, D) has the FDs A → B, B → C and C → D. It is split into AB, AC and AD. How many of the three FDs are not preserved?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>A → B lies inside AB. B → C: from B, AB adds nothing, and AC and AD do not hold B, so C is never reached: lost. C → D: AC adds nothing from C, and AD does not hold C: lost. The FDs inside the pieces are A → B, A → C and A → D, and neither B → C nor C → D follows from them. 2 FDs are lost, though the split is lossless, since A is a key of every piece.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · 3NF synthesis <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E, G) has the FDs A → B, A → C, B → C and D → E. How many tables does the 3NF synthesis method give?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Minimal cover: A → C is redundant (A → B → C), and the others are needed, so the cover is {A → B, B → C, D → E}. One table for each left side: AB, BC and DE. A, D and G are on no right side, and ADG<sup>+</sup> is all six attributes, so ADG is the only key. No table holds it, so the table ADG is added. No table lies inside another, so there are 4 tables.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · What each method promises <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which property does 3NF synthesis always give, but the BCNF method does not?</p>
+  <ol class="op"><li>(A) A lossless join</li><li>(B) Dependency preservation</li><li>(C) No redundancy caused by FDs</li><li>(D) Every table in BCNF</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Both methods always give a lossless join. 3NF synthesis keeps every FD of the minimal cover inside a table, while the BCNF method may have to lose one, as with Teach. (C) and (D) are what BCNF gives, and 3NF synthesis does not promise them.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Multivalued dependencies <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about multivalued dependencies are true?</p>
+  <ol class="op"><li>(A) Every FD is also an MVD.</li><li>(B) Every MVD is also an FD.</li><li>(C) If X ↠ Y holds on R, then X ↠ R − X − Y holds too.</li><li>(D) Every relation in 4NF is in BCNF.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C), (D)</p>
+  <p>(A): if X → Y, each X value has one Y value, which cannot depend on the rest. (B) fails on CTB of Chapter 14: course ↠ teacher holds, but DB has two teachers, so course → teacher does not. (C) is complementation: course ↠ teacher gives course ↠ book. (D): an FD X → Y that breaks BCNF has X not a superkey, so X ∪ Y is not all of R; as an MVD it is non-trivial, and it breaks 4NF too.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text"><p>Every answer in this book was checked by a script: the GATE questions and the 40 solved questions, every closure, key, cover and normal form, each claim about a table of rows, and each decomposition, by the chase and by joining real rows. The drawings were read back in a browser and checked against the same models.</p></div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers: tables, FD diagrams, pills ---------- */
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+const BL='opacity:1;fill:var(--blue)';
+const BOLD='opacity:1;font-weight:700';
+/* an underline for the text just before it: placed by guess here, then measured by ulFix once the fonts are in.
+   dashed: the partial key of a weak entity set */
+const ul=(x,y,t,dashed=false,c='')=>{const h=String(t).length*3.6;
+ return `<line class="u" x1="${r1(x-h)}" y1="${r1(y+4.5)}" x2="${r1(x+h)}" y2="${r1(y+4.5)}" style="stroke:${c||'currentColor'};stroke-width:1.2${dashed?';stroke-dasharray:3 2.5':''}"/>`;};
+const ulFix=()=>{for(const l of document.querySelectorAll('svg line.u')){const t=l.previousElementSibling;if(!t||t.tagName!=='text')continue;
+ const b=t.getBBox();if(!b.width)continue;const y=r1(+t.getAttribute('y')+4.5);
+ l.setAttribute('x1',r1(b.x));l.setAttribute('x2',r1(b.x+b.width));l.setAttribute('y1',y);l.setAttribute('y2',y);}};
+/* E1 written with a subscript 1 */
+const sb=s=>BK.esc(s).replace(/([A-Za-z])(\d)$/,'$1<tspan dy="4" style="font-size:10px">$2</tspan>');
+/* ---------- relations drawn as tables ---------- */
+const RH=22;
+/* a relation lying down: (x, y) the top-left corner of its header; cols [{n, w, k}] where k 1 underlines a key column
+   and 2 a partial key; rows of values. o.name goes above the table; o.cf(j, i) fills a cell, o.tf(j, i) styles its text,
+   o.hcf(i) fills a header cell; o.hf, o.bf, o.lc, o.hc, o.vc, o.nc set the header fill, cell fill, line, header text,
+   value and name colours */
+const tbl=(x,y,cols,rows,o={})=>{const X=[];let cx=x;for(const c of cols){X.push(cx);cx+=c.w;}
+ let b=o.name?tx(o.nx??x,y-7,o.name,o.na||'start','sm',`${BOLD}${o.nc?';fill:'+o.nc:''}`):'';
+ cols.forEach((c,i)=>{b+=rect(X[i],y,c.w,RH,`fill:${(o.hcf&&o.hcf(i))||o.hf||'var(--tb)'};stroke:${o.lc||'currentColor'};stroke-opacity:.5;stroke-width:1`)
+  +tx(X[i]+c.w/2,y+15.5,c.n,'middle','sm',`${BOLD}${o.hc?';fill:'+o.hc:''}`)+(c.k?ul(X[i]+c.w/2,y+15.5,c.n,c.k===2,o.hc):'');});
+ rows.forEach((r,j)=>r.forEach((v,i)=>{const yy=y+RH*(j+1),ts=o.tf&&o.tf(j,i);
+  b+=rect(X[i],yy,cols[i].w,RH,`fill:${(o.cf&&o.cf(j,i))||o.bf||'var(--bg)'};stroke:${o.lc||'currentColor'};stroke-opacity:.35;stroke-width:1`)
+   +tx(X[i]+cols[i].w/2,yy+15.5,v,'middle','sm',`${mono};opacity:1${o.vc?';fill:'+o.vc:''}${ts?';'+ts:''}`);}));
+ return {b,x,y,W:cx-x,H:RH*(rows.length+1),cx:i=>X[i]+cols[i].w/2,X,cy:j=>y+RH*(j+1)+RH/2};};
+
+/* ---------- FD diagrams ----------
+   attribute boxes in a row, their tops at y0, each w wide and 26 high, g apart; fds [[L, R], ...] by attribute names.
+   FD i lies at level y0+26+16(i+1) below the boxes: a stem from each left-side box down to the level (no head),
+   a bar along the level, and from the level an arrow up into each right-side box. Each FD has its own colour and its own
+   small x offset inside a box, so that no two lines lie on top of each other. o.key underlines the key attributes;
+   o.kf(a) fills a box; o.tip(i) gives FD i a tooltip. */
+const FDC=['var(--blue)','var(--gold)','var(--green)','var(--red)'];
+const fdd=(x0,y0,attrs,fds,o={})=>{const w=o.w||52,g=o.g||10,H=26,X={};attrs.forEach((a,i)=>X[a]=x0+i*(w+g)+w/2);
+ let b='';
+ for(const a of attrs)b+=rect(X[a]-w/2,y0,w,H,`fill:${(o.kf&&o.kf(a))||'var(--bg)'};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`)
+  +tx(X[a],y0+17.5,a,'middle','sm','opacity:1')+((o.key||[]).includes(a)?ul(X[a],y0+17.5,a):'');
+ const n=fds.length;
+ fds.forEach(([L,R],i)=>{const c=(o.cols||FDC)[i%4],y=y0+H+16*(i+1),off=(i-(n-1)/2)*(o.dx||7),xs=[...L,...R].map(a=>X[a]+off),st=`stroke:${c};stroke-width:2`;
+  b+=line(Math.min(...xs),y,Math.max(...xs),y,st);
+  for(const a of L)b+=line(X[a]+off,y,X[a]+off,y0+H,st);
+  for(const a of R)b+=line(X[a]+off,y,X[a]+off,y0+H+6,st)+head(X[a]+off,y0+H,-Math.PI/2,c);
+  if(o.tip)b+=hit(Math.min(...xs)-4,y-6,Math.max(...xs)-Math.min(...xs)+8,12,o.tip(i));});
+ return {b,X,bot:y0+H+16*n};};
+/* a node of a diagram: a rounded box with its name; o.f fill, o.c outline, o.st text style, o.tip a tooltip */
+const pillN=(cx,cy,w,h,t,o={})=>rect(cx-w/2,cy-h/2,w,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-width:${o.sw||1.5}`,8)
+ +tx(cx,cy+5,t,'middle','lab',o.st||'')+(o.tip?hit(cx-w/2,cy-h/2,w,h,o.tip):'');
+/* a cross, drawn so that no font is needed */
+const cross=(x,y,c='var(--red)')=>line(x-5,y-5,x+5,y+5,`stroke:${c};stroke-width:2.4;stroke-linecap:round`)+line(x-5,y+5,x+5,y-5,`stroke:${c};stroke-width:2.4;stroke-linecap:round`);
+
+/* ---------- hero: one table with a repeated fact, split in two (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LW='#f4f6fa',LB='#dbe6fb',LA='#f5e2b0';
+ const ts={hf:LB,bf:LW,lc:INK,hc:INK,vc:INK,nc:W};
+ const rows=[['1','Asha','CSE','Rao'],['2','Ravi','CSE','Rao'],['3','Meera','EE','Iyer'],['4','Kiran','CSE','Rao']];
+ let b='';
+ const T0=tbl(6,30,[{n:'roll',w:34,k:1},{n:'name',w:54},{n:'dept',w:42},{n:'hod',w:44}],rows,{...ts,name:'Student, before',cf:(j,i)=>i===3&&rows[j][3]==='Rao'?LA:''});
+ const T1=tbl(226,30,[{n:'roll',w:34,k:1},{n:'name',w:54},{n:'dept',w:42}],rows.map(r=>r.slice(0,3)),{...ts,name:'Student'});
+ const D=[...new Map(rows.map(r=>[r[2],r[3]])).entries()];
+ const T2=tbl(370,30,[{n:'dept',w:42,k:1},{n:'hod',w:44}],D,{...ts,name:'Dept',cf:(j,i)=>i===1&&D[j][1]==='Rao'?LA:''});
+ b+=T0.b+T1.b+T2.b+par([[188,85],[218,85]],W,2);
+ b+=hit(T0.X[3],52,44,88,'Rao, the head of CSE, is stored in every CSE student’s row')+hit(T2.X[1],52,44,22,'After the split, Rao is stored once');
+ put('hero',svg('0 0 460 146','Splitting a table. On the left, Student(roll, name, dept, hod) with four students: three are in CSE, so the head of CSE, Rao, is stored three times. On the right, the same data in two tables: Student(roll, name, dept) with the same four students, and Dept(dept, hod) with one row for CSE and one for EE, so Rao is stored once.',b));
+ centre('hero');}
+
+/* ---------- Enrol and its three anomalies ---------- */
+{let b='';
+ const rows=[['1','Asha','CSE','Rao','DB','A'],['1','Asha','CSE','Rao','OS','B'],['2','Ravi','CSE','Rao','DB','B'],['3','Meera','EE','Iyer','DB','A'],['3','Meera','EE','Iyer','CN','C']];
+ const cols=[{n:'roll',w:34,k:1},{n:'name',w:52},{n:'dept',w:42},{n:'hod',w:40},{n:'course',w:52,k:1},{n:'grade',w:44}];
+ const T=tbl(8,24,cols,rows,{name:'Enrol',cf:(j,i)=>i===3&&rows[j][3]==='Rao'?TG:j>=3?TR:''});
+ b+=T.b;
+ for(const j of [3,4])b+=line(T.x+4,T.cy(j),T.x+T.W-4,T.cy(j),'stroke:var(--red);stroke-width:1.6;stroke-opacity:.9');
+ // the row that cannot go in: dashed, with no key
+ const y6=T.y+T.H+8,ins=['?','','ME','Das','?',''];
+ cols.forEach((c,i)=>{b+=rect(T.X[i],y6,c.w,RH,'fill:none;stroke:currentColor;stroke-opacity:.6;stroke-width:1;stroke-dasharray:4 3')+(ins[i]?tx(T.X[i]+c.w/2,y6+15.5,ins[i],'middle','sm',`${mono};opacity:1`):'');});
+ const xr=T.x+T.W+8;
+ b+=vbrace(xr,T.cy(0)-9,T.cy(2)+9,-1,'var(--gold)')+tx(xr+10,T.cy(1)-3,'update anomaly:','start','sm',strong('var(--gold)'))+tx(xr+10,T.cy(1)+13,'Rao stored 3 times','start','sm','opacity:1');
+ b+=vbrace(xr,T.cy(3)-9,T.cy(4)+9,-1,'var(--red)')+tx(xr+10,T.cy(3)+3,'deletion anomaly:','start','sm',strong('var(--red)'))+tx(xr+10,T.cy(3)+19,'EE and Iyer go too','start','sm','opacity:1');
+ b+=tx(xr+10,y6+8,'insertion anomaly:','start','sm',strong('var(--blue)'))+tx(xr+10,y6+24,'no roll, no course','start','sm','opacity:1');
+ b+=hit(T.X[3],T.y+RH,40,RH*3,'Rao heads CSE, stored once for every course taken by a CSE student')+hit(T.x,T.y+RH*4,T.W,RH*2,'Meera’s two rows: deleting them deletes the only record of EE and of its head Iyer')+hit(T.x,y6,T.W,RH,'Das heads ME, which has no students yet: with no roll and no course the row has no key, so it cannot go in');
+ put('fig-anom',svg('0 0 460 192','The table Enrol(roll, name, dept, hod, course, grade) with five rows: Asha of CSE takes DB and OS, Ravi of CSE takes DB, and Meera of EE takes DB and CN. The head of CSE, Rao, appears in three rows: the update anomaly. Meera’s two rows are struck out, and with them goes the only record of EE and its head Iyer: the deletion anomaly. A dashed row for the new department ME and its head Das has no roll and no course, so it cannot go in: the insertion anomaly.',b,460));}
+
+/* ---------- testing an FD on rows: grouped two ways ---------- */
+{let b='';
+ const rows=[['1','4','7'],['1','4','8'],['2','5','8'],['3','5','9']];
+ const panel=(x,by,to,title)=>{const g=rows.map(r=>r[by]),firsts=[...new Set(g)],grp=j=>firsts.indexOf(g[j]);
+  const bad=k=>new Set(rows.filter((r,j)=>grp(j)===k).map(r=>r[to])).size>1;
+  const T=tbl(x,30,[{n:'A',w:36},{n:'B',w:36},{n:'C',w:36}],rows,{cf:j=>bad(grp(j))?TR:grp(j)%2?'':TB,hcf:i=>i===by?TG:''});
+  let s=tx(x+54,16,title,'middle','sm',BOLD)+T.b;
+  firsts.forEach((v,k)=>{const js=rows.map((r,j)=>j).filter(j=>grp(j)===k),y=(T.cy(js[0])+T.cy(js[js.length-1]))/2;
+   s+=(bad(k)?cross(x+124,y):tick(x+124,y))+hit(x,T.y+RH*(js[0]+1),108,RH*js.length,`${'ABC'[by]} = ${v}: ${bad(k)?'the rows disagree on '+'ABC'[to]:'every row agrees on '+'ABC'[to]}`);
+   if(k)s+=line(x,T.y+RH*(js[0]+1),x+108,T.y+RH*(js[0]+1),'stroke:currentColor;stroke-width:2');});
+  const holds=!firsts.some((v,k)=>bad(k));
+  s+=tx(x+54,T.y+T.H+22,holds?'holds':'fails','middle','sm',strong(holds?'var(--green)':'var(--red)'));
+  return s;};
+ b+=panel(60,0,1,'A → B: group by A')+panel(292,1,0,'B → A: group by B');
+ put('fig-fdcheck',svg('0 0 460 172','The four rows of R(A, B, C): (1, 4, 7), (1, 4, 8), (2, 5, 8) and (3, 5, 9), drawn twice. On the left, grouped by A to test A → B: the group A = 1 has B = 4 twice, and the other groups have one row each, so every group agrees and A → B holds. On the right, grouped by B to test B → A: the group B = 4 agrees, but the group B = 5 has A = 2 and A = 3, so B → A fails.',b,460));}
+
+/* ---------- the left side does not split ---------- */
+{let b='';
+ const rows=[['1','2','3'],['1','5','6']];
+ const T=tbl(170,24,[{n:'A',w:40},{n:'B',w:40},{n:'C',w:40}],rows,{cf:(j,i)=>i===0?TG:i===2?TR:''});
+ b+=T.b;
+ b+=cross(30,105)+tx(44,110,'A → C fails: the rows agree on A and differ on C','start','sm','opacity:1');
+ b+=tick(30,131)+tx(44,136,'AB → C holds: no two rows agree on AB','start','sm','opacity:1');
+ put('fig-split',svg('0 0 460 146','Two rows of R(A, B, C): (1, 2, 3) and (1, 5, 6). They agree on A but differ on C, so A → C fails. They differ on the pair AB, so AB → C holds on them.',b,460));}
+
+/* ---------- a closure, one FD at a time ---------- */
+{let b='';
+ const steps=[['start',[],'AC',''],['A → B','A','ABC','B'],['C → D','C','ABCD','D'],['BD → E','BD','ABCDE','E'],['E → F','E','ABCDEF','F']];
+ const x0=110,cw=32;
+ steps.forEach(([t,L,S,nw],k)=>{const y=12+k*32;
+  b+=tx(x0-12,y+17,t,'end','sm',k?'opacity:1':'opacity:.8');
+  b+=bits(x0,y,'ABCDEF',cw,24,(i,ch)=>ch===nw?{f:TG,s:'var(--gold)',so:1,sw:1.6,b:1}:L.includes(ch)?{f:TB,s:'var(--blue)',so:1,sw:2.4}:S.includes(ch)?{f:TB}:{o:.35});
+  b+=tx(x0+6*cw+14,y+17,'{'+[...S].join(', ')+'}','start','sm',`opacity:1${nw?'':';font-weight:700'}`);
+  b+=hit(x0,y,6*cw,24,k?`${t}: its left side ${[...L].join('')} is already in, so it adds ${nw}`:'Start with A and C');});
+ put('fig-closure',svg('0 0 460 166','Computing AC+ with the FDs A → B, C → D, BD → E and E → F, one row for each step over the attributes A to F. Start with A and C. A → B adds B, C → D adds D, BD → E adds E once B and D are both in, and E → F adds F. In each row the left side used is outlined and the attribute added is shaded; the last row holds all six.',b,460));}
+
+/* ---------- the swap trick ---------- */
+{let b='';
+ const N=[[80,40,'AB'],[230,40,'BD'],[380,40,'BC']],w=64,h=32;
+ for(const [x,y,t] of N)b+=pillN(x,y,w,h,t,{f:TB,c:'var(--blue)',tip:`${t}: a candidate key`});
+ b+=par([[112,40],[198,40]])+tx(155,30,'D → A','middle','sm',BOLD)+tx(155,58,'A out, D in','middle','sm','opacity:1');
+ b+=par([[262,40],[348,40]])+tx(305,30,'C → D','middle','sm',BOLD)+tx(305,58,'D out, C in','middle','sm','opacity:1');
+ b+=par([[380,56],[380,92],[80,92],[80,56]])+tx(230,86,'AB → C','middle','sm',BOLD)+tx(230,110,'C out, A and B in: AB again','middle','sm','opacity:1');
+ put('fig-swap',svg('0 0 460 120','The swap trick on R(A, B, C, D) with AB → C, C → D and D → A. From the key AB, D → A swaps A for D and gives the key BD. From BD, C → D swaps D for C and gives BC. From BC, AB → C swaps C for A and B and gives AB, already found, so the keys are AB, BD and BC.',b,460));}
+
+/* ---------- sorting the attributes of GATE 2013 ---------- */
+{let b='';
+ const box=(x,w,t1,t2,c,f,list)=>{let s=rect(x,8,w,112,`fill:${f};stroke:${c};stroke-width:1.5`,8)+tx(x+w/2,28,t1,'middle','sm',strong(c))+tx(x+w/2,45,t2,'middle','sm','opacity:1');
+  const n=list.length,x1=x+w/2-(n*30-4)/2;
+  list.forEach((a,i)=>{s+=rect(x1+i*30,64,26,26,`fill:var(--bg);stroke:${c};stroke-width:1.4`,4)+tx(x1+i*30+13,82,a,'middle','lab','opacity:1');});
+  return s;};
+ b+=box(2,128,'no right side','in every key','var(--green)',TN,['D']);
+ b+=box(138,184,'both sides','these decide','var(--blue)',TB,['A','B','C','E','F','H']);
+ b+=box(330,128,'right side only','in no key','var(--red)',TR,['G']);
+ b+=tx(230,146,'keys: AD, BD, DE and DF','middle','sm',BOLD);
+ put('fig-sides',svg('0 0 460 156','The eight attributes of R in GATE 2013, with the FDs CH → G, A → BC, B → CFH, E → A and F → EG, sorted into three groups. D appears in no FD, so it is on no right side and joins every key. A, B, C, E, F and H are on both sides and decide the keys. G is only on a right side, so it joins no key. The keys are AD, BD, DE and DF.',b,460));}
+
+/* ---------- superkeys of two keys ---------- */
+{let b='';
+ const cA=[180,126],cB=[280,126],r=96;
+ b+=`<circle cx="${cA[0]}" cy="${cA[1]}" r="${r}" style="fill:var(--blue);fill-opacity:.1;stroke:var(--blue);stroke-width:1.6"/>`;
+ b+=`<circle cx="${cB[0]}" cy="${cB[1]}" r="${r}" style="fill:var(--gold);fill-opacity:.12;stroke:var(--gold);stroke-width:1.6"/>`;
+ b+=tx(120,18,'contain A: 8 sets','middle','sm',strong('var(--blue)'))+tx(340,18,'contain B: 8 sets','middle','sm',strong('var(--gold)'));
+ const col=(x,list,tip)=>list.map((t,i)=>tx(x,92+i*24,t,'middle','sm',`${mono};opacity:1`)+hit(x-22,78+i*24,44,20,`${t}: ${tip}`)).join('');
+ b+=col(130,['A','AC','AD','ACD'],'a superkey because it contains the key A')+col(230,['AB','ABC','ABD','ABCD'],'contains both keys, so it is counted in both circles')+col(330,['B','BC','BD','BCD'],'a superkey because it contains the key B');
+ b+=tx(230,248,'8 + 8 − 4 = 12 superkeys','middle','sm',BOLD);
+ put('fig-venn',svg('0 0 460 258','Two overlapping circles. The left one holds the 8 subsets of R(A, B, C, D) that contain the key A, the right one the 8 that contain the key B. Only in the left: A, AC, AD and ACD. Only in the right: B, BC, BD and BCD. In the overlap, the 4 sets that contain both: AB, ABC, ABD and ABCD. So R has 8 + 8 − 4 = 12 superkeys.',b,460));}
+
+/* ---------- the three steps of a minimal cover ---------- */
+{let b='';
+ const C=[[62,'given',['A → BC','B → C','AB → D','AD → C'],[],[]],[174,'1 split',['A → B','A → C','B → C','AB → D','AD → C'],[0,1],[]],
+  [286,'2 trim',['A → B','A → C','B → C','A → D','A → C'],[3,4],[]],[398,'3 drop',['A → B','A → C','B → C','A → D','A → C'],[],[1,4]]];
+ for(const [x,h,list,chg,gone] of C){b+=tx(x,18,h,'middle','sm',BOLD);
+  list.forEach((t,i)=>{const y=32+i*30,g=gone.includes(i);
+   b+=rect(x-46,y,92,24,`fill:${chg.includes(i)?TB:'var(--bg)'};stroke:${chg.includes(i)?'var(--blue)':'currentColor'};stroke-opacity:${chg.includes(i)?1:.45};stroke-width:1.2`,6)
+    +tx(x,y+16.5,t,'middle','sm',`opacity:${g?.5:1}`)+(g?line(x-38,y+12,x+38,y+12,'stroke:var(--red);stroke-width:2'):'');});}
+ b+=hit(128,32,92,54,'A → BC split into A → B and A → C')+hit(240,122,92,54,'A+ holds D and C, so AB → D becomes A → D and AD → C becomes a second copy of A → C')
+   +hit(352,62,92,24,'A → C is dropped: A → B and B → C give it')+hit(352,152,92,24,'The copy of A → C is dropped too');
+ b+=tx(230,204,'cover: A → B, B → C, A → D','middle','sm',BOLD);
+ put('fig-cover',svg('0 0 460 214','Four columns of FDs. Given: A → BC, B → C, AB → D, AD → C. Step 1, split: A → BC becomes A → B and A → C, shaded. Step 2, trim: since A+ holds D and C, AB → D becomes A → D and AD → C becomes A → C, both shaded. Step 3, drop: both copies of A → C are struck out, because A → B and B → C give it. The cover is A → B, B → C, A → D.',b,460));}
+
+/* ---------- Enrol’s partial dependencies ---------- */
+{let b='';
+ const D=fdd(46,12,['roll','course','name','title','grade'],[[['roll'],['name']],[['course'],['title']],[['roll','course'],['grade']]],
+  {key:['roll','course'],w:64,g:12,tip:i=>['roll → name: roll is only part of the key','course → title: course is only part of the key','roll, course → grade: grade needs the whole key'][i]});
+ b+=D.b;
+ b+=key(70,118,'stroke:var(--blue);stroke-width:2','roll → name: partial, roll is half the key')+key(70,138,'stroke:var(--gold);stroke-width:2','course → title: partial, course is half the key')+key(70,158,'stroke:var(--green);stroke-width:2','roll, course → grade: full');
+ put('fig-partial',svg('0 0 460 168','The attributes of Enrol in a row: roll and course, underlined as the key, then name, title and grade. Three FDs are drawn below them. roll → name and course → title each start from one part of the key: partial dependencies. roll, course → grade starts from the whole key: a full dependency.',b,460));}
+
+/* ---------- Student’s transitive dependency ---------- */
+{let b='';
+ const D=fdd(81,12,['roll','name','dept','hod'],[[['roll'],['name','dept']],[['dept'],['hod']]],
+  {key:['roll'],w:64,g:14,tip:i=>['roll → name, dept: from the key','dept → hod: from dept, which is not a key'][i]});
+ b+=D.b;
+ b+=key(60,100,'stroke:var(--blue);stroke-width:2','roll → name, dept: roll is the key')+key(60,120,'stroke:var(--gold);stroke-width:2','dept → hod: dept is not a key, hod is not prime');
+ b+=tx(230,146,'roll → dept → hod: a transitive dependency','middle','sm',BOLD);
+ put('fig-transitive',svg('0 0 460 156','The attributes of Student in a row: roll, underlined as the key, then name, dept and hod. Below, roll → name, dept starts from the key. dept → hod starts from dept, which is not a key, and ends at hod, which is not prime, so hod depends on roll only through dept: roll → dept → hod, a transitive dependency.',b,460));}
+
+/* ---------- three questions for each FD ---------- */
+{let b='';
+ const Q=(y,t)=>rect(14,y,230,36,'fill:var(--tb);stroke:var(--blue);stroke-width:1.5',8)+tx(129,y+23,t,'middle','sm','opacity:1');
+ const V=(x,y,w,t,c,f)=>rect(x,y,w,36,`fill:${f};stroke:${c};stroke-width:1.5`,8)+tx(x+w/2,y+23,t,'middle','sm',strong(c));
+ b+=Q(8,'Is X a superkey?')+Q(80,'Is A prime?')+Q(152,'Is X a proper part of a key?');
+ b+=V(296,8,150,'breaks no form','var(--green)',TN)+V(296,80,150,'breaks BCNF','var(--gold)',TG)+V(296,152,150,'breaks 2NF','var(--red)',TR)+V(14,224,230,'breaks 3NF','var(--red)',TR);
+ for(const y of [26,98,170])b+=par([[244,y],[294,y]])+tx(269,y-7,'yes','middle','sm','opacity:1');
+ for(const y of [44,116,188])b+=par([[129,y],[129,y+34]])+tx(137,y+22,'no','start','sm','opacity:1');
+ b+=hit(14,8,230,36,'X determines every attribute: the FD is fine even for BCNF')+hit(14,80,230,36,'A is in some candidate key: 3NF allows the FD, BCNF does not')+hit(14,152,230,36,'X is inside a key but smaller: a partial dependency on a non-prime attribute')+hit(14,224,230,36,'X is not part of any key: a transitive dependency on a non-prime attribute');
+ put('fig-test',svg('0 0 460 268','A flowchart for an FD X → A. First: is X a superkey? If yes, the FD breaks no normal form. If no: is A prime? If yes, the FD breaks BCNF only. If no: is X a proper part of a key? If yes, it breaks 2NF. If no, it breaks 3NF.',b,460));}
+
+/* ---------- the normal forms, one inside the other ---------- */
+{let b='';
+ const R=[[8,8,444,240,'1NF','var(--red)',TR],[38,40,384,200,'2NF','var(--gold)',TG],[68,72,324,160,'3NF','var(--blue)',TB],[98,104,264,120,'BCNF','var(--green)',TN]];
+ for(const [x,y,w,h,t,c,f] of R)b+=rect(x,y,w,h,`fill:${f};stroke:${c};stroke-width:1.6`,10)+tx(x+12,y+21,t,'start','sm',strong(c));
+ const ex=(x,y,t,a,tip)=>tx(x,y,t,a,'sm','opacity:1')+hit(a==='end'?x-180:x-90,y-14,180,20,tip);
+ b+=ex(440,29,'Enrol: a partial dependency','end','Enrol(roll, name, dept, hod, course, grade): roll → name is partial, so it is in 1NF only');
+ b+=ex(410,61,'Student with hod: transitive','end','Student(roll, name, dept, hod): dept → hod is transitive, so it is in 2NF only');
+ b+=ex(380,93,'Teach: every attribute prime','end','Teach(student, course, teacher): teacher → course breaks BCNF only, so it is in 3NF');
+ b+=ex(230,168,'Dept(dept, hod)','middle','Dept(dept, hod): two attributes, so it is in BCNF');
+ put('fig-nested',svg('0 0 460 256','Four nested boxes: BCNF inside 3NF, inside 2NF, inside 1NF. In the band of 1NF only sits Enrol, with a partial dependency. In the band of 2NF only sits Student with hod, with a transitive dependency. In the band of 3NF only sits Teach, whose attributes are all prime. Inside BCNF sits Dept(dept, hod).',b,460));}
+
+/* ---------- GATE 2018: schemas II, III and IV ---------- */
+{let b='';
+ const S=[['II',['rollno','courseid','email'],[[['rollno','courseid'],['email']],[['email'],['rollno']]],['rollno','courseid','email'],'3NF, not BCNF','var(--gold)'],
+  ['III',['rollno','courseid','marks','grade'],[[['rollno','courseid'],['marks','grade']],[['marks'],['grade']]],['rollno','courseid'],'2NF, not 3NF','var(--red)'],
+  ['IV',['rollno','courseid','credit'],[[['rollno','courseid'],['credit']],[['courseid'],['credit']]],['rollno','courseid'],'1NF, not 2NF','var(--red)']];
+ S.forEach(([n,attrs,fds,pr,v,c],k)=>{const y0=24+k*96;
+  b+=tx(10,y0-8,'Schema '+n,'start','sm',BOLD);
+  const D=fdd(10,y0,attrs,fds,{key:['rollno','courseid'],w:72,g:10,kf:a=>pr.includes(a)?TB:''});
+  b+=D.b+tx(452,y0+17.5,v,'end','sm',strong(c));});
+ put('fig-q2018152',svg('0 0 460 296','Schemas II, III and IV of GATE 2018 drawn with their FDs; prime attributes are shaded. Schema II: rollno, courseid → email and email → rollno; every attribute is prime, and email → rollno ends at the prime rollno: 3NF, not BCNF. Schema III: rollno, courseid → marks, grade and marks → grade, which ends at the non-prime grade: 2NF, not 3NF. Schema IV: rollno, courseid → credit and courseid → credit, which starts from part of the key: 1NF, not 2NF.',b,460));}
+
+/* ---------- a lossy split and its spurious rows ---------- */
+{let b='';
+ const S=[['1','Asha','CSE'],['2','Asha','EE'],['3','Ravi','CSE']];
+ const P1=S.map(r=>[r[0],r[1]]),P2=[...new Map(S.map(r=>[r[1]+'|'+r[2],[r[1],r[2]]])).values()];
+ const J=[];for(const p of P1)for(const q of P2)if(p[1]===q[0])J.push([p[0],p[1],q[1]]);
+ const real=r=>S.some(s=>s.join()===r.join());
+ const T0=tbl(6,30,[{n:'roll',w:36,k:1},{n:'name',w:52},{n:'dept',w:44}],S,{name:'Student'});
+ const T1=tbl(172,30,[{n:'roll',w:36},{n:'name',w:52}],P1,{name:'(roll, name)'});
+ const T2=tbl(172,150,[{n:'name',w:52},{n:'dept',w:44}],P2,{name:'(name, dept)'});
+ const T3=tbl(318,30,[{n:'roll',w:36},{n:'name',w:52},{n:'dept',w:44}],J,{name:'the join',cf:j=>real(J[j])?'':TR});
+ b+=T0.b+T1.b+T2.b+T3.b;
+ b+=par([[140,74],[168,74]])+par([[150,74],[150,194],[168,194]]);
+ b+=poly([[262,74],[290,74],[290,194],[270,194]],'stroke:currentColor;stroke-width:1.8')+par([[290,96],[314,96]])+tx(296,150,'⋈','start','lab','opacity:1');
+ J.forEach((r,j)=>{if(!real(r))b+=hit(T3.x,T3.y+RH*(j+1),T3.W,RH,`(${r.join(', ')}): spurious, not a row of Student`);});
+ b+=tx(T3.x+T3.W/2,T3.y+T3.H+20,'shaded: spurious','middle','sm',strong('var(--red)'));
+ put('fig-spurious',svg('0 0 460 246','Student(roll, name, dept) with the rows (1, Asha, CSE), (2, Asha, EE) and (3, Ravi, CSE) is split into (roll, name) and (name, dept). Joining the two pieces on name gives five rows: the three real ones and two spurious ones, (1, Asha, EE) and (2, Asha, CSE), shaded.',b,460));}
+
+/* ---------- the chase ---------- */
+{let b='';
+ const A=['A','B','C','D','E'],P=['AB','CD','ACE'];
+ const T0=P.map((p,i)=>A.map(x=>p.includes(x)?'a':'b'+(i+1)));
+ const T1=T0.map(r=>r.slice());T1[2][1]='a';T1[2][3]='a';
+ const tab=(x0,T,title,chg)=>{let s=tx(x0+115,18,title,'middle','sm',BOLD);
+  A.forEach((a,i)=>{s+=rect(x0+40+i*30,28,30,22,'fill:var(--tb);stroke:currentColor;stroke-opacity:.5;stroke-width:1')+tx(x0+55+i*30,43.5,a,'middle','sm',BOLD);});
+  T.forEach((r,j)=>{const y=50+j*22;s+=tx(x0+34,y+15.5,P[j],'end','sm','opacity:1');
+   r.forEach((v,i)=>{const c=chg&&chg(j,i);s+=rect(x0+40+i*30,y,30,22,`fill:${c?TG:'var(--bg)'};stroke:currentColor;stroke-opacity:.35;stroke-width:1`)+tx(x0+55+i*30,y+15.5,sb(v),'middle','sm',`${mono};opacity:${v==='a'?1:.6}${v==='a'?';font-weight:700':''}`);});});
+  return s;};
+ b+=tab(14,T0,'before')+tab(240,T1,'after the chase',(j,i)=>T0[j][i]!==T1[j][i]);
+ b+=tick(440,106)+hit(240,94,190,22,'Row 3, the piece ACE, is now all a: the decomposition is lossless');
+ b+=tx(355,140,'B from A → B, D from C → D','middle','sm','opacity:1');
+ b+=hit(310,94,30,22,'A → B: rows 1 and 3 agree on A, so row 3 takes B = a from row 1')+hit(370,94,30,22,'C → D: rows 2 and 3 agree on C, so row 3 takes D = a from row 2');
+ put('fig-chase',svg('0 0 460 150','The chase for R(A, B, C, D, E) with A → B, C → D and AC → E, split into AB, CD and ACE. Before: row AB has a under A and B, row CD has a under C and D, row ACE has a under A, C and E, and the other cells hold b with the row’s number. After: A → B gives row ACE an a under B, and C → D gives it an a under D, so that row is all a and the split is lossless.',b,460));}
+
+/* ---------- dependency preservation: two splits ---------- */
+{let b='';
+ const piece=(x,y,attrs,fds,tip,mute)=>{const D=fdd(x+10,y+8,attrs,fds,{w:36,g:12,cols:[mute?'currentColor':'var(--blue)'],tip:()=>tip});
+  return rect(x,y,104,62,'fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1.2;stroke-dasharray:5 4',8)+D.b;};
+ b+=tx(115,16,'AB and BC','middle','sm',BOLD)+tx(345,16,'AB and AC','middle','sm',BOLD);
+ b+=piece(63,28,['A','B'],[[['A'],['B']]],'A → B lies inside AB')+piece(63,110,['B','C'],[[['B'],['C']]],'B → C lies inside BC');
+ b+=piece(293,28,['A','B'],[[['A'],['B']]],'A → B lies inside AB')+piece(293,110,['A','C'],[[['A'],['C']]],'A → C is the only FD inside AC',true);
+ b+=line(379,62,379,111,'stroke:var(--red);stroke-width:2;stroke-dasharray:5 4')+head(379,118,Math.PI/2,'var(--red)');
+ b+=tx(400,90,'B → C','start','sm',strong('var(--red)'))+tx(400,106,'crosses','start','sm','opacity:1');
+ b+=ehit([379,62],[379,118],'B → C needs B from AB and C from AC: no piece holds both');
+ b+=tx(115,194,'kept: A → B, B → C','middle','sm',strong('var(--green)'))+tx(345,194,'lost: B → C','middle','sm',strong('var(--red)'));
+ put('fig-preserve',svg('0 0 460 204','R(A, B, C) with A → B and B → C, split two ways. On the left, into AB and BC: A → B lies inside AB and B → C inside BC, so both FDs are kept. On the right, into AB and AC: A → B lies inside AB, but B → C would need B from AB and C from AC, so it crosses the pieces and is lost; AC holds only A → C.',b,460));}
+
+/* ---------- the BCNF method as a tree ---------- */
+{let b='';
+ const N={R:[230,26,96,'ABCDE'],CDE:[120,96,70,'CDE'],ABC:[340,96,70,'ABC'],DE:[60,166,58,'DE'],CD:[180,166,58,'CD']};
+ const E=[['R','CDE'],['R','ABC'],['CDE','DE'],['CDE','CD']];
+ for(const [p,q] of E){const P=N[p],Q=N[q];b+=line(P[0],P[1]+16,Q[0],Q[1]-16,'stroke:currentColor;stroke-width:1.6');}
+ const leaf=k=>!E.some(e=>e[0]===k);
+ for(const [k,[x,y,w,t]] of Object.entries(N))b+=pillN(x,y,w,32,t,leaf(k)?{f:TN,c:'var(--green)',tip:`${t}: in BCNF, a final table`}:{f:TB,c:'var(--blue)',tip:`${t}: not in BCNF, so it is split`});
+ b+=tx(230,66,'C → D','middle','sm',BOLD)+tx(120,136,'D → E','middle','sm',BOLD);
+ put('fig-bcnftree',svg('0 0 460 190','The BCNF method on R(A, B, C, D, E) with AB → C, C → D and D → E, drawn as a tree. ABCDE is split on C → D, since C+ = CDE, into CDE and ABC. CDE is split on D → E into DE and CD. The leaves DE, CD and ABC are the final tables, each in BCNF.',b,460));}
+
+/* ---------- a multivalued dependency ---------- */
+{let b='';
+ const R=[['DB','Rao','B1'],['DB','Rao','B2'],['DB','Sen','B1'],['DB','Sen','B2'],['OS','Rao','B2'],['OS','Rao','B3']];
+ const uniq=a=>[...new Map(a.map(r=>[r.join(),r])).values()];
+ const CT=uniq(R.map(r=>[r[0],r[1]])),CB=uniq(R.map(r=>[r[0],r[2]]));
+ const T0=tbl(8,28,[{n:'course',w:52},{n:'teacher',w:62},{n:'book',w:46}],R,{name:'CTB',cf:j=>R[j][0]==='DB'?TB:''});
+ const T1=tbl(220,28,[{n:'course',w:52},{n:'teacher',w:62}],CT,{name:'CT',cf:j=>CT[j][0]==='DB'?TB:''});
+ const T2=tbl(344,28,[{n:'course',w:52},{n:'book',w:46}],CB,{name:'CB',cf:j=>CB[j][0]==='DB'?TB:''});
+ b+=T0.b+T1.b+T2.b+par([[176,83],[212,83]]);
+ b+=hit(T0.x,T0.y+RH,T0.W,RH*4,'DB has two teachers and two books, so CTB needs every pair: four rows');
+ b+=tx(331,174,'CT ⋈ CB gives back all 6 rows','middle','sm',BOLD);
+ put('fig-mvd',svg('0 0 460 190','On the left, CTB(course, teacher, book) with six rows: DB with each of the teachers Rao and Sen and each of the books B1 and B2, four rows, and OS with Rao and each of B2 and B3, two rows. On the right, the same facts in CT(course, teacher) with three rows and CB(course, book) with four rows; joining them on course gives back all six rows of CTB.',b,460));}
+
+ulFix();document.fonts.ready.then(ulFix);
+}
+</script>
+</body>
+</html>
