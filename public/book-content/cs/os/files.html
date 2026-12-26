@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>File systems, disk scheduling and I/O for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: files and open-file tables, directories and links, protection, how a file system is laid out, contiguous, linked and indexed allocation, the FAT and the Unix inode, free-space management, caching and recovery, the disk, disk scheduling with FCFS, SSTF, SCAN, C-SCAN, LOOK and C-LOOK, and how the operating system handles I/O, with every past GATE question on the chapter answered.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Operating Systems</p>
+   <h1>File systems, disk scheduling and I/O, made simple</h1>
+   <p class="lead">To the hardware, a disk is a long row of numbered blocks. This book shows how the operating system turns those blocks into files and folders that you can name, open, share and protect; how it decides which blocks each file gets and keeps track of the free ones; in what order it sends requests to the disk; and how it talks to devices. It covers files and directories, protection, contiguous, linked and indexed allocation, the FAT and the inode, free space, caching and recovery, disk scheduling and I/O.</p>
+   <div class="kpis"><div><b>12</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 30 past questions on this chapter, in 19 of the 20 years from 2007 to 2026. This book works 15 of them in full. The other 15 are about the disk’s layout and timing and about I/O; the Disks and I/O book and the processes book work them, and Chapters 10, 11 and 12 list them with short answers.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">4 KB blocks, 4-byte addresses: 1024 per index block, so 12 + 1024 + 1024<sup>2</sup> + 1024<sup>3</sup> blocks.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#files">Files</a><a href="#dirs">Directories</a><a href="#protect">Protection</a><a href="#layout">Layout</a><a href="#contig">Contiguous</a><a href="#linked">Linked and FAT</a><a href="#indexed">Indexed and inodes</a><a href="#free">Free space</a><a href="#cache">Caching</a><a href="#disk">The disk</a><a href="#sched">Disk scheduling</a><a href="#io">I/O</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 FILES ============ -->
+<section id="files" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Files and what the system keeps about them</h2>
+ <div class="text"><p>A disk can only read and write numbered blocks. People and programs want something else: named pieces of data that stay after the power goes off. A <strong>file</strong> is such a piece: a named collection of related data on secondary storage, and the smallest thing a user can store and name. To most operating systems, including Unix, a file is just a sequence of bytes. What the bytes mean, a program, a photo or a letter, is up to the programs that use them.</p></div>
+ <h3>Attributes and the file control block</h3>
+ <div class="text"><p>Besides its data, the system keeps a few facts about every file, its <strong>attributes</strong>:</p><ul class="pts">
+  <li><strong>Name</strong>, the only one meant for people.</li>
+  <li><strong>Identifier</strong>, a number that names the file inside the file system, such as the inode number in Unix.</li>
+  <li><strong>Type</strong>, for systems that care, such as an executable or a text file.</li>
+  <li><strong>Location</strong>: which blocks of which device hold the data.</li>
+  <li><strong>Size</strong>, the current size in bytes.</li>
+  <li><strong>Protection</strong>: who may read, write or run it.</li>
+  <li><strong>Times</strong> of creation, last change and last use, and the <strong>owner</strong>.</li>
+ </ul>
+ <p>These facts sit in a <strong>file control block</strong> (FCB), one per file, stored on the disk. In Unix the FCB is called the <strong>inode</strong>. A directory entry holds only the name and a way to find the FCB; everything else is in the FCB.</p></div>
+ <h3>Operations</h3>
+ <div class="text"><p>The basic operations on a file are <strong>create</strong>, <strong>open</strong>, <strong>read</strong>, <strong>write</strong>, <strong>reposition</strong> (move the current position, also called seek), <strong>close</strong>, <strong>delete</strong> and <strong>truncate</strong> (throw away the contents but keep the attributes). Others, such as append, rename or copy, are built from these.</p>
+ <p>Every read or write needs the file’s FCB. Searching the directory for the name each time would be slow, so a process first calls <strong>open</strong>: the system searches the directory once, checks the permissions, and keeps what it found in memory. Later calls use a small number that open returned, the <strong>file descriptor</strong>, instead of the name.</p></div>
+ <h3>Two open-file tables</h3>
+ <div class="text"><p>The system keeps open files in two tables in memory:</p><ul class="pts">
+  <li>The <strong>system-wide open-file table</strong> has one entry per open file: a copy of its FCB (where the blocks are, the size) and an <strong>open count</strong>, the number of opens still in use. The entry is removed when the count falls to 0.</li>
+  <li>Each process has its own <strong>per-process open-file table</strong>, with one entry for each file it has open: the <strong>current position</strong> (where the next read or write starts), the <strong>access mode</strong> it opened the file in, and a pointer to the system-wide entry. The file descriptor is the index of this entry.</li>
+ </ul>
+ <p>So when two processes open the same file, each gets its own position and mode, and both point to one system-wide entry whose count is 2. When either calls close, its own entry goes and the count drops to 1.</p></div>
+ <figure><div id="fig-open"></div><figcaption>Two processes have the same file open. Each has its own entry, with its own position and mode; both point to one entry in the system-wide table, whose open count is 2.</figcaption></figure>
+ <div class="text"><p>Unix keeps the position one level lower, in an entry that each call to open makes. The effect is the same for two separate opens, which get separate positions. The difference shows after fork: the child shares the parent’s entries, so a read by one moves the position for both.</p>
+ <p>Files that many processes use at once may need <strong>locks</strong>. A <strong>shared lock</strong> lets many readers in together; an <strong>exclusive lock</strong> admits one writer and nobody else. Chapter 3 says more about them.</p></div>
+ <h3>Types and structure</h3>
+ <div class="text"><p>Many systems tell a file’s type from its name: an <strong>extension</strong> such as .c, .exe or .pdf. Windows uses the extension to choose the program that opens the file. Unix does not rely on extensions; an executable file starts with a <strong>magic number</strong> that says what it is. Whatever the system, it must at least understand the structure of its own executable files, or it could not load and run them.</p></div>
+ <h3>Access methods</h3>
+ <div class="text"><p>Programs read files in one of three ways:</p><ul class="pts">
+  <li><strong>Sequential access</strong>: read next, write next, rewind. The position moves forward by itself, as on a tape. Editors and compilers read files this way, and it is the most common.</li>
+  <li><strong>Direct access</strong> (relative access): the file is a row of fixed-length logical records numbered 0, 1, 2, …, and a program can read or write record n straight away. Databases work this way.</li>
+  <li><strong>Indexed access</strong>: a separate index holds keys with pointers into the file. The program searches the small index, often in memory, then reads the one block it points to. A very large file can have an index of the index.</li>
+ </ul></div>
+ <h3>Records into blocks</h3>
+ <div class="text"><p>Direct access needs only arithmetic. Say each record is 100 bytes and each block 1024 bytes. If records may not cross a block boundary, a block holds ⌊1024 ÷ 100⌋ = 10 records, and 24 bytes of every block go unused. Record 57, counting from 0, is then:</p></div>
+<pre class="calc">per block: ⌊1024 / 100⌋ = 10
+block:  ⌊57 / 10⌋ = 5
+place:  57 mod 10 = 7
+offset: 7 × 100 = 700 in block 5</pre>
+ <div class="text"><p>If the records are packed end to end instead, record 57 starts at byte 57 × 100 = 5700, which is in block ⌊5700 ÷ 1024⌋ = 5, at offset 5700 − 5 × 1024 = 580.</p></div>
+ <div class="box trick"><b>Trick</b><p>Record n of fixed-size records: if records never cross blocks, block ⌊n ÷ k⌋ with k = ⌊block size ÷ record size⌋ records per block. If they are packed, find the byte first, n × record size, then divide by the block size.</p></div>
+ <div class="box key"><b>Remember</b><p>The FCB (the inode in Unix) holds every attribute of a file except its name, which is in the directory. Open searches the directory once and returns a file descriptor. The system-wide table holds the FCB copy and the open count; each process’s table holds its position and access mode. Access is sequential, direct or indexed.</p></div>
+</div></section>
+
+<!-- ============ 2 DIRECTORIES ============ -->
+<section id="dirs" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Directories, paths and links</h2>
+ <div class="text"><p>A <strong>directory</strong>, or folder, is a table that maps names to files: each entry holds a file’s name and a way to find its FCB. The system must be able to <strong>search</strong> a directory for a name, <strong>create</strong> and <strong>delete</strong> entries, <strong>list</strong> them, <strong>rename</strong> a file, and walk through the whole tree, for example to make a backup.</p></div>
+ <h3>Ways to arrange directories</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Single level</strong>: one directory for everybody. Every file name on the system must be different, which breaks down as soon as two users both want a file called notes.</li>
+  <li><strong>Two levels</strong>: a master directory with one directory per user. Two users can both have a notes file, but a user cannot group files further, and sharing a file means naming another user’s directory.</li>
+  <li><strong>Tree</strong>: directories can hold directories, to any depth. Each file has exactly one <strong>path</strong> from the root. An <strong>absolute path</strong> starts at the root, as in /home/a/notes; a <strong>relative path</strong> starts at the process’s <strong>current directory</strong>. Deleting a directory either requires it to be empty, or deletes everything under it.</li>
+  <li><strong>Acyclic graph</strong>: a file or directory may appear in more than one directory, so that it can be shared. That means one file with several names, and two questions: a walk through the tree may meet the same file twice, and the data may be freed only when no name is left.</li>
+  <li><strong>General graph</strong>: links that create cycles. A search could then loop for ever, and a group of directories cut off from the root could still point at each other, so deleting needs garbage collection. Systems avoid this by forbidding links to directories.</li>
+ </ul></div>
+ <h3>Hard links and symbolic links</h3>
+ <div class="text"><p>Unix builds the acyclic graph in two ways:</p><ul class="pts">
+  <li>A <strong>hard link</strong> is a second directory entry holding the same inode number. Both names are equal: neither is the original. The inode keeps a <strong>link count</strong>, the number of names. Deleting a name removes the entry and lowers the count; the inode and the data are freed only when the count reaches 0 and no process still has the file open. Hard links stay inside one file system, since inode numbers mean nothing elsewhere, and they may not point to directories.</li>
+  <li>A <strong>symbolic link</strong>, or soft link, is a small file of its own whose contents are a path name. Opening it makes the system follow that path. It can point to a directory or to another file system, and it does not change the target’s link count. If the target is deleted, the link <strong>dangles</strong>: it holds a path that leads nowhere.</li>
+ </ul></div>
+ <figure><div id="fig-dirs"></div><figcaption>The names notes and n2 are hard links: two entries holding inode 37, whose link count is 2. The symbolic link s is a file of its own, inode 52, whose contents are the path /home/a/notes.</figcaption></figure>
+ <div class="text"><p>Follow the figure through two deletions:</p><ul class="pts">
+  <li>Delete /home/a/notes. Inode 37 loses one name; its count falls to 1, so the data stays, and /home/b/n2 still opens it. But s now dangles, because the path it holds no longer leads anywhere.</li>
+  <li>Then delete /home/b/n2. The count falls to 0, and inode 37 and its blocks are freed.</li>
+ </ul></div>
+ <h3>Following a path</h3>
+ <div class="text"><p>Opening a file by its path costs disk reads, one directory at a time. Take /usr/lib/x.so, and say that nothing is in memory yet, that each directory fits in one block, and that reading an inode or a block costs one disk read:</p></div>
+<pre class="calc">1  inode of /
+2  block of /     → finds usr
+3  inode of usr
+4  block of usr   → finds lib
+5  inode of lib
+6  block of lib   → finds x.so
+7  inode of x.so</pre>
+ <div class="text"><p>Seven reads just to open the file; reading its first data block makes eight. Each directory on the path costs two reads, its inode and its block, and the file’s own inode one more. That is why systems keep recently used directory entries in memory, so that opening another file in /usr/lib costs only a read or two.</p></div>
+ <h3>Inside a directory: a list or a hash table</h3>
+ <div class="text"><p>A <strong>linear list</strong> is the simplest way to store a directory: entry after entry, each a name and a pointer to its FCB.</p><ul class="pts">
+  <li>To <strong>find</strong> a name, read the entries one by one until it turns up: on average half the list, and all of it if the name is not there.</li>
+  <li>To <strong>create</strong> a file, first make sure that no entry already has that name, which takes the whole list, then add the entry at the end or in a free slot.</li>
+  <li>To <strong>delete</strong> a file, find its entry, then mark it free, or move the last entry into its place.</li>
+ </ul>
+ <p>Keeping the list sorted allows a binary search, but then every create and delete must keep the order. A <strong>hash table</strong> on the names makes a search take about one step: the hash of the name says where to look. Two names can hash to the same place, so each slot holds a short chain, and a table that fills up must be rebuilt larger.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider a linear list based directory implementation in a file system. Each directory is a list of nodes, where each node contains the file name along with the file metadata, such as the list of pointers to the data blocks. Consider a given directory <code>foo</code>.</p><p>Which of the following operations will necessarily require a full scan of <code>foo</code> for successful completion?</p><p>(A) Creation of a new file in <code>foo</code> (B) Deletion of an existing file from <code>foo</code> (C) Renaming of an existing file in <code>foo</code> (D) Opening of an existing file in <code>foo</code></p></div>
+ <div class="text"><p>(A) and (C). An operation can stop as soon as it finds a name that is there, but it knows that a name is <em>not</em> there only after reading every entry. Creating a file needs exactly that: no file in foo may already have the new name. Renaming needs it too, for the new name. Deleting and opening look for a name that is there and stop when they find it, after one entry if it happens to come first.</p></div>
+ <div class="box trick"><b>Trick</b><p>Does the operation have to prove that a name is absent? Then it reads the whole list: create, and the new name of a rename. Looking for a name that is there can stop early: open, delete, and the old name of a rename.</p></div>
+ <div class="box trap"><b>Trap</b><p>Deleting a file’s first name does not delete the file while a hard link remains: the data goes only when the link count reaches 0. A symbolic link is the other way round: deleting the target leaves the link behind, dangling.</p></div>
+ <div class="box key"><b>Remember</b><p>Tree directories give each file one path; acyclic graphs allow sharing through links. A hard link is another entry for the same inode, counted in its link count; a symbolic link is a file holding a path. A path costs two reads per directory plus the file’s inode when nothing is cached. A linear list needs a full scan to create; a hash table finds names in about one step.</p></div>
+</div></section>
+
+<!-- ============ 3 PROTECTION ============ -->
+<section id="protect" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Protection, sharing and locks</h2>
+ <div class="text"><p>On a shared system, the owner of a file decides who may do what with it. The kinds of access to control are <strong>read</strong>, <strong>write</strong>, <strong>execute</strong>, <strong>append</strong>, <strong>delete</strong> and <strong>list</strong> (read the names in a directory).</p></div>
+ <h3>Access lists and capabilities</h3>
+ <div class="text"><p>Picture a table with a row for each user and a column for each file; each cell says what that user may do to that file. This <strong>access matrix</strong> is far too big to store, and most of its cells are empty, so systems keep it in pieces:</p><ul class="pts">
+  <li>An <strong>access control list</strong> (ACL) is one column: stored with the file, it lists each user and that user’s rights. It can say anything, but it is long, and someone must write it.</li>
+  <li>A <strong>capability list</strong> is one row: stored for a user, it lists the files that user may use and how. Holding the capability is the permission.</li>
+ </ul></div>
+ <h3>The Unix permission bits</h3>
+ <div class="text"><p>Unix shortens the list to three classes of user: the file’s <strong>owner</strong>, the members of the file’s <strong>group</strong>, and all <strong>others</strong>. Each class gets three bits, <strong>r</strong> (read), <strong>w</strong> (write) and <strong>x</strong> (execute): 9 bits in all. They are written as letters, with a dash for a missing right, or as three octal digits, one per class, where r counts 4, w counts 2 and x counts 1:</p></div>
+<pre class="calc">      owner   group   others
+      r w x   r - x   r - -
+      1 1 1   1 0 1   1 0 0
+        7       5       4</pre>
+ <div class="text"><p>So mode 754 lets the owner read, write and run the file, the group read and run it, and everyone else only read it. Mode 640 is rw-r-----: the owner reads and writes, the group reads, the others get nothing.</p>
+ <p>To decide, the system picks <strong>one</strong> class and uses only its bits: the owner bits if you own the file; otherwise the group bits if you are in the file’s group; otherwise the others bits. The classes do not add up. With mode 604 (rw----r--), every stranger may read the file, but a member of its group may not: the group bits, which are empty, are the only ones that count for them. The superuser, root, is not held back by these bits.</p></div>
+ <h3>The bits on a directory</h3>
+ <div class="text"><p>For a directory the same three bits mean something else:</p><ul class="pts">
+  <li><strong>r</strong>: list the names in it.</li>
+  <li><strong>w</strong>: change its entries, which means creating, deleting and renaming the files in it. Changing entries also needs x.</li>
+  <li><strong>x</strong>: pass through it: use it in a path, and reach the files in it.</li>
+ </ul>
+ <p>Deleting a file changes its directory, not the file. So whether you can delete a file depends on the w and x bits of the directory, not on the bits of the file itself. And to open /home/b/notes at all, you need x on /, on home and on b.</p></div>
+ <h3>Sharing: when do others see a write?</h3>
+ <div class="text"><p>When several processes have one file open and one of them writes, the others may see the change at once or later. The rule a system follows is its <strong>consistency semantics</strong>:</p><ul class="pts">
+  <li><strong>Unix semantics</strong>: a write is seen at once by every process that has the file open. Processes can even share one position, as after fork (Chapter 1).</li>
+  <li><strong>Session semantics</strong>, used by the Andrew file system: changes are seen only by processes that open the file after the writer closes it.</li>
+  <li><strong>Immutable shared files</strong>: a file that is shared can no longer change, so the question never arises.</li>
+ </ul></div>
+ <h3>File locks</h3>
+ <div class="text"><p>A process can lock a file, or part of one. A <strong>shared lock</strong> is a reader’s lock: many processes may hold it at once. An <strong>exclusive lock</strong> is a writer’s lock: while one process holds it, nobody else can lock the file at all. Locks are either <strong>mandatory</strong>, where the system refuses access to a locked file, as Windows does, or <strong>advisory</strong>, where the system only keeps the locks and the programs must check them, as is usual in Unix.</p></div>
+ <div class="box trick"><b>Trick</b><p>Each octal digit is 4r + 2w + 1x: 7 = rwx, 6 = rw-, 5 = r-x, 4 = r--, 0 = ---. Read the three digits as owner, group, others.</p></div>
+ <div class="box trap"><b>Trap</b><p>Only the first class that fits you counts, so an owner or a group member can have fewer rights than a stranger (mode 604). And deleting or renaming a file needs w and x on its directory; the file’s own bits do not matter.</p></div>
+ <div class="box key"><b>Remember</b><p>An ACL is a file’s column of the access matrix, a capability list a user’s row. Unix: owner, group, others, each r = 4, w = 2, x = 1. On a directory, r lists, w changes entries, x lets you pass. Unix semantics show a write at once; session semantics at the next open. Locks are shared or exclusive, mandatory or advisory.</p></div>
+</div></section>
+
+<!-- ============ 4 LAYOUT ============ -->
+<section id="layout" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Inside a file system: blocks, structures and tables</h2>
+ <div class="text"><p>A disk is read and written in <strong>blocks</strong> of a fixed size, one or more sectors each: a 4 KB block is 8 sectors of 512 bytes. A file system gives every file whole blocks, so a file of S bytes takes ⌈S ÷ B⌉ blocks of B bytes, and the unused end of its last block is wasted. That waste is <strong>internal fragmentation</strong>. With 4 KB blocks:</p></div>
+<pre class="calc">file    blocks   used    wasted
+1 KB    1        4 KB    3 KB
+5 KB    2        8 KB    3 KB
+9 KB    3        12 KB   3 KB
+12 KB   3        12 KB   0 KB
+total: 27 KB of data in 36 KB
+wasted: 9 KB</pre>
+ <div class="text"><p>On average a file wastes half a block. So the block size is a trade-off. <strong>Large blocks</strong> mean fewer blocks per file, so fewer seeks and smaller tables of block numbers, but more space lost at the end of every file. <strong>Small blocks</strong> waste little space, but a file is spread over many blocks, which makes reading slower and the tables bigger.</p></div>
+ <h3>Layers</h3>
+ <div class="text"><p>A file system is built in layers, each using the one below it:</p><ul class="pts">
+  <li>The <strong>logical file system</strong> handles names, directories, FCBs and protection.</li>
+  <li>The <strong>file-organisation module</strong> knows how the file’s blocks are allocated (Chapters 5 to 7), turns a block of the file into a block of the disk, and manages free space (Chapter 8).</li>
+  <li>The <strong>basic file system</strong> reads and writes disk blocks by number, and keeps the buffers and caches (Chapter 9).</li>
+  <li><strong>I/O control</strong> is the device drivers and interrupt handlers, which give the disk its commands (Chapter 12).</li>
+ </ul></div>
+ <h3>What is on the disk</h3>
+ <div class="text"><p>A disk is split into <strong>partitions</strong>, and a partition holding a file system is a <strong>volume</strong>. A volume holds:</p><ul class="pts">
+  <li>A <strong>boot control block</strong>, usually its first block, with what is needed to start an operating system from it. It is empty if there is none.</li>
+  <li>A <strong>volume control block</strong>, called the <strong>superblock</strong> in Unix: the number and size of the blocks, how many are free and where the free ones are recorded, and the same for the FCBs.</li>
+  <li>The record of free space, such as a bitmap (Chapter 8).</li>
+  <li>The FCBs: in Unix a table of inodes, numbered from the start.</li>
+  <li>The <strong>data blocks</strong>, holding files and also directories, since a directory is stored like a file whose contents are its entries.</li>
+ </ul></div>
+ <figure><div id="fig-layout"></div><figcaption>A Unix-like volume on the disk, and the tables kept in memory while it is in use. The superblock is copied into the mount table, inodes into the open-file table, and directory blocks into the directory cache.</figcaption></figure>
+ <h3>What is in memory</h3>
+ <div class="text"><p>While the system runs, it keeps in memory:</p><ul class="pts">
+  <li>The <strong>mount table</strong>: one entry per volume in use, with its superblock.</li>
+  <li>A <strong>directory cache</strong> of recently used directory entries, which makes following paths cheap (Chapter 2).</li>
+  <li>The system-wide and per-process <strong>open-file tables</strong> of Chapter 1.</li>
+  <li><strong>Buffers</strong> holding blocks on their way to or from the disk (Chapter 9).</li>
+ </ul></div>
+ <h3>Creating and opening a file</h3>
+ <div class="text"><p>To <strong>create</strong> a file, the logical file system takes a free FCB, fills in its attributes, reads the directory, adds an entry with the name and the FCB’s number, and writes the directory back. To <strong>open</strong> it, the system first looks in the system-wide table: if the file is already open, it only raises the count. If not, it follows the path (Chapter 2), copies the FCB into the system-wide table, adds an entry to the process’s table and returns its index, the file descriptor. Reads and writes then use that entry and never touch the directory.</p></div>
+ <h3>Mounting</h3>
+ <div class="text"><p>A volume must be <strong>mounted</strong> before its files can be used. The system checks that the volume holds a file system it understands, records it in the mount table, and attaches it at a <strong>mount point</strong>, an existing directory, usually empty. A USB stick mounted at /media/usb makes its root directory appear as /media/usb, and a path that crosses that point continues on the stick. A partition need not hold a file system at all: <strong>raw</strong> partitions are used for swap space and by some databases, which manage the blocks themselves.</p></div>
+ <h3>One interface for many file systems</h3>
+ <div class="text"><p>One computer often uses several kinds of file system at once: ext4 on its disk, FAT on a memory card, NFS over the network. A <strong>virtual file system</strong> (VFS) layer gives them all one interface, the same open, read, write and close calls. Each open file is a <strong>vnode</strong> in the VFS, and the VFS passes each call to the code for that file’s kind of file system.</p></div>
+ <div class="box trick"><b>Trick</b><p>Blocks for a file: ⌈S ÷ B⌉. Internal fragmentation: blocks × B − S, at most one block less a byte per file, and about half a block on average.</p></div>
+ <div class="box trap"><b>Trap</b><p>Keep the three apart. The directory holds names; the FCB (inode) holds everything else about one file, including where its blocks are; the superblock holds facts about the whole volume. A file’s name is not in its inode.</p></div>
+ <div class="box key"><b>Remember</b><p>Files get whole blocks, so the last block is partly wasted: about half a block per file. On disk: boot block, superblock, free-space record, FCBs (inodes), data blocks. In memory: mount table, directory cache, open-file tables, buffers. Open copies the FCB into memory once; mounting attaches a volume at a directory; the VFS gives many file systems one interface.</p></div>
+</div></section>
+
+<!-- ============ 5 CONTIGUOUS ============ -->
+<section id="contig" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Contiguous allocation: one unbroken run</h2>
+ <div class="text"><p>The next three chapters answer one question: which disk blocks does a file get, and how does the system find them again? The simplest answer is <strong>contiguous allocation</strong>: every file gets one run of consecutive blocks. The directory entry needs only two numbers, the <strong>start</strong> block and the <strong>length</strong>.</p></div>
+ <h3>Finding a byte</h3>
+ <div class="text"><p>Block i of the file, counting from 0, is disk block start + i. To find byte x, divide by the block size B first:</p></div>
+<pre class="calc">file B: start 9, length 5
+1 KB blocks, byte 3000:
+3000 = 2 × 1024 + 952
+block 2 of the file, offset 952
+disk block: 9 + 2 = 11</pre>
+ <div class="text"><p>That is one division and one addition, with no disk read at all. Both <strong>sequential</strong> and <strong>direct</strong> access are fast, and reading the whole file needs almost no seeking, since block after block lies on the same track or the next one.</p></div>
+ <h3>Finding a run</h3>
+ <div class="text"><p>The trouble is space. A new file needs a free run, a <strong>hole</strong>, long enough. The system can take the first hole that is long enough (<strong>first fit</strong>), the shortest one that is long enough (<strong>best fit</strong>), or the longest (<strong>worst fit</strong>), just as with memory. As files come and go, the free blocks break into short holes between files:</p></div>
+ <figure><div id="fig-contig"></div><figcaption>A disk of 32 blocks with four files placed contiguously. 17 blocks are free, but the longest hole has only 4, so a new file of 5 blocks does not fit anywhere.</figcaption></figure>
+ <div class="text"><p>That is <strong>external fragmentation</strong>: enough free space in total, but not in one piece. In the figure, a file of 3 blocks would go to block 5 by first fit (the hole of blocks 5 to 8), to block 29 by best fit (the hole of exactly 3), and to block 5 by worst fit (the first of the holes of 4). A file of 5 blocks cannot go anywhere.</p>
+ <p>The cure is <strong>compaction</strong>, also called defragmenting: copy the files together so that all the free blocks form one run. It works, but copying a whole disk takes hours, and the files cannot be used safely while it runs.</p></div>
+ <h3>Growing files</h3>
+ <div class="text"><p>The worse problem is that a file must say its size when it is created. If it grows into a block that another file uses, it must be moved to a longer hole, which means copying all of it, or the write fails. Giving every file more blocks than it needs at the start avoids the copying, but wastes the blocks it never uses.</p></div>
+ <h3>Extents</h3>
+ <div class="text"><p>Many file systems, such as ext4, NTFS and XFS, use a mix. A file gets a contiguous run, an <strong>extent</strong>; when it fills, another extent is added somewhere else, and the FCB lists the extents as (start, length) pairs. A file then grows without being copied, and most files still sit in one or two long runs. Holes can still be left between extents, so external fragmentation is reduced, not removed.</p></div>
+ <div class="text"><p>GATE 2017 asked which allocation methods avoid external fragmentation; Chapter 7 works it once all three methods are known.</p></div>
+ <div class="box trick"><b>Trick</b><p>Contiguous file, byte x: disk block start + ⌊x ÷ B⌋, offset x mod B. A block past start + length − 1 is not in the file.</p></div>
+ <div class="box trap"><b>Trap</b><p>“Enough free blocks” is not enough for contiguous allocation: the free blocks must also be next to each other. Count the longest hole, not the total.</p></div>
+ <div class="box key"><b>Remember</b><p>Contiguous allocation: the directory holds start and length; block i is start + i. Sequential and direct access are both fast. Its costs are external fragmentation (cured only by compaction) and files that cannot grow without moving. Extents are runs added as a file grows.</p></div>
+</div></section>
+
+<!-- ============ 6 LINKED AND FAT ============ -->
+<section id="linked" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Linked allocation and the FAT</h2>
+ <div class="text"><p><strong>Linked allocation</strong> drops the demand for one run. A file is a linked list of blocks, which may be anywhere on the disk. Each block keeps a few bytes for a <strong>pointer</strong>, the number of the file’s next block; the last block holds a null pointer instead. The directory entry holds the number of the first block, and often of the last too, so that appending is quick.</p></div>
+ <figure><div id="fig-linked"></div><figcaption>The file report is linked through blocks 7, 19, 3, 12 and 28. The directory knows only the first block; each block holds the number of the next, and block 28 holds null.</figcaption></figure>
+ <h3>What it gains</h3>
+ <div class="text"><p>Any free block will do, so there is <strong>no external fragmentation</strong>: the five-block file that did not fit in Chapter 5 fits here, in any five free blocks. A file grows by taking any free block and linking it to its last one, and its size need not be known in advance.</p></div>
+ <h3>What it costs</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Only sequential access is efficient.</strong> The only way to find block i is to follow the chain from the start: with the directory entry in memory, reaching block i (counting from 0) takes i reads, and reading it one more, so i + 1 reads. Reading block 4 of report means reading blocks 7, 19, 3 and 12 first, then 28.</li>
+  <li><strong>The pointers take space.</strong> A block of B bytes with a p-byte pointer holds only B − p bytes of data: with 512-byte blocks and 4-byte pointers, about 0.8% of the disk holds pointers.</li>
+  <li><strong>One bad pointer loses the rest of the file.</strong> If block 3 is damaged, blocks 12 and 28 can no longer be found.</li>
+ </ul>
+ <p>Linking <strong>clusters</strong> of, say, four blocks instead of single blocks cuts the pointer space and the seeks to a quarter, at the price of more internal fragmentation in the last cluster.</p></div>
+ <h3>How many blocks, and how much is wasted</h3>
+ <div class="text"><p>Since every block keeps p bytes for its pointer, count with B − p, not B:</p></div>
+<pre class="calc">blocks = ⌈S / (B − p)⌉
+wasted = blocks × (B − p) − S</pre>
+ <div class="text"><p>The pointer of the last block holds null, but it is part of the block’s layout, so it is not counted as waste. For a file of 10 000 bytes in 1 KB blocks with 4-byte pointers: each block holds 1020 bytes, 9 blocks hold only 9180, so the file needs 10 blocks, and 10 × 1020 − 10 000 = 200 bytes are wasted.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>A disk of size 512M bytes is divided into blocks of 64K bytes. A file is stored in the disk using linked allocation. In linked allocation, each data block reserves 4 bytes to store the pointer to the next data block. The link part of the last data block contains a NULL pointer (also of 4 bytes). Suppose a file of 1M bytes needs to be stored in the disk. Assume, 1K = 2<sup>10</sup> and 1M = 2<sup>20</sup>. The amount of space in bytes that will be wasted due to internal fragmentation is ______. (Answer in integer)</p></div>
+ <div class="text"><p>65 468. Each 64 KB block keeps 4 bytes for its pointer, so it holds 65 536 − 4 = 65 532 bytes of data:</p></div>
+<pre class="calc">1 MB = 1 048 576 bytes
+16 blocks: 16 × 65 532 = 1 048 512
+left over: 1 048 576 − 1 048 512
+         = 64 bytes, in block 17
+wasted: 65 532 − 64 = 65 468</pre>
+ <div class="text"><p>The 17th block holds 64 bytes of data and its 4-byte null pointer; the rest of it is internal fragmentation. The disk’s size plays no part.</p></div>
+ <h3>The file allocation table</h3>
+ <div class="text"><p>MS-DOS and most memory cards use a better form of linked allocation. The pointers are taken out of the blocks and kept together in a <strong>file allocation table</strong> (FAT) at the start of the volume. The FAT has one entry per block of the disk, and entry i holds:</p><ul class="pts">
+  <li>the number of the block that follows block i in its file, or</li>
+  <li>an <strong>end-of-file</strong> mark if block i is the last one, or</li>
+  <li><strong>0</strong> if block i is free.</li>
+ </ul>
+ <p>The directory entry holds the first block, as before. Following a file means following entries of the FAT, not reading the blocks themselves.</p></div>
+ <figure><div id="fig-fat"></div><figcaption>The same file with a FAT. Entry 7 holds 19, entry 19 holds 3, and so on to entry 28, which holds the end-of-file mark. Every free block has 0 in its entry, so the FAT is also the list of free blocks.</figcaption></figure>
+ <div class="text"><p>The chain is the same, but it is now in one small table. Kept in memory, the FAT makes direct access cheap: find block i of a file by walking i entries in memory, then read that one block from the disk. The blocks hold only data, and the 0 entries do the work of a free-space list as well.</p>
+ <p>The FAT needs one entry per block, so its size is the number of blocks times the entry size. FAT12, FAT16 and FAT32 are named after the width of an entry in bits (FAT32 uses 28 of its 32). With 16-bit entries there can be at most 2<sup>16</sup> blocks, so the block size limits the size of the disk.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>A FAT (file allocation table) based file system is being used and the total overhead of each entry in the FAT is 4 bytes in size. Given a 100 × 10<sup>6</sup> bytes disk on which the file system is stored and data block size is 10<sup>3</sup> bytes, the maximum size of a file that can be stored on this disk in units of 10<sup>6</sup> bytes is ____________.</p></div>
+ <div class="text"><p>99.6. The disk has 100 × 10<sup>6</sup> ÷ 10<sup>3</sup> = 10<sup>5</sup> blocks, and the FAT needs an entry for each:</p></div>
+<pre class="calc">blocks: 10^5
+FAT: 10^5 × 4 B = 0.4 × 10^6 B
+file: 100 − 0.4 = 99.6 × 10^6 B</pre>
+ <div class="text"><p>The FAT is stored on the same disk, so its 400 blocks cannot hold the file. Every other block can, because the pointers live in the FAT, not in the blocks. GATE’s key accepts 99.55 to 99.65.</p></div>
+ <h3>Inserting in the middle</h3>
+ <div class="text"><p>Counting disk accesses for a change to a file shows the difference between contiguous and linked allocation clearly. The next question counts every block read and every block written.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Consider two files systems A and B, that use contiguous allocation and linked allocation, respectively. A file of size 100 blocks is already stored in A and also in B. Now, consider inserting a new block in the middle of the file (between 50th and 51st block), whose data is already available in the memory. Assume that there are enough free blocks at the end of the file and that the file control blocks are already in memory. Let the number of disk accesses required to insert a block in the middle of the file in A and B are n<sub>A</sub> and n<sub>B</sub>, respectively, then the value of n<sub>A</sub> + n<sub>B</sub> is __________.</p></div>
+ <div class="text"><p>153. In A the file must stay in one run, so blocks 51 to 100 each move one place along to make room. Each is read and written again, starting from the end so that nothing is overwritten. Then the new block is written in place 51:</p></div>
+<pre class="calc">n_A = 50 reads + 50 writes + 1
+    = 101</pre>
+ <div class="text"><p>In B, block 50’s pointer must change, and the only way to find block 50 is to follow the chain: read blocks 1 to 50, and block 50 gives the address of block 51. Write the new block with its pointer set to block 51, then write block 50 back with its pointer set to the new block:</p></div>
+<pre class="calc">n_B = 50 reads + 1 + 1 = 52
+n_A + n_B = 101 + 52 = 153</pre>
+ <div class="box trick"><b>Trick</b><p>Block i of a linked file (from 0): i + 1 disk reads with the directory entry in memory. With a FAT in memory, 1 read. Blocks needed: ⌈S ÷ (B − p)⌉.</p></div>
+ <div class="box trap"><b>Trap</b><p>In linked allocation every block loses its pointer bytes, so divide by B − p, not B. And the null pointer of the last block is not internal fragmentation (GATE 2025). With a FAT, the pointers are in the table and each block holds a full B bytes.</p></div>
+ <div class="box key"><b>Remember</b><p>Linked allocation: the directory holds the first (and last) block, each block points to the next. No external fragmentation and easy growth; but direct access needs i + 1 reads, pointers take space, and one bad pointer loses the rest. The FAT keeps all the pointers in one table: entry i holds the next block, an end mark or 0 for free. FAT size = blocks × entry size.</p></div>
+</div></section>
+
+<!-- ============ 7 INDEXED AND INODES ============ -->
+<section id="indexed" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Indexed allocation and the Unix inode</h2>
+ <div class="text"><p>The FAT gathered every file’s pointers into one table. <strong>Indexed allocation</strong> gathers each file’s pointers into a block of its own, the file’s <strong>index block</strong>. Entry i of the index block holds the disk address of block i of the file, and the directory entry points to the index block.</p></div>
+ <figure><div id="fig-index"></div><figcaption>The file report with indexed allocation. Its index block, block 15, lists the file’s blocks in order: 7, 19, 3, 12 and 28. The unused entries hold null.</figcaption></figure>
+ <div class="text"><p>Now block i is one look-up away: read the index block, take entry i, read that block. That is 2 disk reads, or 1 if the index block is already in memory, wherever block i is. Any free block can be used, so there is no external fragmentation, and a file grows by filling the next entry.</p>
+ <p>The cost is the index block itself. Every file needs one, even a file of a single block, which then takes two blocks of the disk. And one index block has room for only so many entries: a block of B bytes holds n = B ÷ a addresses of a bytes each, so a file of one index block has at most n blocks. With 4 KB blocks and 4-byte addresses, n = 1024 and the file can be at most 1024 × 4 KB = 4 MB.</p></div>
+ <h3>Files bigger than one index block</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Linked index blocks.</strong> The last entry of an index block points to the next index block, as in linked allocation.</li>
+  <li><strong>A multilevel index.</strong> A first-level index block points to second-level index blocks, which point to the data: n × n blocks. With 4 KB blocks and 4-byte addresses that is 1024 × 1024 blocks of 4 KB, a file of 4 GB. Each extra level multiplies by n again.</li>
+  <li><strong>The combined scheme</strong>, used by Unix.</li>
+ </ul></div>
+ <h3>The inode</h3>
+ <div class="text"><p>A Unix inode holds the file’s attributes and a short list of block pointers of three kinds, drawn at the top of this book:</p><ul class="pts">
+  <li><strong>Direct pointers</strong>, usually 12: each holds the address of one data block. A small file needs nothing more.</li>
+  <li>A <strong>single indirect pointer</strong>: the address of an index block holding n addresses of data blocks.</li>
+  <li>A <strong>double indirect pointer</strong>: the address of a block of n addresses of index blocks, each holding n addresses of data blocks: n<sup>2</sup> blocks.</li>
+  <li>A <strong>triple indirect pointer</strong>: one more level, n<sup>3</sup> blocks.</li>
+ </ul>
+ <p>Small files, which are most files, are fast and cheap: their blocks are listed in the inode itself. Big files simply use more levels. So a file can have at most:</p></div>
+<pre class="calc">blocks = D + n + n^2 + n^3
+size   = blocks × B
+         (n = B / address size)</pre>
+ <div class="text"><p>With 12 direct pointers, 4 KB blocks and 4-byte addresses, n = 1024:</p></div>
+<pre class="calc">direct:  12 × 4 KB       = 48 KB
+single:  1024 × 4 KB     = 4 MB
+double:  1024^2 × 4 KB   = 4 GB
+triple:  1024^3 × 4 KB   = 4 TB
+total ≈ 4 TB: the last level wins</pre>
+ <div class="text"><p>Each level is 1024 times the one before it, so the deepest level gives almost all of the size. For a quick estimate, take n<sup>k</sup> × B for the deepest level k and add the rest only if the question wants an exact answer.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>The data blocks of a very large file in the Unix file system are allocated using</p><p>(A) contiguous allocation (B) linked allocation (C) indexed allocation (D) an extension of indexed allocation</p></div>
+ <div class="text"><p>Option (D). The blocks of a very large Unix file are reached through the inode’s single, double and triple indirect blocks: an index of the file’s blocks, with more levels. That is an extension of indexed allocation, not plain indexed allocation.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>A file system with 300 GByte disk uses a file descriptor with 8 direct block addresses, 1 indirect block address and 1 doubly indirect block address. The size of each disk block is 128 Bytes and the size of each disk block address is 8 Bytes. The maximum possible file size in this file system is</p><p>(A) 3 KBytes (B) 35 KBytes (C) 280 KBytes (D) dependent on the size of the disk</p></div>
+ <div class="text"><p>Option (B). A 128-byte block holds 128 ÷ 8 = 16 addresses of 8 bytes, so the indirect block reaches 16 blocks and the double indirect block 16 × 16 = 256:</p></div>
+<pre class="calc">blocks: 8 + 16 + 256 = 280
+size: 280 × 128 B = 35 840 B
+    = 35 KB</pre>
+ <div class="text"><p>The 300 GB disk has far more blocks than 280, so the pointers, not the disk, set the limit: option (D) is wrong.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>The index node (inode) of a Unix-like file system has 12 direct, one single-indirect and one double-indirect pointers. The disk block size is 4 kB, and the disk block address is 32-bits long. The maximum possible file size is (rounded off to 1 decimal place) _________ GB.</p></div>
+ <div class="text"><p>4.0, which is in the key’s range of 4.0 to 4.1. A 4 kB block holds 4096 ÷ 4 = 1024 addresses of 32 bits:</p></div>
+<pre class="calc">blocks: 12 + 1024 + 1024^2
+      = 1 049 612
+size: 1 049 612 × 4 KB
+    = 48 KB + 4 MB + 4 GB
+    ≈ 4.0 GB</pre>
+ <div class="text"><p>The double indirect pointer gives almost all of it. GATE’s key also accepts 3.7 to 3.8: taking 1 kB as 1000 bytes gives 1000 addresses per block and about 4.004 × 10<sup>9</sup> bytes, which is 3.73 GB if a GB is 2<sup>30</sup> bytes.</p></div>
+ <h3>Which pointer holds a byte?</h3>
+ <div class="text"><p>To find byte x of a file, first find its block of the file, ⌊x ÷ B⌋, then see which range it falls in: the first D blocks are direct, the next n single indirect, the next n<sup>2</sup> double indirect. With 12 direct pointers, 4 KB blocks and n = 1024, take byte 5 000 000:</p></div>
+<pre class="calc">⌊5 000 000 / 4096⌋ = 1220
+1220 = 12 + 1024 + 184
+→ double indirect: entry 184
+  of its first index block</pre>
+ <div class="text"><p>With the inode in memory, reading that block takes 3 disk reads: the double indirect block, the index block it points to, then the data block. In general, with the inode in memory, a direct block costs 1 read, a single indirect one 2, a double indirect one 3 and a triple indirect one 4.</p></div>
+ <h3>The disk sets a limit too</h3>
+ <div class="text"><p>A block address of b bits can name at most 2<sup>b</sup> blocks, so it limits the volume: with 32-bit addresses and 4 KB blocks, a volume can have at most 2<sup>32</sup> × 4 KB = 16 TB. A file can never be bigger than its volume, so its largest size is the smaller of what the pointers reach and what the volume holds.</p></div>
+ <h3>The methods side by side</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>The directory holds</th><th>Block i of the file</th><th>External fragmentation</th><th>Growing a file</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Method">Contiguous</td><td data-l="The directory holds">Start and length</td><td data-l="Block i of the file">Start + i, no read needed</td><td data-l="External fragmentation">Yes</td><td data-l="Growing a file">Hard: may have to move</td></tr>
+   <tr><td data-l="Method">Linked</td><td data-l="The directory holds">First (and last) block</td><td data-l="Block i of the file">i + 1 reads along the chain</td><td data-l="External fragmentation">No</td><td data-l="Growing a file">Easy: link any free block</td></tr>
+   <tr><td data-l="Method">FAT</td><td data-l="The directory holds">First block</td><td data-l="Block i of the file">Walk the FAT in memory, 1 read</td><td data-l="External fragmentation">No</td><td data-l="Growing a file">Easy</td></tr>
+   <tr><td data-l="Method">Indexed (inode)</td><td data-l="The directory holds">The index block (the inode)</td><td data-l="Block i of the file">1 read per level, then the block</td><td data-l="External fragmentation">No</td><td data-l="Growing a file">Easy, up to the largest size</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2017</b><p>In a file allocation system, which of the following allocation scheme(s) can be used if no external fragmentation is allowed?</p><p>I. Contiguous<br>II. Linked<br>III. Indexed</p><p>(A) I and III only (B) II only (C) III only (D) II and III only</p></div>
+ <div class="text"><p>Option (D), II and III only. Linked and indexed allocation can give a file any free blocks, wherever they are, so every free block can be used. Contiguous allocation needs one unbroken run, so free blocks scattered between files may be impossible to use (Chapter 5).</p></div>
+ <div class="box trick"><b>Trick</b><p>Largest file = (D + n + n<sup>2</sup> + n<sup>3</sup>) × B with n = B ÷ address size; the deepest level gives nearly all of it. Reads for block b with the inode in memory: 1 if direct, then one more per level of indirection.</p></div>
+ <div class="box trap"><b>Trap</b><p>Use the address size from the question, not 4 bytes out of habit: GATE 2012 used 8-byte addresses in 128-byte blocks, so only 16 fit in a block. Count only the pointers the inode really has: GATE 2012 and 2019 had no triple indirect pointer.</p></div>
+ <div class="box key"><b>Remember</b><p>Indexed allocation puts a file’s pointers in an index block: direct access in 2 reads, no external fragmentation, but an index block for every file. The inode: D direct pointers, then single, double and triple indirect, reaching D + n + n<sup>2</sup> + n<sup>3</sup> blocks. A b-bit block address limits the volume to 2<sup>b</sup> blocks. Linked and indexed allocation have no external fragmentation; contiguous does.</p></div>
+</div></section>
+
+<!-- ============ 8 FREE SPACE ============ -->
+<section id="free" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Keeping track of free blocks</h2>
+ <div class="text"><p>To give a file a block, the system must find a free one quickly, and when a file is deleted its blocks must be recorded as free again. The record of free blocks is the <strong>free-space list</strong>, although it is not always a list. There are four common forms.</p></div>
+ <h3>The bitmap</h3>
+ <div class="text"><p>A <strong>bitmap</strong>, or bit vector, has one bit per block. Here 1 means free and 0 means in use, as in most textbooks; some systems use the opposite, so read the question. The figure shows the disk of Chapter 5 with its bitmap.</p></div>
+ <figure><div id="fig-free"></div><figcaption>The free blocks of Chapter 5’s disk, kept three ways: as a bitmap, one bit per block with 1 for free; as a linked list through the free blocks; and as (first block, count) pairs.</figcaption></figure>
+ <div class="text"><p>Finding a free block is fast, because the hardware can test a whole word at once: a word that is 0 has no free block, so skip it. In the first word that is not 0, find the first 1 bit. With 16-bit words reading 0x0000, 0x0000 and 0x0160:</p></div>
+<pre class="calc">word 0: 0000 0000 0000 0000
+word 1: 0000 0000 0000 0000
+word 2: 0000 0001 0110 0000
+first 1 bit: position 7 of word 2
+block = 16 × 2 + 7 = 39</pre>
+ <div class="text"><p>A bitmap also makes it easy to find several free blocks next to each other: look for a run of 1s. Its weakness is size. It needs one bit for every block of the disk, whether the disk is full or empty, and it is fast only if it stays in memory:</p></div>
+<pre class="calc">1 TB disk, 4 KB blocks:
+blocks: 2^40 / 2^12 = 2^28
+bitmap: 2^28 bits = 2^25 bytes
+      = 32 MB</pre>
+ <h3>The linked list</h3>
+ <div class="text"><p>Link all the free blocks together, each holding the number of the next free block, and keep the number of the first one in the superblock. Taking a block is cheap: take the first and move the head to the next. But finding free blocks next to each other is hard, and walking the list means reading every free block from the disk. The list costs no extra space, since it lives in blocks that are free anyway.</p></div>
+ <h3>Grouping</h3>
+ <div class="text"><p>A better list: the first free block holds the numbers of many free blocks, and its last number points to another block full of numbers, and so on. One read then finds a whole batch of free blocks. With blocks of B bytes, block numbers of a bytes and a p-byte pointer to the next block of the list, each block of the list holds (B − p) ÷ a numbers.</p></div>
+ <h3>Counting</h3>
+ <div class="text"><p>Free blocks often come in runs, especially after contiguous allocation or with extents. <strong>Counting</strong> stores each run as one pair: the first free block and how many follow it. Chapter 5’s disk needs only five pairs for its 17 free blocks: (0, 2), (5, 4), (14, 4), (22, 4) and (29, 3).</p></div>
+ <div class="box key"><b>GATE 2026</b><p>To keep track of free blocks in a file system, one of the two approaches is generally used – using bitmaps (bit vectors) or using linked lists. Consider that the linked list approach is used to keep track of free blocks in a file system. Assume that the disk size is 16 GB, block size is 2 KB, and block numbers used are 32-bit long. A single pointer of size 4 bytes is used in each block of the list to point to the next block of the list. The number of blocks required to hold the free disk block numbers is __________. (answer in integer)</p><p>Note: 1K=2<sup>10</sup> and 1G=2<sup>30</sup></p></div>
+ <div class="text"><p>16 417. The disk has 16 GB ÷ 2 KB blocks; each block of the list keeps 4 bytes for its pointer and fills the rest with 32-bit block numbers:</p></div>
+<pre class="calc">blocks: 2^34 / 2^11 = 2^23
+      = 8 388 608
+per list block: (2048 − 4) / 4
+              = 511 numbers
+list: ⌈8 388 608 / 511⌉ = 16 417</pre>
+ <div class="text"><p>The count takes every block of the disk as free, which is the most the list ever has to hold. A bitmap for the same disk is 2<sup>23</sup> bits = 1 MB, only 512 blocks, but it keeps that size even when the disk is full.</p></div>
+ <h3>Bitmap or list?</h3>
+ <div class="text"><p>A bitmap costs 1 bit per block of the disk; a list of block numbers costs a whole number, say 32 bits, per <em>free</em> block. So the list is the smaller of the two only when fewer than 1 block in 32 is free, that is, when the disk is nearly full. A bitmap is better at finding runs of free blocks; a list is easier to keep up to date when blocks are freed one at a time.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bitmap size = number of blocks in bits = (disk ÷ block size) ÷ 8 bytes. First free block = bits per word × zero words skipped + position of the first 1. List blocks needed = ⌈free blocks ÷ numbers per block⌉, with (B − p) ÷ a numbers per block.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check which value marks a free block in a bitmap question: 1 in most textbooks, but some systems and some questions use 0. And remember that a pointer to the next block takes room in every block of a list.</p></div>
+ <div class="box key"><b>Remember</b><p>Bitmap: one bit per block, fixed size, fast if in memory, good for runs. Linked list: free blocks point to each other, costs no space, slow to walk. Grouping: blocks full of free block numbers. Counting: (first block, count) pairs. A list is smaller than the bitmap only when the disk is nearly full.</p></div>
+</div></section>
+
+<!-- ============ 9 CACHING AND RECOVERY ============ -->
+<section id="cache" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Caching, consistency and recovery</h2>
+ <div class="text"><p>Reading a block from a disk takes milliseconds; reading memory takes a fraction of a microsecond. So the system keeps recently used disk blocks in memory, in the <strong>buffer cache</strong> (also called the block cache). A read first looks in the cache. On a <strong>hit</strong>, the block is copied from memory; on a <strong>miss</strong>, it is read from the disk, and a copy stays in the cache for next time.</p></div>
+ <h3>The average read time</h3>
+ <div class="text"><p>With a miss rate m, a read time c from the cache and d from the disk, the average read time is:</p></div>
+<pre class="calc">average = (1 − m) × c + m × d</pre>
+ <div class="text"><p>That is the formula when a miss costs only the disk read. If the cache is searched first and a miss pays for that search too, a miss costs c + d, and the average becomes c + m × d. Use whichever the question describes. The next question says that searching the cache costs nothing.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>A file system uses an in-memory cache to cache disk blocks. The miss rate of the cache is given in the table below. The latency to read a block from the cache is 1 ms and to read a block from the disk is 10 ms. Assume that the cost of checking whether a block exists in the cache is negligible. Available cache sizes are in multiples of 10 MB.</p><p>The smallest cache size required to ensure an average read latency of less than 6 ms is __________ MB.</p></div>
+<pre class="calc">cache (MB)  10 20 30 40 50 60 70 80
+miss (%)    80 60 40 35 30 25 20 15</pre>
+ <div class="text"><p>30 MB. With miss rate m, a read takes 1 ms from the cache or 10 ms from the disk:</p></div>
+<pre class="calc">average = (1 − m) × 1 + m × 10
+        = 1 + 9m &lt; 6
+so m &lt; 5/9 ≈ 0.556
+20 MB: 60% → 1 + 5.4 = 6.4 ms
+30 MB: 40% → 1 + 3.6 = 4.6 ms</pre>
+ <div class="text"><p>20 MB is just too slow, so the smallest size is 30 MB. If a miss were taken to cost the cache time as well, the average would be 1 + 10m: 7 ms at 20 MB and 5 ms at 30 MB, so the answer is 30 MB either way.</p></div>
+ <figure><div id="fig-cache"></div><figcaption>The average read time for each cache size in GATE 2016, worked out from its miss rates as 1 + 9m ms. 20 MB gives 6.4 ms, just over the 6 ms line; 30 MB is the first size below it, at 4.6 ms.</figcaption></figure>
+ <h3>Reading ahead, and dropping behind</h3>
+ <div class="text"><p>When a file is read from start to end, the system can <strong>read ahead</strong>: fetch the next few blocks before the program asks for them, so that they are already in memory when it does. For the same kind of file, keeping blocks the program has finished with is pointless, since it will not read them again. <strong>Free-behind</strong> drops a block from the cache as soon as the next one is asked for. LRU would do the opposite and keep the newest blocks, which is the wrong choice for a file read once from end to end.</p></div>
+ <h3>When writes reach the disk</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Synchronous</strong> (write-through): the write goes to the disk before the call returns. Safe, but every write waits for the disk.</li>
+  <li><strong>Asynchronous</strong> (write-back, or delayed write): the write changes the block in the cache and returns at once; the block goes to the disk later. Fast, and several writes to one block cost one disk write; but a crash loses whatever was not yet written.</li>
+ </ul>
+ <p>Many systems write data blocks later but write their own structures, such as directories and inodes, at once, because a half-written structure can damage the whole volume.</p>
+ <p>Files can also be read through virtual memory, by mapping them into a process’s address space, so that their blocks are cached as pages. A system that kept both a page cache and a buffer cache could hold the same block twice; a <strong>unified buffer cache</strong> keeps one copy for both uses.</p></div>
+ <h3>After a crash</h3>
+ <div class="text"><p>Creating a file changes several blocks: the free-space record, the inode and the directory. If the system crashes between those writes, the structures disagree. A block might be marked in use but belong to no file, or an entry might name an inode that was never written.</p>
+ <p>A <strong>consistency checker</strong>, such as fsck in Unix or chkdsk in Windows, reads every directory, inode and free-space record after a crash and repairs the disagreements. It works, but on a large disk it can take hours, because it reads all of the structures.</p></div>
+ <h3>Journaling</h3>
+ <div class="text"><p>A <strong>journaling</strong> file system, such as ext4 or NTFS, borrows an idea from databases. Each change to its structures is first written, as one <strong>transaction</strong>, to a log on the disk called the <strong>journal</strong>. Once the transaction is safely in the journal, it is <strong>committed</strong>, and the changes are made to the real structures afterwards. After a crash, the system reads only the journal: it does again every committed transaction, and throws away any transaction that was not committed, which never happened as far as the structures are concerned. Recovery takes seconds instead of hours.</p></div>
+ <h3>Backups</h3>
+ <div class="text"><p>Nothing above protects against a dead disk or a deleted file. That needs <strong>backups</strong>: a <strong>full backup</strong> copies everything, and an <strong>incremental backup</strong> copies only what changed since the last backup. Restoring then needs the last full backup and every incremental one after it.</p></div>
+ <div class="box trick"><b>Trick</b><p>Average read time: (1 − m) × cache + m × disk if a miss costs only the disk; cache + m × disk if a miss also pays for the cache. For “the smallest cache with an average below T”, solve for m, then pick the first size whose miss rate is below it.</p></div>
+ <div class="box trap"><b>Trap</b><p>“Below 6 ms” is strict: a size that gives exactly 6 ms, or 6.4 ms as 20 MB does in GATE 2016, does not qualify. And read the miss rate, not the hit rate, from the question’s table.</p></div>
+ <div class="box key"><b>Remember</b><p>The buffer cache keeps disk blocks in memory: average time from the miss rate. Read-ahead and free-behind suit files read from end to end. Write-through is safe and slow; write-back is fast and loses unwritten blocks in a crash. fsck checks every structure; a journal logs each change as a transaction first, so recovery replays only committed ones.</p></div>
+</div></section>
+
+<!-- ============ 10 THE DISK ============ -->
+<section id="disk" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>The disk under the file system</h2>
+ <div class="text"><p>Every block of every file ends up on a device. This chapter recalls what the operating system needs to know about a hard disk; the Disks and I/O book, “Disks and I/O, made simple”, explains each part in full, and works the past questions listed at the end of this chapter.</p></div>
+ <h3>Surfaces, tracks, sectors, cylinders</h3>
+ <div class="text"><p>A hard disk is a stack of <strong>platters</strong> spinning together, each with two recording <strong>surfaces</strong>. One <strong>read–write head</strong> per surface sits on a common <strong>arm</strong>, so all the heads move together. Each surface is divided into rings called <strong>tracks</strong>, and each track into <strong>sectors</strong>, usually of 512 bytes. The tracks at the same distance from the centre on all surfaces form a <strong>cylinder</strong>: the data the heads can read without moving the arm.</p></div>
+ <figure><div id="fig-disk"></div><figcaption>Left: three platters give six surfaces, one head each, all on one arm; the tracks under the heads form a cylinder. Right: one surface from above, with its tracks and sectors.</figcaption></figure>
+<pre class="calc">capacity = surfaces × tracks
+         × sectors per track
+         × bytes per sector</pre>
+ <h3>Disk addresses</h3>
+ <div class="text"><p>A sector can be named by its cylinder, head (surface) and sector, &lt;c, h, s&gt;, or by one number. The disk numbers sectors so that a whole cylinder is used before the arm moves. With H surfaces and S sectors per track, &lt;c, h, s&gt; is sector number (c × H + h) × S + s. For a disk with 4 surfaces and 50 sectors per track:</p></div>
+<pre class="calc">&lt;12, 3, 7&gt; → (12 × 4 + 3) × 50 + 7
+           = 2557
+back: 2557 / 200 = 12, rest 157
+      157 / 50 = 3, rest 7
+      → &lt;12, 3, 7&gt;</pre>
+ <div class="text"><p>Modern disks hide the geometry and show only <strong>logical block numbers</strong> 0, 1, 2, …, which the disk maps to places itself. Numbers that are close are usually close on the disk too.</p></div>
+ <h3>Access time</h3>
+ <div class="text"><p>Reading a sector takes three steps: the arm moves to the track (the <strong>seek time</strong>), the sector turns round to the head (the <strong>rotational latency</strong>, half a rotation on average), and the sector passes under the head (the <strong>transfer time</strong>, one rotation divided by the sectors per track). For a disk at 7200 rpm with an average seek of 4 ms and 600 sectors per track:</p></div>
+<pre class="calc">rotation: 60 000 / 7200 = 8.33 ms
+latency: 8.33 / 2 = 4.17 ms
+transfer: 8.33 / 600 = 0.014 ms
+one sector: 4 + 4.17 + 0.014
+          ≈ 8.18 ms</pre>
+ <div class="text"><p>The seek and the latency are almost all of it. That is why the order of requests matters (Chapter 11) and why file systems try to keep a file’s blocks close together (Chapter 5). A seek is not proportional to the distance either: the arm has to speed up and slow down, so even a one-track seek costs noticeable time.</p></div>
+ <h3>From a new disk to a file system</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Low-level formatting</strong>, done in the factory, divides the tracks into sectors, each with a header, a data area and an <strong>error-correcting code</strong> (ECC) that lets the disk find and fix small errors in the sector.</li>
+  <li><strong>Partitioning</strong> divides the disk into partitions, recorded in a table in the disk’s first sector.</li>
+  <li><strong>Logical formatting</strong> builds an empty file system on a partition: superblock, free-space record, root directory.</li>
+  <li>The <strong>boot block</strong> holds a small loader that the computer’s firmware reads and runs; it loads the operating system from the boot partition.</li>
+  <li><strong>Bad blocks</strong> are sectors that no longer work. The disk keeps spare sectors and quietly maps each bad one to a spare (<strong>sector sparing</strong>).</li>
+ </ul>
+ <p>Virtual memory needs disk space too. <strong>Swap space</strong> can be a raw partition, used without a file system, which is fast; or an ordinary large file, which is easy to resize.</p></div>
+ <h3>Solid-state drives</h3>
+ <div class="text"><p>An SSD stores data in flash memory and has no moving parts, so there is no seek and no rotational latency: any block takes about the same time. Flash cannot be overwritten in place. Data is written in pages, but a page can be written again only after its whole block, many pages, has been <strong>erased</strong>, and each block survives only a limited number of erases. The drive therefore writes new data to erased pages elsewhere, spreads the erases over all the blocks (<strong>wear levelling</strong>), and relies on the system to say which pages are no longer used (the <strong>TRIM</strong> command). With no arm to move, the disk scheduling of Chapter 11 has nothing to gain, and systems simply send requests to an SSD first come, first served.</p></div>
+ <h3>RAID in one table</h3>
+ <div class="text"><p>RAID (redundant array of independent disks) makes several disks act as one. <strong>Striping</strong> spreads a file’s blocks over the disks so that they are read in parallel; <strong>mirroring</strong> or <strong>parity</strong> keeps extra information so that a disk can fail without data being lost. With n disks of equal size:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Level</th><th>How it stores data</th><th>Usable space</th><th>Disks that may fail</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Level">RAID 0</td><td data-l="How it stores data">Striping only</td><td data-l="Usable space">All n disks</td><td data-l="Disks that may fail">None</td></tr>
+   <tr><td data-l="Level">RAID 1</td><td data-l="How it stores data">Every disk mirrored by a copy</td><td data-l="Usable space">n ÷ 2</td><td data-l="Disks that may fail">One of each pair</td></tr>
+   <tr><td data-l="Level">RAID 4</td><td data-l="How it stores data">Striped blocks, parity on one disk</td><td data-l="Usable space">n − 1</td><td data-l="Disks that may fail">One</td></tr>
+   <tr><td data-l="Level">RAID 5</td><td data-l="How it stores data">Striped blocks, parity spread over all disks</td><td data-l="Usable space">n − 1</td><td data-l="Disks that may fail">One</td></tr>
+   <tr><td data-l="Level">RAID 6</td><td data-l="How it stores data">Two kinds of parity, spread over all disks</td><td data-l="Usable space">n − 2</td><td data-l="Disks that may fail">Two</td></tr>
+   <tr><td data-l="Level">RAID 10</td><td data-l="How it stores data">Mirrored pairs, striped</td><td data-l="Usable space">n ÷ 2</td><td data-l="Disks that may fail">One of each pair</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>RAID 4 keeps all the parity on one disk, which every write must update, so that disk becomes the bottleneck; RAID 5 spreads the parity to avoid it. Parity is the XOR of the data blocks of a stripe, so a lost block is the XOR of all the others.</p></div>
+ <h3>Eleven questions the Disks and I/O book works</h3>
+ <div class="text"><p>Eleven of the 30 past questions on this chapter are about the disk’s layout and its access time. “Disks and I/O, made simple” works them in full, in the chapters named here.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Year">2007</td><td data-l="Question">The capacity of a disk pack, and the bits that name a sector</td><td data-l="Answer">256 MB and 19 bits, option (A)</td><td data-l="Worked in">Chapter 2</td></tr>
+   <tr><td data-l="Year">2008</td><td data-l="Question">Why the seek time is not proportional to the distance</td><td data-l="Answer">The arm’s inertia when it starts and stops, option (B)</td><td data-l="Worked in">Chapter 3</td></tr>
+   <tr><td data-l="Year">2009</td><td data-l="Question">The sector number of the address &lt;400, 16, 29&gt;</td><td data-l="Answer">(400 × 20 + 16) × 63 + 29 = 505 037, option (C)</td><td data-l="Worked in">Chapter 4</td></tr>
+   <tr><td data-l="Year">2009</td><td data-l="Question">The address of sector 1039</td><td data-l="Answer">&lt;0, 16, 31&gt;, option (C)</td><td data-l="Worked in">Chapter 4</td></tr>
+   <tr><td data-l="Year">2011</td><td data-l="Question">Loading 100 libraries from random places</td><td data-l="Answer">100 × (10 + 5) ms = 1.50 s, option (B)</td><td data-l="Worked in">Chapter 3</td></tr>
+   <tr><td data-l="Year">2013</td><td data-l="Question">The cylinder of the last sector of a file stored contiguously</td><td data-l="Answer">1284, option (D)</td><td data-l="Worked in">Chapter 5</td></tr>
+   <tr><td data-l="Year">2015</td><td data-l="Question">Reading a file of 2000 sectors, each needing a seek</td><td data-l="Answer">2000 × 7.01 ms = 14 020 ms</td><td data-l="Worked in">Chapter 5</td></tr>
+   <tr><td data-l="Year">2015</td><td data-l="Question">Reading a sector, with the controller’s time</td><td data-l="Answer">4 + 2 + 0.01 + 0.10 ≈ 6.11 ms; the key accepts 6.1 to 6.2</td><td data-l="Worked in">Chapter 3</td></tr>
+   <tr><td data-l="Year">2024</td><td data-l="Question">The number of cylinders of a 512 GB disk</td><td data-l="Answer">2<sup>39</sup> ÷ 2<sup>27</sup> = 4096</td><td data-l="Worked in">Chapter 2</td></tr>
+   <tr><td data-l="Year">2024</td><td data-l="Question">Reading 3000 sectors in random places</td><td data-l="Answer">3000 × 10.02 ms = 30.06 s; the key accepts 29.5 to 30.5</td><td data-l="Worked in">Chapter 5</td></tr>
+   <tr><td data-l="Year">2026</td><td data-l="Question">Reading 10 sectors on each of tracks 5, 12 and 7</td><td data-l="Answer">17 + 30 × 2.01 = 77.3 ms</td><td data-l="Worked in">Chapter 5</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>One rotation is 60 000 ÷ rpm ms: 6000 rpm is 10 ms, 7200 rpm 8.33 ms, 15 000 rpm 4 ms. Access time = seek + half a rotation + rotation ÷ sectors per track. Sector number of &lt;c, h, s&gt; = (c × H + h) × S + s.</p></div>
+ <div class="box trap"><b>Trap</b><p>The average rotational latency is half a rotation, not a whole one. And the number of cylinders is the number of tracks on one surface, not the number of tracks on the whole disk.</p></div>
+ <div class="box key"><b>Remember</b><p>A cylinder is the set of tracks under all the heads at one arm position. Access time = seek + latency + transfer, and the first two dominate. Formatting: low-level in the factory, then partitions, then a file system; bad sectors are mapped to spares. SSDs have no seek, erase whole blocks and need wear levelling. RAID 1 mirrors, RAID 5 keeps spread parity (n − 1 disks usable), RAID 6 survives two failures.</p></div>
+</div></section>
+
+<!-- ============ 11 DISK SCHEDULING ============ -->
+<section id="sched" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Disk scheduling: in what order to serve requests</h2>
+ <div class="text"><p>On a busy system, requests for many cylinders wait in the disk’s queue. The disk can serve only one at a time, and the order it chooses decides how far the arm travels. Since the seek time grows with the distance, questions measure an order by its <strong>total head movement</strong>, the number of cylinders the arm crosses, or by the seek time, if each cylinder costs a fixed time. The algorithms below look only at cylinders and ignore rotation.</p></div>
+ <h3>One example for all six</h3>
+ <div class="text"><p>The disk has cylinders 0 to 199. The head is at cylinder 60, moving towards higher numbers, and requests wait for cylinders 92, 25, 140, 37, 180, 50, 10 and 115, in that order of arrival.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Algorithm</th><th>Rule</th><th>Order served</th><th>Head movement</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Algorithm">FCFS</td><td data-l="Rule">In order of arrival</td><td data-l="Order served">92, 25, 140, 37, 180, 50, 10, 115</td><td data-l="Head movement">735</td></tr>
+   <tr><td data-l="Algorithm">SSTF</td><td data-l="Rule">Always the nearest request</td><td data-l="Order served">50, 37, 25, 10, 92, 115, 140, 180</td><td data-l="Head movement">220</td></tr>
+   <tr><td data-l="Algorithm">SCAN</td><td data-l="Rule">Sweep to the end of the disk, then back</td><td data-l="Order served">92, 115, 140, 180, (199), 50, 37, 25, 10</td><td data-l="Head movement">328</td></tr>
+   <tr><td data-l="Algorithm">C-SCAN</td><td data-l="Rule">Sweep to the end, jump to the other end, sweep the same way</td><td data-l="Order served">92, 115, 140, 180, (199), jump to (0), 10, 25, 37, 50</td><td data-l="Head movement">388, or 189 without the jump</td></tr>
+   <tr><td data-l="Algorithm">LOOK</td><td data-l="Rule">Like SCAN, but turn at the last request</td><td data-l="Order served">92, 115, 140, 180, 50, 37, 25, 10</td><td data-l="Head movement">290</td></tr>
+   <tr><td data-l="Algorithm">C-LOOK</td><td data-l="Rule">Like C-SCAN, but turn at the last request and jump to the first</td><td data-l="Order served">92, 115, 140, 180, jump to 10, 25, 37, 50</td><td data-l="Head movement">330, or 160 without the jump</td></tr>
+  </tbody>
+ </table></div>
+ <figure><div id="fig-sched"></div><figcaption>The head’s path under each algorithm, cylinders across and time going down. A dashed line is a jump back that serves nothing. SSTF moves least here, 220 cylinders, and FCFS most, 735.</figcaption></figure>
+ <h3>FCFS: first come, first served</h3>
+ <div class="text"><p>Serve requests in the order they arrived. It is fair, and no request waits for ever, but the arm zigzags across the disk:</p></div>
+<pre class="calc">60 → 92 → 25 → 140 → 37
+   → 180 → 50 → 10 → 115
+32 + 67 + 115 + 103 + 143
+   + 130 + 40 + 105 = 735</pre>
+ <h3>SSTF: shortest seek time first</h3>
+ <div class="text"><p>Always serve the waiting request nearest to the head. SSTF ignores the direction the head was moving: here it first goes down to 50, which is 10 away, while 92 is 32 away.</p></div>
+<pre class="calc">60 → 50 → 37 → 25 → 10
+   → 92 → 115 → 140 → 180
+10 + 13 + 12 + 15 + 82
+   + 23 + 25 + 40 = 220</pre>
+ <div class="text"><p>SSTF usually moves the arm little, but it has two faults. It can <strong>starve</strong> a request: if new requests keep arriving near the head, a request far away may wait for ever, just as a long job can under shortest-job-first CPU scheduling. And it is not always the least movement possible, because the nearest request now can lead the head away from where most of the others are. When two requests are equally near, the question must say which goes first; if it does not, check whether the answer depends on the choice.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Suppose a disk has 201 cylinders, numbered from 0 to 200. At some time the disk arm is at cylinder 100, and there is a queue of disk access requests for cylinders 30, 85, 90, 100, 105, 110, 135 and 145. If Shortest-Seek Time First (SSTF) is being used for scheduling the disk access, the request for cylinder 90 is serviced after servicing __________ number of requests.</p></div>
+ <div class="text"><p>3. SSTF always serves the nearest waiting request:</p></div>
+<pre class="calc">at 100: serve 100, moving 0
+100 → 105 (5), not 90 (10)
+105 → 110 (5), not 90 (15)
+110 → 90 (20), not 135 (25)</pre>
+ <div class="text"><p>Requests 100, 105 and 110 are served first, so 90 comes after 3 requests. The request for cylinder 100 counts: it is in the queue, and serving it moves the head 0 cylinders.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Consider a disk system with 100 cylinders. The requests to access the cylinders occur in following sequence:</p><p>4, 34, 10, 7, 19, 73, 2, 15, 6, 20.</p><p>Assuming that the head is currently at cylinder 50, what is the time taken to satisfy all requests if it takes 1 ms to move from one cylinder to adjacent one and shortest seek time first policy is used?</p><p>(A) 95 ms (B) 119 ms (C) 233 ms (D) 276 ms</p></div>
+ <div class="text"><p>Option (B). From 50, cylinder 34 is 16 away and 73 is 23 away, so the head goes down first. Once it is low, the remaining low requests are always nearer than 73, which comes last:</p></div>
+<pre class="calc">50 → 34 → 20 → 19 → 15 → 10
+   → 7 → 6 → 4 → 2 → 73
+16 + 14 + 1 + 4 + 5 + 3 + 1
+   + 2 + 2 + 71 = 119</pre>
+ <div class="text"><p>At 1 ms per cylinder that is 119 ms.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider the following five disk access requests of the form (request id, cylinder number) that are present in the disk scheduler queue at a given time.</p><p>(P, 155), (Q, 85), (R, 110), (S, 30), (T, 115)</p><p>Assume the head is positioned at cylinder 100. The scheduler follows Shortest Seek Time First scheduling to service the requests.</p><p>Which one of the following statements is FALSE?</p><p>(A) T is serviced before P. (B) Q is serviced after S, but before T. (C) The head reverses its direction of movement between servicing of Q and P. (D) R is serviced before P.</p></div>
+ <div class="text"><p>Option (B). The order is R, T, Q, S, P:</p></div>
+<pre class="calc">100 → R 110 (10; Q is 15 away)
+110 → T 115 (5)
+115 → Q 85 (30; P is 40 away)
+85  → S 30 (55; P is 70 away)
+30  → P 155</pre>
+ <div class="text"><p>Q is served after T and before S, the other way round on both counts, so (B) is false. T and R are both served before P, so (A) and (D) are true. Between Q and P the head goes down to S and then turns up towards P, so (C) is true too.</p></div>
+ <div class="text"><p>GATE 2018 also used SSTF, adding up power: 20 mW for every 100 cylinders moved and 15 mW for every reversal of direction. The Disks and I/O book works it in its Chapter 6. The head, at cylinder 80 and moving up, goes 80 → 86 → 72 → 116 → 134 → 20 → 16: 200 cylinders (40 mW) and 3 reversals (45 mW), 85 mW in all.</p></div>
+ <h3>SCAN: the elevator</h3>
+ <div class="text"><p>The arm moves in one direction to the end of the disk, serving every request it passes, then turns and sweeps back, like a lift that goes up to the top floor before coming down. No request waits longer than about two sweeps, so nothing starves. In the example the head goes up to 199, although the last request is at 180:</p></div>
+<pre class="calc">up:   60 → 199 = 139
+down: 199 → 10 = 189
+total: 139 + 189 = 328</pre>
+ <div class="box key"><b>GATE 2015</b><p>Suppose the following disk request sequence (track numbers) for a disk with 100 tracks is given: 45, 20, 90, 10, 50, 60, 80, 25, 70. Assume that the initial position of the R/W head is on track 50. The additional distance that will be traversed by the R/W head when the Shortest Seek Time First (SSTF) algorithm is used compared to the SCAN (Elevator) algorithm (assuming that SCAN algorithm moves towards 100 when it starts execution) is ________ tracks.</p></div>
+ <div class="text"><p>10. SSTF first:</p></div>
+<pre class="calc">50 → 50 → 45 → 60 → 70 → 80
+   → 90 → 25 → 20 → 10
+0 + 5 + 15 + 10 + 10 + 10
+  + 65 + 5 + 10 = 130 tracks</pre>
+ <div class="text"><p>The key’s 10 takes SCAN as turning back at track 90, the last request on its way up, as LOOK does: 40 + 80 = 120 tracks, and 130 − 120 = 10. Taken strictly, SCAN goes on to the end of the disk before turning: to track 99 that is 49 + 89 = 138 tracks, or 140 to a track 100, and SSTF would then travel less than SCAN, not more.</p></div>
+ <h3>C-SCAN: always the same way</h3>
+ <div class="text"><p>SCAN serves the middle cylinders twice as often as the ends: a request just behind the head at one end waits for two whole sweeps. <strong>Circular SCAN</strong> serves in one direction only. At the end of the disk the arm jumps straight back to the other end, serving nothing on the way, and sweeps in the same direction again. Waiting times become more even. Questions differ on whether the jump counts as head movement, so read what they say:</p></div>
+<pre class="calc">up:   60 → 199 = 139
+jump: 199 → 0 = 199
+up:   0 → 50 = 50
+total: 388, or 189 without the jump</pre>
+ <h3>LOOK and C-LOOK</h3>
+ <div class="text"><p>Going to the very end of the disk when no request is there is wasted travel. <strong>LOOK</strong> is SCAN that turns at the last request in its direction, and <strong>C-LOOK</strong> is C-SCAN that turns at the last request and jumps to the first request at the other end, not to the end of the disk. Real systems use these forms.</p></div>
+<pre class="calc">LOOK:   (180 − 60) + (180 − 10)
+      = 120 + 170 = 290
+C-LOOK: (180 − 60) + (180 − 10)
+      + (50 − 10) = 330</pre>
+ <div class="box key"><b>GATE 2016</b><p>Consider a disk queue with requests for I/O to blocks on cylinders 47, 38, 121, 191, 87, 11, 92, 10. The C-LOOK scheduling algorithm is used. The head is initially at cylinder number 63, moving towards larger cylinder numbers on its servicing pass. The cylinders are numbered from 0 to 199. The total head movement (in number of cylinders) incurred while servicing these requests is _________ .</p></div>
+ <div class="text"><p>346. C-LOOK serves in one direction only, here upwards:</p></div>
+<pre class="calc">up:   63 → 87 → 92 → 121 → 191
+      191 − 63 = 128
+jump: 191 → 10 = 181
+up:   10 → 11 → 38 → 47
+      47 − 10 = 37
+total: 128 + 181 + 37 = 346</pre>
+ <div class="text"><p>The key counts the jump from 191 back to 10 as head movement. Without it the total would be 165.</p></div>
+ <h3>Which one to use</h3>
+ <div class="text"><p>SSTF and LOOK are common, simple choices. Under heavy load the SCAN family is better, since it cannot starve a request, and C-LOOK gives the most even waiting times. The disk itself knows where each sector is as it turns, so modern drives also reorder requests to cut rotational latency, which the operating system cannot see. For an SSD there is no arm to move, and requests are served first come, first served.</p></div>
+ <div class="box trick"><b>Trick</b><p>SCAN and LOOK totals in one line: (far end − start) + (far end − lowest), where the far end is the disk’s end for SCAN and the last request for LOOK. C-LOOK: (highest − start) + (highest − lowest) + (highest below the start − lowest), with the middle term the jump.</p></div>
+ <div class="box trap"><b>Trap</b><p>Read three things from the question every time: which way the head is moving, whether the algorithm goes to the end of the disk (SCAN, C-SCAN) or turns at the last request (LOOK, C-LOOK), and whether the jump back counts. GATE 2016 counted it; questions differ, and so do textbooks.</p></div>
+ <div class="box key"><b>Remember</b><p>FCFS is fair but zigzags. SSTF serves the nearest request, moves little, can starve, ignores direction and is not always best. SCAN sweeps to the end and back; C-SCAN sweeps one way and jumps back; LOOK and C-LOOK turn at the last request. A request at the head’s cylinder is served first, with no movement.</p></div>
+</div></section>
+
+<!-- ============ 12 I/O ============ -->
+<section id="io" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>How the operating system handles I/O</h2>
+ <div class="text"><p>The disk is only one device among many: keyboards, screens, network cards, printers, sensors. They differ in speed by a factor of millions and in how they move data, yet programs use them all through the same few calls. This chapter shows how the operating system manages that.</p></div>
+ <h3>Kinds of devices</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Block devices</strong>, such as disks, read and write fixed-size blocks and can go straight to any block (read, write, seek).</li>
+  <li><strong>Character devices</strong>, such as keyboards, mice and serial ports, deliver a stream of bytes, one after another (get, put).</li>
+  <li><strong>Network devices</strong> send and receive packets, and programs reach them through <strong>sockets</strong>.</li>
+ </ul>
+ <p>Each device has a <strong>controller</strong>, with a few registers: status, control, data in and data out. The CPU reaches them either with special I/O instructions (<strong>port-mapped I/O</strong>) or with ordinary loads and stores to addresses set aside for them (<strong>memory-mapped I/O</strong>).</p></div>
+ <h3>Three ways to move the data</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Method</th><th>Who notices that the device is ready</th><th>Who moves each word</th><th>Best for</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Method">Programmed I/O (polling)</td><td data-l="Who notices that the device is ready">The CPU, reading the status register in a loop</td><td data-l="Who moves each word">The CPU</td><td data-l="Best for">Devices that are almost always ready</td></tr>
+   <tr><td data-l="Method">Interrupt-driven I/O</td><td data-l="Who notices that the device is ready">The device, by raising an interrupt</td><td data-l="Who moves each word">The CPU, in the interrupt handler</td><td data-l="Best for">Slow devices, such as a keyboard</td></tr>
+   <tr><td data-l="Method">DMA</td><td data-l="Who notices that the device is ready">The DMA controller; one interrupt at the end</td><td data-l="Who moves each word">The DMA controller</td><td data-l="Best for">Fast bulk transfers, such as a disk</td></tr>
+  </tbody>
+ </table></div>
+ <div class="text"><p>The Disks and I/O book works these three methods in its Chapters 7 to 13, with their costs in numbers.</p></div>
+ <h3>Layers of the I/O system</h3>
+ <div class="text"><ul class="pts">
+  <li>A program makes a <strong>system call</strong>, such as read, which switches the CPU to kernel mode.</li>
+  <li>The <strong>kernel I/O subsystem</strong> does everything that is the same for all devices: naming, protection, buffering, caching, spooling and scheduling.</li>
+  <li>A <strong>device driver</strong> knows one kind of device. It turns a request such as “read block 812” into commands for that controller. A new kind of device needs only a new driver, which offers the kernel the standard block or character interface.</li>
+  <li>The <strong>interrupt handler</strong> runs when the device reports that it has finished.</li>
+ </ul></div>
+ <h3>The life of a read request</h3>
+ <div class="text"><p>Follow one read of a block that is not in the buffer cache:</p></div>
+ <figure><div id="fig-io"></div><figcaption>A blocking read. The process sleeps from its system call until the interrupt; meanwhile the CPU runs other processes, and the disk moves the data into memory by DMA.</figcaption></figure>
+ <div class="text"><ul class="pts">
+  <li>The process calls read; the CPU enters the kernel.</li>
+  <li>The kernel finds that the block is not in the cache and passes the request to the disk driver, which gives the controller its commands.</li>
+  <li>The process is <strong>blocked</strong>: it leaves the CPU and waits in the device’s queue, and the scheduler runs another process.</li>
+  <li>The controller reads the block and moves it into memory by DMA, then raises an <strong>interrupt</strong>.</li>
+  <li>The interrupt handler tells the driver; the kernel copies the data to the process and moves the process to the <strong>ready queue</strong>.</li>
+  <li>When the scheduler picks it again, read returns, and the process carries on as if it had simply waited.</li>
+ </ul>
+ <p>So every I/O request takes the process from running to waiting, then to ready, then to running again. GATE 2025 counted how many times a program enters the ready queue in this way; the table at the end of this chapter gives the answer.</p></div>
+ <h3>Blocking, non-blocking and asynchronous I/O</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Blocking</strong> (synchronous) I/O, as above: the process waits until the I/O is done. It is the easiest to program, and most calls work this way.</li>
+  <li><strong>Non-blocking</strong> I/O: the call returns at once with whatever data is available now, perhaps none. A program that must keep drawing its screen while it reads the keyboard works this way.</li>
+  <li><strong>Asynchronous</strong> I/O: the call starts the whole transfer and returns at once; the process goes on working, and is told later, by a signal or a callback, when the transfer is complete.</li>
+ </ul>
+ <p>Non-blocking returns what is there <em>now</em>; asynchronous promises <em>all</em> of it, later. In every case the device reports the end of the transfer by an interrupt, and an interrupt handler runs. What differs is only whether the process waits for it.</p></div>
+ <h3>Buffering</h3>
+ <div class="text"><p>A <strong>buffer</strong> is memory that holds data on its way between a device and a program. Buffers are needed for three reasons:</p><ul class="pts">
+  <li>The two sides run at different speeds: a slow network fills a buffer that the disk then writes in one go.</li>
+  <li>They use different sizes: network packets are gathered into one whole message.</li>
+  <li><strong>Copy semantics</strong>: write copies the program’s data into a kernel buffer, so the program may change its own copy as soon as the call returns.</li>
+ </ul>
+ <p>With one buffer, the device and the program take turns with it. With <strong>double buffering</strong>, the device fills one buffer while the program empties the other, and then they swap, so reading and processing overlap. Say each block takes T = 3 ms to read and C = 2 ms to process, for 100 blocks:</p></div>
+<pre class="calc">no overlap: 100 × (3 + 2)
+          = 500 ms
+two buffers: 3 + 2 + 99 × max(3, 2)
+           = 302 ms</pre>
+ <figure><div id="fig-buf"></div><figcaption>The first four blocks, with T = 3 ms to read and C = 2 ms to process. Taking turns, each block costs 5 ms. With two buffers, the disk reads the next block while the CPU processes this one: the disk never stops, and four blocks take 14 ms instead of 20.</figcaption></figure>
+ <div class="text"><p>With two buffers the slower side sets the pace: after the first block, one block finishes every max(T, C). A <strong>circular buffer</strong> of more than two smooths out bursts in the same way.</p>
+ <p>A buffer is not the same as a cache. A buffer may hold the only copy of data in transit; a cache holds a copy of data that also exists somewhere else, kept only for speed.</p></div>
+ <h3>Spooling and the other services</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Spooling</strong>: a printer can print only one job at a time. Each process’s output goes into a file on the disk, and a system process, the spooler, sends the files to the printer one by one. The processes never wait for the printer, and their pages are never mixed.</li>
+  <li><strong>Device reservation</strong>: a device that cannot be shared can be given to one process at a time.</li>
+  <li><strong>I/O scheduling</strong>: each device has a queue, and the system orders it, as in Chapter 11.</li>
+  <li><strong>Error handling</strong>: the system retries a failed read, and returns an error code if it fails again.</li>
+  <li><strong>Protection</strong>: every I/O instruction is privileged, and the memory used for device registers is kept away from user programs, so a program can reach a device only through system calls.</li>
+ </ul></div>
+ <h3>Three questions the earlier books work</h3>
+ <div class="text"><p>Three of the 30 past questions on this chapter are about I/O and processes. The processes book, “Processes, threads and CPU scheduling, made simple”, and “Disks and I/O, made simple” work them in full.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Year</th><th>Question</th><th>Answer</th><th>Worked in</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Year">2008</td><td data-l="Question">Which statement about synchronous and asynchronous I/O is not true</td><td data-l="Answer">That an ISR runs at the end of synchronous I/O but not asynchronous I/O, option (A): it runs in both</td><td data-l="Worked in">The processes book, Chapter 3</td></tr>
+   <tr><td data-l="Year">2023</td><td data-l="Question">Polling a keyboard against interrupts: the ratio of the time spent</td><td data-l="Answer">(100 × 100 µs + 200 µs) ÷ 1 ms = 10.2</td><td data-l="Worked in">Disks and I/O, Chapter 9</td></tr>
+   <tr><td data-l="Year">2025</td><td data-l="Question">How often a program that reads once and prints 20 times enters the ready queue</td><td data-l="Answer">21: once after each of its 21 I/O operations</td><td data-l="Worked in">The processes book, Chapter 2</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Double buffering, N blocks: T + C + (N − 1) × max(T, C), against N × (T + C) with no overlap. The slower of reading and processing sets the pace.</p></div>
+ <div class="box trap"><b>Trap</b><p>An interrupt handler runs at the end of every I/O, synchronous or asynchronous; what differs is whether the process waits. And non-blocking is not asynchronous: non-blocking returns what is available now, asynchronous delivers the whole transfer later.</p></div>
+ <div class="box key"><b>Remember</b><p>Block, character and network devices; controllers with registers, reached by port-mapped or memory-mapped I/O. Polling, interrupts, DMA. Layers: system call, kernel I/O subsystem, device driver, interrupt handler. A blocking read takes the process from running to waiting to ready. Buffers handle speed, size and copy semantics; double buffering overlaps the two sides. Spooling queues output for a printer.</p></div>
+</div></section>
+
+<!-- ============ 13 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>File control block</td><td>Every attribute of a file except its name: location, size, protection, times, owner. In Unix it is the inode.</td></tr>
+   <tr><td>Open</td><td>Searches the directory once and returns a file descriptor; reads and writes then use the descriptor.</td></tr>
+   <tr><td>Two open-file tables</td><td>System-wide: the FCB copy and the open count. Per process: the current position and the access mode.</td></tr>
+   <tr><td>After fork</td><td>In Unix, parent and child share an open file’s position; two separate opens have separate positions.</td></tr>
+   <tr><td>Access methods</td><td>Sequential (next, rewind), direct (record n at once), indexed (search an index, then read one block).</td></tr>
+   <tr><td>Record to block</td><td>Records that never cross blocks: block ⌊n ÷ k⌋ with k = ⌊B ÷ record size⌋. Packed records: byte n × size, then divide by B.</td></tr>
+   <tr><td>Directory structures</td><td>Single level, two levels, tree (one path per file), acyclic graph (sharing through links), general graph (cycles).</td></tr>
+   <tr><td>Hard link</td><td>Another entry with the same inode number; the inode counts its names, and the data is freed at count 0.</td></tr>
+   <tr><td>Symbolic link</td><td>A file holding a path; it may cross file systems and point to directories, and it dangles when the target goes.</td></tr>
+   <tr><td>Following a path</td><td>Two reads per directory, its inode and its block, plus the file’s inode: /usr/lib/x.so takes 7 with nothing cached.</td></tr>
+   <tr><td>Linear-list directory</td><td>Create, and the new name of a rename, need a full scan; open and delete can stop early (GATE 2021).</td></tr>
+   <tr><td>Hash-table directory</td><td>About one step per search; names that collide share a chain; a full table must be rebuilt.</td></tr>
+   <tr><td>ACL and capabilities</td><td>An ACL is a file’s column of the access matrix; a capability list is a user’s row.</td></tr>
+   <tr><td>Unix permission bits</td><td>Owner, group, others, each with r = 4, w = 2, x = 1: 754 is rwxr-xr--.</td></tr>
+   <tr><td>One class only</td><td>Owner bits for the owner, else group bits for the group, else others bits: 604 lets strangers read but not the group.</td></tr>
+   <tr><td>Directory bits</td><td>r lists, w changes entries (with x), x lets you pass. Deleting a file needs w and x on its directory.</td></tr>
+   <tr><td>Consistency semantics</td><td>Unix: a write is seen at once. Session: seen by opens after the writer closes. Immutable: shared files never change.</td></tr>
+   <tr><td>Locks</td><td>Shared (many readers) or exclusive (one writer); mandatory (enforced) or advisory (programs check).</td></tr>
+   <tr><td>Blocks for a file</td><td>⌈S ÷ B⌉; internal fragmentation is blocks × B − S, about half a block per file.</td></tr>
+   <tr><td>Block size</td><td>Large: fewer seeks and smaller tables, more waste. Small: less waste, slower reads, bigger tables.</td></tr>
+   <tr><td>On the disk</td><td>Boot block, superblock (volume control block), free-space record, inodes, data blocks.</td></tr>
+   <tr><td>In memory</td><td>Mount table, directory cache, open-file tables, buffers.</td></tr>
+   <tr><td>Mounting</td><td>Check the volume, record it in the mount table, attach it at a directory, the mount point.</td></tr>
+   <tr><td>VFS</td><td>One interface (open, read, write, close) over many kinds of file system, with a vnode per open file.</td></tr>
+   <tr><td>Contiguous</td><td>The directory holds start and length; block i is start + i; sequential and direct access are both fast.</td></tr>
+   <tr><td>Contiguous costs</td><td>External fragmentation, cured only by compaction, and files that cannot grow without moving.</td></tr>
+   <tr><td>Extents</td><td>Runs added as a file grows; the FCB lists (start, length) pairs.</td></tr>
+   <tr><td>Linked</td><td>The directory holds the first (and last) block; each block points to the next; the last holds null.</td></tr>
+   <tr><td>Block i of a linked file</td><td>i + 1 reads with the directory entry in memory; 1 read with a FAT in memory.</td></tr>
+   <tr><td>Linked: blocks and waste</td><td>⌈S ÷ (B − p)⌉ blocks; waste = blocks × (B − p) − S. GATE 2025: 17 blocks, 65 468 bytes wasted.</td></tr>
+   <tr><td>FAT</td><td>One entry per block: the next block, an end mark, or 0 for free. The directory holds the first block.</td></tr>
+   <tr><td>FAT size</td><td>Blocks × entry size. GATE 2014: 10<sup>5</sup> × 4 B = 0.4 × 10<sup>6</sup> B, so the largest file is 99.6 × 10<sup>6</sup> B.</td></tr>
+   <tr><td>Insert in the middle</td><td>GATE 2022: contiguous 50 reads + 50 writes + 1 = 101; linked 50 reads + 2 writes = 52; together 153.</td></tr>
+   <tr><td>Indexed</td><td>An index block lists the file’s blocks: 2 reads for any block, but an index block for every file.</td></tr>
+   <tr><td>Inode</td><td>D direct pointers, then single, double and triple indirect: D + n + n<sup>2</sup> + n<sup>3</sup> blocks, with n = B ÷ address size.</td></tr>
+   <tr><td>Largest file, quickly</td><td>The deepest level gives nearly all: with 4 KB blocks and 4-byte addresses, 4 GB from the double, 4 TB from the triple.</td></tr>
+   <tr><td>Small blocks, big addresses</td><td>GATE 2012: 128-byte blocks hold 16 addresses of 8 bytes: 8 + 16 + 256 = 280 blocks = 35 KB.</td></tr>
+   <tr><td>No triple indirect</td><td>GATE 2019: 12 + 1024 + 1024<sup>2</sup> blocks of 4 KB ≈ 4.0 GB; the key also accepts 3.7 to 3.8.</td></tr>
+   <tr><td>Very large Unix files</td><td>An extension of indexed allocation (GATE 2008).</td></tr>
+   <tr><td>Which pointer</td><td>Block ⌊x ÷ B⌋, then take away D, then n, then n<sup>2</sup>. Reads with the inode in memory: 1, 2, 3 or 4.</td></tr>
+   <tr><td>Volume limit</td><td>b-bit block addresses name 2<sup>b</sup> blocks: 32 bits and 4 KB blocks give 16 TB.</td></tr>
+   <tr><td>No external fragmentation</td><td>Linked and indexed allocation (GATE 2017); contiguous allocation has it.</td></tr>
+   <tr><td>Bitmap</td><td>One bit per block (1 = free in most textbooks); its size is the number of blocks, in bits; good for runs.</td></tr>
+   <tr><td>First free block</td><td>Bits per word × zero words skipped + position of the first 1.</td></tr>
+   <tr><td>Free list</td><td>Free blocks point to each other: no extra space, but slow to walk and bad at finding runs.</td></tr>
+   <tr><td>Grouping</td><td>Blocks full of free block numbers, (B − p) ÷ a each. GATE 2026: ⌈2<sup>23</sup> ÷ 511⌉ = 16 417.</td></tr>
+   <tr><td>Counting</td><td>(first free block, count) pairs: short when free space comes in runs.</td></tr>
+   <tr><td>Bitmap or list</td><td>A list of 32-bit numbers is smaller than the bitmap only when fewer than 1 block in 32 is free.</td></tr>
+   <tr><td>Buffer cache</td><td>Average read = (1 − m) × cache + m × disk; cache + m × disk if a miss also pays for the cache.</td></tr>
+   <tr><td>The cache to buy</td><td>GATE 2016: below 6 ms needs 1 + 9m &lt; 6, so m &lt; 0.556: 20 MB gives 6.4 ms, so 30 MB.</td></tr>
+   <tr><td>Read-ahead and free-behind</td><td>For files read from end to end: fetch the next blocks early, drop the ones already read.</td></tr>
+   <tr><td>Write-through and write-back</td><td>Write-through is safe and slow. Write-back is fast, and a crash loses the blocks not yet written.</td></tr>
+   <tr><td>fsck</td><td>Reads every structure after a crash and repairs them: slow on big disks.</td></tr>
+   <tr><td>Journaling</td><td>Log each change as a transaction first; after a crash, replay the committed ones and drop the rest.</td></tr>
+   <tr><td>Backups</td><td>A full backup copies everything; an incremental one copies what changed since the last backup.</td></tr>
+   <tr><td>Cylinder</td><td>The tracks under all the heads at one arm position; the number of cylinders is the tracks on one surface.</td></tr>
+   <tr><td>Disk address</td><td>&lt;c, h, s&gt; is sector (c × H + h) × S + s.</td></tr>
+   <tr><td>Access time</td><td>Seek + half a rotation + rotation ÷ sectors per track; one rotation is 60 000 ÷ rpm ms.</td></tr>
+   <tr><td>Formatting</td><td>Low-level (sectors and ECC), then partitions, then logical formatting (a file system); bad sectors go to spares.</td></tr>
+   <tr><td>SSD</td><td>No seek and no rotation; whole blocks erased before rewriting; wear levelling; TRIM; first come, first served.</td></tr>
+   <tr><td>RAID</td><td>0 stripes; 1 mirrors; 5 spreads parity (n − 1 disks usable, one may fail); 6 survives two (n − 2 usable).</td></tr>
+   <tr><td>FCFS</td><td>Requests in order of arrival: fair, but the arm zigzags.</td></tr>
+   <tr><td>SSTF</td><td>The nearest request first, whatever the direction: little movement, but it can starve, and it is not always the least.</td></tr>
+   <tr><td>SSTF from the middle</td><td>GATE 2009: from 50 the head goes down to 2 first and serves 73 last: 119 ms.</td></tr>
+   <tr><td>SCAN</td><td>To the end of the disk, then back. Moving up: (end − start) + (end − lowest request).</td></tr>
+   <tr><td>C-SCAN</td><td>To the end, jump to the other end, sweep the same way again: more even waiting. The jump may or may not count.</td></tr>
+   <tr><td>LOOK and C-LOOK</td><td>Turn at the last request; C-LOOK jumps to the first request at the other end. GATE 2016: 128 + 181 + 37 = 346.</td></tr>
+   <tr><td>SCAN in GATE 2015</td><td>SSTF 130 against SCAN turning at track 90, 120: so 10. Going on to the disk’s end, SCAN would move more than SSTF.</td></tr>
+   <tr><td>Kinds of devices</td><td>Block (disks), character (keyboards), network (sockets).</td></tr>
+   <tr><td>Polling, interrupts, DMA</td><td>The CPU checks; the device interrupts; a controller moves the whole block and interrupts once at the end.</td></tr>
+   <tr><td>A blocking read</td><td>Running → waiting → ready → running; the interrupt handler wakes the process.</td></tr>
+   <tr><td>Blocking, non-blocking, asynchronous</td><td>Waits for the data; returns what is there now; returns at once and delivers all of it later.</td></tr>
+   <tr><td>Double buffering</td><td>T + C + (N − 1) × max(T, C): 3 + 2 + 99 × 3 = 302 ms for 100 blocks.</td></tr>
+   <tr><td>Spooling</td><td>Output goes to files on the disk, which a spooler sends to the printer one at a time.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 14 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Two opens of one file <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Two processes open the same file, each with its own open call. Which of these is kept only once, in the system-wide open-file table, and not once for each process?</p>
+  <ol class="op"><li>(A) The current position in the file</li><li>(B) The access mode, read or write</li><li>(C) The count of opens of the file</li><li>(D) The file descriptor</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The system-wide table has one entry per open file: a copy of its FCB and the number of opens, so that the system knows when the last one is closed. Each process keeps its own position, mode and descriptor in its own table.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Records into blocks <span class="meta">NAT · 1 mark</span></h3>
+  <p>A file holds 120-byte records in 2 KB blocks, and a record never crosses from one block into the next. Records and blocks are numbered from 0. In which block of the file is record 250?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+<pre class="calc">per block: ⌊2048 / 120⌋ = 17
+block: ⌊250 / 17⌋ = 14
+place: 250 mod 17 = 12</pre>
+  <p>Seventeen records use 2040 bytes, so the last 8 bytes of every block stay empty.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Packed records <span class="meta">NAT · 1 mark</span></h3>
+  <p>The same file is now packed: a record may cross from one block into the next. At which byte of its block, counting from 0, does record 250 start?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1328</p>
+<pre class="calc">byte: 250 × 120 = 30 000
+block: ⌊30 000 / 2048⌋ = 14
+offset: 30 000 − 14 × 2048
+      = 30 000 − 28 672
+      = 1328</pre>
+  <p>It is still in block 14, but no longer at 12 × 120 = 1440: the 14 blocks before it no longer leave 8 bytes empty each, and 1440 − 14 × 8 = 1328.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Hard links <span class="meta">MSQ · 1 mark</span></h3>
+  <p>In a Unix file system, a file f is created, and then a hard link g is made to it. Which statements are true?</p>
+  <ol class="op"><li>(A) g may be in a different file system from f</li><li>(B) After f is deleted, the data can still be read through g</li><li>(C) f and g have different inode numbers</li><li>(D) Once g is made, the inode’s link count is 2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>A hard link is a second directory entry with the same inode number, so (C) is false; and an inode number means something only inside its own file system, so (A) is false. Deleting f lowers the count to 1, and the data stays until the count reaches 0.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Counting links <span class="meta">NAT · 1 mark</span></h3>
+  <p>A new file has link count 1. Three hard links are made to it. Then two of its four names are deleted, one of them the original name, and a symbolic link is made to one of the names that remain. What is the inode’s link count now?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">1 + 3 links = 4 names
+4 − 2 deleted = 2
+symbolic link: + 0</pre>
+  <p>A symbolic link is a separate file with its own inode, holding a path; the count of its target does not change. The link works, since the name it holds still exists.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Opening a deeper path <span class="meta">NAT · 2 marks</span></h3>
+  <p>Nothing is in memory yet, each directory fits in one block, and reading an inode or a block costs one disk read. How many disk reads does it take to open /var/log/app/today.log and read its first data block?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">/, var, log, app: 4 directories
+4 × 2 = 8 reads
+inode of today.log: 9
+its first block: 10</pre>
+  <p>Each directory on the path costs two reads, its inode and its block. The file’s inode and its first block add one each.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · A mode in octal <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which octal mode gives the permissions rwxr-x--x?</p>
+  <ol class="op"><li>(A) 751</li><li>(B) 715</li><li>(C) 752</li><li>(D) 651</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">owner  rwx = 4 + 2 + 1 = 7
+group  r-x = 4 + 0 + 1 = 5
+others --x = 0 + 0 + 1 = 1</pre>
+  <p>Each class is one octal digit: r counts 4, w 2 and x 1.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Who may do what <span class="meta">MSQ · 2 marks</span></h3>
+  <p>The file plan has mode 640, owner u1 and group g. Its directory has mode 755 and owner u1. User u2 is in group g and user u3 is not; neither is root. Which statements are true?</p>
+  <ol class="op"><li>(A) u2 can read plan</li><li>(B) u2 can write plan</li><li>(C) u3 can read plan</li><li>(D) u1 can delete plan</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>Mode 640 gives the owner rw-, the group r-- and others nothing. So u2, in the group, may read but not write, and u3 may do neither. Deleting a file changes its directory, so it needs w and x on the directory, and 755 gives those only to the owner, u1. Neither u2 nor u3 may delete plan, although u2 can read it.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Mode 604 <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A file has mode 604. A user who is in the file’s group, but is not its owner and is not root, tries to use it. What may the user do?</p>
+  <ol class="op"><li>(A) Read and write it</li><li>(B) Read it only</li><li>(C) Nothing at all</li><li>(D) Execute it only</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Unix uses only the first class that matches. The user is not the owner but is in the group, so only the group digit counts, and it is 0. A stranger falls in others, which is 4, and may read the file: the group member may do less than a stranger.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Internal fragmentation <span class="meta">NAT · 1 mark</span></h3>
+  <p>Files of 3 KB, 9 KB, 17 KB and 24 KB are stored in 8 KB blocks. How many KB are lost to internal fragmentation in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 19</p>
+<pre class="calc">blocks: 1 + 2 + 3 + 3 = 9
+space: 9 × 8 = 72 KB
+data: 3 + 9 + 17 + 24 = 53 KB
+lost: 72 − 53 = 19 KB</pre>
+  <p>The 24 KB file fills its three blocks exactly and loses nothing.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · On the disk or in memory <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are kept on the disk, as part of the file system itself?</p>
+  <ol class="op"><li>(A) The superblock</li><li>(B) The per-process open-file table</li><li>(C) The inodes</li><li>(D) The mount table</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>The superblock and the inodes are on the disk and survive a reboot. The open-file tables and the mount table are built in memory while the system runs, and built again after every boot.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Contiguous: which block <span class="meta">NAT · 1 mark</span></h3>
+  <p>A file is stored contiguously from disk block 300, with 4 KB blocks. Counting bytes from 0, in which disk block is byte 20 000 of the file?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 304</p>
+<pre class="calc">⌊20 000 / 4096⌋ = 4
+disk block: 300 + 4 = 304</pre>
+  <p>4 × 4096 = 16 384 and 5 × 4096 = 20 480, so byte 20 000 is in block 4 of the file.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Best fit, then first fit <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The free runs of a disk are, in order, of 12, 5, 20, 8 and 15 blocks. A file of 7 blocks is placed by best fit, and then a file of 14 blocks by first fit. Into which runs, named by their sizes before either file, do they go?</p>
+  <ol class="op"><li>(A) 8 and 20</li><li>(B) 12 and 20</li><li>(C) 8 and 15</li><li>(D) 20 and 15</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Best fit takes the smallest run that is big enough for 7 blocks: the run of 8, which leaves 1. First fit takes the first run from the start that is big enough for 14: 12 and 5 are too small, so it takes 20.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · The largest file that fits <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A disk has 64 blocks, numbered 0 to 63, and contiguous files fill blocks 3–10, 15–30, 34–40 and 50–55. What is the largest new file, in blocks, that can be stored contiguously?</p>
+  <ol class="op"><li>(A) 9</li><li>(B) 8</li><li>(C) 27</li><li>(D) 4</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">free: 0–2, 11–14, 31–33,
+      41–49, 56–63
+runs: 3, 4, 3, 9, 8 blocks</pre>
+  <p>27 blocks are free in all, but the longest run is 41–49, of 9 blocks. A file of 10 blocks cannot be stored without compaction.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · A block of a linked file <span class="meta">NAT · 1 mark</span></h3>
+  <p>A file is stored with linked allocation, and its directory entry is in memory. Its blocks are numbered from 0. How many disk reads does it take to read block 30 of the file?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+  <p>Only the address of block 0 is known; the address of every later block is inside the block before it. So blocks 0 to 29 are read just to follow the chain, and block 30 itself makes 31 reads.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · The last block of a linked file <span class="meta">NAT · 1 mark</span></h3>
+  <p>With linked allocation, 1 KB blocks and 4-byte pointers, a file has 50 000 bytes. How many data bytes of its last block are left unused?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1000</p>
+<pre class="calc">per block: 1024 − 4 = 1020
+blocks: ⌈50 000 / 1020⌉ = 50
+49 blocks: 49 × 1020 = 49 980
+last: 50 000 − 49 980 = 20
+unused: 1020 − 20 = 1000</pre>
+  <p>The last block’s pointer is null, but its 4 bytes are still kept for it.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · The size of a FAT <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A 4 GB disk has 4 KB blocks and a FAT with 4-byte entries. How big is the FAT?</p>
+  <ol class="op"><li>(A) 1 MB</li><li>(B) 2 MB</li><li>(C) 4 MB</li><li>(D) 8 MB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+<pre class="calc">blocks: 2^32 / 2^12 = 2^20
+FAT: 2^20 × 4 B = 4 MB</pre>
+  <p>The FAT has one entry for every block of the disk, whatever files there are.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · The largest disk for 16-bit entries <span class="meta">NAT · 1 mark</span></h3>
+  <p>A FAT has 16-bit entries, each holding a block number, and the blocks are 32 KB. What is the largest disk, in GB, that it can manage?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+<pre class="calc">blocks: 2^16
+size: 2^16 × 2^15 B = 2^31 B
+    = 2 GB</pre>
+  <p>In practice a few entry values are kept for marks such as free and end of file, so slightly fewer blocks can be used.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · The largest file with a triple indirect pointer <span class="meta">NAT · 2 marks</span></h3>
+  <p>An inode has 10 direct pointers and one single, one double and one triple indirect pointer. Blocks are 1 KB and block addresses 4 bytes. What is the largest file, in GB? Give two decimal places.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16.06</p>
+<pre class="calc">n = 1024 / 4 = 256
+blocks: 10 + 256 + 256^2
+      + 256^3 = 16 843 018
+size: 16 843 018 KB
+    ≈ 16.06 GB</pre>
+  <p>The triple indirect pointer alone gives 256<sup>3</sup> KB = 16 GB; the other pointers add only about 0.06 GB.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Reads for one byte <span class="meta">NAT · 2 marks</span></h3>
+  <p>An inode has 12 direct pointers and single, double and triple indirect pointers. Blocks are 4 KB and block addresses 4 bytes. The inode is in memory and nothing else is. How many disk reads does it take to read the byte at offset 8 000 000?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">block: ⌊8 000 000 / 4096⌋
+     = 1953
+1953 = 12 + 1024 + 917
+→ double indirect range</pre>
+  <p>Block 1953 comes after the 12 direct blocks and the 1024 blocks of the single indirect pointer, so it is block 917 of the double indirect range: entry 0 of the first index block, then entry 917 of the index block that it points to. Two index blocks and the data block make 3 reads.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · The largest volume <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A file system uses 32-bit block addresses and 8 KB blocks. What is the largest volume it can manage?</p>
+  <ol class="op"><li>(A) 16 TB</li><li>(B) 32 TB</li><li>(C) 64 TB</li><li>(D) 4 TB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">2^32 × 2^13 B = 2^45 B
+             = 32 TB</pre>
+  <p>Addresses of b bits name 2<sup>b</sup> blocks, whatever the files are.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Linked index blocks <span class="meta">NAT · 2 marks</span></h3>
+  <p>A file system uses indexed allocation with linked index blocks: each 1 KB index block holds 4-byte addresses, and its last address points to the next index block. How many index blocks does a file of 1000 data blocks need?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">per index block: 256 − 1 = 255
+⌈1000 / 255⌉ = 4</pre>
+  <p>Three index blocks hold only 3 × 255 = 765 addresses, so a fourth is needed for the last 235.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Allocation methods <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) With contiguous allocation, the disk address of any block of a file is found without reading the disk</li><li>(B) With linked allocation, a file can fail to be stored although enough blocks are free</li><li>(C) With the FAT in memory, block i of a file can be read with one disk read</li><li>(D) With indexed allocation, a file of one block uses two disk blocks</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>With contiguous allocation, block i is at start + i. Linked allocation can use free blocks anywhere, so it never needs a long enough run; it is contiguous allocation that can fail. With the FAT in memory, the chain is followed in memory and only block i itself is read. An indexed file always has its index block, so even one data block costs two blocks.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The size of a bitmap <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many MB does a free-space bitmap take for a 256 GB disk with 4 KB blocks?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+<pre class="calc">blocks: 2^38 / 2^12 = 2^26
+bitmap: 2^26 bits = 2^23 bytes
+      = 8 MB</pre>
+  <p>One bit for every block of the disk, free or not.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · The first free block <span class="meta">NAT · 1 mark</span></h3>
+  <p>A bitmap marks a free block with 1 and is read in 8-bit words; block 0 is the leftmost bit of the first word. Its first four words are 00000000 00000000 00000000 00010110. What is the number of the first free block?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 27</p>
+<pre class="calc">3 zero words: 3 × 8 = 24
+first 1 in 00010110: place 3
+block: 24 + 3 = 27</pre>
+  <p>Places in a word are counted from 0 at the left. The words that are all 0 are skipped whole, which is why bitmaps are fast to search.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · A grouped free list <span class="meta">NAT · 2 marks</span></h3>
+  <p>A 2 GB disk has 1 KB blocks. The free list is kept as blocks of 32-bit block numbers, and each list block also holds a 4-byte pointer to the next list block. How many list blocks are needed when every block of the disk is free?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8225</p>
+<pre class="calc">blocks: 2^31 / 2^10 = 2^21
+      = 2 097 152
+per list block: (1024 − 4) / 4
+              = 255
+list: ⌈2 097 152 / 255⌉ = 8225</pre>
+  <p>255 × 8224 = 2 097 120, which leaves 32 numbers for one more block.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Bitmap or list <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A disk has 2<sup>20</sup> blocks. A free list keeps each free block’s number as a 32-bit integer. Below how many free blocks is the list smaller than a bitmap?</p>
+  <ol class="op"><li>(A) 2<sup>15</sup></li><li>(B) 2<sup>20</sup></li><li>(C) 2<sup>25</sup></li><li>(D) 2<sup>10</sup></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">bitmap: 2^20 bits
+list: F × 32 bits
+F × 32 &lt; 2^20 → F &lt; 2^15</pre>
+  <p>That is fewer than 1 block in 32 free. A disk that is nearly full is the only case where the list is smaller.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · An average read <span class="meta">NAT · 1 mark</span></h3>
+  <p>The buffer cache has a hit rate of 92%. A hit takes 0.05 ms and a miss 8 ms. What is the average time of a read, in ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 0.686</p>
+<pre class="calc">0.92 × 0.05 + 0.08 × 8
+= 0.046 + 0.64
+= 0.686 ms</pre>
+  <p>The misses, only 8% of the reads, make up 0.64 ms of the 0.686.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Which cache to buy <span class="meta">NAT · 2 marks</span></h3>
+  <p>With a buffer cache of 16, 32, 48 or 64 MB, the miss rate would be 50%, 30%, 20% or 15%. A hit takes 1 ms; a miss takes 1 ms to look in the cache and 12 ms more for the disk. What is the smallest cache size, in MB, that brings the average read below 4 ms?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 48</p>
+<pre class="calc">average = 1 + 12m
+16 MB: 1 + 6 = 7 ms
+32 MB: 1 + 3.6 = 4.6 ms
+48 MB: 1 + 2.4 = 3.4 ms</pre>
+  <p>It needs 1 + 12m &lt; 4, so m &lt; 0.25: the 48 MB cache, with 20% misses, is the smallest that does it.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Journaling <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements about a journaling file system are true?</p>
+  <ol class="op"><li>(A) After a crash, replaying the committed transactions in the journal leaves the structures consistent</li><li>(B) A full scan of the disk, as fsck does, is still needed after every crash</li><li>(C) A transaction that was not yet committed when the crash came is ignored</li><li>(D) Every data block is always written twice, once to the journal and once in its place</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Recovery reads only the journal: committed transactions are replayed and unfinished ones dropped, so no full scan is needed. Many systems journal only the metadata, and write the data just once.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Reading one sector <span class="meta">NAT · 1 mark</span></h3>
+  <p>A disk spins at 10 000 rpm, has 500 sectors per track and an average seek time of 5 ms. What is the average time, in ms, to read one sector?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8.012</p>
+<pre class="calc">rotation: 60 000 / 10 000 = 6 ms
+latency: 6 / 2 = 3 ms
+transfer: 6 / 500 = 0.012 ms
+total: 5 + 3 + 0.012 = 8.012</pre>
+  <p>The seek and the latency are almost all of it.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · RAID 5 <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An array has six disks of 4 TB each, set up as RAID 5. How much of its space can hold data?</p>
+  <ol class="op"><li>(A) 24 TB</li><li>(B) 20 TB</li><li>(C) 16 TB</li><li>(D) 12 TB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>RAID 5 spreads one disk’s worth of parity over all six disks: (6 − 1) × 4 = 20 TB. RAID 6 would leave 16 TB, and RAID 1 only 12 TB.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · FCFS <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The head is at cylinder 40, and requests arrive for cylinders 10, 75, 22, 90 and 55, in that order. What is the total head movement under FCFS?</p>
+  <ol class="op"><li>(A) 251</li><li>(B) 130</li><li>(C) 165</li><li>(D) 201</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">40 → 10 → 75 → 22 → 90 → 55
+30 + 65 + 53 + 68 + 35 = 251</pre>
+  <p>SSTF would move the head only 130 cylinders, which is option (B).</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · SSTF <span class="meta">NAT · 2 marks</span></h3>
+  <p>The head is at cylinder 100, and requests wait for cylinders 23, 89, 132, 42, 187 and 120. What is the total head movement under SSTF?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 273</p>
+<pre class="calc">100 → 89 → 120 → 132 → 187
+    → 42 → 23
+11 + 31 + 12 + 55 + 145 + 19
+= 273</pre>
+  <p>At 89, cylinder 120 is 31 away and 42 is 47 away, so the head turns up. No two requests are ever equally near, so there is no tie to settle.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · SCAN <span class="meta">NAT · 2 marks</span></h3>
+  <p>The same requests, with the head at 100 moving towards cylinder 0, on a disk with cylinders 0 to 199. What is the total head movement under SCAN?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 287</p>
+<pre class="calc">down: 100 → 89 → 42 → 23 → 0
+      = 100
+up: 0 → 120 → 132 → 187
+    = 187
+total: 100 + 187 = 287</pre>
+  <p>LOOK would turn at 23 instead of going on to 0: 77 + 164 = 241.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · C-LOOK <span class="meta">NAT · 2 marks</span></h3>
+  <p>The same requests again, with the head at 100 moving towards higher cylinders. What is the total head movement under C-LOOK, counting the jump back?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 317</p>
+<pre class="calc">up: 100 → 120 → 132 → 187
+    = 87
+jump: 187 → 23 = 164
+up: 23 → 42 → 89 = 66
+total: 87 + 164 + 66 = 317</pre>
+  <p>Without the jump the total would be 153.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Scheduling statements <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) SSTF always gives the least total head movement possible</li><li>(B) LOOK never moves the head past the last request in its direction</li><li>(C) C-SCAN serves requests while moving in both directions</li><li>(D) FCFS serves requests in the order they arrived</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>For (A), put the head at 50 with requests for 45, 56 and 0. SSTF goes 50 → 45 → 56 → 0, which is 5 + 11 + 56 = 72, but 50 → 56 → 45 → 0 moves only 6 + 11 + 45 = 62. For (C), C-SCAN serves only while it sweeps one way, and the jump back serves nothing.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · The order under LOOK <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The head is at cylinder 50, moving towards higher cylinders, and requests wait for 20, 70, 45, 90 and 10. Under LOOK, which request is served third?</p>
+  <ol class="op"><li>(A) 90</li><li>(B) 45</li><li>(C) 20</li><li>(D) 10</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>LOOK first serves the requests above 50 on its way up, 70 and then 90. It turns there and serves 45, 20 and 10 on the way down.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Double buffering <span class="meta">NAT · 2 marks</span></h3>
+  <p>A program reads 50 blocks with two buffers. Reading a block takes 4 ms and processing it 6 ms, and the disk can read the next block into the free buffer while the program processes the other. How long, in ms, until the last block has been processed?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 304</p>
+<pre class="calc">4 + 6 + 49 × max(4, 6)
+= 10 + 294
+= 304 ms</pre>
+  <p>Processing is the slower side here, so it sets the pace: one block is finished every 6 ms. With one buffer and no overlap it would take 50 × 10 = 500 ms.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · I/O statements <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) With DMA, the CPU is interrupted once per block, not once per word</li><li>(B) A non-blocking read waits until all the data it asked for has arrived</li><li>(C) Spooling lets several processes send output to one printer at the same time without their pages being mixed</li><li>(D) A device driver hides the details of one kind of controller from the rest of the kernel</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C) and (D)</p>
+  <p>(B) describes a blocking read. A non-blocking read returns at once with whatever data is there now, perhaps none.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: each past GATE question and each solved question was written as a model, with every disk-scheduling order run request by request and every way of breaking its ties tried, the inode, FAT, bitmap and free-list sizes computed again from the sizes given, and the permissions and link counts run on a small model file system. The figures were drawn and measured too.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+/* a column bar from the baseline yb up to y, rounded at its top */
+const vbar=(x,yb,y,wd,c)=>{const r=Math.min(4,wd/2,yb-y);return `<path d="M${r1(x)} ${r1(yb)}V${r1(y+r)}A${r} ${r} 0 0 1 ${r1(x+r)} ${r1(y)}H${r1(x+wd-r)}A${r} ${r} 0 0 1 ${r1(x+wd)} ${r1(y+r)}V${r1(yb)}Z" style="fill:${c}"/>`;};
+/* a bar of a time chart: from time t0 to t1 on the scale X, at height y */
+const tbar=(X,t0,t1,y,h,t,f,dash=false)=>rect(X(t0),y,X(t1)-X(t0),h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`,3)+(t===''?'':tx((X(t0)+X(t1))/2,y+h/2+4.5,t,'middle','sm','opacity:1;font-size:12px'));
+/* the six disk-scheduling orders, the head moving up first: the path the head takes, and which of its steps are jumps */
+const sched=(algo,start,reqs,lo=0,hi=199)=>{const left=[...reqs],path=[start],jumps=[];let pos=start;
+ const take=c=>{left.splice(left.indexOf(c),1);path.push(c);pos=c;};
+ if(algo==='FCFS')reqs.forEach(take);
+ else if(algo==='SSTF')while(left.length)take(left.reduce((a,b)=>Math.abs(b-pos)<Math.abs(a-pos)?b:a));
+ else{const up=left.filter(c=>c>=pos).sort((a,b)=>a-b),down=left.filter(c=>c<pos).sort((a,b)=>b-a);up.forEach(take);
+  if(algo==='SCAN'||algo==='CSCAN'){path.push(hi);pos=hi;}
+  if(algo==='SCAN'||algo==='LOOK')down.forEach(take);
+  else{jumps.push(path.length-1);if(algo==='CSCAN')path.push(lo);[...down].reverse().forEach(take);}}
+ const moved=path.slice(1).reduce((s,c,i)=>s+Math.abs(c-path[i]),0);return {path,jumps,moved};};
+
+/* ---------- hero: the inode (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LB='#cde2f7',LA='#f5e2b0',LW='#f4f6fa',LG='#c3cfdc';
+ const rows=[['attributes',null],['12 direct',0],['single',1],['double',2],['triple',3]],x0=14,iw=108,y0=36,rh=32;
+ const cy=i=>y0+i*rh+rh/2,IX=[156,218,280],bw=36,bh=24,dx=340,dw=106;
+ const cnt=['12','1024','1024²','1024³'],size=['48 KB','4 MB','4 GB','4 TB'],lvl=['','one index block','two index blocks','three index blocks'];
+ const box=(x,y,wd,h,f,rx=0)=>rect(x,y,wd,h,`fill:${f};stroke:${INK};stroke-opacity:.35;stroke-width:1.2`,rx);
+ const ib=(x,y)=>box(x,y-bh/2,bw,bh,LA,2)+[.3,.55,.8].map(f=>line(x+7,y-bh/2+bh*f,x+bw-7,y-bh/2+bh*f,`stroke:${INK};stroke-opacity:.45;stroke-width:1.2`)).join('');
+ let b=tx(x0+iw/2,y0-12,'inode','middle','sm',`opacity:1;font-weight:700;fill:${W}`);
+ b+=tx((IX[0]+IX[2]+bw)/2,y0-12,'index blocks, 1024 entries each','middle','sm',`opacity:1;font-size:12px;fill:${W}`)+tx(dx+dw/2,y0-12,'data blocks','middle','sm',`opacity:1;font-size:12px;fill:${W}`);
+ rows.forEach(([t,k],i)=>{b+=box(x0,y0+i*rh,iw,rh,k===null?LG:LW)+tx(x0+iw/2,cy(i)+4.5,t,'middle','sm',`opacity:1;fill:${INK}`);});
+ rows.forEach(([t,k],i)=>{if(k===null)return;const y=cy(i);let x=x0+iw;
+  for(let j=0;j<k;j++){b+=par([[x,y],[IX[j]-2,y]],W,1.6)+ib(IX[j],y);x=IX[j]+bw;}
+  b+=par([[x,y],[dx-2,y]],W,1.6)+box(dx,y-bh/2,dw,bh,LB,2)+tx(dx+dw/2,y+4.5,`${cnt[k]} blocks`,'middle','sm',`${mono};font-size:12px;opacity:1;fill:${INK}`);
+  b+=hit(x0,y-rh/2,iw,rh,`${t}: ${k?`through ${lvl[k]}, `:''}${cnt[k]} blocks of 4 KB, ${size[k]}`);});
+ b+=hit(x0,y0,iw,rh,'attributes: type, permissions, owner, size, times, link count');
+ put('hero',svg('0 0 460 206',`A Unix inode with 4 KB blocks and 4-byte addresses. After its attributes come 12 direct pointers, then a single, a double and a triple indirect pointer, which reach the data through one, two and three index blocks of 1024 entries each: 12, 1024, 1024² and 1024³ blocks.`,b));
+ centre('hero');}
+
+/* ---------- Chapter 1: the two open-file tables ---------- */
+{const P=[['process A',{fd:3,pos:1200,mode:'read'},56],['process B',{fd:4,pos:0,mode:'write'},150]],ino=37;
+ const X=[14,50,112],cw=[36,62,54],rh=28,sx=226,sw=[86,48],sy=100;
+ let b='';
+ for(const [name,p,y] of P){b+=tx(14,y-26,name,'start','sm','opacity:1;font-weight:700');
+  ['fd','position','mode'].forEach((h,i)=>b+=tx(X[i]+cw[i]/2,y-8,h,'middle','ix','opacity:.85'));
+  [p.fd,p.pos,p.mode].forEach((v,i)=>b+=cell(X[i],y,cw[i],rh,v,{so:.5}));
+  b+=hit(X[0],y,cw[0]+cw[1]+cw[2],rh,`${name}: descriptor ${p.fd}, position ${p.pos}, open to ${p.mode}`);}
+ b+=tx(sx+(sw[0]+sw[1])/2,sy-26,'system-wide','middle','sm','opacity:1;font-weight:700');
+ b+=tx(sx+sw[0]/2,sy-8,'FCB copy','middle','ix','opacity:.85')+tx(sx+sw[0]+sw[1]/2,sy-8,'opens','middle','ix','opacity:.85');
+ b+=cell(sx,sy,sw[0],rh,`inode ${ino}`,{f:TB,so:.5})+cell(sx+sw[0],sy,sw[1],rh,P.length,{f:TB,so:.5,b:true});
+ b+=hit(sx,sy,sw[0]+sw[1],rh,`one entry for the file: a copy of inode ${ino}, opened ${P.length} times`);
+ const xe=X[2]+cw[2];
+ b+=par([[xe+2,P[0][2]+rh/2],[196,P[0][2]+rh/2],[196,sy+8],[sx-2,sy+8]])+par([[xe+2,P[1][2]+rh/2],[196,P[1][2]+rh/2],[196,sy+20],[sx-2,sy+20]]);
+ b+=par([[sx+sw[0]+sw[1]+2,sy+rh/2],[376,sy+rh/2]],'currentColor',1.6,true)+sbox(410,sy+rh/2,64,40,[`inode ${ino}`,'on disk'],'fill:var(--bg);stroke:currentColor;stroke-width:1.4;stroke-dasharray:5 4');
+ put('fig-open',svg('0 0 460 190',`Two processes have file ${ino} open. Process A’s entry has descriptor 3, position 1200 and mode read; process B’s has descriptor 4, position 0 and mode write. Both point to one system-wide entry, a copy of inode ${ino}, with open count 2.`,b,460));
+ centre('fig-open');}
+
+/* ---------- Chapter 2: hard and symbolic links ---------- */
+{const D=[['/home/a',40,[['s',52],['notes',37]]],['/home/b',146,[['n2',37]]]],nw=84,iw2=44,rh=28;
+ let b='';
+ for(const [name,y,rows] of D){b+=tx(14,y-10,name,'start','sm',`${mono};opacity:1;font-weight:700`);
+  rows.forEach(([n,i],k)=>b+=cell(14,y+k*rh,nw,rh,n,{so:.5})+cell(14+nw,y+k*rh,iw2,rh,i,{so:.5,b:true})+hit(14,y+k*rh,nw+iw2,rh,`${name}/${n}: inode ${i}`));}
+ const ix=256,iwd=104;
+ b+=sbox(ix,54,iwd,44,['inode 52','link count 1'],`fill:${TG};stroke:currentColor;stroke-width:1.4`)+sbox(ix,140,iwd,44,['inode 37','link count 2'],`fill:${TB};stroke:currentColor;stroke-width:1.4`);
+ const xe=14+nw+iw2+2,xi=ix-iwd/2-2;
+ b+=par([[xe,54],[xi,54]])+par([[xe,82],[176,82],[176,130],[xi,130]])+par([[xe,160],[190,160],[190,150],[xi,150]]);
+ b+=par([[ix+iwd/2+2,54],[328,54]])+sbox(390,54,116,30,'/home/a/notes','fill:var(--bg);stroke:currentColor;stroke-width:1.4',`${mono};opacity:1;font-size:12px`)+tx(390,88,'a path, not an inode','middle','ix','opacity:.9');
+ b+=par([[ix+iwd/2+2,140],[328,140]])+sbox(390,140,116,30,'the data','fill:var(--bg);stroke:currentColor;stroke-width:1.4');
+ put('fig-dirs',svg('0 0 460 190','Directory /home/a holds s, inode 52, and notes, inode 37; directory /home/b holds n2, also inode 37. Inode 37 has link count 2 and holds the data. Inode 52, the symbolic link, has link count 1 and holds the path /home/a/notes.',b,460));
+ centre('fig-dirs');}
+
+/* ---------- Chapter 4: a volume on the disk, and the tables in memory ---------- */
+{const y=150,h=36,R=[['boot',14,58,TR],['superblock',58,146,TG],['free map',146,216,TN],['inodes',216,306,TB],['data blocks',306,446,'var(--bg)']];
+ const tip={boot:'the boot block: the loader that starts the system',superblock:'the superblock: sizes, counts and where everything is','free map':'the free-space record: which blocks are free',inodes:'the inodes: one FCB per file','data blocks':'the data blocks, directories among them'};
+ let b=tx(14,y-12,'on the disk','start','sm','opacity:1;font-weight:700')+tx(14,24,'in memory','start','sm','opacity:1;font-weight:700');
+ for(const [t,x1,x2,f] of R)b+=rect(x1,y,x2-x1,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2`)+tx((x1+x2)/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x1,y,x2-x1,h,tip[t]);
+ const M=[['mount table',92,100,'when mounted'],['open-file table',250,255,'on open'],['directory cache',380,378,'on lookup']];
+ for(const [t,cx,ax,why] of M)b+=sbox(cx,58,Math.round(t.length*6.6+18),34,t,'fill:var(--bg);stroke:currentColor;stroke-width:1.4')+par([[ax,y-2],[ax,77]],'currentColor',1.6)+tx(ax+6,116,why,'start','ix','opacity:.9');
+ put('fig-layout',svg('0 0 460 196','On the disk: the boot block, the superblock, the free-space map, the inodes and the data blocks. In memory: the mount table, filled from the superblock when the volume is mounted; the open-file table, filled from the inodes on open; and the directory cache, filled from directory blocks on lookup.',b,460));
+ centre('fig-layout');}
+
+/* ---------- Chapter 5: contiguous allocation ---------- */
+{const N=32,cw=13,x0=22,y=34,h=34,F=[['A',2,4],['B',9,13],['C',18,21],['D',26,28]],FL=[TB,TG,TN,TR],need=5;
+ const owner=Array(N).fill(-1);F.forEach(([,s,e],k)=>{for(let i=s;i<=e;i++)owner[i]=k;});
+ const holes=[];for(let i=0,s=-1;i<=N;i++){if(i<N&&owner[i]<0){if(s<0)s=i;}else if(s>=0){holes.push([s,i-1]);s=-1;}}
+ let b='';
+ for(let i=0;i<N;i++)b+=rect(x0+i*cw,y,cw,h,`fill:${owner[i]<0?'var(--bg)':FL[owner[i]]};stroke:currentColor;stroke-opacity:.35;stroke-width:1`);
+ F.forEach(([n,s,e])=>b+=rect(x0+s*cw,y,(e-s+1)*cw,h,'fill:none;stroke:currentColor;stroke-width:1.6')+tx(x0+(s+e+1)*cw/2,y+h/2+5,n,'middle','lab','opacity:1;font-weight:700')+hit(x0+s*cw,y,(e-s+1)*cw,h,`file ${n}: blocks ${s} to ${e}`));
+ const ticks=[...new Set([0,...F.map(([,s])=>s),...holes.map(([s])=>s),N-1])].sort((a,c)=>a-c);
+ for(const t of ticks)b+=tx(x0+t*cw+cw/2,y-8,String(t),'middle','ix','opacity:.85');
+ holes.forEach(([s,e])=>b+=brace(x0+s*cw+2,x0+(e+1)*cw-2,y+h+8,-1)+tx(x0+(s+e+1)*cw/2,y+h+26,String(e-s+1),'middle','sm',`${mono};opacity:1;font-weight:700`)+hit(x0+s*cw,y,(e-s+1)*cw,h,`a hole of ${e-s+1} free blocks: ${s} to ${e}`));
+ const tx0=114,lw=56,cw2=44,ty=132,rh=22;
+ b+=tx(tx0+(lw+4*cw2)/2,ty-12,'the directory','middle','sm','opacity:1;font-weight:700');
+ ['file','start','length'].forEach((t,r)=>{b+=tx(tx0+lw-8,ty+r*rh+rh/2+4.5,t,'end','sm','opacity:1');
+  F.forEach(([n,s,e],k)=>b+=cell(tx0+lw+k*cw2,ty+r*rh,cw2,rh,[n,s,e-s+1][r],{f:r===0?FL[k]:'var(--bg)',so:.5,b:r===0}));});
+ const free=holes.reduce((a,[s,e])=>a+e-s+1,0),longest=Math.max(...holes.map(([s,e])=>e-s+1));
+ b+=tx(230,ty+3*rh+28,`${free} blocks free, longest hole ${longest}: a new file of ${need} blocks fits nowhere`,'middle','sm',`opacity:1;fill:${BAD}`);
+ put('fig-contig',svg('0 0 460 230',`A disk of ${N} blocks. Files: `+F.map(([n,s,e])=>`${n} in blocks ${s} to ${e}`).join(', ')+`. The holes have `+holes.map(([s,e])=>e-s+1).join(', ')+` blocks: ${free} free in all, but no hole of ${need}.`,b,460));
+ centre('fig-contig');}
+
+/* ---------- Chapter 6: linked allocation ---------- */
+{const chain=[7,19,3,12,28],bw=76,pw=40,gap=14,x0=12,y=86,h=36;
+ let b='';
+ const dc=[['file','report',72],['first',chain[0],48],['last',chain[chain.length-1],48]];let x=14;
+ for(const [hd,v,wd] of dc){b+=tx(x+wd/2,20,hd,'middle','ix','opacity:.85')+cell(x,28,wd,26,v,{so:.5,b:hd==='first',f:hd==='first'?TB:'var(--bg)'});x+=wd;}
+ b+=hit(14,28,168,26,`the directory entry: report starts at block ${chain[0]} and ends at block ${chain[chain.length-1]}`);
+ chain.forEach((c,k)=>{const x=x0+k*(bw+gap),nx=chain[k+1];
+  b+=rect(x,y,bw-pw,h,`fill:${TB};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2`)+tx(x+(bw-pw)/2,y+h/2+4,'data','middle','ix','opacity:.9');
+  b+=cell(x+bw-pw,y,pw,h,nx===undefined?'null':nx,{so:.5,b:true,tc:nx===undefined?BAD:'currentColor'});
+  b+=tx(x+bw/2,y+h+18,`block ${c}`,'middle','sm','opacity:1')+hit(x,y,bw,h,`block ${c} holds data and ${nx===undefined?'null: the end of the file':`the number of the next block, ${nx}`}`);
+  if(nx!==undefined)b+=par([[x+bw,y+h/2],[x+bw+gap-1,y+h/2]],'currentColor',1.6);});
+ b+=par([[14+72+24,54],[14+72+24,70],[x0+(bw-pw)/2,70],[x0+(bw-pw)/2,y-2]],'currentColor',1.6);
+ put('fig-linked',svg('0 0 460 150','The file report with linked allocation: the directory gives its first block, 7, and its last, 28. Block 7 holds 19, block 19 holds 3, block 3 holds 12, block 12 holds 28, and block 28 holds null.',b,460));
+ centre('fig-linked');}
+
+/* ---------- Chapter 6: the FAT ---------- */
+{const chain=[7,19,3,12,28],N=32,cols=8,cw=50,ch=30,x0=30,y0=72;
+ const fat=Array(N).fill(0);chain.forEach((c,k)=>fat[c]=k<chain.length-1?chain[k+1]:'EOF');
+ let b=tx(160,20,'file','middle','ix','opacity:.85')+tx(240,20,'first block','middle','ix','opacity:.85');
+ b+=cell(124,26,72,26,'report',{so:.5})+cell(196,26,88,26,chain[0],{so:.5,b:true,f:TB})+hit(124,26,160,26,`the directory entry: report starts at block ${chain[0]}`);
+ for(let i=0;i<N;i++){const x=x0+(i%cols)*cw,y=y0+Math.floor(i/cols)*ch,on=chain.includes(i);
+  b+=rect(x,y,cw,ch,`fill:${on?TB:'var(--bg)'};stroke:currentColor;stroke-opacity:.35;stroke-width:1`)+tx(x+4,y+11,String(i),'start','ix','opacity:.75');
+  b+=tx(x+cw/2+6,y+ch/2+6,String(fat[i]),'middle','sm',`${mono};font-size:14px;opacity:${on?1:.5};${on?'font-weight:700;':''}fill:${fat[i]==='EOF'?BAD:'currentColor'}`);
+  b+=hit(x,y,cw,ch,`FAT entry ${i}: ${fat[i]===0?'0, block '+i+' is free':fat[i]==='EOF'?'the end of the file':'the next block is '+fat[i]}`);}
+ b+=tx(230,y0+4*ch+26,chain.join(' → ')+' → EOF','middle','sm',`${mono};opacity:1;font-weight:700`);
+ put('fig-fat',svg('0 0 460 230','A FAT of 32 entries. The directory says report starts at block 7. Entry 7 holds 19, entry 19 holds 3, entry 3 holds 12, entry 12 holds 28, and entry 28 holds the end-of-file mark. Every other entry holds 0: its block is free.',b,460));
+ centre('fig-fat');}
+
+/* ---------- Chapter 7: indexed allocation ---------- */
+{const chain=[7,19,3,12,28],E=7,eh=22,ix=176,iw=64,y0=42,ib=15,dx=360,dw=80;
+ let b=tx(ix+iw/2,y0-12,`block ${ib}`,'middle','sm','opacity:1;font-weight:700');
+ for(let i=0;i<E;i++){const y=y0+i*eh,v=chain[i],on=v!==undefined;
+  b+=rect(ix,y,iw,eh,`fill:${on?TB:'var(--bg)'};stroke:currentColor;stroke-opacity:.5;stroke-width:1`)+tx(ix+4,y+eh/2+4,String(i),'start','ix','opacity:.75');
+  b+=tx(ix+iw/2+6,y+eh/2+5,on?String(v):'null','middle','sm',`${mono};font-size:14px;opacity:${on?1:.5};${on?'font-weight:700':''}`);
+  b+=hit(ix,y,iw,eh,`entry ${i} of the index block: ${on?'block '+v:'null, not used'}`);
+  if(on)b+=par([[ix+iw+2,y+eh/2],[dx-dw/2-2,y+eh/2]],'currentColor',1.5)+sbox(dx,y+eh/2,dw,eh-4,`block ${v}`,'fill:var(--bg);stroke:currentColor;stroke-width:1.2','opacity:1;font-size:12px',4);}
+ const my=y0+E*eh/2;
+ b+=tx(50,my-26,'file','middle','ix','opacity:.85')+tx(114,my-26,'index block','middle','ix','opacity:.85');
+ b+=cell(14,my-18,72,28,'report',{so:.5})+cell(86,my-18,56,28,ib,{so:.5,b:true,f:TG})+hit(14,my-18,128,28,`the directory entry: report’s index block is block ${ib}`);
+ b+=par([[144,my-4],[ix-2,my-4]],'currentColor',1.6);
+ put('fig-index',svg('0 0 460 206',`The file report with indexed allocation. The directory gives its index block, block ${ib}. Entries 0 to 4 of block ${ib} hold the file’s blocks in order: ${chain.join(', ')}. Entries 5 and 6 hold null.`,b,460));
+ centre('fig-index');}
+
+/* ---------- Chapter 8: three ways to keep the free blocks ---------- */
+{const N=32,used=new Set();for(const [s,e] of [[2,4],[9,13],[18,21],[26,28]])for(let i=s;i<=e;i++)used.add(i);
+ const free=[...Array(N).keys()].filter(i=>!used.has(i)),bm=[...Array(N).keys()].map(i=>used.has(i)?'0':'1').join('');
+ const runs=[];free.forEach(i=>{const r=runs[runs.length-1];if(r&&r[0]+r[1]===i)r[1]++;else runs.push([i,1]);});
+ const cw=12.5,gap=6,x0=14,y=32,h=24;
+ let b=tx(14,20,'bitmap, 1 = free','start','sm','opacity:1;font-weight:700');
+ for(let k=0;k<4;k++){const xs=x0+k*(8*cw+gap),s=bm.slice(8*k,8*k+8);b+=bits(xs,y,s,cw,h,(i,c)=>({f:c==='1'?TN:'var(--bg)',b:c==='1',o:c==='1'?1:.6}))+tx(xs+cw/2,y+h+14,String(8*k),'middle','ix','opacity:.85')+hit(xs,y,8*cw,h,`blocks ${8*k} to ${8*k+7}: ${s}`);}
+ b+=tx(14,98,'linked list through the free blocks','start','sm','opacity:1;font-weight:700');
+ const ly=108,lh=26,show=free.slice(0,7);
+ b+=sbox(36,ly+lh/2,44,lh,'head','fill:var(--bg);stroke:currentColor;stroke-width:1.4','opacity:1;font-size:12px',4);
+ show.forEach((f,k)=>{const x=74+k*46;b+=par([[x-16+(k?0:2),ly+lh/2],[x-2,ly+lh/2]],'currentColor',1.5)+cell(x,ly,30,lh,f,{so:.5,b:true,f:TN})+hit(x,ly,30,lh,`free block ${f}, which holds the number ${free[k+1]}`);});
+ b+=tx(74+7*46-6,ly+lh/2+5,'… 31','start','sm',`${mono};opacity:1`);
+ b+=tx(14,170,'(first block, count) pairs','start','sm','opacity:1;font-weight:700');
+ runs.forEach(([s,n],k)=>b+=pill(48+k*80,194,68,24,`(${s}, ${n})`,`fill:${TN};stroke:currentColor;stroke-opacity:.5;stroke-width:1.2`,'font-weight:700')+hit(14+k*80,182,68,24,`${n} free blocks from block ${s}`));
+ put('fig-free',svg('0 0 460 214',`The free blocks of a disk of ${N}: ${runs.map(([s,n])=>n>1?`${s} to ${s+n-1}`:String(s)).join(', ')}. As a bitmap: ${bm.match(/.{8}/g).join(' ')}. As a linked list: ${free.slice(0,8).join(', ')} and on. As pairs: ${runs.map(([s,n])=>`(${s}, ${n})`).join(' ')}.`,b,460));
+ centre('fig-free');}
+
+/* ---------- Chapter 9: which cache size meets 6 ms (GATE 2016) ---------- */
+{const S=[10,20,30,40,50,60,70,80],M=[80,60,40,35,30,25,20,15],V=M.map(m=>Math.round((1+9*m/100)*100)/100),goal=6;
+ const X=i=>80+i*46,bw=26,Y=sc(0,9,206,40),first=V.findIndex(v=>v<goal);
+ let b=tx(14,22,'average read (ms)','start','sm','opacity:1');
+ for(const v of [0,3,6,9])b+=line(64,Y(v),446,Y(v),'stroke:currentColor;stroke-opacity:.12;stroke-width:1')+tx(56,Y(v)+4,String(v),'end','ix','opacity:.85');
+ S.forEach((s,i)=>b+=vbar(X(i),Y(0),Y(V[i]),bw,'var(--blue)')+tx(X(i)+bw/2,Y(0)+18,String(s),'middle','ix','opacity:.85')+hit(X(i)-8,Y(9),bw+16,Y(0)-Y(9),`${s} MB: ${M[i]}% misses, 1 + 9 × ${M[i]/100} = ${V[i]} ms`));
+ b+=line(64,Y(goal),446,Y(goal),'stroke:var(--red);stroke-width:1.8;stroke-dasharray:6 4')+tx(446,Y(goal)-8,`${goal} ms`,'end','sm',`opacity:1;fill:${BAD};font-weight:700`);
+ for(const i of [first-1,first])b+=tx(X(i)+bw/2,Y(V[i])-8,String(V[i]),'middle','sm',`${mono};opacity:1;font-weight:700`);
+ b+=tx(263,Y(0)+38,'cache size (MB)','middle','sm','opacity:1');
+ put('fig-cache',svg('0 0 460 252',`Average read time, 1 + 9m ms, for each cache size: `+S.map((s,i)=>`${s} MB ${V[i]}`).join(', ')+`. The first size below ${goal} ms is ${S[first]} MB.`,b,460));
+ centre('fig-cache');}
+
+/* ---------- Chapter 10: the disk ---------- */
+{const P=[66,116,166],sx=92,px=22,pw=140,ax=204,hx=130;
+ let b=rect(sx-4,40,8,152,'fill:currentColor;fill-opacity:.35',2)+tx(sx,30,'spindle','middle','sm','opacity:1');
+ P.forEach((y,k)=>b+=rect(px,y-4,pw,8,`fill:${TB};stroke:currentColor;stroke-width:1.2`,4)+hit(px,y-8,pw,16,`platter ${k+1}: two surfaces, a head on each`));
+ b+=tx(px,52,'platter','start','sm','opacity:1');
+ b+=rect(ax-4,48,8,136,'fill:currentColor;fill-opacity:.55',2)+tx(ax,40,'arm','middle','sm','opacity:1');
+ P.forEach(y=>{for(const d of [-1,1]){const hy=y+d*11;b+=line(hx+16,hy,ax-4,hy,'stroke:currentColor;stroke-width:1.6')+rect(hx,hy-3,16,6,'fill:var(--gold)',2);}});
+ b+=rect(hx-4,46,24,140,'fill:none;stroke:var(--red);stroke-width:1.4;stroke-dasharray:5 4',3)+tx(hx+8,206,'cylinder','middle','sm',`opacity:1;fill:${BAD}`)+hit(hx-4,46,24,140,'a cylinder: the same track on all six surfaces');
+ const cx=358,cy=114,R=[36,56,76],Ro=90,a1=-Math.PI/2,a2=-Math.PI/4,pt=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+ b+=`<circle cx="${cx}" cy="${cy}" r="${Ro}" style="fill:${TB};stroke:currentColor;stroke-width:1.4"/>`;
+ const [p1,p2,p3,p4]=[pt(56,a1),pt(76,a1),pt(76,a2),pt(56,a2)];
+ b+=`<path d="M${r1(p1[0])} ${r1(p1[1])}L${r1(p2[0])} ${r1(p2[1])}A76 76 0 0 1 ${r1(p3[0])} ${r1(p3[1])}L${r1(p4[0])} ${r1(p4[1])}A56 56 0 0 0 ${r1(p1[0])} ${r1(p1[1])}Z" style="fill:var(--gold)"><title>one sector: part of one track</title></path>`;
+ R.forEach(r=>b+=`<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1.2"/>`);
+ for(let k=0;k<8;k++){const a=k*Math.PI/4,[u,v]=pt(16,a),[w,z]=pt(Ro,a);b+=line(u,v,w,z,'stroke:currentColor;stroke-opacity:.35;stroke-width:1');}
+ b+=`<circle cx="${cx}" cy="${cy}" r="10" style="fill:var(--bg);stroke:currentColor;stroke-width:1.2"/>`;
+ const sm_=pt(66,(a1+a2)/2),tk=pt(76,Math.PI*0.8);
+ b+=line(sm_[0]+6,sm_[1]-6,414,24,'stroke:currentColor;stroke-width:1.2')+tx(418,22,'sector','start','sm','opacity:1');
+ b+=line(tk[0]-3,tk[1]+3,262,186,'stroke:currentColor;stroke-width:1.2')+tx(258,200,'track','middle','sm','opacity:1');
+ put('fig-disk',svg('0 0 460 216','Left, from the side: three platters on one spindle give six surfaces, each with its own head; the six heads sit on one arm and move together, and the dashed outline is a cylinder, the tracks under all the heads. Right, one surface from above: tracks are rings, divided into sectors.',b,460));
+ centre('fig-disk');}
+
+/* ---------- Chapter 11: six orders on one queue ---------- */
+{const q=[92,25,140,37,180,50,10,115],S0=60,A=[['FCFS','FCFS'],['SSTF','SSTF'],['SCAN','SCAN'],['C-SCAN','CSCAN'],['LOOK','LOOK'],['C-LOOK','CLOOK']];
+ const pw=140,gx=10,ph=132,top=10,st=9.6;
+ let b='';
+ A.forEach(([name,al],k)=>{const r=sched(al,S0,q),px=gx+(k%3)*(pw+gx),py=top+Math.floor(k/3)*(ph+12),X=sc(0,199,px+8,px+pw-8),Yk=i=>py+30+i*st;
+  b+=rect(px,py+20,pw,ph-20,'fill:none;stroke:currentColor;stroke-opacity:.18;stroke-width:1',4);
+  b+=tx(px+6,py+14,name,'start','sm','opacity:1;font-weight:700')+tx(px+pw-6,py+14,String(r.moved),'end','sm',`${mono};opacity:1;font-weight:700`);
+  b+=line(X(S0),py+22,X(S0),py+ph-2,'stroke:currentColor;stroke-opacity:.15;stroke-width:1');
+  r.path.slice(1).forEach((c,i)=>{const p=[X(r.path[i]),Yk(i)],e=[X(c),Yk(i+1)],j=r.jumps.includes(i);b+=line(p[0],p[1],e[0],e[1],j?'stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 3;opacity:.8':'stroke:var(--blue);stroke-width:2');});
+  r.path.forEach((c,i)=>{const srv=i>0&&q.includes(c);b+=`<circle cx="${r1(X(c))}" cy="${r1(Yk(i))}" r="${srv?4:3}" style="fill:${srv?'var(--blue)':'var(--bg)'};stroke:${srv?'var(--bg)':'currentColor'};stroke-width:${srv?1.5:1.4}"><title>${name}, step ${i}: ${i?(srv?'serves ':'reaches ')+c:'starts at '+c}</title></circle>`;});});
+ b+=tx(230,top+2*(ph+12)+12,'cylinders 0 to 199 across; the head starts at 60, moving up','middle','ix','opacity:.9');
+ put('fig-sched',svg(`0 0 460 ${top+2*(ph+12)+22}`,`Head at 60 moving up; requests ${q.join(', ')}. `+A.map(([n,al])=>`${n}: ${sched(al,S0,q).moved}`).join(', ')+'.',b,460));
+ centre('fig-sched');}
+
+/* ---------- Chapter 12: the life of a blocking read ---------- */
+{const X=sc(0,100,80,452),L=[['process',40],['CPU',100],['disk',160]],h=22;
+ const T={call:16,drv:29,done:62,isr:72,run:85};
+ let b='';
+ for(const [t,y] of L)b+=tx(14,y+h/2+4.5,t,'start','sm','opacity:1;font-weight:700');
+ const py=L[0][1],cpu=L[1][1],dk=L[2][1];
+ b+=tbar(X,0,T.call,py,h,'running',TB)+tbar(X,T.call,T.isr,py,h,'waiting','var(--bg)',true)+tbar(X,T.isr,T.run,py,h,'ready',TG)+tbar(X,T.run,100,py,h,'running',TB);
+ b+=tbar(X,0,T.call,cpu,h,'P',TB)+tbar(X,T.call,T.drv,cpu,h,'driver',TN)+tbar(X,T.drv,T.done,cpu,h,'other processes','var(--bg)')+tbar(X,T.done,T.isr,cpu,h,'ISR',TR)+tbar(X,T.isr,T.run,cpu,h,'other','var(--bg)')+tbar(X,T.run,100,cpu,h,'P',TB);
+ b+=tbar(X,T.drv,T.done,dk,h,'read by DMA',TN);
+ const g1=(py+h+cpu)/2,g2=(cpu+h+dk)/2;
+ b+=par([[X(T.call),py+h+2],[X(T.call),cpu-2]],'currentColor',1.6)+tx(X(T.call)-6,g1+4,'read()','end','ix',`${mono};opacity:1`);
+ b+=par([[X(T.drv),cpu+h+2],[X(T.drv),dk-2]],'currentColor',1.6)+tx(X(T.drv)-6,g2+4,'command','end','ix','opacity:1');
+ b+=par([[X(T.done),dk-2],[X(T.done),cpu+h+2]],'var(--red)',1.6)+tx(X(T.done)+6,g2+4,'interrupt','start','ix',`opacity:1;fill:${BAD}`);
+ b+=par([[X(T.isr),cpu-2],[X(T.isr),py+h+2]],'currentColor',1.6)+tx(X(T.isr)+6,g1+4,'wake up','start','ix','opacity:1');
+ b+=par([[80,dk+h+18],[452,dk+h+18]],'currentColor',1.4)+tx(452,dk+h+34,'time','end','ix','opacity:.85');
+ put('fig-io',svg('0 0 460 222','A blocking read over time. The process runs, calls read and waits; the CPU runs the driver, which gives the disk its command, then other processes. The disk reads the block and moves it to memory by DMA, then interrupts; the interrupt handler makes the process ready, and it runs again.',b,460));
+ centre('fig-io');}
+
+/* ---------- Chapter 12: one buffer against two ---------- */
+{const T=3,C=2,N=4,X=sc(0,20,96,446),h=20;
+ const one=[...Array(N).keys()].map(k=>[k*(T+C),k*(T+C)+T]),two=[];
+ for(let k=0;k<N;k++){const rs=Math.max(k?two[k-1].r[1]:0,k>=2?two[k-2].p[1]:0),r=[rs,rs+T],ps=Math.max(r[1],k?two[k-1].p[1]:0);two.push({r,p:[ps,ps+C]});}
+ const end1=N*(T+C),end2=two[N-1].p[1];
+ let b='';
+ const chart=(y0,title,reads,procs,end)=>{let s=tx(14,y0-12,title,'start','sm','opacity:1;font-weight:700');
+  s+=tx(14,y0+h/2+4.5,'disk','start','sm','opacity:1')+tx(14,y0+h+8+h/2+4.5,'CPU','start','sm','opacity:1');
+  reads.forEach(([a,c],k)=>s+=tbar(X,a,c,y0,h,String(k+1),TB)+hit(X(a),y0,X(c)-X(a),h,`read block ${k+1}: ${a} to ${c} ms`));
+  procs.forEach(([a,c],k)=>s+=tbar(X,a,c,y0+h+8,h,String(k+1),TG)+hit(X(a),y0+h+8,X(c)-X(a),h,`process block ${k+1}: ${a} to ${c} ms`));
+  const nearEnd=X(end)>400;s+=line(X(end),y0-4,X(end),y0+2*h+12,'stroke:var(--red);stroke-width:1.6')+tx(X(end)+(nearEnd?-5:5),y0+2*h+24,`${end} ms`,nearEnd?'end':'start','sm',`${mono};opacity:1;font-weight:700;fill:${BAD}`);
+  return s;};
+ b+=chart(34,'one buffer',one,one.map(([,c])=>[c,c+C]),end1);
+ b+=chart(134,'two buffers',two.map(o=>o.r),two.map(o=>o.p),end2);
+ const ay=134+2*h+40;b+=line(X(0),ay,X(20),ay,'stroke:currentColor;stroke-opacity:.7;stroke-width:1.2');
+ for(let t=0;t<=20;t+=5)b+=line(X(t),ay,X(t),ay+4,'stroke:currentColor;stroke-opacity:.7;stroke-width:1.2')+tx(X(t),ay+16,String(t),'middle','ix','opacity:.85');
+ b+=tx((X(0)+X(20))/2,ay+34,'time (ms)','middle','ix','opacity:.85')+legend(240,22,[[TB,'read, 3 ms',96],[TG,'process, 2 ms',110]]);
+ put('fig-buf',svg(`0 0 460 ${ay+42}`,`Reading and processing ${N} blocks, ${T} ms to read and ${C} to process each. With one buffer the steps take turns, ${T+C} ms a block: ${end1} ms. With two buffers the disk reads block k + 1 while block k is processed: ${end2} ms.`,b,460));
+ centre('fig-buf');}
+}
+</script>
+</body>
+</html>
