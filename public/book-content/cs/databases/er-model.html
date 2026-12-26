@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>ER diagrams and the relational model for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: the three levels of a database and data independence, entities and attributes, relationships, cardinality and participation, weak entity sets, drawing an ER diagram from a description, specialization and aggregation, relations and their degree, superkeys, candidate and primary keys, integrity constraints and foreign keys, ON DELETE CASCADE and SET NULL, constraints in SQL, and turning an ER diagram into the fewest tables, with every past GATE question on the chapter worked in full.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%80%B2%E2%87%92%E2%88%88%E2%88%89%E2%88%85%E2%88%AA%E2%88%A9%E2%8A%82%E2%8A%86%E2%89%A0%E2%89%A5%E2%89%A4%E2%86%91%E2%86%93%E2%86%94&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Databases</p>
+   <h1>ER diagrams and the relational model, made simple</h1>
+   <p class="lead">A database keeps data that many programs and many people share, and keeps it correct while they use it. Before any table is made, the designer draws an ER diagram: the things the data is about, called entities, their properties, called attributes, and the ways they are linked, called relationships. Each part of the diagram then becomes a table, and keys and foreign keys tie the tables together; the database checks them on every change. This book explains it all in small steps: the three levels of a database, entities and attributes, relationships, cardinality and participation, weak entities, reading a description, relations and their degree, keys, integrity constraints, what happens when a referenced row is deleted, constraints in SQL, and turning an ER diagram into the fewest tables.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 16 past questions on this chapter, in 11 of the 20 years from 2007 to 2026. This book works all 16 in full, each in the chapter it belongs to.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Each entity set becomes a table; the many-to-many relationship gets a table of its own.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#dbms">Three levels</a><a href="#entities">Entities</a><a href="#relationships">Relationships</a><a href="#cardinality">Cardinality</a><a href="#weak">Weak entities</a><a href="#design">Design</a><a href="#relational">Relations</a><a href="#keys">Keys</a><a href="#integrity">Integrity</a><a href="#actions">On delete</a><a href="#sqlddl">In SQL</a><a href="#mapping">ER to tables</a><a href="#counting">Counting tables</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 THREE LEVELS ============ -->
+<section id="dbms" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Data, a DBMS and its three levels</h2>
+ <div class="text"><p>A <strong>database</strong> is a collection of related data, such as the students, courses and marks of a college. A <strong>database management system</strong> (DBMS) is the software that stores this data and lets many programs and many people use it at the same time. MySQL, PostgreSQL, Oracle and SQLite are DBMSs.</p></div>
+ <h3>Why not plain files?</h3>
+ <div class="text"><p>Before DBMSs, every program kept its own files. That caused problems that a DBMS was built to solve:</p><ul class="pts">
+  <li><strong>Redundancy and inconsistency.</strong> The same address is stored in two files; it is changed in one, and now the files disagree.</li>
+  <li><strong>New questions need new programs.</strong> “Which students failed two subjects?” needs code written just for it.</li>
+  <li><strong>Integrity.</strong> Rules such as “marks lie between 0 and 100” are buried inside programs, and a new program can forget them.</li>
+  <li><strong>Atomicity.</strong> A crash in the middle of a money transfer can take money out of one account and never put it into the other.</li>
+  <li><strong>Concurrent use.</strong> Two clerks who book the last seat at the same moment can both succeed.</li>
+  <li><strong>Security.</strong> It is hard to let a user see only part of a file.</li>
+ </ul></div>
+ <h3>Schema and instance</h3>
+ <div class="text"><p>The <strong>schema</strong> is the design of the database: which tables exist, their columns, the type of each column and the rules the data must obey. It is written once and changes rarely. The <strong>instance</strong>, or state, is the data stored at one moment. It changes with every insert, update and delete. Think of a blank form and the pile of filled-in forms: the blank form is the schema, the pile is the instance.</p></div>
+ <h3>The three levels</h3>
+ <div class="text"><p>The standard picture of a DBMS, the three-schema architecture, describes the same database at three levels:</p><ul class="pts">
+  <li>The <strong>external level</strong> is what one group of users sees: a <strong>view</strong>. The accounts office sees names and fees, but not marks; the exam cell sees marks, but not fees. There are many external schemas, one for each kind of user.</li>
+  <li>The <strong>conceptual level</strong>, also called the <strong>logical level</strong>, describes the whole database: every relation (table), its attributes (columns) and its constraints. There is one logical schema.</li>
+  <li>The <strong>internal level</strong>, also called the <strong>physical level</strong>, describes how the data is stored: the files, the layout of records, and the indexes that find records fast. There is one physical schema.</li>
+ </ul><p>The DBMS keeps a <strong>mapping</strong> between neighbouring levels. A query on a view is turned into a query on the tables, and that is turned into reads of files and indexes.</p></div>
+ <figure><div id="fig-levels"></div><figcaption>The three levels. Users work with views; the DBMS maps them to the tables, and the tables to files and indexes.</figcaption></figure>
+ <h3>Data independence</h3>
+ <div class="text"><p>The levels exist so that a change at one level does not force changes above it. This is called <strong>data independence</strong>.</p><ul class="pts">
+  <li><strong>Physical data independence:</strong> the physical schema can change, for example by adding an index or storing a table in a different file organization, without any change to the logical schema. Programs keep working, only faster or slower. Almost every DBMS gives this fully.</li>
+  <li><strong>Logical data independence:</strong> the logical schema can change, for example by adding a column or a table, without changing the views and programs that do not use the changed part. This is harder to achieve, because programs are written against the tables themselves.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Level</th><th>Describes</th><th>A change at this level</th><th>Protected by</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Level">External</td><td data-l="Describes">Views, one for each kind of user</td><td data-l="A change at this level">A new view for the library staff</td><td data-l="Protected by">Nothing to protect: nothing sits above it</td></tr>
+   <tr><td data-l="Level">Logical</td><td data-l="Describes">All relations, attributes and constraints</td><td data-l="A change at this level">A new column phone in Student</td><td data-l="Protected by">Logical data independence (views and programs above)</td></tr>
+   <tr><td data-l="Level">Physical</td><td data-l="Describes">Files, record layout, indexes</td><td data-l="A change at this level">An index on roll number</td><td data-l="Protected by">Physical data independence (tables above)</td></tr>
+  </tbody>
+ </table></div>
+ <h3>The languages of a DBMS</h3>
+ <div class="text"><p>A DBMS offers a <strong>data definition language</strong> (DDL) to write schemas, with commands such as CREATE TABLE, ALTER TABLE and DROP TABLE, and a <strong>data manipulation language</strong> (DML) to work with instances: SELECT, INSERT, UPDATE and DELETE. In SQL, GRANT and REVOKE control who may do what, and COMMIT and ROLLBACK end a transaction.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>In the context of DBMS, consider the two sets T and S given below.</p><table class="stack"><thead><tr><th>T</th><th>S</th></tr></thead><tbody><tr><td data-l="T">I: Logical schema</td><td data-l="S">L: Views</td></tr><tr><td data-l="T">II: Physical schema</td><td data-l="S">M: File organization and indexes</td></tr><tr><td data-l="T">III: External schema</td><td data-l="S">N: Relations</td></tr></tbody></table><p>Which one of the following is the correct match from T to S ?</p><p>(A) I – L, II – M, III – N (B) I – M, II – L, III – N (C) I – N, II – M, III – L (D) I – N, II – L, III – M</p></div>
+ <div class="text"><p>Relations, the tables, make up the logical schema. File organization and indexes say how those tables are stored: that is the physical schema. Views are what a user sees: the external schema. So I goes with N, II with M and III with L. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Views → external. Tables → logical. Files and indexes → physical. Read the three from the top: what a user sees, what the data is, where it sits.</p></div>
+ <div class="box trap"><b>Trap</b><p>Logical data independence is the hard one. Programs are written against tables, so changing a table can break them. A physical change, such as a new index, never shows at the logical level.</p></div>
+ <div class="box key"><b>Remember</b><p>Schema: the design, which changes rarely. Instance: the data now, which changes all the time. A database has one physical schema, one logical schema and many external schemas (views).</p></div>
+</div></section>
+
+<!-- ============ 2 ENTITIES ============ -->
+<section id="entities" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Entities and attributes</h2>
+ <div class="text"><p>An <strong>ER diagram</strong> (entity–relationship diagram) is a picture of what the data is about. It is drawn before any table exists, so that everyone can agree on the design. It has three building blocks: entities, attributes and relationships. This chapter covers the first two.</p></div>
+ <h3>Entities and entity sets</h3>
+ <div class="text"><p>An <strong>entity</strong> is a thing in the real world that can be told apart from other things: the student with roll number 101, the course “Databases”. An <strong>entity set</strong>, also called an entity type, is the collection of all entities of one kind: all students, all courses. In a diagram an entity set is a <strong>rectangle</strong> with its name inside.</p></div>
+ <h3>Attributes</h3>
+ <div class="text"><p>An <strong>attribute</strong> is a property that every entity of the set has: roll number, name, date of birth. It is drawn as an <strong>oval</strong> joined to its rectangle. Each attribute has a <strong>domain</strong>, the set of values it may take: whole numbers from 1 to 999 for a roll number, dates for a date of birth. Attributes come in several kinds:</p><ul class="pts">
+  <li><strong>Simple or composite.</strong> A simple attribute cannot be split: roll number. A composite attribute is made of parts: name = first name + last name. Its parts are drawn as ovals hanging from its oval.</li>
+  <li><strong>Single-valued or multi-valued.</strong> A student has one date of birth, but may have several phone numbers. A multi-valued attribute is drawn as a <strong>double oval</strong>.</li>
+  <li><strong>Stored or derived.</strong> Age can be worked out from the date of birth and today’s date, so it need not be stored. A derived attribute is drawn as a <strong>dashed oval</strong>.</li>
+  <li><strong>Key attribute.</strong> An attribute whose value is different for every entity of the set, such as roll number, identifies the entity. Its name is <strong>underlined</strong>.</li>
+ </ul><p>An attribute may also have no value for some entity. That is written <strong>NULL</strong>, and it means either “not applicable” (a flat number for someone who lives in a house) or “not known” (a phone number nobody has given yet). Composite and multi-valued can be combined: a person may have several addresses, each made of a street and a city.</p></div>
+ <figure><div id="fig-attrs"></div><figcaption>One entity set with every kind of attribute: a key, a composite, a multi-valued and a derived attribute.</figcaption></figure>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Kind of attribute</th><th>Example</th><th>Drawn as</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Kind of attribute">Simple</td><td data-l="Example">roll, dob</td><td data-l="Drawn as">Oval</td></tr>
+   <tr><td data-l="Kind of attribute">Key</td><td data-l="Example">roll</td><td data-l="Drawn as">Oval with the name underlined</td></tr>
+   <tr><td data-l="Kind of attribute">Composite</td><td data-l="Example">name (first, last)</td><td data-l="Drawn as">Oval with the ovals of its parts attached</td></tr>
+   <tr><td data-l="Kind of attribute">Multi-valued</td><td data-l="Example">phone</td><td data-l="Drawn as">Double oval</td></tr>
+   <tr><td data-l="Kind of attribute">Derived</td><td data-l="Example">age, from dob</td><td data-l="Drawn as">Dashed oval</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Double oval: many values. Dashed oval: worked out from other attributes. Underline: the key. Small ovals hanging from an oval: the parts of a composite attribute.</p></div>
+ <div class="box trap"><b>Trap</b><p>An attribute in an ER diagram may hold many values (a double oval), but a cell of a table holds only one. A multi-valued attribute therefore needs a table of its own when the tables are made (Chapter 12).</p></div>
+ <div class="box key"><b>Remember</b><p>Entity: one thing. Entity set: all things of one kind, drawn as a rectangle. Attribute: a property, drawn as an oval, with a domain of allowed values. NULL means not applicable or not known; it is not zero.</p></div>
+</div></section>
+
+<!-- ============ 3 RELATIONSHIPS ============ -->
+<section id="relationships" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Relationships</h2>
+ <div class="text"><p>A <strong>relationship</strong> is an association among entities: the student Asha is enrolled in the course Databases. A <strong>relationship set</strong> is the collection of all relationships of one kind: Enrolls, between Student and Course. In a diagram it is a <strong>diamond</strong>, joined by lines to the entity sets it relates.</p><p>Formally, a relationship set R among the entity sets E<sub>1</sub>, …, E<sub>n</sub> is a set of combinations (e<sub>1</sub>, …, e<sub>n</sub>), one entity from each set. Because it is a set, the same combination of entities appears in it at most once.</p></div>
+ <h3>Degree, roles and recursive relationships</h3>
+ <div class="text"><p>The <strong>degree</strong> of a relationship set is the number of entity sets that take part in it. Most are <strong>binary</strong> (degree 2), like Enrolls. A <strong>ternary</strong> one has degree 3: a supplier supplies a part to a project. In general a relationship set of degree n is called n-ary.</p><p>The same entity set can take part twice, in different <strong>roles</strong>. An employee supervises other employees: Supervises relates Employee to Employee, once as the supervisor and once as the subordinate. Such a relationship set is called <strong>recursive</strong>, and its two lines are labelled with the role names, so that it is clear which end is which.</p></div>
+ <figure><div id="fig-rels"></div><figcaption>A recursive relationship with its two roles, and a ternary relationship that joins three entity sets at once.</figcaption></figure>
+ <h3>Attributes of a relationship</h3>
+ <div class="text"><p>A relationship can have attributes of its own. The grade Asha got in Databases is not a property of Asha alone (Asha has other grades) nor of the course alone (other students have other grades). It belongs to the pair, so it is an attribute of Enrolls. In the same way, the date from which an employee has worked in a department belongs to Works_in.</p><p>Because a relationship set holds each combination once, Enrolls cannot record that Asha took Databases twice. To keep both attempts, add something that tells them apart, such as the semester, into the combination: make it a ternary relationship with a Semester entity set, or turn Enrolls into an entity set of its own.</p></div>
+ <h3>A ternary relationship is not three binary ones</h3>
+ <div class="text"><p>Suppose Supplies holds these three facts: s1 supplies p1 to project j2, s1 supplies p2 to j1, and s2 supplies p1 to j1. Break it into three binary relationship sets:</p><ul class="pts">
+  <li>supplier–part: (s1, p1), (s1, p2), (s2, p1);</li>
+  <li>part–project: (p1, j2), (p2, j1), (p1, j1);</li>
+  <li>supplier–project: (s1, j2), (s1, j1), (s2, j1).</li>
+ </ul><p>Now (s1, p1, j1) fits all three: s1 supplies p1, p1 goes to j1, and s1 supplies j1. Yet s1 never supplied p1 to j1. The three binary sets cannot tell the real facts from this false one, so a fact that needs all three entities at once must stay ternary.</p></div>
+ <div class="box trick"><b>Trick</b><p>Where does an attribute go? If it needs both entities to make sense, as a grade needs a student and a course, it belongs to the relationship.</p></div>
+ <div class="box trap"><b>Trap</b><p>The degree of a relationship set is the number of entity sets in it. The degree of a relation (a table) is the number of its columns (Chapter 7). The same word has two meanings.</p></div>
+ <div class="box key"><b>Remember</b><p>Relationship set: a diamond, a set of combinations of entities, each combination at most once. Binary is degree 2, ternary degree 3. A recursive relationship uses one entity set twice, with role names.</p></div>
+</div></section>
+
+<!-- ============ 4 CARDINALITY ============ -->
+<section id="cardinality" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Cardinality and participation</h2>
+ <div class="text"><p>A diagram should say more than “these entity sets are related”. It should say how many partners an entity may have, and whether it must have one at all. These two rules are the <strong>cardinality</strong> and the <strong>participation</strong> of a binary relationship set R between E<sub>1</sub> and E<sub>2</sub>.</p></div>
+ <h3>Cardinality: at most how many partners</h3>
+ <div class="text"><p>There are four kinds. In each, “one” means <strong>at most one</strong>, and “many” means <strong>any number</strong>, zero and one included.</p><ul class="pts">
+  <li><strong>One-to-one:</strong> each E<sub>1</sub> entity is related to at most one E<sub>2</sub> entity, and each E<sub>2</sub> entity to at most one E<sub>1</sub> entity. A department has at most one head, and a person heads at most one department.</li>
+  <li><strong>One-to-many from E<sub>1</sub> to E<sub>2</sub>:</strong> an E<sub>1</sub> entity may be related to many E<sub>2</sub> entities, but each E<sub>2</sub> entity to at most one E<sub>1</sub> entity. One department, many employees.</li>
+  <li><strong>Many-to-one from E<sub>1</sub> to E<sub>2</sub>:</strong> each E<sub>1</sub> entity is related to at most one E<sub>2</sub> entity, and an E<sub>2</sub> entity may be related to many. Employees to their department: many employees, one department. It is the same as one-to-many from E<sub>2</sub> to E<sub>1</sub>, read from the other side.</li>
+  <li><strong>Many-to-many:</strong> no limit either way. A student takes many courses, and a course has many students.</li>
+ </ul></div>
+ <figure><div id="fig-card"></div><figcaption>The four cardinalities, entity by entity: E<sub>1</sub> on the left of each drawing, E<sub>2</sub> on the right, and a line for each relationship.</figcaption></figure>
+ <h3>Participation: must every entity take part?</h3>
+ <div class="text"><p>The participation of E in R is <strong>total</strong> if every entity of E takes part in at least one relationship of R, and <strong>partial</strong> if some may take part in none. If every employee must work in some department, Employee’s participation in Works_in is total. A new department may have no employees yet, so Department’s participation is partial.</p></div>
+ <h3>How the rules are drawn</h3>
+ <div class="text"><p>GATE uses two drawing styles for cardinality, and one for participation:</p><ul class="pts">
+  <li><strong>Arrows.</strong> A line with an arrow from the diamond to E means “at most one E” for each entity on the other side. A plain line means “many”. Employee —Works_in→ Department says that each employee works in at most one department.</li>
+  <li><strong>1 and N labels.</strong> The number written next to E says how many E entities one entity on the other side can be related to. Department 1 — Works_in — N Employee: one department has N employees, and an employee has 1 department. A label “1” plays the part of an arrow.</li>
+  <li><strong>Double lines.</strong> A double line between E and the diamond means total participation of E; a single line means partial.</li>
+ </ul><p>Put together, a double line and an arrow say a lot. In the drawing below, Employee is joined to Works_in by a double line, and Works_in points at Department with an arrow. So every employee works in <strong>exactly one</strong> department: at least one because of the double line, at most one because of the arrow.</p></div>
+ <figure><div id="fig-part"></div><figcaption>Every employee works in exactly one department, and a department may have no employees, or many.</figcaption></figure>
+ <h3>Counting with the rules</h3>
+ <div class="text"><p>The rules limit the number of relationships. Let |E| be the number of entities in E.</p><ul class="pts">
+  <li>Many-to-many: at most |E<sub>1</sub>| × |E<sub>2</sub>| relationships, one for each pair.</li>
+  <li>Many-to-one from E<sub>1</sub> to E<sub>2</sub>: each E<sub>1</sub> entity is in at most one relationship, so there are at most |E<sub>1</sub>| of them; exactly |E<sub>1</sub>| if E<sub>1</sub> is total.</li>
+  <li>One-to-one: at most the smaller of |E<sub>1</sub>| and |E<sub>2</sub>|. If both sides are total, every entity has exactly one partner, so |E<sub>1</sub>| = |E<sub>2</sub>|.</li>
+  <li>Many-to-one from E<sub>1</sub> to E<sub>2</sub> with both sides total: every E<sub>1</sub> entity uses exactly one E<sub>2</sub> entity, and every E<sub>2</sub> entity is used. So |E<sub>1</sub>| ≥ |E<sub>2</sub>|, and if |E<sub>1</sub>| > |E<sub>2</sub>|, some E<sub>2</sub> entity must have two or more partners: there are more pigeons than holes.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2018</b><p>In an Entity-Relationship (ER) model, suppose R is a many-to-one relationship from entity set E1 to entity set E2. Assume that E1 and E2 participate totally in R and that the cardinality of E1 is greater than the cardinality of E2.</p><p>Which one of the following is true about R?</p><p>(A) Every entity in E1 is associated with exactly one entity in E2. (B) Some entity in E1 is associated with more than one entity in E2. (C) Every entity in E2 is associated with exactly one entity in E1. (D) Every entity in E2 is associated with at most one entity in E1.</p></div>
+ <div class="text"><p>Many-to-one from E1 to E2 means each E1 entity has at most one partner in E2; total participation of E1 means at least one. So every E1 entity has exactly one partner: (A) is true, and (B) is false. Now count: every E1 entity sits with one E2 entity, and E1 has more entities than E2. By the pigeonhole principle some E2 entity has two or more partners, so (C) and (D) are false. For example, with E1 = {a, b, c} and E2 = {x, y}, the relationships (a, x), (b, x), (c, y) obey every rule, and x has two partners. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Arrow (or a 1 label): at most one. Double line: at least one. An arrow towards the other side and a double line on the same entity set: exactly one.</p></div>
+ <div class="box trap"><b>Trap</b><p>Some books write a pair (min, max) next to each entity set: the fewest and the most relationships each of its entities takes part in. These pairs sit on the opposite side to 1 and N labels: Employee (1,1) — Works_in — (0,N) Department has the same cardinality as Department 1 — Works_in — N Employee, and its min of 1 also says that every employee takes part.</p></div>
+ <div class="box key"><b>Remember</b><p>Many-to-one from E<sub>1</sub> to E<sub>2</sub>: each E<sub>1</sub> entity has at most one E<sub>2</sub> partner. Total: every entity takes part at least once; partial: some may not. Both sides total and one-to-one: the two sets have the same size.</p></div>
+</div></section>
+
+<!-- ============ 5 WEAK ENTITY SETS ============ -->
+<section id="weak" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Weak entity sets</h2>
+ <div class="text"><p>Every entity set so far had a key of its own. A <strong>weak entity set</strong> does not. Its entities can be told apart only within the entities of another set, called the <strong>owner</strong>. An entity set that does have a key of its own is called <strong>strong</strong>.</p><p>Take the dependents of employees, Dependent(dname, age). Two employees may both have a dependent called Ravi, of the same age. A dependent is identified only by its employee together with its name.</p></div>
+ <h3>The parts of a weak entity set</h3>
+ <div class="text"><ul class="pts">
+  <li>The <strong>owner</strong>, or identifying entity set, is strong: here Employee.</li>
+  <li>The <strong>identifying relationship</strong> links each weak entity to its owner: here Has.</li>
+  <li>The <strong>partial key</strong>, or discriminator, tells apart the weak entities of the same owner: here dname. It is drawn with a <strong>dashed underline</strong>.</li>
+  <li>The key of the weak entity set is the <strong>owner’s key plus the partial key</strong>: (emp_id, dname).</li>
+ </ul></div>
+ <h3>The rules it obeys</h3>
+ <div class="text"><p>A weak entity cannot exist without its owner: this is called <strong>existence dependence</strong>. So every weak entity takes part in the identifying relationship: the weak entity set has <strong>total participation</strong>. Each weak entity has exactly one owner, so the identifying relationship is many-to-one from the weak entity set to the owner (or one-to-one). The owner’s participation can be partial: an employee may have no dependents at all. When an owner is deleted, its weak entities are deleted with it.</p><p>The drawing doubles everything on the weak side: a <strong>double rectangle</strong> for the weak entity set, a <strong>double diamond</strong> for the identifying relationship, and a <strong>double line</strong> between them for total participation. The arrow, or the label 1, points towards the owner.</p></div>
+ <figure><div id="fig-weak"></div><figcaption>A weak entity set. A dependent is identified by its employee’s emp_id together with its own dname.</figcaption></figure>
+ <div class="text"><p>Total participation alone does not make an entity set weak. Every employee may have to work in a department, but Employee has its own key emp_id, so it is strong. Weak means one thing only: no key of its own. A weak entity set can also be made strong by giving it a key, such as a dependent number unique in the whole company; the weak form is chosen when the data really depends on the owner.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>In the context of owner and weak entity sets in the ER (Entity-Relationship) data model, which one of the following statements is TRUE?</p><p>(A) The weak entity set MUST have total participation in the identifying relationship (B) The owner entity set MUST have total participation in the identifying relationship (C) Both weak and owner entity sets MUST have total participation in the identifying relationship (D) Neither weak entity set nor owner entity set MUST have total participation in the identifying relationship</p></div>
+ <div class="text"><p>A weak entity cannot exist without its owner, so every weak entity takes part in the identifying relationship: the weak entity set’s participation is total. The owner’s need not be, since an employee may have no dependents. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Which one of the following is used to represent the supporting many-one relationships of a weak entity set in an entity-relationship diagram?</p><p>(A) Diamonds with double/bold border (B) Rectangles with double/bold border (C) Ovals with double/bold border (D) Ovals that contain underlined identifiers</p></div>
+ <div class="text"><p>The relationship that links a weak entity set to its owner, the identifying (supporting) many-one relationship, is drawn as a diamond with a double border. A rectangle with a double border is the weak entity set itself, an oval with a double border is a multi-valued attribute, and an underlined name is a key. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Weak means double: double rectangle, double diamond, double line. Its key is the owner’s key plus the partial key with the dashed underline.</p></div>
+ <div class="box trap"><b>Trap</b><p>Only the weak side must be total. The owner’s participation in the identifying relationship can be partial.</p></div>
+ <div class="box key"><b>Remember</b><p>Weak entity set: no key of its own; one owner for each weak entity; total participation; identifying relationship many-to-one towards the owner; key = owner’s key + partial key.</p></div>
+</div></section>
+
+<!-- ============ 6 DESIGN ============ -->
+<section id="design" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>From a description to a diagram</h2>
+ <div class="text"><p>GATE often gives a short description in words and asks which diagram fits it. The same steps that a designer follows give the answer:</p><ol class="pts">
+  <li><strong>Nouns</strong> that have their own data, and of which there are many, become <strong>entity sets</strong>: Instructor, Course, Student.</li>
+  <li>Properties of those nouns become <strong>attributes</strong>: an instructor’s name, a course’s credits.</li>
+  <li><strong>Verbs</strong> that link the nouns become <strong>relationship sets</strong>: teaches, registers for.</li>
+  <li>Words such as “each”, “exactly one”, “at most one”, “at least one”, “may” and “must” fix the <strong>cardinality</strong> and the <strong>participation</strong>.</li>
+ </ol></div>
+ <h3>Three choices a designer makes</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Entity set or attribute?</strong> An address is an attribute of a person when it is just a value. It becomes an entity set when it has properties of its own, or when many people share it and the address itself matters.</li>
+  <li><strong>Entity set or relationship?</strong> “Registration” is an action between a student and a course, so it is a relationship. It becomes an entity set only if it needs an identity of its own, for example a registration number that a fee receipt refers to.</li>
+  <li><strong>Binary or ternary?</strong> If a fact needs three entities at once, keep it ternary (Chapter 3).</li>
+ </ul></div>
+ <h3>Checking a diagram</h3>
+ <div class="text"><p>A correct diagram passes four checks:</p><ul class="pts">
+  <li>every entity set is a rectangle and every relationship set is a diamond;</li>
+  <li>every diamond is joined to all the entity sets it relates: two for a binary relationship, or one entity set twice, with role names;</li>
+  <li>no line joins two rectangles directly, and no diamond hangs from a single rectangle;</li>
+  <li>every fact of the description is there, and nothing that the description does not mention is added.</li>
+ </ul></div>
+ <div class="box key"><b>GATE 2024</b><p>Let S be the specification: “Instructors teach courses. Students register for courses. Courses are allocated classrooms. Instructors guide students.” Which one of the following ER diagrams CORRECTLY represents S?</p><p>The four ER diagrams, (i) to (iv), are drawn below.</p><p>(A) (i) (B) (ii) (C) (iii) (D) (iv)</p></div>
+ <figure><div id="fig-q2024020"></div><figcaption>The four diagrams of the question. Only (iv) draws the four entity sets as rectangles and the four relationships as diamonds between them.</figcaption></figure>
+ <div class="text"><p>The description has four entity sets, Instructor, Course, Student and Classroom, and four relationships: Teaches (Instructor, Course), Registration (Student, Course), Allocation (Course, Classroom) and Guides (Instructor, Student). Now check each diagram. (i) draws Registration as a rectangle hanging from Course, and Student as a diamond: an entity set drawn as a relationship. (ii) has no Student at all; its Registration and Guides go to Projects, which the description never mentions. (iii) joins Classroom to Course with a bare line, and its Allocation diamond touches Course alone. (iv) has all four entity sets as rectangles and all four relationships as diamonds, each joined to the right two entity sets. <strong>Answer: (D)</strong>.</p></div>
+ <h3>Specialization, generalization and aggregation</h3>
+ <div class="text"><p>The extended ER model adds three ideas that larger designs need:</p><ul class="pts">
+  <li><strong>Specialization</strong> splits an entity set into subclasses: Employee into Engineer and Manager. Each subclass <strong>inherits</strong> all the attributes of Employee, its key included, and adds its own: a programming language for an engineer, a budget for a manager. It is drawn with a triangle or a circle marked ISA (“is a”). <strong>Generalization</strong> is the same picture reached the other way: Car and Truck are generalized into Vehicle.</li>
+  <li>A specialization is <strong>disjoint</strong> if an entity belongs to at most one subclass, and <strong>overlapping</strong> if it may belong to several. It is <strong>total</strong> if every entity of the superclass belongs to some subclass, and <strong>partial</strong> if not.</li>
+  <li><strong>Aggregation</strong> treats a relationship as if it were an entity, so that it can take part in another relationship. An employee works on a project, and a manager monitors that piece of work: Monitors relates Manager to the Works_on relationship as a whole.</li>
+ </ul></div>
+ <figure><div id="fig-isa"></div><figcaption>A disjoint, partial specialization. Every engineer and every manager is an employee, and inherits emp_id and name.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>Underline the nouns and circle the verbs. Nouns with many instances become rectangles, the verbs between them become diamonds, and every diamond must touch each entity set its verb links.</p></div>
+ <div class="box trap"><b>Trap</b><p>A diamond hanging from one rectangle, or two rectangles joined by a bare line, is never a correct ER diagram, however tidy it looks. So is a diagram that adds an entity set the description never mentions.</p></div>
+ <div class="box key"><b>Remember</b><p>Specialization: subclasses inherit the attributes and the key. Disjoint or overlapping: at most one subclass or several. Total or partial: every superclass entity in a subclass or not. Aggregation: a relationship used as an entity.</p></div>
+</div></section>
+
+<!-- ============ 7 RELATIONS ============ -->
+<section id="relational" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>The relational model</h2>
+ <div class="text"><p>The ER diagram is a plan. The database itself stores <strong>relations</strong>: tables with named columns. Almost every DBMS in use is relational, and GATE uses these words:</p><ul class="pts">
+  <li>A <strong>relation</strong> is a table. Each <strong>tuple</strong> is a row; each <strong>attribute</strong> is a named column.</li>
+  <li>The <strong>relation schema</strong> is the name with the list of attributes, such as Student(roll, name, dept, cgpa). The <strong>relation instance</strong> is the set of tuples stored at one moment.</li>
+  <li>The <strong>domain</strong> of an attribute is the set of values it may take, and those values are <strong>atomic</strong>: a single value that the model does not split.</li>
+  <li>The <strong>degree</strong>, or <strong>arity</strong>, is the number of attributes. The <strong>cardinality</strong> is the number of tuples.</li>
+ </ul></div>
+ <figure><div id="fig-table"></div><figcaption>A relation of degree 4 and cardinality 3. The degree comes from the schema; the cardinality changes with the data.</figcaption></figure>
+ <h3>A relation is a set</h3>
+ <div class="text"><p>With domains D<sub>1</sub>, …, D<sub>n</sub>, a relation instance is a set of tuples taken from D<sub>1</sub> × D<sub>2</sub> × … × D<sub>n</sub>. Being a set has four consequences:</p><ul class="pts">
+  <li>no two tuples are the same;</li>
+  <li>the order of the tuples does not matter;</li>
+  <li>the columns are known by their names, so their order does not matter either;</li>
+  <li>each cell holds exactly one atomic value, or NULL. This is called the <strong>first normal form</strong> (1NF).</li>
+ </ul><p>NULL means “unknown” or “does not apply”. It is not zero and not an empty string.</p></div>
+ <h3>Counting tuples and instances</h3>
+ <div class="text"><p>If the domains have d<sub>1</sub>, d<sub>2</sub>, …, d<sub>n</sub> values, there are d<sub>1</sub> × d<sub>2</sub> × … × d<sub>n</sub> possible tuples. An instance takes each of them or leaves it out, so there are 2<sup>d<sub>1</sub> × … × d<sub>n</sub></sup> possible instances, the empty one included. With A from {0, 1} and B from {0, 1, 2}, there are 2 × 3 = 6 possible tuples and 2<sup>6</sup> = 64 possible instances of R(A, B).</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>ER word</th><th>Relational word</th><th>Table word</th></tr></thead>
+  <tbody>
+   <tr><td data-l="ER word">Entity set</td><td data-l="Relational word">Relation</td><td data-l="Table word">Table</td></tr>
+   <tr><td data-l="ER word">Entity</td><td data-l="Relational word">Tuple</td><td data-l="Table word">Row</td></tr>
+   <tr><td data-l="ER word">Attribute</td><td data-l="Relational word">Attribute</td><td data-l="Table word">Column</td></tr>
+   <tr><td data-l="ER word">Value set</td><td data-l="Relational word">Domain</td><td data-l="Table word">Column type</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2023</b><p>Which one of the options given below refers to the degree (or arity) of a relation in relational database systems?</p><p>(A) Number of attributes of its relation schema. (B) Number of tuples stored in the relation. (C) Number of entries in the relation. (D) Number of distinct domains of its relation schema.</p></div>
+ <div class="text"><p>The degree, or arity, counts the attributes of the schema: Student(roll, name, dept, cgpa) has degree 4, whatever rows it holds. The number of tuples is the cardinality, and the number of distinct domains has no name at all. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Given the basic ER and relational models, which of the following is INCORRECT?</p><p>(A) An attribute of an entity can have more than one value (B) An attribute of an entity can be composite (C) In a row of a relational table, an attribute can have more than one value (D) In a row of a relational table, an attribute can have exactly one value or a NULL value</p></div>
+ <div class="text"><p>In the ER model an attribute can be multi-valued (a double oval) and can be composite, so (A) and (B) are true. A cell of a relation holds one atomic value, or NULL: (D) is true, and (C), which puts several values in one cell, is the incorrect statement. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Degree = columns, fixed by the schema. Cardinality = rows, changing with the data. Possible instances = 2 to the power of the number of possible tuples.</p></div>
+ <div class="box trap"><b>Trap</b><p>A relation never has two equal rows and its rows have no order. A table in SQL may hold equal rows, unless a key forbids them.</p></div>
+ <div class="box key"><b>Remember</b><p>Relation = table, tuple = row, attribute = column, domain = allowed values. Cells are atomic (1NF). NULL is neither zero nor an empty string.</p></div>
+</div></section>
+
+<!-- ============ 8 KEYS ============ -->
+<section id="keys" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Keys</h2>
+ <div class="text"><p>A relation never holds two equal tuples, so some set of attributes always tells its tuples apart. Keys name the sets that do.</p><ul class="pts">
+  <li>A <strong>superkey</strong> is a set of attributes on which no two different tuples agree, in any instance the database may hold. Knowing the superkey’s values picks out at most one tuple. The set of all attributes is always a superkey.</li>
+  <li>A <strong>candidate key</strong> is a superkey with no smaller superkey inside it: take away any attribute and it stops being a superkey. It is a <strong>minimal</strong> superkey.</li>
+  <li>The <strong>primary key</strong> is the candidate key the designer picks to identify tuples; it is underlined. The other candidate keys are <strong>alternate keys</strong>.</li>
+  <li>A key of more than one attribute is a <strong>composite key</strong>.</li>
+  <li>An attribute that belongs to some candidate key is <strong>prime</strong>; one that belongs to none is <strong>non-prime</strong>.</li>
+ </ul><p>In Student(roll, email, name, dept), where both roll and email are unique, {roll} and {email} are candidate keys; {roll, name} is a superkey but not a candidate key, because {roll} inside it is already a superkey. If roll is chosen as the primary key, email is an alternate key.</p></div>
+ <h3>Keys come from the meaning, not from one table</h3>
+ <div class="text"><p>Whether a set is a key depends on what the data means: two students may share a name, so name is not a key, even in a table where no two names happen to be equal. A table you are shown can prove that a set is <strong>not</strong> a superkey, by two rows that agree on it. It can never prove that a set is one. Some GATE questions ask instead about a key <strong>for this instance</strong>: a set on which no two rows of the given table agree.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Given an instance of the STUDENTS relation as shown below:</p><table class="stack"><thead><tr><th>StudentID</th><th>StudentName</th><th>StudentEmail</th><th>StudentAge</th><th>CPI</th></tr></thead><tbody><tr><td data-l="StudentID">2345</td><td data-l="StudentName">Shankar</td><td data-l="StudentEmail">shankar@math</td><td data-l="StudentAge">X</td><td data-l="CPI">9.4</td></tr><tr><td data-l="StudentID">1287</td><td data-l="StudentName">Swati</td><td data-l="StudentEmail">swati@ee</td><td data-l="StudentAge">19</td><td data-l="CPI">9.5</td></tr><tr><td data-l="StudentID">7853</td><td data-l="StudentName">Shankar</td><td data-l="StudentEmail">shankar@cse</td><td data-l="StudentAge">19</td><td data-l="CPI">9.4</td></tr><tr><td data-l="StudentID">9876</td><td data-l="StudentName">Swati</td><td data-l="StudentEmail">swati@mech</td><td data-l="StudentAge">18</td><td data-l="CPI">9.3</td></tr><tr><td data-l="StudentID">8765</td><td data-l="StudentName">Ganesh</td><td data-l="StudentEmail">ganesh@civil</td><td data-l="StudentAge">19</td><td data-l="CPI">8.7</td></tr></tbody></table><p>For (StudentName, StudentAge) to be a key for this instance, the value X should NOT be equal to _______________.</p></div>
+ <div class="text"><p>(StudentName, StudentAge) is a key of this instance only if no two rows agree on both. The other four rows give (Swati, 19), (Shankar, 19), (Swati, 18) and (Ganesh, 19), all different. The first row gives (Shankar, X). It clashes with (Shankar, 19) when X = 19, and with nothing else. So X must not be 19. <strong>Answer: 19</strong>.</p></div>
+ <h3>Counting superkeys</h3>
+ <div class="text"><p>Every set that contains a superkey is a superkey. So the superkeys are exactly the supersets of the candidate keys, and counting them is counting supersets. Let the relation have n attributes.</p><ul class="pts">
+  <li><strong>One candidate key</strong> K of k attributes: each of the other n − k attributes may be added or left out, so there are 2<sup>n − k</sup> superkeys.</li>
+  <li><strong>Two candidate keys</strong> K<sub>1</sub> and K<sub>2</sub>: add the supersets of each and take away those counted twice, the supersets of K<sub>1</sub> ∪ K<sub>2</sub>: 2<sup>n − |K<sub>1</sub>|</sup> + 2<sup>n − |K<sub>2</sub>|</sup> − 2<sup>n − |K<sub>1</sub> ∪ K<sub>2</sub>|</sup>.</li>
+  <li><strong>Three or more:</strong> the same idea, inclusion–exclusion: add the singles, take away the pairs, add back the triples.</li>
+ </ul><p>For R(A, B, C, D) with candidate keys {A} and {B, C}: the supersets of {A} number 2<sup>3</sup> = 8, those of {B, C} number 2<sup>2</sup> = 4, and those of {A, B, C}, counted in both, number 2<sup>1</sup> = 2. So R has 8 + 4 − 2 = 10 superkeys.</p></div>
+ <figure><div id="fig-lattice"></div><figcaption>All 16 subsets of {A, B, C, D}. The 10 superkeys are shaded; the two candidate keys, A and BC, are the lowest of them.</figcaption></figure>
+ <div class="text"><p>How many candidate keys can a relation have? No candidate key can lie inside another, and the largest family of subsets of n attributes with none inside another is all the subsets of size m, where m is n/2 rounded down. So n attributes allow at most C(n, m) candidate keys: C(4, 2) = 6 for n = 4, reached when every pair of attributes is a key.</p></div>
+ <div class="box trick"><b>Trick</b><p>One candidate key of k attributes among n: 2<sup>n − k</sup> superkeys. Two keys: add both counts and take away the count for their union.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table can show that a set is not a key, never that it is one. And a superkey need not be a candidate key: it may have extra attributes.</p></div>
+ <div class="box key"><b>Remember</b><p>Superkey: no two tuples agree on it. Candidate key: a minimal superkey. Primary key: the chosen candidate key. Prime attribute: in some candidate key.</p></div>
+</div></section>
+
+<!-- ============ 9 INTEGRITY ============ -->
+<section id="integrity" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Integrity constraints and foreign keys</h2>
+ <div class="text"><p>An <strong>integrity constraint</strong> is a rule that every instance of the database must obey. It is written once, in the schema, and the DBMS checks it on every change: a change that would break it is rejected. GATE asks about four kinds.</p><ul class="pts">
+  <li><strong>Domain constraints:</strong> every value comes from its attribute’s domain, such as a whole number, or a date, or marks between 0 and 100. NOT NULL is a domain constraint too.</li>
+  <li><strong>Key constraints:</strong> no two tuples agree on a candidate key.</li>
+  <li><strong>Entity integrity:</strong> no attribute of the primary key may be NULL. A tuple with a NULL in its primary key could not be identified.</li>
+  <li><strong>Referential integrity:</strong> the rule of foreign keys, below.</li>
+ </ul></div>
+ <h3>Foreign keys</h3>
+ <div class="text"><p>A <strong>foreign key</strong> is a set of attributes FK of a relation R<sub>1</sub> that refers to the primary key K (or another candidate key) of a relation R<sub>2</sub>. <strong>Referential integrity</strong> says: every value of FK in r<sub>1</sub> must appear as the key of some tuple of r<sub>2</sub>, or else be NULL. R<sub>1</sub> is called the <strong>referencing</strong> relation (the child) and R<sub>2</sub> the <strong>referenced</strong> relation (the parent). In Emp(emp_id, name, dept, mgr), dept refers to Dept(dno): every department number in Emp must be a real department.</p><p>In the notation of relational algebra, where Π<sub>X</sub>(r) is the set of X values that appear in r and − takes one set away from another, the rule reads:</p></div>
+ <pre class="calc">Π_FK(r1) ⊆ Π_K(r2), that is
+Π_FK(r1) − Π_K(r2) = ∅</pre>
+ <div class="text"><p>(counting only the values that are not NULL). Several facts follow, and GATE likes them:</p><ul class="pts">
+  <li>a relation can have <strong>any number</strong> of foreign keys: Enrolls(roll, code) has two, one to Student and one to Course;</li>
+  <li>a foreign key can refer to <strong>its own relation</strong>: mgr in Emp refers to emp_id in Emp. This is a self-referencing foreign key;</li>
+  <li>the same key value may appear <strong>many times</strong> in the foreign key: many employees in one department;</li>
+  <li>a referenced key need not be used at all: a new department may have no employees;</li>
+  <li>a foreign key can be <strong>part of the primary key</strong> of its own relation: roll and code in Enrolls;</li>
+  <li>the foreign key has as many attributes as the key it refers to, with the same domains.</li>
+ </ul></div>
+ <figure><div id="fig-fk"></div><figcaption>Two foreign keys of Emp: dept refers to Dept, and mgr refers to Emp itself. Every value in them matches a key, or is NULL.</figcaption></figure>
+ <h3>Which changes can break it</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Change</th><th>Can it break referential integrity?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Change">Insert into the referencing relation (child)</td><td data-l="Can it break referential integrity?">Yes: the new foreign key value may have no match</td></tr>
+   <tr><td data-l="Change">Update a foreign key in the child</td><td data-l="Can it break referential integrity?">Yes, for the same reason</td></tr>
+   <tr><td data-l="Change">Delete from the referenced relation (parent)</td><td data-l="Can it break referential integrity?">Yes: child rows may still refer to the deleted row</td></tr>
+   <tr><td data-l="Change">Update a referenced key in the parent</td><td data-l="Can it break referential integrity?">Yes: child rows may refer to the old value</td></tr>
+   <tr><td data-l="Change">Insert into the parent</td><td data-l="Can it break referential integrity?">No</td></tr>
+   <tr><td data-l="Change">Delete from the child</td><td data-l="Can it break referential integrity?">No</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following statements S1 and S2 about the relational data model:</p><p>S1: A relation scheme can have at most one foreign key.</p><p>S2: A foreign key in a relation scheme R cannot be used to refer to tuples of R.</p><p>Which one of the following choices is correct?</p><p>(A) Both S1 and S2 are true. (B) S1 is true and S2 is false. (C) S1 is false and S2 is true. (D) Both S1 and S2 are false.</p></div>
+ <div class="text"><p>S1 is false: Enrolls(roll, code) has two foreign keys, one to Student and one to Course, and nothing limits their number. S2 is false: a foreign key may refer to its own relation, as mgr refers to emp_id in Emp. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2012</b><p>Suppose R<sub>1</sub>(<u>A</u>, B) and R<sub>2</sub>(<u>C</u>, D) are two relation schemas. Let r<sub>1</sub> and r<sub>2</sub> be the corresponding relation instances. B is a foreign key that refers to C in R<sub>2</sub>. If data in r<sub>1</sub> and r<sub>2</sub> satisfy referential integrity constraints, which of the following is ALWAYS TRUE?</p><p>(A) Π<sub>B</sub>(r<sub>1</sub>) − Π<sub>C</sub>(r<sub>2</sub>) = ∅ (B) Π<sub>C</sub>(r<sub>2</sub>) − Π<sub>B</sub>(r<sub>1</sub>) = ∅ (C) Π<sub>B</sub>(r<sub>1</sub>) = Π<sub>C</sub>(r<sub>2</sub>) (D) Π<sub>B</sub>(r<sub>1</sub>) − Π<sub>C</sub>(r<sub>2</sub>) ≠ ∅</p></div>
+ <div class="text"><p>Referential integrity says that every B value of r<sub>1</sub> is a C value of r<sub>2</sub>: Π<sub>B</sub>(r<sub>1</sub>) ⊆ Π<sub>C</sub>(r<sub>2</sub>). A set that lies inside another leaves nothing when the other is taken away, so Π<sub>B</sub>(r<sub>1</sub>) − Π<sub>C</sub>(r<sub>2</sub>) = ∅, which is (A); (D) says the opposite. (B) and (C) would need every C value to be used by some B value, but r<sub>2</sub> may hold a tuple that nothing refers to. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Foreign key values ⊆ referenced key values. Only an insert or update in the child, or a delete or update in the parent, can break that.</p></div>
+ <div class="box trap"><b>Trap</b><p>The parent may hold keys that nobody refers to. So Π<sub>C</sub>(r<sub>2</sub>) − Π<sub>B</sub>(r<sub>1</sub>) need not be empty, and the two projections need not be equal.</p></div>
+ <div class="box key"><b>Remember</b><p>Entity integrity: no NULL in the primary key. Referential integrity: each foreign key value matches a referenced key, or is NULL. Any number of foreign keys; they may refer to their own relation.</p></div>
+</div></section>
+
+<!-- ============ 10 ON DELETE ============ -->
+<section id="actions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>When a referenced row is deleted</h2>
+ <div class="text"><p>A row of the parent is deleted, or its key is changed, while rows of the child still refer to it. What should happen? Each foreign key carries a <strong>referential action</strong> that answers this, one for deletes and one for updates:</p><ul class="pts">
+  <li><strong>NO ACTION</strong> or <strong>RESTRICT</strong>: the delete is rejected. This is the default.</li>
+  <li><strong>CASCADE</strong>: the child rows that refer to the deleted row are deleted too. For an update, their foreign key values change to the new key.</li>
+  <li><strong>SET NULL</strong>: the foreign key of those child rows becomes NULL.</li>
+  <li><strong>SET DEFAULT</strong>: it becomes the column’s default value, which must itself be a key in the parent.</li>
+ </ul><p>The action belongs to the foreign key, so it is written in the child table, and it fires when a row of the <strong>parent</strong> is deleted or updated. Deleting a child row never fires the child’s own action.</p></div>
+ <h3>Following a chain</h3>
+ <div class="text"><p>A row deleted by CASCADE is itself a deleted row, so it can fire the actions of foreign keys that refer to it. SET NULL deletes nothing, so a chain stops there. To work out the effect of a delete:</p><ol class="pts">
+  <li>Keep a list of rows to delete; it starts with the row you delete.</li>
+  <li>Take a row from the list. Find every foreign key that refers to its table, and in each child table the rows whose foreign key equals the deleted key.</li>
+  <li>Apply that foreign key’s action: CASCADE adds those rows to the list, SET NULL changes them and stops, RESTRICT rejects the whole delete.</li>
+  <li>Repeat until the list is empty.</li>
+ </ol><p>Take Dept(dno), Emp(eid, dno) with dno → Dept ON DELETE CASCADE, Project(pid, lead) with lead → Emp ON DELETE SET NULL, and Works(eid, pid) with eid → Emp ON DELETE CASCADE. Dept holds D1 and D2; Emp holds e1 and e2 in D1 and e3 in D2; Project holds p1 led by e1 and p2 led by e3; Works holds (e1, p1), (e2, p1) and (e3, p2). Delete D1:</p><ul class="pts">
+  <li>Emp refers to Dept with CASCADE: e1 and e2 are deleted.</li>
+  <li>Project refers to Emp with SET NULL: p1’s lead becomes NULL. Nothing is deleted there.</li>
+  <li>Works refers to Emp with CASCADE: (e1, p1) and (e2, p1) are deleted. Nothing refers to Works, so the chain ends.</li>
+ </ul><p>In all, 5 rows are deleted (1 + 2 + 2) and 1 row is changed. Had Works used NO ACTION instead, the whole delete would have been rejected, D1 included: a delete happens completely or not at all.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the following tables T1 and T2.</p><p>T1</p><table class="stack"><thead><tr><th>P</th><th>Q</th></tr></thead><tbody><tr><td data-l="P">2</td><td data-l="Q">2</td></tr><tr><td data-l="P">3</td><td data-l="Q">8</td></tr><tr><td data-l="P">7</td><td data-l="Q">3</td></tr><tr><td data-l="P">5</td><td data-l="Q">8</td></tr><tr><td data-l="P">6</td><td data-l="Q">9</td></tr><tr><td data-l="P">8</td><td data-l="Q">5</td></tr><tr><td data-l="P">9</td><td data-l="Q">8</td></tr></tbody></table><p>T2</p><table class="stack"><thead><tr><th>R</th><th>S</th></tr></thead><tbody><tr><td data-l="R">2</td><td data-l="S">2</td></tr><tr><td data-l="R">8</td><td data-l="S">3</td></tr><tr><td data-l="R">3</td><td data-l="S">2</td></tr><tr><td data-l="R">9</td><td data-l="S">7</td></tr><tr><td data-l="R">5</td><td data-l="S">7</td></tr><tr><td data-l="R">7</td><td data-l="S">2</td></tr></tbody></table><p>In table T1, P is the primary key and Q is the foreign key referencing R in table T2 with on-delete cascade and on-update cascade. In table T2, R is the primary key and S is the foreign key referencing P in table T1 with on-delete set NULL and on-update cascade. In order to delete record ⟨3, 8⟩ from table T1, the number of additional records that need to be deleted from table T1 is ______.</p></div>
+ <figure><div id="fig-q2017129"></div><figcaption>Deleting ⟨3, 8⟩ from T1 sets S to NULL in the one row of T2 that refers to P = 3. Nothing else changes.</figcaption></figure>
+ <div class="text"><p>Deleting ⟨3, 8⟩ removes P = 3 from T1. Which foreign keys refer to T1? Only S in T2, with ON DELETE SET NULL. The rows of T2 with S = 3 are just ⟨8, 3⟩, and its S becomes NULL. No row of T2 is deleted, so Q’s ON DELETE CASCADE, which acts only when a row of T2 is deleted, never fires. No other row of T1 is deleted. <strong>Answer: 0</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Start from the deleted row and follow only the foreign keys that point into its table. CASCADE carries the delete on; SET NULL stops it.</p></div>
+ <div class="box trap"><b>Trap</b><p>A table’s own ON DELETE CASCADE does nothing when one of its rows is deleted. It acts when the row it points to, in the other table, is deleted.</p></div>
+ <div class="box key"><b>Remember</b><p>NO ACTION / RESTRICT: reject. CASCADE: delete (or update) the referring rows. SET NULL / SET DEFAULT: change their foreign key. A delete is all or nothing.</p></div>
+</div></section>
+
+<!-- ============ 11 IN SQL ============ -->
+<section id="sqlddl" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Declaring constraints in SQL</h2>
+ <div class="text"><p>In SQL every constraint is written in the CREATE TABLE statement that defines the table:</p></div>
+ <pre class="calc">CREATE TABLE Dept (
+  dno   INTEGER PRIMARY KEY,
+  dname VARCHAR(30) NOT NULL UNIQUE
+);
+CREATE TABLE Emp (
+  eid  INTEGER PRIMARY KEY,
+  name VARCHAR(30) NOT NULL,
+  sal  INTEGER CHECK (sal > 0),
+  dno  INTEGER REFERENCES Dept(dno)
+         ON DELETE SET NULL,
+  mgr  INTEGER REFERENCES Emp(eid)
+);</pre>
+ <div class="text"><ul class="pts">
+  <li><strong>PRIMARY KEY</strong>: one per table; its columns are NOT NULL and unique. A composite key is written as a separate line: PRIMARY KEY (roll, code).</li>
+  <li><strong>UNIQUE</strong>: another candidate key, an alternate key. In standard SQL its columns may hold NULLs.</li>
+  <li><strong>NOT NULL</strong>, <strong>DEFAULT</strong> and <strong>CHECK</strong> (a condition on the values of the row) are domain constraints.</li>
+  <li><strong>FOREIGN KEY</strong> (columns) <strong>REFERENCES</strong> T (columns), or REFERENCES next to a single column as above. The referenced columns must be the primary key of T or a UNIQUE set, and the two lists must match in number and type. With no column list, it refers to the primary key of T, all of it.</li>
+ </ul></div>
+ <h3>A foreign key needs the whole key</h3>
+ <div class="text"><p>Why must a foreign key refer to a whole key? Let R(a, b, c) have the primary key (a, b), and hold the rows (1, 1, 5) and (1, 2, 7). A value a = 1 in another table would not pick out one row of R: both rows have a = 1. So the definition below is rejected:</p></div>
+ <pre class="calc">CREATE TABLE S (
+  a INTEGER, d INTEGER,
+  PRIMARY KEY (d),
+  FOREIGN KEY (a) REFERENCES R
+);  -- rejected: R’s key is (a, b)</pre>
+ <figure><div id="fig-fkkey"></div><figcaption>a = 1 matches two rows of R, so a alone cannot refer to R. The foreign key must be (a, b).</figcaption></figure>
+ <div class="text"><p>The right way carries both columns: FOREIGN KEY (a, b) REFERENCES R, with b added to S.</p></div>
+ <h3>A CHECK cannot replace a foreign key</h3>
+ <div class="text"><p>A CHECK constraint tests the row being inserted or updated in its own table, and in most systems it may not even look into another table. It is not tested when another table changes, so a CHECK on Emp cannot stop a delete from Dept, and it cannot cascade. The SQL standard also has CREATE ASSERTION, a rule over the whole database, but most systems do not implement it, and it cannot cascade or set NULL either. A foreign key is checked from both sides and carries its action. So a foreign key cannot always be replaced by a CHECK.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Given the following statements:</p><p>S1: A foreign key declaration can always be replaced by an equivalent check assertion in SQL.</p><p>S2: Given the table <code>R(a,b,c)</code> where <code>a</code> and <code>b</code> together form the primary key, the following is a valid table definition.</p><pre class="calc">CREATE TABLE S (
+  a INTEGER,
+  d INTEGER,
+  e INTEGER,
+  PRIMARY KEY (d),
+  FOREIGN KEY (a) references R)</pre><p>Which one of the following statements is CORRECT?</p><p>(A) S1 is TRUE and S2 is FALSE. (B) Both S1 and S2 are TRUE. (C) S1 is FALSE and S2 is TRUE. (D) Both S1 and S2 are FALSE.</p></div>
+ <div class="text"><p>S2: R’s primary key is (a, b), and FOREIGN KEY (a) references R tries to refer to that two-column key with one column. The definition is rejected; even naming the column, REFERENCES R(a), would fail, since a alone is not a key of R. S1: a check is tested only when its own table changes, so it cannot stop a delete from the referenced table, and it cannot cascade. A foreign key does both, so S1 is false too. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>A foreign key points at a whole primary key, or a whole UNIQUE set: as many columns, with the same types.</p></div>
+ <div class="box trap"><b>Trap</b><p>A CHECK cannot do a foreign key’s job: it is not tested when the other table changes, and it has no ON DELETE action.</p></div>
+ <div class="box key"><b>Remember</b><p>PRIMARY KEY: one per table, not NULL. UNIQUE: alternate keys. CHECK: a condition on one row. FOREIGN KEY … REFERENCES … ON DELETE / ON UPDATE: referential integrity with its action.</p></div>
+</div></section>
+
+<!-- ============ 12 ER TO TABLES ============ -->
+<section id="mapping" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>From an ER diagram to tables</h2>
+ <div class="text"><p>A few fixed rules turn an ER diagram into tables. Each rule keeps every fact of the diagram and puts every value in a cell of its own, with a single value in it.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Part of the diagram</th><th>Becomes</th><th>Primary key</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Part of the diagram">Strong entity set</td><td data-l="Becomes">A table of its simple attributes. A composite attribute gives its parts; a derived attribute is left out.</td><td data-l="Primary key">Its key</td></tr>
+   <tr><td data-l="Part of the diagram">Multi-valued attribute</td><td data-l="Becomes">A table of its own: (owner’s key, value)</td><td data-l="Primary key">Both columns</td></tr>
+   <tr><td data-l="Part of the diagram">Weak entity set</td><td data-l="Becomes">A table of its attributes plus the owner’s key, as a foreign key</td><td data-l="Primary key">Owner’s key + partial key</td></tr>
+   <tr><td data-l="Part of the diagram">Identifying relationship</td><td data-l="Becomes">Nothing: the weak entity set’s table already holds the owner’s key</td><td data-l="Primary key">None</td></tr>
+   <tr><td data-l="Part of the diagram">One-to-many relationship</td><td data-l="Becomes">Nothing: the key of the “one” side, and the relationship’s attributes, go into the table of the “many” side</td><td data-l="Primary key">None</td></tr>
+   <tr><td data-l="Part of the diagram">One-to-one relationship</td><td data-l="Becomes">Nothing: one side’s key goes into the other side’s table, best into the side with total participation</td><td data-l="Primary key">None</td></tr>
+   <tr><td data-l="Part of the diagram">Many-to-many relationship</td><td data-l="Becomes">A table of the keys of both sides plus the relationship’s attributes</td><td data-l="Primary key">Both keys together</td></tr>
+   <tr><td data-l="Part of the diagram">Relationship of degree 3 or more</td><td data-l="Becomes">A table of the keys of all the sides plus its attributes</td><td data-l="Primary key">The keys of the sides (fewer if some side is “one”)</td></tr>
+   <tr><td data-l="Part of the diagram">Recursive relationship</td><td data-l="Becomes">One-to-many: a foreign key into the same table, such as mgr. Many-to-many: a table with the key twice, under the role names</td><td data-l="Primary key">For the table: both columns</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Why the key goes to the “many” side</h3>
+ <div class="text"><p>In Department 1 — Works_in — N Employee, each employee has at most one department. So one column, dno, in Employee’s table holds that fact, and Works_in needs no table. The other way round does not work: a department has many employees, so a column in Department’s table would need many values in one cell, which a relation forbids. A many-to-many relationship has many partners on both sides, so neither table can hold it, and it gets a table of its own.</p></div>
+ <h3>Participation and NULLs</h3>
+ <div class="text"><p>If the participation of the many side is partial, the merged column is NULL for every entity with no partner: an employee with no department has dno = NULL. If it is total, the column always has a value; then the merged table loses nothing and holds no NULLs. That is why a one-to-one relationship is best merged into the side with total participation, and why, when both sides of a one-to-one relationship are total, the two entity sets can even share one table: every row of one has exactly one partner in the other.</p></div>
+ <h3>The fewest tables</h3>
+ <div class="text"><p>GATE asks for the <strong>minimum number of tables</strong>, which means: merge whenever the rules allow. Count:</p><ul class="pts">
+  <li><strong>1</strong> for each strong entity set, each weak entity set, each multi-valued attribute, each many-to-many relationship and each relationship of degree 3 or more;</li>
+  <li><strong>0</strong> for each one-to-many and one-to-one relationship, and for each identifying relationship;</li>
+  <li>and <strong>1 less</strong> for each one-to-one relationship with total participation on both sides, whose two entity sets share a table.</li>
+ </ul><p>Some questions add “if all the relations are in 3NF”. The third normal form asks, roughly, that every attribute that is not part of a key depend on the key and on nothing else. A table made by these rules, from a diagram whose only rules are its keys, holds only the dependencies of its own key, so it is already in 3NF, and the condition does not change the count.</p></div>
+ <figure><div id="fig-mapdiag"></div><figcaption>A small company. Works_in is one-to-many, Works_on is many-to-many, phone is multi-valued, and Dependent is weak.</figcaption></figure>
+ <figure><div id="fig-maptab"></div><figcaption>The six tables of the company. Each arrow is a foreign key, from the referencing column to the key it refers to.</figcaption></figure>
+ <div class="text"><p>The company has four entity sets, Department, Employee, Project and the weak Dependent: 4 tables. Works_on is many-to-many and phone is multi-valued: one table each, 6 in all. Works_in, one-to-many, adds only the column dno to Employee, and Has, the identifying relationship, adds nothing beyond the eid already in Dependent.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>An ER model of a database consists of entity types A and B. These are connected by a relationship R which does not have its own attribute. Under which one of the following conditions, can the relational table for R be merged with that of A?</p><p>(A) Relationship R is one-to-many and the participation of A in R is total. (B) Relationship R is one-to-many and the participation of A in R is partial. (C) Relationship R is many-to-one and the participation of A in R is total. (D) Relationship R is many-to-one and the participation of A in R is partial.</p></div>
+ <div class="text"><p>Merging R into A’s table means adding B’s key as a column of A. That works only if each A entity has at most one B partner: R must be many-to-one from A to B. That rules out (A) and (B), where an A entity can have many partners and the column would need many values. With partial participation, every A entity without a partner would get a NULL in that column; with total participation every A row holds exactly one B key, so the merged table loses nothing and needs no NULLs. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Consider an Entity-Relationship (ER) model in which entity sets E<sub>1</sub> and E<sub>2</sub> are connected by an m : n relationship R<sub>12</sub>. E<sub>1</sub> and E<sub>3</sub> are connected by a 1 : n (1 on the side of E<sub>1</sub> and n on the side of E<sub>3</sub>) relationship R<sub>13</sub>.</p><p>E<sub>1</sub> has two single-valued attributes a<sub>11</sub> and a<sub>12</sub> of which a<sub>11</sub> is the key attribute. E<sub>2</sub> has two single-valued attributes a<sub>21</sub> and a<sub>22</sub> of which a<sub>21</sub> is the key attribute. E<sub>3</sub> has two single-valued attributes a<sub>31</sub> and a<sub>32</sub> of which a<sub>31</sub> is the key attribute. The relationships do not have any attributes.</p><p>If a relational model is derived from the above ER model, then the minimum number of relations that would be generated if all the relations are in 3NF is ________.</p></div>
+ <figure><div id="fig-q2015148"></div><figcaption>The diagram of the question and its four tables. R13 is merged into E3; R12, many-to-many, keeps a table.</figcaption></figure>
+ <div class="text"><p>E1, E2 and E3 each need a table: (a11, a12), (a21, a22) and (a31, a32). R12 is many-to-many, so it needs its own table, (a11, a21). R13 is one-to-many from E1 to E3: each E3 entity has at most one E1 partner, so a11 goes into E3’s table, (a31, a32, a11), and R13 needs no table. Each of the four tables holds only the dependencies of its own key, so all are in 3NF. <strong>Answer: 4</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Count 1 for each entity set (strong or weak), multi-valued attribute, many-to-many relationship and relationship of degree 3 or more; 0 for one-to-one and one-to-many relationships.</p></div>
+ <div class="box trap"><b>Trap</b><p>The foreign key of a one-to-many relationship goes into the table of the many side, never the one side. And a weak entity set always keeps a table of its own: it is its identifying relationship that disappears.</p></div>
+ <div class="box key"><b>Remember</b><p>Many-to-many: a table with both keys. One-to-many: the one side’s key in the many side’s table. Multi-valued attribute: a table (owner’s key, value). Weak entity set: a table whose key is owner’s key + partial key.</p></div>
+</div></section>
+
+<!-- ============ 13 COUNTING TABLES ============ -->
+<section id="counting" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Counting tables, worked through</h2>
+ <div class="text"><p>The rules of Chapter 12 settle every counting question. This chapter works the two linked GATE questions of 2008, then the cases that trip people up.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Statement for Linked Answer Questions 82 and 83:</p><p>Consider the following ER diagram</p><p>The ER diagram is drawn below.</p><p>The minimum number of tables needed to represent M, N, P, R1, R2 is</p><p>(A) 2 (B) 3 (C) 4 (D) 5</p></div>
+ <figure><div id="fig-q2008182"></div><figcaption>The diagram of 2008, with its three tables. R1 is merged into M; R2, the identifying relationship, into N.</figcaption></figure>
+ <div class="text"><p>M is joined to R1 by a double line (total participation) and R1 points at P with an arrow, so R1 is many-to-one from M to P and each M entity has exactly one P. So P1 goes into M’s table: (M1, M2, M3, P1). P gets its own table, (P1, P2). N is a weak entity set owned by P through R2: its table carries the owner’s key, (P1, N1, N2), with primary key (P1, N1), and R2 needs no table. That is 3 tables. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Statement for Linked Answer Questions 82 and 83:</p><p>Consider the following ER diagram</p><p>The ER diagram is the one drawn for the question above.</p><p>Which of the following is a correct attribute set for one of the tables for the correct answer to the above question?</p><p>(A) {M1, M2, M3, P1} (B) {M1, P1, N1, N2} (C) {M1, P1, N1} (D) {M1, P1}</p></div>
+ <div class="text"><p>Of the three tables of the minimum design, (M1, M2, M3, P1) is option (A). (B) and (C) put M’s key with N’s attributes, and M and N are never related directly. (D), (M1, P1), would be a separate table for R1, which the minimum design does not need. <strong>Answer: (A)</strong>.</p></div>
+ <h3>Cases that trip people up</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>One-to-one, both sides total.</strong> Every customer has exactly one account and every account exactly one customer. The two entity sets and the relationship fit in one table: 1 table, not 2.</li>
+  <li><strong>One-to-one, one side total.</strong> Every department has exactly one head, but most employees head nothing. Put the head’s eid into Department’s table, where it is never NULL: 2 tables.</li>
+  <li><strong>Recursive many-to-many.</strong> A course has many prerequisites and is a prerequisite of many courses. Course(code, title) and Prereq(course, prereq), with the key twice under role names: 2 tables.</li>
+  <li><strong>Ternary.</strong> Supplier, Part, Project and Supplies: 3 tables for the entity sets and 1 for the relationship, whose key is all three keys: 4 tables.</li>
+  <li><strong>Multi-valued and composite together.</strong> A person with several addresses, each (street, city): a table (person_id, street, city), whose key is all three columns.</li>
+ </ul></div>
+ <h3>Specialization and aggregation</h3>
+ <div class="text"><p>A specialization, such as Employee into Engineer and Manager, can be stored in three ways:</p><ol class="pts">
+  <li>A table for the superclass with the common attributes, and a table for each subclass with the superclass key and its own attributes. This works for every specialization: 3 tables here.</li>
+  <li>A table for each subclass only, each holding all the inherited attributes. This works only if the specialization is total and disjoint: an employee in no subclass would be lost, and one in two subclasses would be stored twice. 2 tables here.</li>
+  <li>One table with every attribute of every class, and a type column that says which subclass each entity is in. If an entity can be in several subclasses, use a yes/no column for each subclass instead. This always works, but leaves NULLs in the columns of the subclasses an entity is not in. 1 table.</li>
+ </ol><p>For an aggregation, the relationship being aggregated keeps its table, and its key, made of the keys of its entity sets, is what the outer relationship refers to. If a manager monitors each (employee, project) pair of Works_on, Monitors becomes a table (mgr_id, eid, pid), where (eid, pid) is a foreign key into Works_on.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Part of the diagram</th><th>Tables it adds</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Part of the diagram">Strong entity set</td><td data-l="Tables it adds">1</td></tr>
+   <tr><td data-l="Part of the diagram">Weak entity set (with its identifying relationship)</td><td data-l="Tables it adds">1</td></tr>
+   <tr><td data-l="Part of the diagram">Multi-valued attribute</td><td data-l="Tables it adds">1</td></tr>
+   <tr><td data-l="Part of the diagram">Many-to-many relationship, recursive or not</td><td data-l="Tables it adds">1</td></tr>
+   <tr><td data-l="Part of the diagram">Relationship of degree 3 or more</td><td data-l="Tables it adds">1</td></tr>
+   <tr><td data-l="Part of the diagram">One-to-many relationship, recursive or not</td><td data-l="Tables it adds">0</td></tr>
+   <tr><td data-l="Part of the diagram">One-to-one relationship</td><td data-l="Tables it adds">0, or −1 if both sides are total</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Look at each diamond with two lines. A double diamond, or an arrow (or a 1) on at least one side, means no table; plain lines on both sides, many-to-many, mean a table. A diamond with three or more lines always gets a table.</p></div>
+ <div class="box trap"><b>Trap</b><p>A one-to-one relationship with both sides total merges the two entity sets into one table. Forgetting this gives one table too many.</p></div>
+ <div class="box key"><b>Remember</b><p>Specialization: superclass and subclass tables always work; subclass tables only for total and disjoint; one table with type columns always works, with NULLs.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Why a DBMS</td><td>Less redundancy, consistent data, new questions without new programs, integrity rules, atomic changes, safe concurrent use, security.</td></tr>
+   <tr><td>Schema and instance</td><td>Schema: the design, which changes rarely. Instance: the data now, which changes all the time.</td></tr>
+   <tr><td>Three levels</td><td>External: views (many). Logical: relations, attributes, constraints (one). Physical: files and indexes (one).</td></tr>
+   <tr><td>Data independence</td><td>Physical: a new index or file organization leaves the tables unchanged (easy). Logical: a new column or table leaves the views and programs unchanged (hard).</td></tr>
+   <tr><td>Languages</td><td>DDL: CREATE, ALTER, DROP. DML: SELECT, INSERT, UPDATE, DELETE. Also GRANT, REVOKE, COMMIT, ROLLBACK.</td></tr>
+   <tr><td>Entity and entity set</td><td>One thing; all things of one kind, drawn as a rectangle.</td></tr>
+   <tr><td>Kinds of attribute</td><td>Simple or composite; single-valued or multi-valued; stored or derived; key.</td></tr>
+   <tr><td>Attribute symbols</td><td>Oval. Underline: key. Double oval: multi-valued. Dashed oval: derived. Ovals hanging from an oval: composite.</td></tr>
+   <tr><td>NULL</td><td>Not applicable or not known; never zero.</td></tr>
+   <tr><td>Relationship set</td><td>A diamond; a set of combinations of entities, each combination at most once.</td></tr>
+   <tr><td>Degree of a relationship</td><td>The number of entity sets in it: binary 2, ternary 3.</td></tr>
+   <tr><td>Recursive relationship</td><td>One entity set taking part twice, with role names such as supervisor and subordinate.</td></tr>
+   <tr><td>Relationship attribute</td><td>Needs both entities to make sense, like the grade of a student in a course.</td></tr>
+   <tr><td>Ternary or binary</td><td>Three binary sets can join into a false triple, so a three-way fact stays ternary.</td></tr>
+   <tr><td>Cardinality</td><td>One-to-one, one-to-many, many-to-one, many-to-many. One = at most one; many = any number.</td></tr>
+   <tr><td>Many-to-one from E1 to E2</td><td>Each E1 entity has at most one E2 partner; an E2 entity may have many.</td></tr>
+   <tr><td>Participation</td><td>Total (double line): every entity takes part. Partial (single line): some may not.</td></tr>
+   <tr><td>Arrow, 1 and double line</td><td>An arrow or a 1: at most one. A double line: at least one. Both: exactly one.</td></tr>
+   <tr><td>(min, max) pairs</td><td>Written on the opposite side to 1 and N labels: Employee (1,1) — Works_in — (0,N) Department.</td></tr>
+   <tr><td>Counting relationships</td><td>Many-to-many: at most |E1| × |E2|. Many-to-one from E1: at most |E1|, exactly |E1| if E1 is total. One-to-one with both total: |E1| = |E2|.</td></tr>
+   <tr><td>Both total, many-to-one, |E1| &gt; |E2|</td><td>Every E1 entity has exactly one partner, and some E2 entity has two or more (pigeonhole).</td></tr>
+   <tr><td>Weak entity set</td><td>No key of its own; identified by its owner together with a partial key.</td></tr>
+   <tr><td>Drawing a weak entity set</td><td>Double rectangle, double diamond, double line; dashed underline for the partial key.</td></tr>
+   <tr><td>Rules of a weak entity set</td><td>Total participation and one owner each: the identifying relationship is many-to-one towards the owner. The owner may be partial.</td></tr>
+   <tr><td>Key of a weak entity set</td><td>Owner’s key + partial key.</td></tr>
+   <tr><td>From words to a diagram</td><td>Nouns with many instances: rectangles. Verbs: diamonds. “Each”, “exactly one”, “at least one”, “may”: cardinality and participation.</td></tr>
+   <tr><td>Checking a diagram</td><td>Every diamond touches all the entity sets it relates; no bare line between rectangles; nothing invented, nothing missing.</td></tr>
+   <tr><td>Entity set or attribute</td><td>An attribute when it is just a value; an entity set when it has properties of its own or is shared.</td></tr>
+   <tr><td>Specialization</td><td>Subclasses inherit the attributes and the key. Disjoint or overlapping; total or partial.</td></tr>
+   <tr><td>Aggregation</td><td>A relationship treated as an entity, so that it can take part in another relationship.</td></tr>
+   <tr><td>Relational words</td><td>Relation = table, tuple = row, attribute = column, domain = the allowed values.</td></tr>
+   <tr><td>Degree and cardinality</td><td>Degree (arity) = the number of attributes. Cardinality = the number of tuples.</td></tr>
+   <tr><td>A relation is a set</td><td>No duplicate tuples, no order of rows or columns, one atomic value in each cell (1NF).</td></tr>
+   <tr><td>Counting instances</td><td>d<sub>1</sub> × … × d<sub>n</sub> possible tuples; 2 to that power possible instances.</td></tr>
+   <tr><td>Superkey</td><td>No two tuples agree on it, in any instance that is allowed.</td></tr>
+   <tr><td>Candidate key</td><td>A minimal superkey. Primary key: the one chosen. The others: alternate keys.</td></tr>
+   <tr><td>Prime attribute</td><td>An attribute that is in some candidate key.</td></tr>
+   <tr><td>Keys from a table</td><td>A table can prove “not a key”, never “a key”.</td></tr>
+   <tr><td>Counting superkeys</td><td>One key of k attributes among n: 2<sup>n − k</sup>. Two keys: 2<sup>n − |K1|</sup> + 2<sup>n − |K2|</sup> − 2<sup>n − |K1 ∪ K2|</sup>.</td></tr>
+   <tr><td>Most candidate keys</td><td>C(n, m) with m = n/2 rounded down: 6 for 4 attributes.</td></tr>
+   <tr><td>Entity integrity</td><td>No NULL in the primary key.</td></tr>
+   <tr><td>Referential integrity</td><td>Every foreign key value matches a referenced key, or is NULL: Π<sub>FK</sub>(r1) − Π<sub>K</sub>(r2) = ∅.</td></tr>
+   <tr><td>Foreign key facts</td><td>Any number per relation; may refer to its own relation; values may repeat; may be part of the primary key.</td></tr>
+   <tr><td>What breaks a foreign key</td><td>An insert or update in the child; a delete or update in the parent.</td></tr>
+   <tr><td>Referential actions</td><td>NO ACTION or RESTRICT: reject. CASCADE: delete the referring rows. SET NULL, SET DEFAULT: change them.</td></tr>
+   <tr><td>Where an action fires</td><td>It is written on the child’s foreign key and fires when a parent row is deleted or updated.</td></tr>
+   <tr><td>Chains of deletes</td><td>CASCADE carries a delete on; SET NULL stops it; RESTRICT rejects the whole delete.</td></tr>
+   <tr><td>Constraints in SQL</td><td>PRIMARY KEY (one, never NULL), UNIQUE, NOT NULL, CHECK, DEFAULT, FOREIGN KEY … REFERENCES … ON DELETE ….</td></tr>
+   <tr><td>A foreign key in SQL</td><td>Refers to a whole primary key or UNIQUE set: the same number of columns, of the same types.</td></tr>
+   <tr><td>CHECK or foreign key</td><td>A CHECK is tested only on its own table and cannot cascade, so it cannot replace a foreign key.</td></tr>
+   <tr><td>Entity set to table</td><td>Its simple attributes; a composite attribute gives its parts; a derived one is left out.</td></tr>
+   <tr><td>Multi-valued attribute to table</td><td>A table of its own: (owner’s key, value).</td></tr>
+   <tr><td>Weak entity set to table</td><td>Its attributes + the owner’s key; primary key = owner’s key + partial key.</td></tr>
+   <tr><td>One-to-many to tables</td><td>The one side’s key goes into the many side’s table.</td></tr>
+   <tr><td>Many-to-many to tables</td><td>A table of its own with both keys.</td></tr>
+   <tr><td>Merging and NULLs</td><td>With total participation of the many side, the merged column is never NULL.</td></tr>
+   <tr><td>Fewest tables</td><td>1 for each entity set, multi-valued attribute, many-to-many and degree 3 or more; 0 for one-to-one, one-to-many and identifying; 1 less for one-to-one with both sides total.</td></tr>
+   <tr><td>Specialization to tables</td><td>Superclass and subclass tables: always. Subclass tables only: total and disjoint. One table with a type column, or a yes/no column for each subclass: always, with NULLs.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Which independence <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An index is added on Student(name) so that searches by name run faster. Every program that uses Student keeps working without a change. Which property makes this possible?</p>
+  <ol class="op"><li>(A) Logical data independence</li><li>(B) Physical data independence</li><li>(C) Entity integrity</li><li>(D) Referential integrity</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>An index is part of the physical schema. The logical schema, the tables, did not change, so programs written against the tables need no change: that is physical data independence.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Schema or instance <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these changes the schema of a database, and not just its instance?</p>
+  <ol class="op"><li>(A) Inserting 500 new students</li><li>(B) Deleting every row of a table</li><li>(C) Updating every student’s CGPA</li><li>(D) Adding a column email to Student</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Inserting, deleting and updating rows change only the data stored now, the instance, even when every row is touched. A new column changes the design of the table, the schema.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · The three levels <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements about the three-schema architecture are true?</p>
+  <ol class="op"><li>(A) A database has one physical schema.</li><li>(B) A database has exactly one external schema.</li><li>(C) Views belong to the external level.</li><li>(D) Logical data independence is easier to achieve than physical data independence.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>There is one physical schema and one logical schema, but many external schemas, one for each kind of user, and those are the views. Logical data independence is the harder one, because programs are written against the tables.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · A computed attribute <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In an ER diagram, the attribute age of Student is computed from its attribute dob. How is age drawn?</p>
+  <ol class="op"><li>(A) As a double oval</li><li>(B) As a dashed oval</li><li>(C) As an oval with its name underlined</li><li>(D) As an oval with its name underlined by a dashed line</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>age is a derived attribute, drawn as a dashed oval. A double oval is a multi-valued attribute, a solid underline marks a key, and a dashed underline marks the partial key of a weak entity set.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Several emails <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A student may have several email addresses, and each address is a single string. Which kind of attribute is email?</p>
+  <ol class="op"><li>(A) Composite</li><li>(B) Derived</li><li>(C) Multi-valued</li><li>(D) Key</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Several values for one entity make it multi-valued, drawn as a double oval. Each value is one string with no parts, so it is not composite; it is stored, not computed from other attributes, so it is not derived; and nothing in the description makes it a key.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Where the grade goes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Students take courses, and each student gets one grade in each course taken. Where does grade belong in the ER diagram?</p>
+  <ol class="op"><li>(A) In Student</li><li>(B) In Course</li><li>(C) In the relationship between Student and Course</li><li>(D) In a weak entity set of its own</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A grade needs both a student and a course to make sense: a student has many grades and a course gives many grades. So it is an attribute of the relationship between them.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Degree of a relationship <span class="meta">NAT · 1 mark</span></h3>
+  <p>A relationship set Teaches relates Instructor, Course and Semester: an instructor teaches a course in a semester. What is the degree of Teaches?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The degree of a relationship set is the number of entity sets that take part in it: three, so Teaches is ternary.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · A false triple <span class="meta">NAT · 2 marks</span></h3>
+  <p>Supplies(supplier, part, project) holds (s1, p1, j1), (s1, p2, j2) and (s2, p1, j2). It is broken into three binary relationship sets, supplier–part, part–project and supplier–project, each holding the pairs that appear in Supplies. How many triples (s, p, j) agree with all three binary sets but are not in Supplies?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>The pairs are supplier–part (s1, p1), (s1, p2), (s2, p1); part–project (p1, j1), (p2, j2), (p1, j2); supplier–project (s1, j1), (s1, j2), (s2, j2). Build every triple that fits: s1 with p1 and j1, s1 with p1 and j2, s1 with p2 and j2, and s2 with p1 and j2 (s2 with p1 and j1 fails, since (s2, j1) is not a pair). Of these four, (s1, p1, j2) is not in Supplies: 1 false triple.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Books and publishers <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Each book is published by exactly one publisher, and a publisher may publish many books, or none yet. Which is right for Publishes, between Book and Publisher?</p>
+  <ol class="op"><li>(A) One-to-many from Book to Publisher; Book total, Publisher partial</li><li>(B) Many-to-one from Book to Publisher; Book partial, Publisher total</li><li>(C) Many-to-many; both partial</li><li>(D) Many-to-one from Book to Publisher; Book total, Publisher partial</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Each book has at most one publisher and a publisher many books: many-to-one from Book to Publisher. “Exactly one” also means at least one, so Book is total; “or none yet” makes Publisher partial.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Both sides total <span class="meta">MCQ · 2 marks</span></h3>
+  <p>R is a one-to-one relationship between E1 and E2, and both E1 and E2 participate totally in R. E1 has 40 entities. Which is true?</p>
+  <ol class="op"><li>(A) E2 has at most 40 entities, possibly fewer</li><li>(B) E2 has exactly 40 entities</li><li>(C) E2 has at least 40 entities, possibly more</li><li>(D) Nothing can be said about the size of E2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Total participation on both sides with one-to-one cardinality gives every entity exactly one partner. So R pairs the 40 entities of E1 with distinct entities of E2, and leaves none of E2 out: E2 has exactly 40 entities.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Counting relationship sets <span class="meta">NAT · 2 marks</span></h3>
+  <p>E1 = {a, b, c} and E2 = {x, y}. How many different relationship sets R between E1 and E2 are many-to-one from E1 to E2, with total participation of both E1 and E2?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Many-to-one with E1 total gives each of a, b and c exactly one partner, x or y: 2<sup>3</sup> = 8 ways. E2 total rules out the 2 ways that use only x or only y. That leaves 8 − 2 = 6.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · At most how many <span class="meta">NAT · 1 mark</span></h3>
+  <p>E1 has 6 entities and E2 has 4. R is many-to-one from E1 to E2. At most how many relationships can R hold?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>Each E1 entity takes part in at most one relationship of R, so R holds at most as many relationships as E1 has entities: 6. That needs E1 total; the size of E2 does not matter.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · The key of a room <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Room is a weak entity set owned by Building, whose key is bno. Room has the partial key room_no and the attribute capacity. What is the primary key of Room’s table?</p>
+  <ol class="op"><li>(A) room_no</li><li>(B) bno</li><li>(C) (bno, room_no, capacity)</li><li>(D) (bno, room_no)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A weak entity set’s key is its owner’s key plus its partial key. Room 101 exists in many buildings, so room_no alone is not enough, and capacity is not needed.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Not necessarily true <span class="meta">MCQ · 2 marks</span></h3>
+  <p>W is a weak entity set whose owner is O. Which statement is NOT necessarily true?</p>
+  <ol class="op"><li>(A) Every entity of W takes part in the identifying relationship.</li><li>(B) Each entity of W is related to exactly one entity of O.</li><li>(C) Every entity of O owns at least one entity of W.</li><li>(D) The key of W includes the key of O.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The weak side is total with exactly one owner each, and its key contains the owner’s key, so (A), (B) and (D) always hold. The owner’s participation may be partial: a building may have no rooms recorded yet.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · What makes it weak <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these makes an entity set weak?</p>
+  <ol class="op"><li>(A) It participates totally in some relationship</li><li>(B) It has no key of its own</li><li>(C) It has a multi-valued attribute</li><li>(D) It takes part in a one-to-many relationship</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Weak means only one thing: no key of its own. A strong entity set can participate totally in a relationship, have multi-valued attributes and take part in one-to-many relationships.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Cars and trucks <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Every vehicle of a company is either a car or a truck, and none is both. The specialization of Vehicle into Car and Truck is</p>
+  <ol class="op"><li>(A) disjoint and total</li><li>(B) overlapping and total</li><li>(C) disjoint and partial</li><li>(D) overlapping and partial</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>“None is both”: at most one subclass, so disjoint. “Every vehicle is either”: each vehicle is in some subclass, so total.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Patients, doctors and rooms <span class="meta">MSQ · 2 marks</span></h3>
+  <p>“Each patient is treated by one or more doctors, and a doctor may treat many patients. Every patient has exactly one room; a room may hold several patients, or none.” Which statements about a correct ER diagram for this description are true?</p>
+  <ol class="op"><li>(A) Treats, between Patient and Doctor, is many-to-many.</li><li>(B) Patient participates totally in Treats.</li><li>(C) The relationship between Patient and Room is many-to-one from Patient to Room, with Patient total.</li><li>(D) Room participates totally in its relationship with Patient.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (C)</p>
+  <p>A patient has one or more doctors and a doctor many patients: many-to-many, and “one or more” makes Patient total. “Exactly one room” gives at most one and at least one, and a room may hold several patients: many-to-one from Patient to Room, with Patient total. “Or none” makes Room partial, so (D) is false.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Degree and cardinality <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The table Student has the columns roll, name, dept, cgpa and phone, and holds 120 rows. What are its degree and its cardinality?</p>
+  <ol class="op"><li>(A) 5 and 120</li><li>(B) 120 and 5</li><li>(C) 5 and 600</li><li>(D) 4 and 120</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The degree is the number of columns, 5; the cardinality is the number of rows, 120. The 600 cells are counted by neither.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Possible tuples <span class="meta">NAT · 1 mark</span></h3>
+  <p>In R(A, B, C), A can take 3 values, B 2 values and C 4 values. How many different tuples can R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 24</p>
+  <p>A tuple picks one value for each attribute: 3 × 2 × 4 = 24 choices.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Instances of one size <span class="meta">NAT · 2 marks</span></h3>
+  <p>In R(A, B), A can take 4 values and B can take 2 values. How many different instances of R hold exactly 3 tuples?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 56</p>
+  <p>There are 4 × 2 = 8 possible tuples. An instance is a set of tuples, so an instance of 3 tuples is a choice of 3 of the 8, in no order: C(8, 3) = (8 × 7 × 6) / (3 × 2 × 1) = 56.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Superkeys from one key <span class="meta">NAT · 1 mark</span></h3>
+  <p>R(A, B, C, D, E) has exactly one candidate key, {A, B}. How many superkeys does R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>The superkeys are the sets that contain {A, B}. Each of the other 3 attributes, C, D and E, is added or left out: 2<sup>3</sup> = 8.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Superkeys from two keys <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, B, C, D, E) has exactly two candidate keys, {A, B} and {B, C}. How many superkeys does R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 12</p>
+  <p>Supersets of {A, B}: 2<sup>3</sup> = 8. Supersets of {B, C}: 2<sup>3</sup> = 8. Sets counted twice are the supersets of {A, B} ∪ {B, C} = {A, B, C}: 2<sup>2</sup> = 4. So 8 + 8 − 4 = 12.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Superkey or candidate key <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement is true for every relation?</p>
+  <ol class="op"><li>(A) Every superkey is a candidate key.</li><li>(B) Every candidate key is a superkey.</li><li>(C) The relation has exactly one candidate key.</li><li>(D) An attribute of the primary key may be NULL.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A candidate key is a superkey with nothing extra, so it is a superkey. A superkey may carry extra attributes, so (A) fails; Student with roll and email has two candidate keys, so (C) fails; and entity integrity forbids NULL in the primary key, so (D) fails.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · What one instance can show <span class="meta">MCQ · 2 marks</span></h3>
+  <p>An instance of R(A, B, C, D) holds these four rows.</p>
+  <div class="scroll tbl"><table class="stack">
+   <thead><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+   <tbody>
+    <tr><td data-l="A">1</td><td data-l="B">5</td><td data-l="C">7</td><td data-l="D">2</td></tr>
+    <tr><td data-l="A">2</td><td data-l="B">6</td><td data-l="C">7</td><td data-l="D">2</td></tr>
+    <tr><td data-l="A">1</td><td data-l="B">6</td><td data-l="C">8</td><td data-l="D">3</td></tr>
+    <tr><td data-l="A">3</td><td data-l="B">5</td><td data-l="C">8</td><td data-l="D">3</td></tr>
+   </tbody>
+  </table></div>
+  <p>Which of these sets does this instance show is NOT a superkey of R?</p>
+  <ol class="op"><li>(A) {A, B}</li><li>(B) {B, D}</li><li>(C) {C, D}</li><li>(D) {A, C, D}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The first two rows agree on C and D, both (7, 2), so {C, D} cannot be a superkey. On {A, B} the rows give (1, 5), (2, 6), (1, 6), (3, 5); on {B, D} they give (5, 2), (6, 2), (6, 3), (5, 3); on {A, C, D} they give four different triples. Those sets may or may not be superkeys: one instance can rule a set out, but never prove that it is a key.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Changes that can break a foreign key <span class="meta">MSQ · 1 mark</span></h3>
+  <p>In Emp(eid, name, dno), dno is a foreign key that refers to Dept(dno). No referential action is declared. Which operations can violate referential integrity?</p>
+  <ol class="op"><li>(A) Inserting a row into Emp</li><li>(B) Inserting a row into Dept</li><li>(C) Deleting a row from Dept</li><li>(D) Deleting a row from Emp</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>A new employee may name a department that does not exist, and a deleted department may still have employees. A new department refers to nothing, and a deleted employee leaves no foreign key value behind.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Comparing sizes <span class="meta">MCQ · 2 marks</span></h3>
+  <p>In r<sub>1</sub>(A, B), the attribute B is declared NOT NULL and is a foreign key that refers to the primary key C of r<sub>2</sub>(C, D). For every legal instance, which is true? (|x| is the number of tuples in x.)</p>
+  <ol class="op"><li>(A) |r<sub>1</sub>| ≤ |r<sub>2</sub>|</li><li>(B) |Π<sub>B</sub>(r<sub>1</sub>)| ≤ |r<sub>2</sub>|</li><li>(C) |r<sub>2</sub>| ≤ |r<sub>1</sub>|</li><li>(D) |Π<sub>B</sub>(r<sub>1</sub>)| = |r<sub>2</sub>|</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Every B value of r<sub>1</sub> is a C value of r<sub>2</sub>, so Π<sub>B</sub>(r<sub>1</sub>) ⊆ Π<sub>C</sub>(r<sub>2</sub>). C is the primary key, so r<sub>2</sub> has one tuple for each C value, and |Π<sub>C</sub>(r<sub>2</sub>)| = |r<sub>2</sub>|. Many r<sub>1</sub> tuples may share one B value, so (A) can fail; r<sub>2</sub> may have tuples that nothing refers to, so (C) and (D) can fail.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · A manager column <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In Emp(eid, name, mgr), eid is the primary key and mgr is a foreign key that refers to Emp(eid). The chief executive has no manager. Which is true?</p>
+  <ol class="op"><li>(A) The design is not allowed: a foreign key cannot refer to its own relation.</li><li>(B) The chief executive’s row can hold mgr = NULL.</li><li>(C) mgr must be declared NOT NULL.</li><li>(D) Every employee must manage someone.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A foreign key may refer to its own relation, and its value may be NULL. Referential integrity asks only that a value that is not NULL match some eid. Nothing asks that every eid be used as a mgr.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · A chain of deletes <span class="meta">NAT · 2 marks</span></h3>
+  <p>R(A, C) has primary key A, and C is a foreign key that refers to A, with ON DELETE CASCADE. R holds (1, 3), (2, 1), (3, 5), (4, 2), (5, 5), (6, 4) and (7, 3). The tuple with A = 1 is deleted. How many tuples are deleted in all, that one included?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Deleting A = 1 deletes the tuples with C = 1: (2, 1). That deletes those with C = 2: (4, 2). That deletes those with C = 4: (6, 4). No tuple has C = 6, so the chain stops. Deleted: A = 1, 2, 4 and 6, which is 4 tuples; (3, 5), (5, 5) and (7, 3) are left.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · SET NULL on a key column <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Enroll(roll, code, grade) has primary key (roll, code), and code is a foreign key that refers to Course(code) with ON DELETE SET NULL. A course in which students are enrolled is deleted. What happens?</p>
+  <ol class="op"><li>(A) The Enroll rows of that course get code = NULL.</li><li>(B) The delete is rejected, because code is part of Enroll’s primary key and cannot be NULL.</li><li>(C) The Enroll rows of that course are deleted.</li><li>(D) The course is deleted and Enroll does not change.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>SET NULL tries to put NULL into code, but code is part of the primary key, and entity integrity forbids that. The update fails, and since a delete is all or nothing, the course is not deleted either. On such a column, CASCADE is the action that works.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · A legal foreign key <span class="meta">MCQ · 1 mark</span></h3>
+  <p>R(a, b) has PRIMARY KEY (a, b), and both columns are INTEGER. Table S has INTEGER columns x, y and z. Which declaration in S is accepted?</p>
+  <ol class="op"><li>(A) FOREIGN KEY (x) REFERENCES R(a)</li><li>(B) FOREIGN KEY (x, y) REFERENCES R(a, b)</li><li>(C) FOREIGN KEY (x) REFERENCES R</li><li>(D) FOREIGN KEY (x, y, z) REFERENCES R(a, b)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A foreign key must refer to a whole primary key or UNIQUE set, with as many columns. a alone is not a key of R, so (A) fails; REFERENCES R means R’s whole key (a, b), so one column is too few in (C); and (D) has three columns for a key of two.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Tables for a college <span class="meta">NAT · 1 mark</span></h3>
+  <p>Student, Course and Instructor are strong entity sets. Enrolls, between Student and Course, is many-to-many. Teaches is one-to-many from Instructor to Course: each course has one instructor. Advises is one-to-many from Instructor to Student. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>One table for each entity set: 3. Enrolls is many-to-many, so it needs a table: 4. Teaches puts the instructor’s key into Course’s table, and Advises puts it into Student’s table, so neither needs a table.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Cars and engines <span class="meta">NAT · 1 mark</span></h3>
+  <p>Every car has exactly one engine, and every engine is fitted in exactly one car. Car and Engine are strong entity sets, and Fitted is the relationship between them. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>Fitted is one-to-one with total participation on both sides, so every car row has exactly one engine row to go with it. Car, Engine and Fitted fit in one table, with no NULLs.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Prerequisites and textbooks <span class="meta">NAT · 2 marks</span></h3>
+  <p>Course(code, title) has a multi-valued attribute textbook. The recursive relationship Prereq relates a course to its prerequisites and is many-to-many. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>Course(code, title); a table for the multi-valued attribute, (code, textbook); and a table for the many-to-many Prereq, (course, prereq), with Course’s key twice under its role names. That is 3 tables.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · A ternary relationship <span class="meta">NAT · 1 mark</span></h3>
+  <p>Doctor, Patient and Drug are strong entity sets. Prescribes is a ternary relationship among them, with no arrows. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Three tables for the entity sets, and one for Prescribes, which holds the keys of all three: 4 tables. A relationship of degree 3 always needs a table of its own.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · An employee database <span class="meta">NAT · 2 marks</span></h3>
+  <p>Employee(eid, name) has multi-valued attributes phone and skill, and a composite attribute address(street, city). Department(dno, dname) is strong. Works_in is many-to-one from Employee to Department. Dependent(name, age) is a weak entity set owned by Employee through Has. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>Employee, with street and city as columns; one table for phone and one for skill; Department; and Dependent, whose key is (eid, name). That is 5. Works_in adds dno to Employee’s table, and Has adds nothing.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Columns of a relationship table <span class="meta">NAT · 2 marks</span></h3>
+  <p>E1 has the key (k1, k2) and the attribute x. E2 has the key k3 and the composite attribute addr(street, city). R is a many-to-many relationship between E1 and E2 with the attributes since and amount. How many columns does the table for R have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The table for R holds the keys of both sides and R’s own attributes: k1, k2, k3, since and amount. x and addr belong to the entity tables, not to R’s table.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Storing a specialization <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Account is specialized into Savings and Current. The specialization is disjoint and partial. Which design can NOT store every possible set of accounts?</p>
+  <ol class="op"><li>(A) A table for Account, and one for each subclass holding the account key and its own attributes</li><li>(B) A table for each subclass only, each holding all the inherited attributes</li><li>(C) One table with every attribute and a type column</li><li>(D) All three can store every set of accounts.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Partial means some accounts are in neither subclass. With tables only for Savings and Current, such an account has nowhere to go. (A) and (C) work for every specialization.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Counting a larger diagram <span class="meta">NAT · 2 marks</span></h3>
+  <p>A, B, C and D are strong entity sets. R1 is many-to-many between A and B. R2 is one-to-many from B to C. R3 is one-to-one between C and D, with total participation on both sides. W is a weak entity set owned by A. D has a multi-valued attribute m. R4 is a ternary relationship among A, B and D, with no arrows. What is the fewest number of tables?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The entity sets A, B, C, D and W give 5 tables, but C and D share one through R3: 4. Add R1 (many-to-many), m (multi-valued) and R4 (ternary): 7. R2 adds B’s key to the table of C and D, and W’s identifying relationship adds nothing.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Rules of the mapping <span class="meta">MSQ · 2 marks</span></h3>
+  <p>An ER diagram is turned into tables by the usual rules. Which statements are true?</p>
+  <ol class="op"><li>(A) The primary key of a many-to-many relationship’s table is made of the keys of both sides.</li><li>(B) The table of a weak entity set holds its owner’s key as a foreign key.</li><li>(C) For a one-to-many relationship, the key of the many side goes into the table of the one side.</li><li>(D) A multi-valued attribute becomes several columns of its entity set’s table.</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B)</p>
+  <p>(C) is backwards: the key of the one side goes into the table of the many side, where each row needs only one value. (D) would put a list into one row; a multi-valued attribute gets a table of its own.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Where the head goes <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Heads is one-to-one between Department and Employee. Every department has exactly one head, and most employees head nothing. Which design avoids NULLs without an extra table?</p>
+  <ol class="op"><li>(A) Put the head’s eid into Department’s table</li><li>(B) Put the department’s dno into Employee’s table</li><li>(C) Make a separate table for Heads</li><li>(D) Put each key into the other table</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Department’s participation is total, so the head’s eid in its table is never NULL. In Employee’s table the column would be NULL for every employee who heads nothing. (C) needs an extra table, and (D) stores the fact twice.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text"><p>Every answer in this book was checked by a script: the GATE questions and the 40 solved questions, the counts of tuples, instances, superkeys and tables, and the effect of each delete, run on a real database. The drawings were read back in a browser and checked against the same models.</p></div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers: ER shapes, relations drawn as tables, foreign-key arrows ---------- */
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+const BL='opacity:1;fill:var(--blue)';
+const BOLD='opacity:1;font-weight:700';
+/* shapes keep their outline, so that a line can stop where it meets it:
+   an entity set is a rectangle (w, h), a relationship set a diamond (half sizes a, b), an attribute an ellipse (rx, ry) */
+const R_=(cx,cy,w,h=30)=>({k:'r',cx,cy,w,h});
+const D_=(cx,cy,a,b=20)=>({k:'d',cx,cy,a,b});
+const O_=(cx,cy,rx,ry=14)=>({k:'e',cx,cy,rx,ry});
+const inS=(s,p)=>{const dx=Math.abs(p[0]-s.cx),dy=Math.abs(p[1]-s.cy);
+ return s.k==='r'?dx<=s.w/2&&dy<=s.h/2:s.k==='d'?dx/s.a+dy/s.b<=1:(dx/s.rx)**2+(dy/s.ry)**2<=1;};
+/* where the segment from p (inside s) to q (outside it) leaves s */
+const cut=(s,p,q)=>{let lo=0,hi=1;for(let i=0;i<34;i++){const m=(lo+hi)/2;if(inS(s,[p[0]+(q[0]-p[0])*m,p[1]+(q[1]-p[1])*m]))lo=m;else hi=m;}
+ return [p[0]+(q[0]-p[0])*lo,p[1]+(q[1]-p[1])*lo];};
+/* the middle of a side of a shape (for a diamond, its corner): l, r, t or b */
+const at=(s,side)=>{const hw=s.k==='r'?s.w/2:s.k==='d'?s.a:s.rx,hh=s.k==='r'?s.h/2:s.k==='d'?s.b:s.ry;
+ return {l:[s.cx-hw,s.cy],r:[s.cx+hw,s.cy],t:[s.cx,s.cy-hh],b:[s.cx,s.cy+hh]}[side];};
+/* an underline for the text just before it: placed by guess here, then measured by ulFix once the fonts are in.
+   dashed: the partial key of a weak entity set */
+const ul=(x,y,t,dashed=false,c='')=>{const h=String(t).length*3.6;
+ return `<line class="u" x1="${r1(x-h)}" y1="${r1(y+4.5)}" x2="${r1(x+h)}" y2="${r1(y+4.5)}" style="stroke:${c||'currentColor'};stroke-width:1.2${dashed?';stroke-dasharray:3 2.5':''}"/>`;};
+const ulFix=()=>{for(const l of document.querySelectorAll('svg line.u')){const t=l.previousElementSibling;if(!t||t.tagName!=='text')continue;
+ const b=t.getBBox();if(!b.width)continue;const y=r1(+t.getAttribute('y')+4.5);
+ l.setAttribute('x1',r1(b.x));l.setAttribute('x2',r1(b.x+b.width));l.setAttribute('y1',y);l.setAttribute('y2',y);}};
+const ink=o=>o.c||'currentColor';
+const nameT=(s,name,o,dy=5)=>tx(s.cx,s.cy+dy,name,'middle',o.cls||'lab',o.ts||(o.tc?`fill:${o.tc}`:''));
+/* an entity set; o.weak draws the double rectangle of a weak entity set */
+const ent=(s,name,o={})=>{const c=ink(o),x=s.cx-s.w/2,y=s.cy-s.h/2;
+ return rect(x,y,s.w,s.h,`fill:${o.f||'var(--bg)'};stroke:${c};stroke-width:1.8`)
+  +(o.weak?rect(x+4,y+4,s.w-8,s.h-8,`fill:none;stroke:${c};stroke-width:1.3`):'')
+  +nameT(s,name,o,o.cls==='sm'?4.5:5)+(o.tip?hit(x,y,s.w,s.h,o.tip):'');};
+/* a diamond, or the inner diamond 4 units inside it */
+const dpath=(s,k=1)=>`M${r1(s.cx)} ${r1(s.cy-s.b*k)}L${r1(s.cx+s.a*k)} ${r1(s.cy)}L${r1(s.cx)} ${r1(s.cy+s.b*k)}L${r1(s.cx-s.a*k)} ${r1(s.cy)}Z`;
+/* a relationship set; o.ident draws the double diamond of an identifying relationship */
+const rel=(s,name,o={})=>{const c=ink(o),k=1-4*Math.hypot(s.a,s.b)/(s.a*s.b);
+ return `<path d="${dpath(s)}" style="fill:${o.f||'var(--bg)'};stroke:${c};stroke-width:1.8"/>`
+  +(o.ident?`<path d="${dpath(s,k)}" style="fill:none;stroke:${c};stroke-width:1.3"/>`:'')
+  +nameT(s,name,o,o.cls==='sm'?4.5:5)+(o.tip?hit(s.cx-s.a/2,s.cy-s.b/2,s.a,s.b,o.tip):'');};
+/* an attribute: o.key 1 underlines its name (a key), 2 underlines it with dashes (a partial key);
+   o.multi draws the double ellipse of a multi-valued attribute, o.derived the dashed one of a derived attribute */
+const att=(s,name,o={})=>{const c=ink(o),e=(rx,ry,st)=>`<ellipse cx="${r1(s.cx)}" cy="${r1(s.cy)}" rx="${r1(rx)}" ry="${r1(ry)}" style="${st}"/>`;
+ return e(s.rx,s.ry,`fill:${o.f||'var(--bg)'};stroke:${c};stroke-width:1.5${o.derived?';stroke-dasharray:5 4':''}`)
+  +(o.multi?e(s.rx-4,s.ry-4,`fill:none;stroke:${c};stroke-width:1.2`):'')
+  +tx(s.cx,s.cy+4.5,name,'middle','sm',`opacity:1${o.tc?';fill:'+o.tc:''}`)
+  +(o.key?ul(s.cx,s.cy+4.5,name,o.key===2,o.tc):'')+(o.tip?hit(s.cx-s.rx*.7,s.cy-s.ry*.7,s.rx*1.4,s.ry*1.4,o.tip):'');};
+/* a line from shape s1 to shape s2, stopped at both outlines. o.total: a double line (total participation);
+   o.arrow: a head where it meets s2; o.c its colour; o.dash a dashed line */
+const link=(s1,s2,o={})=>{const c=ink(o),P=[s1.cx,s1.cy],Q=[s2.cx,s2.cy],L=Math.hypot(Q[0]-P[0],Q[1]-P[1]),n=[-(Q[1]-P[1])/L,(Q[0]-P[0])/L];
+ const seg=d=>{const p=[P[0]+n[0]*d,P[1]+n[1]*d],q=[Q[0]+n[0]*d,Q[1]+n[1]*d];return [cut(s1,p,q),cut(s2,q,p)];};
+ if(o.total)return [2.2,-2.2].map(d=>{const [a,e]=seg(d);return line(a[0],a[1],e[0],e[1],`stroke:${c};stroke-width:1.3`);}).join('');
+ const [a,e]=seg(0);
+ if(o.arrow){const g=Math.atan2(e[1]-a[1],e[0]-a[0]);return line(a[0],a[1],e[0]-Math.cos(g)*6,e[1]-Math.sin(g)*6,`stroke:${c};stroke-width:1.6`)+head(e[0],e[1],g,c);}
+ return line(a[0],a[1],e[0],e[1],`stroke:${c};stroke-width:1.6${o.dash?';stroke-dasharray:5 4':''}`);};
+/* a line through given points (its ends already on the outlines) */
+const route=(pts,o={})=>o.arrow?par(pts,ink(o),1.6):poly(pts,`stroke:${ink(o)};stroke-width:1.6`);
+/* a cardinality label: 1, N or M */
+const card=(x,y,t,c='')=>tx(x,y,t,'middle','sm',`${BOLD}${c?';fill:'+c:''}`);
+/* E1 written with a subscript 1 */
+const sb=s=>BK.esc(s).replace(/([A-Za-z])(\d)$/,'$1<tspan dy="4" style="font-size:10px">$2</tspan>');
+
+/* ---------- relations drawn as tables ---------- */
+const RH=22;
+/* a relation lying down: (x, y) the top-left corner of its header; cols [{n, w, k}] where k 1 underlines a key column
+   and 2 a partial key; rows of values. o.name goes above the table; o.cf(j, i) fills a cell, o.tf(j, i) styles its text,
+   o.hcf(i) fills a header cell; o.hf, o.bf, o.lc, o.hc, o.vc, o.nc set the header fill, cell fill, line, header text,
+   value and name colours */
+const tbl=(x,y,cols,rows,o={})=>{const X=[];let cx=x;for(const c of cols){X.push(cx);cx+=c.w;}
+ let b=o.name?tx(o.nx??x,y-7,o.name,o.na||'start','sm',`${BOLD}${o.nc?';fill:'+o.nc:''}`):'';
+ cols.forEach((c,i)=>{b+=rect(X[i],y,c.w,RH,`fill:${(o.hcf&&o.hcf(i))||o.hf||'var(--tb)'};stroke:${o.lc||'currentColor'};stroke-opacity:.5;stroke-width:1`)
+  +tx(X[i]+c.w/2,y+15.5,c.n,'middle','sm',`${BOLD}${o.hc?';fill:'+o.hc:''}`)+(c.k?ul(X[i]+c.w/2,y+15.5,c.n,c.k===2,o.hc):'');});
+ rows.forEach((r,j)=>r.forEach((v,i)=>{const yy=y+RH*(j+1),ts=o.tf&&o.tf(j,i);
+  b+=rect(X[i],yy,cols[i].w,RH,`fill:${(o.cf&&o.cf(j,i))||o.bf||'var(--bg)'};stroke:${o.lc||'currentColor'};stroke-opacity:.35;stroke-width:1`)
+   +tx(X[i]+cols[i].w/2,yy+15.5,v,'middle','sm',`${mono};opacity:1${o.vc?';fill:'+o.vc:''}${ts?';'+ts:''}`);}));
+ return {b,x,y,W:cx-x,H:RH*(rows.length+1),cx:i=>X[i]+cols[i].w/2,X,cy:j=>y+RH*(j+1)+RH/2};};
+/* a relation schema standing up: a header with its name, then one row for each attribute (keys underlined) */
+const vtab=(x,y,w,name,cols,o={})=>{let b=rect(x,y,w,24,`fill:${o.hf||'var(--tb)'};stroke:currentColor;stroke-opacity:.5;stroke-width:1`)+tx(x+w/2,y+16.5,name,'middle','sm',BOLD);
+ cols.forEach((c,i)=>{const yy=y+24+i*RH;b+=rect(x,yy,w,RH,`fill:${(o.cf&&o.cf(i))||'var(--bg)'};stroke:currentColor;stroke-opacity:.35;stroke-width:1`)
+  +tx(x+w/2,yy+15.5,c.n,'middle','sm',`${mono};opacity:1`)+(c.k?ul(x+w/2,yy+15.5,c.n,c.k===2):'');});
+ return {b,x,y,w,cy:i=>y+35+i*RH};};
+
+/* ---------- hero: an ER diagram and its three tables (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LW='#f4f6fa',LB='#dbe6fb',LA='#f5e2b0';
+ let b='';
+ const St=R_(80,34,96,32),Tk=D_(230,34,52,22),Co=R_(380,34,88,32);
+ b+=link(St,Tk,{c:W})+link(Tk,Co,{c:W});
+ b+=ent(St,'Student',{f:LW,c:INK,tc:INK,tip:'Student: an entity set with the key roll'})
+   +rel(Tk,'Takes',{f:LA,c:INK,tc:INK,tip:'Takes: a many-to-many relationship set between Student and Course'})
+   +ent(Co,'Course',{f:LW,c:INK,tc:INK,tip:'Course: an entity set with the key code'});
+ b+=card(141,26,'M',W)+card(321,26,'N',W);
+ for(const x of [80,230,380])b+=par([[x,x===230?60:54],[x,84]],LA,1.6,true);
+ const ts={hf:LB,bf:LW,lc:INK,hc:INK,vc:INK,nc:W};
+ const T1=tbl(23,108,[{n:'roll',w:44,k:1},{n:'name',w:70}],[['1','Asha'],['2','Ravi'],['3','Meera']],{...ts,name:'Student'});
+ const T2=tbl(183,108,[{n:'roll',w:44,k:1},{n:'code',w:50,k:1}],[['1','DB'],['1','OS'],['2','DB'],['3','CN']],{...ts,name:'Takes'});
+ const T3=tbl(312,108,[{n:'code',w:50,k:1},{n:'title',w:86}],[['DB','Databases'],['OS','Systems'],['CN','Networks']],{...ts,name:'Course'});
+ b+=T1.b+T2.b+T3.b;
+ put('hero',svg('0 0 460 226','An ER diagram and its tables. Student and Course are entity sets joined by Takes, a many-to-many relationship. Each becomes a table: Student(roll, name) and Course(code, title), and Takes gets a table of its own, Takes(roll, code), with one row for each student and course taken.',b));
+ centre('hero');}
+
+/* ---------- the three levels of a database ---------- */
+{let b='';
+ b+=tx(10,16,'External level: one view for each kind of user','start','sm',BOLD);
+ for(const [cx,t,s] of [[62,'View 1','students'],[178,'View 2','fees office'],[294,'View 3','exam cell']])
+  b+=rect(cx-52,26,104,44,'fill:var(--tb);stroke:var(--blue);stroke-width:1.6',6)+tx(cx,45,t,'middle','lab')+tx(cx,62,s,'middle','sm','opacity:1')
+   +hit(cx-52,26,104,44,`${t}: the part of the data that the ${s} sees`)+par([[cx,70],[cx,106]],'currentColor',1.6);
+ b+=rect(10,108,336,44,'fill:var(--tn);stroke:var(--green);stroke-width:1.6',6)+tx(178,127,'Logical level','middle','lab')+tx(178,144,'tables, attributes, keys, constraints','middle','sm','opacity:1')
+   +hit(10,108,336,44,'The logical level: one schema of tables, attributes, keys and constraints for the whole database');
+ b+=par([[178,152],[178,194]],'currentColor',1.6);
+ b+=rect(10,196,336,44,'fill:var(--tg);stroke:var(--gold);stroke-width:1.6',6)+tx(178,215,'Physical level','middle','lab')+tx(178,232,'files, indexes, how the data sits on disk','middle','sm','opacity:1')
+   +hit(10,196,336,44,'The physical level: the files, indexes and storage that hold the tables');
+ b+=tx(404,84,'logical data','middle','sm',`${BOLD};fill:var(--blue)`)+tx(404,99,'independence','middle','sm',`${BOLD};fill:var(--blue)`);
+ b+=tx(404,170,'physical data','middle','sm',`${BOLD};fill:var(--blue)`)+tx(404,185,'independence','middle','sm',`${BOLD};fill:var(--blue)`);
+ put('fig-levels',svg('0 0 460 248','The three levels of a database. At the top, the external level holds views, one for each kind of user: students, the fees office and the exam cell. They map to the logical level, the tables, attributes, keys and constraints, and that maps to the physical level, the files and indexes on disk. Logical data independence sits between the first two levels, physical data independence between the last two.',b,460));}
+
+/* ---------- the kinds of attribute ---------- */
+{let b='';
+ const St=R_(230,124,100,34),roll=O_(84,64,34,16),nm=O_(230,58,36,16),first=O_(150,20,32,14),last=O_(310,20,32,14),phone=O_(398,74,40,17),dob=O_(96,196,32,16),age=O_(364,196,32,16);
+ for(const a of [roll,nm,phone,dob,age])b+=link(a,St);
+ b+=link(first,nm)+link(last,nm);
+ b+=ent(St,'Student',{tip:'Student: an entity set'});
+ b+=att(roll,'roll',{key:1,tip:'roll: the key, underlined'})+att(nm,'name',{tip:'name: a composite attribute made of first and last'})+att(first,'first')+att(last,'last')
+   +att(phone,'phone',{multi:1,tip:'phone: a multi-valued attribute, a double oval'})+att(dob,'dob',{tip:'dob: the date of birth, stored'})+att(age,'age',{derived:1,tip:'age: a derived attribute, a dashed oval, computed from dob'});
+ b+=tx(84,98,'key','middle','sm',BL)+tx(274,63,'composite','start','sm',BL)+tx(398,108,'multi-valued','middle','sm',BL)+tx(364,228,'derived from dob','middle','sm',BL);
+ put('fig-attrs',svg('0 0 460 238','The entity set Student with every kind of attribute. roll is the key, so its name is underlined. name is composite: it hangs the attributes first and last. phone is multi-valued, drawn as a double oval. age is derived from dob, so it is drawn as a dashed oval.',b,460));}
+
+/* ---------- a recursive and a ternary relationship ---------- */
+{let b='';
+ const Em=R_(110,60,104,32),Su=D_(330,60,66,24);
+ b+=route([[110,44],[110,22],[330,22],[330,36]])+route([[110,76],[110,98],[330,98],[330,84]]);
+ b+=ent(Em,'Employee',{tip:'Employee: an entity set'})+rel(Su,'Supervises',{tip:'Supervises: a recursive relationship, Employee taken twice'});
+ b+=tx(220,15,'supervisor','middle','sm',BL)+tx(220,115,'subordinate','middle','sm',BL);
+ const Sp=R_(70,200,96,32),Sy=D_(230,200,60,24),Pj=R_(390,200,90,32),Pa=R_(230,280,70,32);
+ b+=link(Sp,Sy)+link(Sy,Pj)+link(Sy,Pa);
+ b+=ent(Sp,'Supplier')+rel(Sy,'Supplies',{tip:'Supplies: a ternary relationship; each relationship holds one supplier, one part and one project'})+ent(Pj,'Project')+ent(Pa,'Part');
+ put('fig-rels',svg('0 0 460 304','Two relationship sets. Above, Supervises is recursive: it relates Employee to Employee, once in the role supervisor and once in the role subordinate. Below, Supplies is ternary: it joins Supplier, Part and Project, so each of its relationships holds one supplier, one part and one project.',b,460));}
+
+/* ---------- the four cardinalities, entity by entity ---------- */
+{let b='';
+ const P=[[10,10,'One-to-one',[[0,0],[1,1]]],[240,10,'One-to-many',[[0,0],[0,1],[2,2]]],[10,182,'Many-to-one',[[0,0],[1,0],[2,2]]],[240,182,'Many-to-many',[[0,0],[0,1],[1,0],[2,1],[2,2]]]];
+ for(const [px,py,t,R] of P){
+  const A=['a','b','c'].map((n,i)=>[px+50,py+50+i*36,n]),B=['x','y','z'].map((n,i)=>[px+170,py+50+i*36,n]);
+  b+=tx(px+110,py+14,t,'middle','sm',BOLD);
+  for(const cx of [px+50,px+170])b+=`<ellipse cx="${cx}" cy="${py+86}" rx="34" ry="56" style="fill:var(--tb);stroke:currentColor;stroke-opacity:.35;stroke-width:1.2"/>`;
+  for(const [i,j] of R){const [x1,y1,x2,y2]=trim(A[i],B[j],6);b+=line(x1,y1,x2,y2,'stroke:var(--blue);stroke-width:2')+ehit(A[i],B[j],`${A[i][2]} is related to ${B[j][2]}`);}
+  for(const p of A)b+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" style="fill:currentColor"/>`+tx(p[0]-12,p[1]+4.5,p[2],'end','sm','opacity:1');
+  for(const p of B)b+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" style="fill:currentColor"/>`+tx(p[0]+12,p[1]+4.5,p[2],'start','sm','opacity:1');
+  b+=tx(px+50,py+160,sb('E1'),'middle','sm',BOLD)+tx(px+170,py+160,sb('E2'),'middle','sm',BOLD);}
+ put('fig-card',svg('0 0 460 356','The four cardinalities, each drawn with the entities a, b and c of E1 on the left, x, y and z of E2 on the right, and a line for each relationship. One-to-one: a with x, b with y. One-to-many: a with x and y, c with z. Many-to-one: a and b with x, c with z. Many-to-many: a with x and y, b with x, c with y and z.',b,460));}
+
+/* ---------- participation and cardinality, drawn two ways ---------- */
+{let b='';
+ const row=(y,labels)=>{const Em=R_(75,y,104,32),Wi=D_(230,y,62,24),De=R_(385,y,120,32);
+  let s=link(Em,Wi,{total:1})+link(Wi,De,labels?{}:{arrow:1});
+  s+=ent(Em,'Employee',{tip:'Employee: total participation, every employee works in a department'})+rel(Wi,'Works_in')+ent(De,'Department',{tip:'Department: partial participation, a department may have no employees'});
+  if(labels)s+=card(141,y-8,'N')+card(313,y-8,'1');
+  return s;};
+ b+=row(34,false)+tx(150,76,'double line: total','middle','sm',BL)+tx(322,76,'arrow: at most one','middle','sm',BL);
+ b+=row(124,true)+tx(230,166,'the same rule, written with 1 and N','middle','sm',BL);
+ put('fig-part',svg('0 0 460 176','Employee joined to Works_in by a double line, and Works_in pointing at Department with an arrow: every employee works in exactly one department, and a department may have any number of employees, none included. Below, the same rule with labels: N next to Employee and 1 next to Department.',b,460));}
+
+/* ---------- a weak entity set ---------- */
+{let b='';
+ const Em=R_(80,104,104,32),Ha=D_(230,104,46,26),De=R_(380,104,112,32);
+ const eid=O_(44,38,40,15),en=O_(138,38,30,15),dn=O_(334,38,38,15),ag=O_(420,38,28,15);
+ b+=link(eid,Em)+link(en,Em)+link(dn,De)+link(ag,De);
+ b+=link(Ha,Em,{arrow:1})+link(Ha,De,{total:1});
+ b+=ent(Em,'Employee',{tip:'Employee: the owner, a strong entity set'})+rel(Ha,'Has',{ident:1,tip:'Has: the identifying relationship, a double diamond'})+ent(De,'Dependent',{weak:1,tip:'Dependent: a weak entity set, a double rectangle'});
+ b+=att(eid,'emp_id',{key:1})+att(en,'name')+att(dn,'dname',{key:2,tip:'dname: the partial key, underlined with dashes'})+att(ag,'age');
+ b+=tx(80,148,'owner','middle','sm',BL)+tx(230,154,'identifying','middle','sm',BL)+tx(230,169,'relationship','middle','sm',BL)+tx(380,148,'weak entity set','middle','sm',BL);
+ b+=tx(230,198,'key of Dependent: (emp_id, dname)','middle','sm',BOLD);
+ put('fig-weak',svg('0 0 460 208','A weak entity set. Dependent, a double rectangle, has the attributes dname, its partial key underlined with dashes, and age. A double line joins it to Has, the identifying relationship, a double diamond, and Has points at the owner Employee, whose key is emp_id. The key of Dependent is (emp_id, dname).',b,460));}
+
+/* ---------- GATE 2024: the four diagrams for “Instructors teach courses …” ---------- */
+{let b='';const RED='var(--red)',S={cls:'sm',ts:'opacity:1;font-weight:600'},bad={...S,c:RED,f:TR,ts:'opacity:1;font-weight:600;fill:var(--red)'};
+ const panel=(y0,lab,kind)=>{let s='';const top=kind==='i'?32:0,R1=y0+16+top,R2=y0+64+top,R3=y0+112+top;
+  const In=R_(50,R1,88,28),Te=D_(160,R1,48,20),Co=R_(262,R1,62,28),Cl=R_(120,R2,86,28),Al=D_(250,R2,58,20),Gu=D_(160,R3,42,20);
+  s+=link(In,Te)+link(Te,Co)+route([at(In,'b'),[50,R3],at(Gu,'l')]);
+  if(kind==='iii')s+=route([[231,R1+14],[163,R2-14]],{c:RED})+route([[250,R1+14],at(Al,'t')]);
+  else s+=route([[250,R1+14],at(Al,'t')])+link(Cl,Al);
+  if(kind==='i'){const Rg=R_(392,y0+16,96,28),Sd=D_(392,R2,46,22);
+   s+=route([at(Co,'t'),[262,y0+16],at(Rg,'l')])+route([at(Co,'r'),[392,R1],at(Sd,'t')])+route([at(Gu,'r'),[392,R3],at(Sd,'b')]);
+   s+=ent(Rg,'Registration',{...bad,tip:'Registration drawn as an entity set (a rectangle): wrong'})+rel(Sd,'Student',{...bad,tip:'Student drawn as a relationship (a diamond): wrong'});}
+  else{const Rg=D_(392,R2,64,24),X=R_(300,R3,kind==='ii'?76:74,28),xn=kind==='ii'?'Projects':'Student';
+   s+=route([at(Co,'r'),[392,R1],at(Rg,'t')])+route([at(Rg,'b'),[392,R3],at(X,'r')])+link(Gu,X);
+   s+=rel(Rg,'Registration',S)+ent(X,xn,kind==='ii'?{...bad,tip:'Projects: an entity set the description never mentions; Student is missing'}:S);}
+  s+=ent(In,'Instructor',S)+rel(Te,'Teaches',S)+ent(Co,'Course',S)+ent(Cl,'Classroom',S)
+    +rel(Al,'Allocation',kind==='iii'?{...bad,tip:'Allocation touches Course alone: a relationship needs both Course and Classroom'}:S)+rel(Gu,'Guides',S);
+  s+=tx(24,R3+5,lab,'middle','lab')+(kind==='iv'?tick(24,R3+24):lost(24,R3+24));
+  return s;};
+ b+=panel(0,'(i)','i');
+ for(const [y0,lab] of [[186,'(ii)'],[338,'(iii)'],[490,'(iv)']])b+=line(0,y0-8,460,y0-8,FAINT)+panel(y0,lab,lab.slice(1,-1));
+ put('fig-q2024020',svg('0 0 460 640','The four ER diagrams of the question. (i) draws Registration as a rectangle hanging from Course and Student as a diamond. (ii) has no Student: its Registration and Guides lead to Projects. (iii) joins Classroom to Course by a bare line, and its Allocation diamond touches Course alone. (iv) has the four entity sets Instructor, Course, Classroom and Student as rectangles, and the four relationships Teaches, Allocation, Registration and Guides as diamonds between them.',b,460));}
+
+/* ---------- specialization ---------- */
+{let b='';
+ const Em=R_(230,74,112,32),eid=O_(92,30,40,15),en=O_(368,30,32,15),En=R_(110,206,108,32),Ma=R_(350,206,108,32),lang=O_(110,262,46,15),bud=O_(350,262,38,15);
+ b+=link(eid,Em)+link(en,Em)+link(lang,En)+link(bud,Ma);
+ b+=line(230,90,230,108,SOLID)+`<path d="M230 108L274 150L186 150L230 108Z" style="fill:var(--bg);stroke:currentColor;stroke-width:1.8"/>`+tx(230,142,'ISA','middle','sm',BOLD);
+ b+=line(204,150,110,190,SOLID)+line(256,150,350,190,SOLID);
+ b+=tx(282,130,'disjoint','start','sm',BL);
+ b+=ent(Em,'Employee',{tip:'Employee: the superclass'})+ent(En,'Engineer',{tip:'Engineer: a subclass; it inherits emp_id and name'})+ent(Ma,'Manager',{tip:'Manager: a subclass; it inherits emp_id and name'});
+ b+=att(eid,'emp_id',{key:1})+att(en,'name')+att(lang,'language')+att(bud,'budget');
+ put('fig-isa',svg('0 0 460 284','A specialization. Employee, with the key emp_id and the attribute name, is joined by a single line to a triangle marked ISA and disjoint, and the triangle to the subclasses Engineer, with the attribute language, and Manager, with the attribute budget. The single line makes it partial: some employees are neither.',b,460));}
+
+/* ---------- a relation: degree and cardinality ---------- */
+{let b='';
+ const T=tbl(40,50,[{n:'roll',w:60,k:1},{n:'name',w:80},{n:'dept',w:60},{n:'cgpa',w:60}],[['101','Asha','CSE','8.6'],['102','Ravi','ECE','7.9'],['103','Meera','CSE','9.1']]);
+ b+=T.b+brace(40,300,36,1)+tx(170,26,'4 attributes: degree 4','middle','sm',`${BOLD};fill:var(--blue)`);
+ b+=vbrace(310,72,138,-1)+tx(322,101,'3 tuples:','start','sm',`${BOLD};fill:var(--blue)`)+tx(322,116,'cardinality 3','start','sm',`${BOLD};fill:var(--blue)`);
+ b+=tx(170,166,'the header is the schema; the rows are an instance','middle','sm','opacity:1');
+ put('fig-table',svg('0 0 460 178','The relation Student drawn as a table, with the attributes roll, name, dept and cgpa, so its degree is 4, and the three tuples (101, Asha, CSE, 8.6), (102, Ravi, ECE, 7.9) and (103, Meera, CSE, 9.1), so its cardinality is 3.',b,460));}
+
+/* ---------- the superkeys of R(A, B, C, D) with candidate keys A and BC ---------- */
+{let b='';
+ const L=[['ABCD'],['ABC','ABD','ACD','BCD'],['AB','AC','AD','BC','BD','CD'],['A','B','C','D'],['∅']],Y=[30,94,158,222,286],P={};
+ L.forEach((lv,i)=>lv.forEach((s,j)=>{P[s]=[230+(j-(lv.length-1)/2)*(lv.length===6?70:92),Y[i]];}));
+ const set=s=>s==='∅'?'':s,sup=s=>set(s).includes('A')||(set(s).includes('B')&&set(s).includes('C')),ck=s=>s==='A'||s==='BC';
+ for(let i=0;i<4;i++)for(const t of L[i])for(const s of L[i+1])if([...set(s)].every(c=>t.includes(c)))b+=line(P[s][0],P[s][1]-12,P[t][0],P[t][1]+12,FAINT);
+ for(const lv of L)for(const s of lv){const [x,y]=P[s],k=ck(s),u=sup(s);
+  b+=rect(x-24,y-12,48,24,`fill:${u?TB:'var(--bg)'};stroke:${k?'var(--gold)':u?'var(--blue)':'currentColor'};stroke-width:${k?2.8:1.4}${u||k?'':';stroke-opacity:.45'}`,12)
+   +tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-size:14px${k?';font-weight:700':''}`)
+   +hit(x-24,y-12,48,24,`${s==='∅'?'The empty set':'{'+[...s].join(', ')+'}'}: ${k?'a candidate key':u?'a superkey, since it contains '+(s.includes('A')?'A':'B and C'):'not a superkey'}`);}
+ b+=rect(14,258,26,16,`fill:${TB};stroke:var(--blue);stroke-width:1.4`,8)+tx(48,271,'superkey','start','sm','opacity:1');
+ b+=rect(14,282,26,16,'fill:none;stroke:var(--gold);stroke-width:2.8',8)+tx(48,295,'candidate key','start','sm','opacity:1');
+ put('fig-lattice',svg('0 0 460 306','The 16 subsets of {A, B, C, D}, from ABCD at the top down to the empty set, each joined to the sets one attribute larger. The 10 that contain A or contain both B and C are shaded as superkeys: A, AB, AC, AD, BC, ABC, ABD, ACD, BCD and ABCD. A and BC are ringed as the candidate keys.',b,460));}
+
+/* ---------- foreign keys of Emp ---------- */
+{let b='';
+ const E=tbl(14,44,[{n:'emp_id',w:62,k:1},{n:'name',w:66},{n:'dept',w:52},{n:'mgr',w:52}],[['1','Asha','D1','NULL'],['2','Ravi','D1','1'],['3','Meera','D2','1'],['4','John','D2','3']],{name:'Emp',tf:(j,i)=>j===0&&i===3?'font-style:italic;opacity:.6':''});
+ const D=tbl(320,44,[{n:'dno',w:52,k:1},{n:'dname',w:70}],[['D1','Sales'],['D2','Admin'],['D3','Legal']],{name:'Dept',nx:442,na:'end'});
+ b+=E.b+D.b;
+ b+=par([[E.cx(2),44],[E.cx(2),26],[D.cx(0),26],[D.cx(0),44]],'var(--blue)',1.8)+tx(257,18,'dept refers to Dept(dno)','middle','sm',`${BOLD};fill:var(--blue)`);
+ b+=par([[E.cx(3),154],[E.cx(3),170],[E.cx(0),170],[E.cx(0),154]],'var(--green)',1.8)+tx(132,186,'mgr refers to Emp(emp_id)','middle','sm',`${BOLD};fill:var(--green)`);
+ put('fig-fk',svg('0 0 460 194','Two foreign keys. Emp has the columns emp_id, the key, name, dept and mgr. An arrow from dept to Dept(dno): the departments D1 and D2 used in Emp are rows of Dept, which also holds D3. An arrow from mgr back to emp_id in Emp itself: the managers 1 and 3 are employees, and the first employee has no manager, NULL.',b,460));}
+
+/* ---------- GATE 2017: deleting ⟨3, 8⟩ from T1 ---------- */
+{let b='';
+ const T1=tbl(60,50,[{n:'P',w:50,k:1},{n:'Q',w:50}],[['2','2'],['3','8'],['7','3'],['5','8'],['6','9'],['8','5'],['9','8']],{name:'T1',cf:j=>j===1?TR:''});
+ const T2=tbl(300,50,[{n:'R',w:50,k:1},{n:'S',w:50}],[['2','2'],['8','NULL'],['3','2'],['9','7'],['5','7'],['7','2']],{name:'T2',cf:(j,i)=>j===1&&i===1?TG:''});
+ b+=T1.b+T2.b+line(64,T1.cy(1),156,T1.cy(1),'stroke:var(--red);stroke-width:2');
+ b+=tx(52,T1.cy(1)+4.5,'deleted','end','sm',`${BOLD};fill:var(--red)`)+tx(408,T2.cy(1)+4.5,'was 3','start','sm',`${BOLD};fill:var(--gold)`);
+ b+=par([[T1.cx(1),50],[T1.cx(1),30],[T2.cx(0),30],[T2.cx(0),50]],'currentColor',1.6)+tx(230,22,'Q refers to R: ON DELETE CASCADE','middle','sm','opacity:1');
+ b+=par([[T2.cx(1),204],[T2.cx(1),240],[T1.cx(0),240],[T1.cx(0),226]],'currentColor',1.6)+tx(230,258,'S refers to P: ON DELETE SET NULL','middle','sm','opacity:1');
+ put('fig-q2017129',svg('0 0 460 266','The tables T1(P, Q) and T2(R, S) of the question after deleting ⟨3, 8⟩ from T1. The row ⟨3, 8⟩ of T1 is struck out. Q refers to R with ON DELETE CASCADE, and S refers to P with ON DELETE SET NULL, so the one row of T2 with S = 3, ⟨8, 3⟩, becomes ⟨8, NULL⟩. No other row of either table changes.',b,460));}
+
+/* ---------- a foreign key needs the whole key ---------- */
+{let b='';
+ const R=tbl(290,40,[{n:'a',w:50,k:1},{n:'b',w:50,k:1},{n:'c',w:50}],[['1','1','5'],['1','2','7']],{name:'R'});
+ const S1=tbl(20,40,[{n:'a',w:60}],[['1']],{name:'FOREIGN KEY (a)',cf:()=>TR});
+ const S2=tbl(20,120,[{n:'a',w:50},{n:'b',w:50}],[['1','2']],{name:'FOREIGN KEY (a, b)',cf:()=>TN});
+ b+=R.b+S1.b+S2.b;
+ b+=par([[80,73],[290,73]],'var(--red)',1.6)+par([[80,73],[290,95]],'var(--red)',1.6)+tx(185,54,'two rows match a = 1','middle','sm',`${BOLD};fill:var(--red)`);
+ b+=par([[120,153],[290,95]],'var(--green)',1.6)+tx(214,164,'one row matches (1, 2)','middle','sm',`${BOLD};fill:var(--green)`);
+ put('fig-fkkey',svg('0 0 460 176','R(a, b, c) has the key (a, b) and the rows (1, 1, 5) and (1, 2, 7). A foreign key of a alone, holding 1, matches both rows, so it cannot pick out one. A foreign key of (a, b), holding (1, 2), matches exactly one row.',b,460));}
+
+/* ---------- a small company: the ER diagram ---------- */
+{let b='';
+ const De=R_(200,36,112,32),Wi=D_(200,104,60,22),Em=R_(200,172,100,32),Ha=D_(200,240,44,22),Dp=R_(200,308,112,32),Wo=D_(340,172,62,22),Pr=R_(340,262,84,32);
+ const dno=O_(70,36,32,15),dname=O_(340,36,40,15),eid=O_(70,138,30,15),ename=O_(70,180,32,15),phone=O_(70,222,38,16),hours=O_(340,110,34,15),pid=O_(424,236,28,15),pname=O_(424,290,34,15),dep=O_(70,308,48,15),age=O_(334,322,28,15);
+ b+=link(dno,De)+link(dname,De)+link(eid,Em)+link(ename,Em)+link(phone,Em)+link(hours,Wo)+link(pid,Pr)+link(pname,Pr)+link(dep,Dp)+link(age,Dp);
+ b+=link(De,Wi)+link(Wi,Em)+link(Em,Wo)+link(Wo,Pr)+link(Em,Ha)+link(Ha,Dp,{total:1});
+ b+=ent(De,'Department',{tip:'Department: a strong entity set'})+rel(Wi,'Works_in',{tip:'Works_in: one-to-many, one department to many employees'})+ent(Em,'Employee',{tip:'Employee: a strong entity set'})
+   +rel(Ha,'Has',{ident:1,tip:'Has: the identifying relationship of Dependent'})+ent(Dp,'Dependent',{weak:1,tip:'Dependent: a weak entity set owned by Employee'})
+   +rel(Wo,'Works_on',{tip:'Works_on: many-to-many between Employee and Project, with the attribute hours'})+ent(Pr,'Project',{tip:'Project: a strong entity set'});
+ b+=att(dno,'dno',{key:1})+att(dname,'dname')+att(eid,'eid',{key:1})+att(ename,'name')+att(phone,'phone',{multi:1,tip:'phone: multi-valued'})+att(hours,'hours')
+   +att(pid,'pid',{key:1})+att(pname,'pname')+att(dep,'dep_name',{key:2,tip:'dep_name: the partial key of Dependent'})+att(age,'age');
+ b+=card(214,73,'1')+card(214,145,'N')+card(264,164,'M')+card(354,224,'N')+card(214,209,'1')+card(216,281,'N');
+ put('fig-mapdiag',svg('0 0 460 340','The ER diagram of a small company. Department (dno, dname) is joined to Employee (eid, name, multi-valued phone) by Works_in, 1 to N. Employee is joined to Project (pid, pname) by Works_on, M to N, which has the attribute hours. The weak entity set Dependent, with the partial key dep_name and the attribute age, is owned by Employee through the identifying relationship Has.',b,460));}
+
+/* ---------- the same company: its six tables ---------- */
+{let b='';
+ const Ph=vtab(10,20,90,'Phone',[{n:'eid',k:1},{n:'phone',k:1}]),Em=vtab(125,20,90,'Employee',[{n:'eid',k:1},{n:'name'},{n:'dno'}]),Wo=vtab(245,20,90,'Works_on',[{n:'eid',k:1},{n:'pid',k:1},{n:'hours'}]);
+ const Pr=vtab(354,42,96,'Project',[{n:'pid',k:1},{n:'pname'}]),Dp=vtab(10,130,90,'Dependent',[{n:'eid',k:1},{n:'dep_name',k:1},{n:'age'}]),De=vtab(354,130,96,'Department',[{n:'dno',k:1},{n:'dname'}]);
+ b+=Ph.b+Em.b+Wo.b+Pr.b+Dp.b+De.b;
+ b+=par([[100,49],[125,49]])+par([[100,Dp.cy(0)],[112,Dp.cy(0)],[112,61],[125,61]])+par([[245,55],[215,55]]);
+ b+=par([[335,Wo.cy(1)],[354,Pr.cy(0)]])+par([[215,Em.cy(2)],[230,Em.cy(2)],[230,De.cy(0)],[354,De.cy(0)]]);
+ put('fig-maptab',svg('0 0 460 230','The six tables of the company. Employee(eid, name, dno) with dno referring to Department(dno, dname). Phone(eid, phone) and Dependent(eid, dep_name, age) each refer to Employee by eid. Works_on(eid, pid, hours) refers to Employee by eid and to Project(pid, pname) by pid.',b,460));}
+
+/* ---------- GATE 2015: the diagram and its four tables ---------- */
+{let b='';
+ const E3=R_(60,86,56,30),R13=D_(145,86,34,20),E1=R_(230,86,56,30),R12=D_(315,86,34,20),E2=R_(400,86,56,30);
+ const A=[[34,'a31',1,E3],[88,'a32',0,E3],[204,'a11',1,E1],[258,'a12',0,E1],[374,'a21',1,E2],[428,'a22',0,E2]].map(([x,n,k,e])=>[O_(x,30,24,14),n,k,e]);
+ for(const [o,,,e] of A)b+=link(o,e);
+ b+=link(E3,R13)+link(R13,E1)+link(E1,R12)+link(R12,E2);
+ b+=ent(E3,'E3')+rel(R13,'R13',{tip:'R13: 1 on the side of E1, N on the side of E3'})+ent(E1,'E1')+rel(R12,'R12',{tip:'R12: many-to-many'})+ent(E2,'E2');
+ for(const [o,n,k] of A)b+=att(o,n,{key:k});
+ b+=card(99,78,'N')+card(191,78,'1')+card(270,78,'M')+card(361,78,'N');
+ const G=TG;
+ const t3=tbl(6,160,[{n:'a31',w:44,k:1},{n:'a32',w:44},{n:'a11',w:44}],[],{name:'E3',hcf:i=>i===2?G:''});
+ const t1=tbl(156,160,[{n:'a11',w:44,k:1},{n:'a12',w:44}],[],{name:'E1'});
+ const t12=tbl(262,160,[{n:'a11',w:44,k:1},{n:'a21',w:44,k:1}],[],{name:'R12'});
+ const t2=tbl(368,160,[{n:'a21',w:44,k:1},{n:'a22',w:44}],[],{name:'E2'});
+ b+=t3.b+t1.b+t12.b+t2.b;
+ b+=par([[t3.cx(2),182],[t3.cx(2),196],[170,196],[170,182]])+par([[t12.cx(0),182],[t12.cx(0),196],[186,196],[186,182]])+par([[t12.cx(1),182],[t12.cx(1),196],[t2.cx(0),196],[t2.cx(0),182]]);
+ put('fig-q2015148',svg('0 0 460 206','The ER diagram of the question: E3 (key a31, a32) is joined to E1 (key a11, a12) by R13, N to 1, and E1 to E2 (key a21, a22) by R12, M to N. Below, its four tables: E3(a31, a32, a11), where a11 refers to E1; E1(a11, a12); R12(a11, a21), referring to E1 and E2; and E2(a21, a22).',b,460));}
+
+/* ---------- GATE 2008: the diagram and its three tables ---------- */
+{let b='';
+ const M=R_(60,96,60,30),R1=D_(152,96,34,20),P=R_(244,96,56,30),R2=D_(334,96,36,22),N=R_(418,96,56,30);
+ const A=[[24,'M1',1,M],[68,'M2',0,M],[112,'M3',0,M],[220,'P1',1,P],[270,'P2',0,P],[396,'N1',2,N],[438,'N2',0,N]].map(([x,n,k,e])=>[O_(x,34,20,14),n,k,e]);
+ for(const [o,,,e] of A)b+=link(o,e);
+ b+=link(M,R1,{total:1})+link(R1,P,{arrow:1})+link(R2,P,{arrow:1})+link(R2,N,{total:1});
+ b+=ent(M,'M',{tip:'M: total participation in R1 (double line)'})+rel(R1,'R1',{tip:'R1: many-to-one from M to P (arrow at P)'})+ent(P,'P')
+   +rel(R2,'R2',{ident:1,tip:'R2: the identifying relationship of N'})+ent(N,'N',{weak:1,tip:'N: a weak entity set owned by P'});
+ for(const [o,n,k] of A)b+=att(o,n,{key:k});
+ const G=TG;
+ const tm=tbl(10,160,[{n:'M1',w:40,k:1},{n:'M2',w:40},{n:'M3',w:40},{n:'P1',w:40}],[],{name:'M',hcf:i=>i===3?G:''});
+ const tp=tbl(200,160,[{n:'P1',w:40,k:1},{n:'P2',w:40}],[],{name:'P'});
+ const tn=tbl(310,160,[{n:'P1',w:40,k:1},{n:'N1',w:40,k:1},{n:'N2',w:40}],[],{name:'N',hcf:i=>i===0?G:''});
+ b+=tm.b+tp.b+tn.b;
+ b+=par([[tm.cx(3),182],[tm.cx(3),196],[214,196],[214,182]])+par([[tn.cx(0),182],[tn.cx(0),196],[226,196],[226,182]]);
+ put('fig-q2008182',svg('0 0 460 206','The ER diagram of the 2008 question: M (key M1, M2, M3) joined by a double line to R1, which points at P (key P1, P2); the weak entity set N (partial key N1, N2) joined by a double line to the double diamond R2, which also points at P. Below, its three tables: M(M1, M2, M3, P1), P(P1, P2) and N(P1, N1, N2), whose P1 columns refer to P.',b,460));}
+
+ulFix();document.fonts.ready.then(ulFix);
+}
+</script>
+</body>
+</html>
