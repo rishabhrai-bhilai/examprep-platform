@@ -313,5 +313,15 @@ export const BOOKS = [
     chapters: { 'File Systems & Device Management': '' },
     summary: 'Files and their attributes, open-file tables, access methods, directories, paths, hard and symbolic links, Unix permissions and access control, consistency semantics and locks, the layout of a file system, contiguous, linked, FAT and indexed allocation, the Unix inode and the largest file, free-space bitmaps, lists, grouping and counting, the buffer cache, journaling and recovery, disk geometry and access time, RAID, the six disk scheduling algorithms on one running example, and how the operating system handles I/O: polling, interrupts, DMA, blocking and non-blocking calls, buffering and spooling. 15 of the 30 past GATE questions on the chapter are worked in full; the other 15, about the disk’s timing and I/O, get short answers that name the chapter of the Disks and I/O book or the processes book that works each one.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-compiler-lexical',
+    branch: 'CS',
+    subject: 'Compiler Design',
+    title: 'Compiler phases and lexical analysis, made simple',
+    file: '/book-content/cs/compiler/lexical.html',
+    chapters: { 'Lexical Analysis': '' },
+    summary: 'What a compiler does and the toolchain around it, the seven phases followed with one statement from characters to target code, front end, back end and intermediate code, compile time and run time, tokens, lexemes and patterns, how to count tokens, regular expressions and regular definitions, transition diagrams, Thompson’s construction, the subset construction, minimizing a DFA, the longest-match rule and lookahead, input buffering with sentinels, Lex, lexical, syntax and semantic errors and recovery, the symbol table and scopes, and type checking. All 21 past GATE questions on the chapter are worked in full.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
