@@ -373,5 +373,15 @@ export const BOOKS = [
     chapters: { 'Functional Dependencies & Normalization': '' },
     summary: 'Redundancy and the update, insertion and deletion anomalies, functional dependencies and how to test them on rows, trivial FDs and counting FDs, Armstrong’s axioms and the derived rules, attribute closure, finding every candidate key with the core and the swap trick, counting superkeys, equivalent sets and minimal covers, 1NF and 2NF with full and partial dependencies, 3NF and BCNF, finding the highest normal form of a schema, lossless-join decomposition with the two-piece test and the chase, dependency preservation, the BCNF method and 3NF synthesis, and multivalued dependencies with 4NF and 5NF. All 34 past GATE questions on the chapter are worked in full.',
     stats: ['14 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-ra',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'Relational algebra and relational calculus, made simple',
+    file: '/book-content/cs/databases/relational-algebra.html',
+    chapters: { 'Relational Algebra & Relational Calculus': '' },
+    summary: 'Relations and the two kinds of query language, selection and projection with estimates of result sizes, union, intersection and difference, Cartesian product and rename for “at least k” and largest-value questions, theta, equi and natural joins and counting their rows, outer joins and NULL, division and “for all” questions, equivalent expressions and query trees, tuple relational calculus, quantifiers and negation, safe expressions and Codd’s theorem, and domain relational calculus side by side with SQL. All 25 past GATE questions on the chapter are worked in full.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
