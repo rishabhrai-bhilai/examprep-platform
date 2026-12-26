@@ -363,5 +363,15 @@ export const BOOKS = [
     chapters: { 'ER Diagrams': '' },
     summary: 'Why a DBMS, schemas and instances, the three levels and data independence, entities and every kind of attribute, relationship sets with their degree and roles, cardinality and participation with the counting they allow, weak entity sets and identifying relationships, turning a description into a diagram, specialization and aggregation, relations, tuples and domains, superkeys, candidate and primary keys with their counting, entity and referential integrity, foreign keys and the actions ON DELETE CASCADE and SET NULL, constraints in SQL, and turning a diagram into the fewest tables. All 16 past GATE questions on the chapter are worked in full.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-normalization',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'Functional dependencies and normalization, made simple',
+    file: '/book-content/cs/databases/normalization.html',
+    chapters: { 'Functional Dependencies & Normalization': '' },
+    summary: 'Redundancy and the update, insertion and deletion anomalies, functional dependencies and how to test them on rows, trivial FDs and counting FDs, Armstrong’s axioms and the derived rules, attribute closure, finding every candidate key with the core and the swap trick, counting superkeys, equivalent sets and minimal covers, 1NF and 2NF with full and partial dependencies, 3NF and BCNF, finding the highest normal form of a schema, lossless-join decomposition with the two-piece test and the chase, dependency preservation, the BCNF method and 3NF synthesis, and multivalued dependencies with 4NF and 5NF. All 34 past GATE questions on the chapter are worked in full.',
+    stats: ['14 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
