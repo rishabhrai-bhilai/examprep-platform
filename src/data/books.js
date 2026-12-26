@@ -353,5 +353,15 @@ export const BOOKS = [
     chapters: { 'Code Optimization & Runtime Environment': '' },
     summary: 'Where the optimizer and code generator sit, leaders and basic blocks, flow graphs, dominators and loops, the DAG of a block, common subexpressions, copy propagation, dead code, constant folding, strength reduction, code motion, induction variables and peephole optimization, data-flow analysis with reaching definitions, live variables and available expressions, register allocation by graph colouring, Sethi–Ullman labels, run-time storage and activation records, static, stack and heap allocation, activation trees, access links and displays, static and dynamic scope with C’s storage classes, and call by value, reference, value-result and name. All 44 past GATE questions on the chapter are worked in full; twenty-two of them are also worked in “Compiler phases and lexical analysis, made simple”, “Grammars and parsing, made simple”, “Syntax-directed translation and intermediate code, made simple” or “Programming in C, made simple”.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-er',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'ER diagrams and the relational model, made simple',
+    file: '/book-content/cs/databases/er-model.html',
+    chapters: { 'ER Diagrams': '' },
+    summary: 'Why a DBMS, schemas and instances, the three levels and data independence, entities and every kind of attribute, relationship sets with their degree and roles, cardinality and participation with the counting they allow, weak entity sets and identifying relationships, turning a description into a diagram, specialization and aggregation, relations, tuples and domains, superkeys, candidate and primary keys with their counting, entity and referential integrity, foreign keys and the actions ON DELETE CASCADE and SET NULL, constraints in SQL, and turning a diagram into the fewest tables. All 16 past GATE questions on the chapter are worked in full.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
