@@ -343,5 +343,15 @@ export const BOOKS = [
     chapters: { 'Syntax Directed Translation': '' },
     summary: 'Attributes and semantic rules, annotated parse trees, synthesized and inherited attributes, how a grammar fixes the value of an expression, dependency graphs and the order of evaluation, S-attributed and L-attributed definitions, evaluation during top-down and bottom-up parsing with value stacks and markers, translation schemes and where an action runs, type checking, why compilers use intermediate code and its forms, syntax trees and DAGs, three-address code with quadruples, triples and indirect triples, array addresses in row-major and column-major order, SSA form and φ functions, jumping code and backpatching, and basic blocks and flow graphs. All 27 past GATE questions on the chapter are worked in full; six of them are also worked in “Compiler phases and lexical analysis, made simple” or “Grammars and parsing, made simple”.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-compiler-optimization',
+    branch: 'CS',
+    subject: 'Compiler Design',
+    title: 'Code optimization and run-time environments, made simple',
+    file: '/book-content/cs/compiler/optimization.html',
+    chapters: { 'Code Optimization & Runtime Environment': '' },
+    summary: 'Where the optimizer and code generator sit, leaders and basic blocks, flow graphs, dominators and loops, the DAG of a block, common subexpressions, copy propagation, dead code, constant folding, strength reduction, code motion, induction variables and peephole optimization, data-flow analysis with reaching definitions, live variables and available expressions, register allocation by graph colouring, Sethi–Ullman labels, run-time storage and activation records, static, stack and heap allocation, activation trees, access links and displays, static and dynamic scope with C’s storage classes, and call by value, reference, value-result and name. All 44 past GATE questions on the chapter are worked in full; twenty-two of them are also worked in “Compiler phases and lexical analysis, made simple”, “Grammars and parsing, made simple”, “Syntax-directed translation and intermediate code, made simple” or “Programming in C, made simple”.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
