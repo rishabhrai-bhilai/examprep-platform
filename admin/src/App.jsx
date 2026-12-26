@@ -8,6 +8,7 @@ import OverviewPage from './pages/OverviewPage'
 import StudentsPage from './pages/StudentsPage'
 import StudentDetailPage from './pages/StudentDetailPage'
 import SeriesPage from './pages/SeriesPage'
+import SearchesPage from './pages/SearchesPage'
 import CentresPage from './pages/CentresPage'
 import CentreDashboard from './pages/CentreDashboard'
 import CoachingLayout from './coaching/CoachingLayout'
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="/students" element={<StudentsPage />} />
               <Route path="/students/:id" element={<StudentDetailPage />} />
               <Route path="/series" element={<SeriesPage />} />
+              <Route path="/searches" element={<SearchesPage />} />
             </>
           ) : (
             <Route path="/" element={<Navigate to="/centres" replace />} />

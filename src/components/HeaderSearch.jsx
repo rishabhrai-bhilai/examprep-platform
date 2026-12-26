@@ -28,6 +28,19 @@ const MAX = { pages: 3, topics: 5, questions: 5 }
 const norm = (s) => String(s || '').toLowerCase()
 const matchesAll = (text, terms) => terms.every(t => text.includes(t))
 
+// One anonymous log entry per finished search (not per keystroke), so the
+// admin site can see what students look for and what finds nothing
+const logSearch = (entry) => {
+  try {
+    fetch('/api/search-log', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry)
+    }).catch(() => {})
+  } catch { /* logging must never break the search */ }
+}
+
 export default function HeaderSearch() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -40,6 +53,16 @@ export default function HeaderSearch() {
   const [active, setActive] = useState(0)
   const boxRef = useRef(null)
   const inputRef = useRef(null)
+  const branch = useAppStore(s => s.branch)
+  // The search being typed: { term, results }, logged once when it ends
+  const pendingRef = useRef(null)
+  const flushSearch = (opened) => {
+    const p = pendingRef.current
+    pendingRef.current = null
+    if (p && p.term.length >= 2 && BRANCHES.includes(branch)) logSearch({ term: p.term, branch, results: p.results, opened })
+  }
+  const flushRef = useRef(flushSearch)
+  flushRef.current = flushSearch
 
   // "/" jumps to the search box from anywhere (unless typing somewhere)
   useEffect(() => {
@@ -55,12 +78,23 @@ export default function HeaderSearch() {
   }, [])
 
   // Start fresh on each page
-  useEffect(() => { setQuery(''); setOpen(false) }, [location.pathname])
+  useEffect(() => { flushRef.current(false); setQuery(''); setOpen(false) }, [location.pathname])
 
   useEffect(() => {
-    const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false) }
+    const close = (e) => {
+      if (boxRef.current && !boxRef.current.contains(e.target)) { flushRef.current(false); setOpen(false) }
+    }
+    // Leaving or hiding the tab ends the search too
+    const hide = () => { if (document.visibilityState === 'hidden') flushRef.current(false) }
+    const leave = () => flushRef.current(false)
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', leave)
+    }
   }, [])
 
   const topicIndex = useMemo(() => {
@@ -121,6 +155,15 @@ export default function HeaderSearch() {
 
   useEffect(() => { setActive(0) }, [query])
 
+  // Keep the pending search in step with what is typed; clearing the box ends it
+  useEffect(() => {
+    const term = query.toLowerCase().replace(/\s+/g, ' ').trim()
+    const prev = pendingRef.current
+    if (!term) flushRef.current(false)
+    // Backspacing keeps the longer search it started from
+    else if (!(prev && prev.term.startsWith(term))) pendingRef.current = { term, results: results.length }
+  }, [query, results])
+
   // A code or id from another branch: load that branch's questions so it is found
   const loadedBranches = useAppStore(s => s.loadedBranches)
   useEffect(() => {
@@ -131,10 +174,10 @@ export default function HeaderSearch() {
     if (branch && !loadedBranches.includes(branch)) fetchQuestions(branch)
   }, [query, loadedBranches, fetchQuestions])
 
-  const choose = (r) => { r.run(); setOpen(false); setQuery('') }
+  const choose = (r) => { flushSearch(true); r.run(); setOpen(false); setQuery('') }
 
   const onKeyDown = (e) => {
-    if (e.key === 'Escape') { setOpen(false); return }
+    if (e.key === 'Escape') { flushSearch(false); setOpen(false); return }
     if (!results.length) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive(i => (i + 1) % results.length) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => (i - 1 + results.length) % results.length) }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useMatch } from 'react-router-dom'
-import { LayoutDashboard, Users, Package, School, LogOut, Menu, X, Moon, Sun, ExternalLink } from 'lucide-react'
+import { LayoutDashboard, Users, Package, School, Search, LogOut, Menu, X, Moon, Sun, ExternalLink } from 'lucide-react'
 import { useAdminAuth } from '../lib/api'
 import { COACHING_NAV } from '../coaching/CoachingLayout'
 import { useWorkspace } from '../coaching/api'
@@ -10,6 +10,7 @@ const SITE_NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/students', label: 'Students', icon: Users },
   { to: '/series', label: 'Test series', icon: Package },
+  { to: '/searches', label: 'Searches', icon: Search },
   { to: '/centres', label: 'Coaching centres', icon: School }
 ]
 const CENTRE_NAV = [{ to: '/centres', label: 'My centres', icon: School }]
