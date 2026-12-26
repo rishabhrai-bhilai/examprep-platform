@@ -333,5 +333,15 @@ export const BOOKS = [
     chapters: { 'Parsing Techniques': '' },
     summary: 'What a parser does and the kinds of parsers, context-free grammars, derivations and parse trees, ambiguity and the dangling else, precedence and associativity in trees, grammars and operator tables, left recursion and left factoring, recursive descent with and without backtracking, FIRST and FOLLOW, LL(1) tables and the LL(1) parser, handles, viable prefixes and shift-reduce parsing, operator precedence relations, LR(0) items and the LR(0) automaton, SLR(1), canonical LR(1) and LALR(1) tables, and how the classes of grammars and languages fit together. 49 of the 50 past GATE questions on the chapter are worked in full; the other one is answered here and worked in “Compiler phases and lexical analysis, made simple”.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-compiler-translation',
+    branch: 'CS',
+    subject: 'Compiler Design',
+    title: 'Syntax-directed translation and intermediate code, made simple',
+    file: '/book-content/cs/compiler/translation.html',
+    chapters: { 'Syntax Directed Translation': '' },
+    summary: 'Attributes and semantic rules, annotated parse trees, synthesized and inherited attributes, how a grammar fixes the value of an expression, dependency graphs and the order of evaluation, S-attributed and L-attributed definitions, evaluation during top-down and bottom-up parsing with value stacks and markers, translation schemes and where an action runs, type checking, why compilers use intermediate code and its forms, syntax trees and DAGs, three-address code with quadruples, triples and indirect triples, array addresses in row-major and column-major order, SSA form and φ functions, jumping code and backpatching, and basic blocks and flow graphs. All 27 past GATE questions on the chapter are worked in full; six of them are also worked in “Compiler phases and lexical analysis, made simple” or “Grammars and parsing, made simple”.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

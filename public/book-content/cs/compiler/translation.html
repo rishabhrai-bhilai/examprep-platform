@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Syntax-directed translation and intermediate code for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: syntax-directed definitions, synthesized and inherited attributes, annotated parse trees, dependency graphs, S-attributed and L-attributed definitions, translation schemes, type checking, syntax trees and DAGs, three-address code, quadruples and triples, array addressing, static single assignment form, backpatching, basic blocks and flow graphs, with every past GATE question on the chapter worked in full.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%80%B2%E2%87%92%E2%88%88%E2%88%89%E2%88%85%E2%88%AA%E2%88%A9%E2%8A%82%E2%8A%86%E2%89%A0%E2%89%A5%E2%89%A4%E2%86%91%E2%86%93&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Compiler Design</p>
+   <h1>Syntax-directed translation and intermediate code, made simple</h1>
+   <p class="lead">The parser finds how the tokens of a program fit together. Syntax-directed translation puts that structure to work: rules written beside the productions of the grammar compute values, types and code at each node of the parse tree. This book explains attributes and semantic rules, synthesized and inherited attributes, the order of evaluation, S-attributed and L-attributed definitions, translation schemes and when their actions run, and type checking. Then it builds the intermediate code that translation produces: syntax trees and DAGs, three-address code in quadruples and triples, array addresses, static single assignment form, backpatching, basic blocks and flow graphs.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 27 past questions on this chapter, in 14 of the 20 years from 2007 to 2026. This book works all 27 in full, each in the chapter it belongs to. Six of them are also worked in “Compiler phases and lexical analysis, made simple” or “Grammars and parsing, made simple”, from the side of those chapters.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">Each operator of x = a + b * c becomes one instruction; * sits lower in the tree, so it runs first.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#sdd">Definitions</a><a href="#expr">Expressions</a><a href="#inherited">Inherited</a><a href="#order">Evaluation order</a><a href="#parsing">During parsing</a><a href="#schemes">Schemes</a><a href="#types">Types</a><a href="#ir">Intermediate code</a><a href="#dag">DAGs</a><a href="#tac">Three-address code</a><a href="#ssa">SSA</a><a href="#backpatch">Backpatching</a><a href="#blocks">Basic blocks</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 SYNTAX-DIRECTED DEFINITIONS ============ -->
+<section id="sdd" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Syntax-directed definitions</h2>
+ <div class="text"><p>The parser checks that the tokens of a program fit the grammar, and finds their structure. That is not enough to compile the program. The compiler must also work out what the program means: the value of a constant expression, the type of every expression, an entry in the symbol table for every declared name, and in the end the code that does the work. <strong>Syntax-directed translation</strong> does all of this by following the structure that the parser found. The semantic analyzer and the intermediate code generator are built this way.</p>
+ <p>The idea has two parts:</p><ul class="pts">
+  <li>Give the grammar symbols <strong>attributes</strong>. An attribute is any piece of information that a symbol carries: a number, a type, a piece of code, or a pointer to a name’s entry in the symbol table. The attribute a of a symbol X is written <strong>X.a</strong>, as in E.val or id.entry.</li>
+  <li>Give the productions <strong>semantic rules</strong>. A rule says how to compute an attribute of one symbol of the production from the attributes of the others.</li>
+ </ul>
+ <p>A context-free grammar together with its attributes and semantic rules is a <strong>syntax-directed definition</strong>, or SDD.</p></div>
+ <h3>A desk calculator</h3>
+ <div class="text"><p>This SDD computes the value of an arithmetic expression typed on one line. The token <strong>n</strong> marks the end of the line, and digit.lexval is the value of a digit, which the lexical analyzer hands over with the token.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rule</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">L → E n</td><td data-l="Semantic rule">L.val = E.val</td></tr>
+   <tr><td data-l="Production">E → E<sub>1</sub> + T</td><td data-l="Semantic rule">E.val = E<sub>1</sub>.val + T.val</td></tr>
+   <tr><td data-l="Production">E → T</td><td data-l="Semantic rule">E.val = T.val</td></tr>
+   <tr><td data-l="Production">T → T<sub>1</sub> * F</td><td data-l="Semantic rule">T.val = T<sub>1</sub>.val × F.val</td></tr>
+   <tr><td data-l="Production">T → F</td><td data-l="Semantic rule">T.val = F.val</td></tr>
+   <tr><td data-l="Production">F → ( E )</td><td data-l="Semantic rule">F.val = E.val</td></tr>
+   <tr><td data-l="Production">F → digit</td><td data-l="Semantic rule">F.val = digit.lexval</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>When a non-terminal appears twice in a production, a subscript tells the two apart. In E → E<sub>1</sub> + T, E is the head and E<sub>1</sub> is the E of the body. Both are the same non-terminal E: the subscript only names the place. The token * is the multiplication sign of the language, while × in the rule is ordinary multiplication.</p></div>
+ <h3>Annotated parse trees</h3>
+ <div class="text"><p>A parse tree that shows the value of each attribute at its node is an <strong>annotated</strong>, or decorated, parse tree. To annotate a tree, go to each interior node and apply the rule of the production used there. The figure annotates the tree of 3 * 5 + 4 n.</p></div>
+ <figure><div id="fig-annot"></div><figcaption>The annotated parse tree of 3 * 5 + 4 n. Each val is computed from the values just below it, so the values rise from the digits to the root.</figcaption></figure>
+ <div class="text"><p>Start at the leaves. The three F nodes take the values of their digits: 3, 5 and 4. On the left, T → F copies 3 up, T → T<sub>1</sub> * F gives 3 × 5 = 15, and E → T copies 15 up. On the right, T → F copies 4 up. Then E → E<sub>1</sub> + T gives 15 + 4 = 19, and L → E n gives L.val = 19.</p></div>
+ <h3>Synthesized attributes</h3>
+ <div class="text"><p>Every rule of the desk calculator defines an attribute of the <strong>head</strong> of its production from attributes of the body. So the value at a node comes from the values at its children. Such an attribute is <strong>synthesized</strong>: a synthesized attribute of a node N is defined by the rule of the production at N, from attributes of N’s children and of N itself.</p>
+ <p>An SDD whose attributes are all synthesized is <strong>S-attributed</strong>. An S-attributed definition can be evaluated in one pass from the leaves up: visit the children of a node before the node itself. That is a <strong>post-order</strong> walk of the tree. Chapter 4 explains the order of evaluation in general, and Chapter 5 shows how a bottom-up parser makes this walk while it parses, without building the tree at all.</p></div>
+ <div class="box trick"><b>Trick</b><p>To evaluate an S-attributed definition by hand, work from the deepest nodes up: a node’s value is ready as soon as the values of all its children are. For a chain such as D → M D<sub>1</sub> | ε, start at the ε end, at the bottom of the chain, and climb.</p></div>
+ <h3>Side effects and attribute grammars</h3>
+ <div class="text"><p>Some rules do more than compute a value: they print something, or put a name into the symbol table. These are <strong>side effects</strong>. A rule such as print(E.val) for L → E n can be thought of as defining a dummy attribute of L. An SDD whose rules have no side effects at all is an <strong>attribute grammar</strong>: each of its rules is a pure function of attribute values.</p>
+ <p>Tokens get their attributes from the lexical analyzer: digit.lexval, num.value, id.entry. No semantic rule defines an attribute of a token.</p></div>
+ <div class="box trap"><b>Trap</b><p>An SDD says what to compute, not when. Its rules are not run from top to bottom like a program: each rule runs once the attributes it reads are known. A <strong>translation scheme</strong>, which puts actions at fixed places inside the productions, does fix the order (Chapter 6).</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider the following syntax-directed definition (SDD).</p><table class="stack"><thead><tr><th>Production</th><th>Semantic rule</th></tr></thead><tbody><tr><td data-l="Production">S → DHTU</td><td data-l="Semantic rule">{ S.val = D.val + H.val + T.val + U.val; }</td></tr><tr><td data-l="Production">D → “M”D<sub>1</sub></td><td data-l="Semantic rule">{ D.val = 5 + D<sub>1</sub>.val; }</td></tr><tr><td data-l="Production">D → ε</td><td data-l="Semantic rule">{ D.val = −5; }</td></tr><tr><td data-l="Production">H → “L”H<sub>1</sub></td><td data-l="Semantic rule">{ H.val = 5 * 10 + H<sub>1</sub>.val; }</td></tr><tr><td data-l="Production">H → ε</td><td data-l="Semantic rule">{ H.val = −10; }</td></tr><tr><td data-l="Production">T → “C”T<sub>1</sub></td><td data-l="Semantic rule">{ T.val = 5 * 100 + T<sub>1</sub>.val; }</td></tr><tr><td data-l="Production">T → ε</td><td data-l="Semantic rule">{ T.val = −5; }</td></tr><tr><td data-l="Production">U → “K”</td><td data-l="Semantic rule">{ U.val = 5; }</td></tr></tbody></table><p>Given “MMLK” as the input, which one of the following options is the CORRECT value computed by the SDD (in the attribute S.val)?</p><p>(A) 45 (B) 50 (C) 55 (D) 65</p></div>
+ <div class="text"><p>Each of D, H and T makes a chain, one level for each of its letters, that ends in ε. Evaluate each chain from its ε end:</p><ul class="pts">
+  <li>D for MM: D → ε gives −5, and each M adds 5. D.val = 5 + 5 − 5 = 5.</li>
+  <li>H for L: H → ε gives −10, and the L adds 5 × 10 = 50. H.val = 50 − 10 = 40.</li>
+  <li>T: the input has no C, so T → ε and T.val = −5.</li>
+  <li>U → K gives U.val = 5.</li>
+ </ul><p>S.val = 5 + 40 − 5 + 5 = 45. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the syntax directed translation given by the following grammar and semantic rules. Here N, I, F and B are non-terminals. N is the starting non-terminal, and #, 0 and 1 are lexical tokens corresponding to input letters “#”, “0” and “1”, respectively. X.val denotes the synthesized attribute (a numeric value) associated with a non-terminal X. I<sub>1</sub> and F<sub>1</sub> denote occurrences of I and F on the right hand side of a production, respectively. For the tokens 0 and 1, 0.val = 0 and 1.val = 1.</p><table class="stack"><thead><tr><th>Production</th><th>Semantic rule</th></tr></thead><tbody><tr><td data-l="Production">N → I # F</td><td data-l="Semantic rule">N.val = I.val + F.val</td></tr><tr><td data-l="Production">I → I<sub>1</sub> B</td><td data-l="Semantic rule">I.val = (2 × I<sub>1</sub>.val) + B.val</td></tr><tr><td data-l="Production">I → B</td><td data-l="Semantic rule">I.val = B.val</td></tr><tr><td data-l="Production">F → B F<sub>1</sub></td><td data-l="Semantic rule">F.val = ½(B.val + F<sub>1</sub>.val)</td></tr><tr><td data-l="Production">F → B</td><td data-l="Semantic rule">F.val = ½ B.val</td></tr><tr><td data-l="Production">B → 0</td><td data-l="Semantic rule">B.val = 0.val</td></tr><tr><td data-l="Production">B → 1</td><td data-l="Semantic rule">B.val = 1.val</td></tr></tbody></table><p>The value computed by the translation scheme for the input string</p><p>10#011</p><p>is ________. (Rounded off to three decimal places)</p></div>
+ <div class="text"><p>I reads the bits before # as a binary whole number: I → I<sub>1</sub> B doubles the value so far and adds the next bit. For 10, I = 1 and then 2 × 1 + 0 = 2.</p>
+ <p>F reads the bits after # as a binary fraction, starting from the right: F → B gives half of the last bit, and F → B F<sub>1</sub> gives half the sum of a bit and the value to its right. For 011, the last 1 gives 1/2 = 0.5, the middle 1 gives (1 + 0.5)/2 = 0.75, and the first 0 gives (0 + 0.75)/2 = 0.375.</p>
+ <p>N.val = 2 + 0.375 = 2.375, which is the binary number 10.011. <strong>Answer: 2.375</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>An SDD gives the grammar symbols attributes and the productions semantic rules. A synthesized attribute of a node is computed from its children (and the node itself); an SDD with only synthesized attributes is S-attributed, and a post-order walk evaluates it. An annotated parse tree shows every attribute’s value at its node. Tokens get their attributes from the lexical analyzer, and an SDD whose rules have no side effects is an attribute grammar.</p></div>
+</div></section>
+
+<!-- ============ 2 EXPRESSIONS ============ -->
+<section id="expr" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Expressions: the tree fixes the value</h2>
+ <div class="text"><p>Many GATE questions give an SDD for expressions and ask for the value of one expression. The rules are easy to apply. The catch is the shape of the tree: the same rules give different values on different trees, and the grammar decides the tree. It decides which operator binds tighter, and how a run of one operator is grouped.</p></div>
+ <h3>How a grammar fixes the tree</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Precedence.</strong> An operator handled by a non-terminal further from the start symbol binds tighter. Its nodes sit lower in the tree, so its rules are applied first.</li>
+  <li><strong>Associativity.</strong> A left-recursive production such as E → E<sub>1</sub> # T makes # left associative: a # b # c groups as (a # b) # c. A right-recursive production such as T → F &amp; T<sub>1</sub> makes &amp; right associative: a &amp; b &amp; c groups as a &amp; (b &amp; c).</li>
+  <li><strong>Meaning.</strong> The semantic rule, not the symbol, says what an operator does. A rule can give + the meaning of multiplication, or give a new symbol such as # any meaning at all.</li>
+ </ul></div>
+ <h3>A worked example</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rule</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">E → E<sub>1</sub> # T</td><td data-l="Semantic rule">E.val = E<sub>1</sub>.val × T.val</td></tr>
+   <tr><td data-l="Production">E → T</td><td data-l="Semantic rule">E.val = T.val</td></tr>
+   <tr><td data-l="Production">T → F &amp; T<sub>1</sub></td><td data-l="Semantic rule">T.val = F.val − T<sub>1</sub>.val</td></tr>
+   <tr><td data-l="Production">T → F</td><td data-l="Semantic rule">T.val = F.val</td></tr>
+   <tr><td data-l="Production">F → num</td><td data-l="Semantic rule">F.val = num.value</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>Take the expression 2 # 3 &amp; 4 &amp; 5 # 2. Here &amp; is handled by T, one level below E, so &amp; binds tighter than #. T → F &amp; T<sub>1</sub> is right recursive, so &amp; is right associative; E → E<sub>1</sub> # T is left recursive, so # is left associative. The expression therefore groups as ((2 # (3 &amp; (4 &amp; 5))) # 2), and that is exactly the shape of its parse tree.</p></div>
+ <figure><div id="fig-expr"></div><figcaption>The parse tree of 2 # 3 &amp; 4 &amp; 5 # 2 with the val of each E and T node. The &amp;s hang to the right and sit low; the #s lean to the left and end at the root.</figcaption></figure>
+ <div class="text"><p>Now evaluate from the inside out, using the rules: 4 &amp; 5 means 4 − 5 = −1. Then 3 &amp; (−1) means 3 − (−1) = 4. Then 2 # 4 means 2 × 4 = 8, and last 8 # 2 means 8 × 2 = 16. The value at the root is 16.</p></div>
+ <div class="box trick"><b>Trick</b><p>Bracket first, compute second. Take the levels of the grammar from the bottom, the tightest, up. At each level, bracket the operands of that level’s operator, grouping from the left for left recursion and from the right for right recursion. Then evaluate the innermost brackets first, using the semantic rules.</p></div>
+ <h3>Tables instead of grammars</h3>
+ <div class="text"><p>Some questions give a table of precedence and associativity instead of a grammar. The method is the same, because the table describes the tree that a grammar would build. The highest precedence is grouped first and sits lowest in the tree. The lowest precedence ends at the root and is applied last.</p>
+ <p>A quick way to place the root: take the operator of lowest precedence. If it is left associative, its <strong>last</strong> occurrence is the root; if it is right associative, its <strong>first</strong> occurrence is. Split the expression there, and do the same on each side.</p></div>
+ <div class="box trap"><b>Trap</b><p>Forget school arithmetic. In these questions + may bind tighter than *, and − may be right associative: then 9 − 4 − 2 means 9 − (4 − 2) = 7, not 3. Use only the grammar or the table.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Consider the following grammar along with translation rules.</p><table class="stack"><thead><tr><th>Production</th><th>Translation rule</th></tr></thead><tbody><tr><td data-l="Production">S → S<sub>1</sub> # T</td><td data-l="Translation rule">{S.val = S<sub>1</sub>.val * T.val}</td></tr><tr><td data-l="Production">S → T</td><td data-l="Translation rule">{S.val = T.val}</td></tr><tr><td data-l="Production">T → T<sub>1</sub> % R</td><td data-l="Translation rule">{T.val = T<sub>1</sub>.val ÷ R.val}</td></tr><tr><td data-l="Production">T → R</td><td data-l="Translation rule">{T.val = R.val}</td></tr><tr><td data-l="Production">R → id</td><td data-l="Translation rule">{R.val = id.val}</td></tr></tbody></table><p>Here # and % are operators and id is a token that represents an integer and id.val represents the corresponding integer value. The set of non-terminals is {S, T, R, P} and a subscripted non-terminal indicates an instance of the non-terminal.</p><p>Using this translation scheme, the computed value of S.val for root of the parse tree for the expression 20 # 10 % 5 # 8 % 2 % 2 is __________.</p></div>
+ <div class="text"><p># is handled by S, the start symbol, and % by T, one level lower, so % binds tighter. S → S<sub>1</sub> # T and T → T<sub>1</sub> % R are both left recursive, so both operators are left associative. The expression groups as (20 # (10 % 5)) # ((8 % 2) % 2).</p>
+ <p>The rules make # multiply and % divide. 10 % 5 means 10 ÷ 5, which is 2, and (8 % 2) % 2 means (8 ÷ 2) ÷ 2, which is 2 too. Then 20 # 2 means 20 × 2 = 40, and 40 # 2 means 40 × 2 = 80. <strong>Answer: 80</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>The attributes of three arithmetic operators in some programming language are given below.</p><table class="stack"><thead><tr><th>Operator</th><th>Precedence</th><th>Associativity</th><th>Arity</th></tr></thead><tbody><tr><td data-l="Operator">+</td><td data-l="Precedence">High</td><td data-l="Associativity">Left</td><td data-l="Arity">Binary</td></tr><tr><td data-l="Operator">−</td><td data-l="Precedence">Medium</td><td data-l="Associativity">Right</td><td data-l="Arity">Binary</td></tr><tr><td data-l="Operator">*</td><td data-l="Precedence">Low</td><td data-l="Associativity">Left</td><td data-l="Arity">Binary</td></tr></tbody></table><p>The value of the expression 2 − 5 + 1 − 7 * 3 in this language is _________ .</p></div>
+ <div class="text"><p>Here + binds tightest, then −, and * is applied last: the root is the *, and the expression is (2 − 5 + 1 − 7) * 3. Inside the brackets, + goes first: 5 + 1 = 6, which leaves 2 − 6 − 7. − is right associative: 2 − (6 − 7) = 2 − (−1) = 3. Then * multiplies: 3 × 3 = 9. <strong>Answer: 9</strong>.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider the operator precedence and associativity rules for the integer arithmetic operators given in the table below.</p><table class="stack"><thead><tr><th>Operator</th><th>Precedence</th><th>Associativity</th></tr></thead><tbody><tr><td data-l="Operator">+</td><td data-l="Precedence">Highest</td><td data-l="Associativity">Left</td></tr><tr><td data-l="Operator">−</td><td data-l="Precedence">High</td><td data-l="Associativity">Right</td></tr><tr><td data-l="Operator">*</td><td data-l="Precedence">Medium</td><td data-l="Associativity">Right</td></tr><tr><td data-l="Operator">/</td><td data-l="Precedence">Low</td><td data-l="Associativity">Right</td></tr></tbody></table><p>The value of the expression 3 + 1 + 5 * 2 / 7 + 2 − 4 − 7 − 6 / 2 as per the above rules is __________</p></div>
+ <div class="text"><p>The precedence runs from + (highest) through − and * to / (lowest), and −, * and / are right associative. Group the + signs first, from the left: 3 + 1 + 5 = 9 and 7 + 2 = 9, which leaves 9 * 2 / 9 − 4 − 7 − 6 / 2. Then the run of − signs, from the right: 9 − (4 − (7 − 6)) = 9 − (4 − 1) = 6, which leaves 9 * 2 / 6 / 2. Then * multiplies: 9 × 2 = 18, which leaves 18 / 6 / 2. Last the run of / signs, from the right: 18 / (6 / 2) = 18 / 3 = 6. <strong>Answer: 6</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>The grammar fixes the tree, and the rules fix the arithmetic. An operator handled further from the start symbol binds tighter; a left-recursive production makes its operator left associative, a right-recursive one right associative. Bracket the whole expression first, then evaluate the innermost brackets first with the semantic rules, whatever the symbols look like.</p></div>
+</div></section>
+
+<!-- ============ 3 INHERITED ATTRIBUTES ============ -->
+<section id="inherited" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Inherited attributes</h2>
+ <div class="text"><p>A synthesized attribute carries information up the tree. Some information has to travel the other way. In the declaration <code>float a, b, c;</code> the type is written once, on the left, but each of the three names needs it. The type has to flow down the tree and across it, to every name.</p>
+ <p>An attribute of a node N is <strong>inherited</strong> if it is defined by a rule of the production at N’s <strong>parent</strong>, where N is a symbol of the body. Such a rule can read attributes of the parent, of N’s siblings and of N itself.</p></div>
+ <h3>Types in a declaration</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rules</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">D → T L</td><td data-l="Semantic rules">L.inh = T.type</td></tr>
+   <tr><td data-l="Production">T → int</td><td data-l="Semantic rules">T.type = integer</td></tr>
+   <tr><td data-l="Production">T → float</td><td data-l="Semantic rules">T.type = float</td></tr>
+   <tr><td data-l="Production">L → L<sub>1</sub> , id</td><td data-l="Semantic rules">L<sub>1</sub>.inh = L.inh; addType(id.entry, L.inh)</td></tr>
+   <tr><td data-l="Production">L → id</td><td data-l="Semantic rules">addType(id.entry, L.inh)</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>T.type is synthesized: it is defined at T’s own production, from the keyword below it. L.inh is inherited: it is defined at the parent’s production. In D → T L it comes from L’s sibling T, and in L → L<sub>1</sub> , id each list hands it down to the shorter list inside it. addType is a side effect that writes a name’s type into its symbol-table entry, so it runs once for each name.</p></div>
+ <figure><div id="fig-decl"></div><figcaption>The annotated tree of float a, b, c. The type is synthesized at T, passed across to L and then down the chain of lists, and each list gives it to its own name.</figcaption></figure>
+ <div class="text"><p>For float a, b, c: T.type = float; D passes it to the top L as L.inh; each L passes it to the L inside it; and the three addType calls record a, b and c as float.</p></div>
+ <h3>Keeping left associativity without left recursion</h3>
+ <div class="text"><p>A top-down parser cannot use the left-recursive production E → E<sub>1</sub> + T, so the grammar is rewritten as E → T E′, E′ → + T E′ | ε (left recursion removal). In the new tree, the pieces of 9 + 5 + 2 hang to the right, but the sum must still be worked out from the left. An inherited attribute solves this. E′ is given the total so far as E′.inh, adds its own T, and passes the new total down; at the bottom, E′ → ε hands the final total back up as the synthesized attribute E′.syn.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rules</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">E → T E′</td><td data-l="Semantic rules">E′.inh = T.val; E.val = E′.syn</td></tr>
+   <tr><td data-l="Production">E′ → + T E′<sub>1</sub></td><td data-l="Semantic rules">E′<sub>1</sub>.inh = E′.inh + T.val; E′.syn = E′<sub>1</sub>.syn</td></tr>
+   <tr><td data-l="Production">E′ → ε</td><td data-l="Semantic rules">E′.syn = E′.inh</td></tr>
+   <tr><td data-l="Production">T → num</td><td data-l="Semantic rules">T.val = num.value</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>For 9 + 5 + 2 the inherited totals going down are 9, then 9 + 5 = 14, then 14 + 2 = 16, and 16 comes back up as E′.syn and E.val. With − in place of +, the same pattern gives 9 − 5 − 2 = (9 − 5) − 2 = 2, the correct left-associative value. A rule that only combined the values below each E′ node would compute 9 − (5 − 2) = 6 instead.</p></div>
+ <div class="box trick"><b>Trick</b><p>To tell the two kinds apart, look at the left side of each rule. If it defines an attribute of the <strong>head</strong> of the production, the attribute is synthesized. If it defines an attribute of a symbol in the <strong>body</strong>, the attribute is inherited.</p></div>
+ <div class="box trap"><b>Trap</b><p>Tokens have only synthesized attributes, supplied by the lexical analyzer. And “inherited” does not mean “copied from the parent”: an inherited attribute may also read the siblings, as L.inh = T.type does.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Consider the following grammar and the semantic actions to support the inherited type declaration attributes. Let X<sub>1</sub>, X<sub>2</sub>, X<sub>3</sub>, X<sub>4</sub>, X<sub>5</sub>, and X<sub>6</sub> be the placeholders for the non-terminals D, T, L or L<sub>1</sub> in the following table:</p><table class="stack"><thead><tr><th>Production rule</th><th>Semantic action</th></tr></thead><tbody><tr><td data-l="Production rule">D → T L</td><td data-l="Semantic action">X<sub>1</sub>.type = X<sub>2</sub>.type</td></tr><tr><td data-l="Production rule">T → int</td><td data-l="Semantic action">T.type = int</td></tr><tr><td data-l="Production rule">T → float</td><td data-l="Semantic action">T.type = float</td></tr><tr><td data-l="Production rule">L → L<sub>1</sub> , id</td><td data-l="Semantic action">X<sub>3</sub>.type = X<sub>4</sub>.type<br>addType(id.entry, X<sub>5</sub>.type)</td></tr><tr><td data-l="Production rule">L → id</td><td data-l="Semantic action">addType(id.entry, X<sub>6</sub>.type)</td></tr></tbody></table><p>Which one of the following are the appropriate choices for X<sub>1</sub>, X<sub>2</sub>, X<sub>3</sub> and X<sub>4</sub>?</p><p>(A) X<sub>1</sub> = L, X<sub>2</sub> = T, X<sub>3</sub> = L<sub>1</sub>, X<sub>4</sub> = L (B) X<sub>1</sub> = T, X<sub>2</sub> = L, X<sub>3</sub> = L<sub>1</sub>, X<sub>4</sub> = T (C) X<sub>1</sub> = L, X<sub>2</sub> = L, X<sub>3</sub> = L<sub>1</sub>, X<sub>4</sub> = T (D) X<sub>1</sub> = T, X<sub>2</sub> = L, X<sub>3</sub> = T, X<sub>4</sub> = L<sub>1</sub></p></div>
+ <div class="text"><p>In D → T L the type is known at T and needed by the names in L, so the rule is L.type = T.type: X<sub>1</sub> = L and X<sub>2</sub> = T. In L → L<sub>1</sub> , id the inner list gets the same type from its parent, L<sub>1</sub>.type = L.type, so X<sub>3</sub> = L<sub>1</sub> and X<sub>4</sub> = L, and each name gets L.type too (X<sub>5</sub> = X<sub>6</sub> = L). The type flows from T down the list: an inherited attribute. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider the following two syntax-directed definitions SDD1 and SDD2 for type declarations.</p><p>SDD1</p><table class="stack"><thead><tr><th>Grammar (G1)</th><th>Semantic Rules</th></tr></thead><tbody><tr><td data-l="Grammar (G1)">D → T V</td><td data-l="Semantic Rules">D.type = T.type; V.type = T.type</td></tr><tr><td data-l="Grammar (G1)">T → int</td><td data-l="Semantic Rules">T.type = int</td></tr><tr><td data-l="Grammar (G1)">T → float</td><td data-l="Semantic Rules">T.type = float</td></tr><tr><td data-l="Grammar (G1)">V → V<sub>1</sub> id</td><td data-l="Semantic Rules">V<sub>1</sub>.type = V.type; put(id.entry, V.type)</td></tr><tr><td data-l="Grammar (G1)">V → id</td><td data-l="Semantic Rules">put(id.entry, V.type)</td></tr></tbody></table><p>SDD2</p><table class="stack"><thead><tr><th>Grammar (G2)</th><th>Semantic Rules</th></tr></thead><tbody><tr><td data-l="Grammar (G2)">D → D<sub>1</sub> id</td><td data-l="Semantic Rules">D.type = D<sub>1</sub>.type; put(id.entry, D<sub>1</sub>.type)</td></tr><tr><td data-l="Grammar (G2)">D → T id</td><td data-l="Semantic Rules">D.type = T.type; put(id.entry, T.type)</td></tr><tr><td data-l="Grammar (G2)">T → int</td><td data-l="Semantic Rules">T.type = int</td></tr><tr><td data-l="Grammar (G2)">T → float</td><td data-l="Semantic Rules">T.type = float</td></tr></tbody></table><p>D is the start symbol, and int, float and id are the three terminals. The non-terminal V<sub>1</sub> is the same as V and the non-terminal D<sub>1</sub> is the same as D. Here, the subscript is used to differentiate the grammar symbols on the two sides of a production. The function put updates the symbol table with the type information for an identifier.</p><p>Let P and Q be the languages specified by grammars G1 and G2, respectively.</p><p>Which of the following statements is/are true?</p><p>(A) The languages P and Q are the same (B) SDD2 is S-attributed and contains only synthesized attributes (C) SDD1 is L-attributed and contains only inherited attributes (D) The specifications of SDD1 and SDD2 are such that the same entries get added to the symbol table</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) is true. Both grammars give a type followed by one or more names: int or float, then id id … id.</li>
+  <li>(B) is true. In SDD2, D.type and T.type are each defined in a production whose head is D or T, so both are synthesized, and the calls to put read only attributes of the body.</li>
+  <li>(C) is false. In SDD1, V.type is inherited: it is defined in D → T V and in V → V<sub>1</sub> id, where V is in the body. But T.type and D.type are synthesized. SDD1 is L-attributed, but it does not contain only inherited attributes.</li>
+  <li>(D) is true. For int a b c, SDD1 passes int down the chain of Vs and puts a, b and c as int; SDD2 passes int up the chain of Ds and puts a, b and c as int too. The same three entries are added.</li>
+ </ul><p>SDD2 shows the general idea: by changing the grammar, a value that flowed down as an inherited attribute can flow up as a synthesized one. <strong>Answer: (A), (B) and (D)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>An inherited attribute of a node is defined at its parent’s production, from the parent, the siblings and the node itself; it carries information down and across the tree, like the declared type in float a, b, c. Synthesized attributes carry information up. Removing left recursion keeps left associativity only if an inherited attribute carries the running value down. Tokens have only synthesized attributes.</p></div>
+</div></section>
+
+<!-- ============ 4 EVALUATION ORDER ============ -->
+<section id="order" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Evaluation order: S-attributed and L-attributed definitions</h2>
+ <div class="text"><p>An SDD does not say in what order to run its rules. A rule can run only after every attribute it reads has a value, so the order has to come from the dependencies between the attributes.</p></div>
+ <h3>Dependency graphs</h3>
+ <div class="text"><p>For one parse tree, the <strong>dependency graph</strong> has a node for each attribute of each node of the tree (each <strong>attribute instance</strong>). It has an edge from X.a to Y.b whenever the rule that computes Y.b reads X.a. A side effect such as addType is given a node of its own, for a dummy attribute.</p>
+ <p>Any order of evaluation must follow every edge: an attribute comes after all the attributes it reads. Such an order is a <strong>topological order</strong> of the graph. The figure shows the graph for 9 + 5 + 2 under the E′ definition of Chapter 3, with the nodes numbered in one topological order.</p></div>
+ <figure><div id="fig-dep"></div><figcaption>The dependency graph of 9 + 5 + 2 under the E′ definition. The inherited totals run down the right side (7 to 9); the synthesized result runs back up (10 to 13).</figcaption></figure>
+ <div class="text"><p>If the graph of some tree has a <strong>cycle</strong>, no order works: every attribute on the cycle waits for another one on it. Deciding whether an SDD can give a cycle for any of its trees is possible, but it takes exponential time. Compilers avoid the question by using two classes of SDDs that can never have a cycle.</p></div>
+ <h3>S-attributed definitions</h3>
+ <div class="text"><p>An SDD is <strong>S-attributed</strong> if all its attributes are synthesized. Every edge then goes from a child up to its parent, so a post-order walk is a topological order: evaluate each node’s attributes after its children’s. A bottom-up parser makes exactly this walk.</p></div>
+ <h3>L-attributed definitions</h3>
+ <div class="text"><p>In an <strong>L-attributed</strong> definition every attribute is either synthesized, or inherited under a limit. For a production A → X<sub>1</sub> X<sub>2</sub> … X<sub>n</sub>, a rule for an inherited attribute of X<sub>i</sub> may read only:</p><ul class="pts">
+  <li>inherited attributes of the head A;</li>
+  <li>attributes, inherited or synthesized, of X<sub>1</sub>, X<sub>2</sub>, …, X<sub>i−1</sub>: the symbols to the <strong>left</strong> of X<sub>i</sub>;</li>
+  <li>attributes of X<sub>i</sub> itself, as long as they form no cycle.</li>
+ </ul><p>It may not read anything of X<sub>i+1</sub> … X<sub>n</sub> to its right, and it may not read a synthesized attribute of the head A. Rules for synthesized attributes have no limit. The L stands for left: information flows from left to right, and never back.</p></div>
+ <figure><div id="fig-lrule"></div><figcaption>What an inherited attribute of X<sub>2</sub> in A → X<sub>1</sub> X<sub>2</sub> X<sub>3</sub> may read: A’s inherited attributes and anything of X<sub>1</sub>. Reading X<sub>3</sub>, to its right, or A’s synthesized attribute breaks the L.</figcaption></figure>
+ <div class="text"><p>An L-attributed definition can be evaluated in one <strong>depth-first, left-to-right</strong> walk of the tree. At each node, compute the inherited attributes of a child just before visiting it, visit the children from left to right, and compute the node’s synthesized attributes when leaving it. When a child is reached, everything to its left is finished, so its inherited attributes can be computed. Every S-attributed definition is L-attributed: with no inherited attributes, there is nothing to limit.</p></div>
+ <div class="box trick"><b>Trick</b><p>To classify a set of rules, take them one at a time. A rule that defines an attribute of the head is synthesized: fine for L, and fine for S if it reads only the body. A rule that defines an attribute of a body symbol X<sub>i</sub> is inherited: it rules out S at once, and it is fine for L only if it reads nothing to the right of X<sub>i</sub> and no synthesized attribute of the head.</p></div>
+ <div class="box trap"><b>Trap</b><p>Since every S-attributed definition is L-attributed, an option such as “S-attributed but not L-attributed” is always false. And an inherited attribute may read a sibling on its left: that does not break the L.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Given the following syntax directed translation rules:</p><p>Rule 1: R → AB {B.i = R.i − 1; A.i = B.i; R.i = A.i + 1;}</p><p>Rule 2: P → CD {P.i = C.i + D.i; D.i = C.i + 2;}</p><p>Rule 3: Q → EF {Q.i = E.i + F.i;}</p><p>Which ONE is the CORRECT option among the following?</p><p>(A) Rule 1 is S-attributed and L-attributed; Rule 2 is S-attributed and not L-attributed; Rule 3 is neither S-attributed nor L-attributed (B) Rule 1 is neither S-attributed nor L-attributed; Rule 2 is S-attributed and L-attributed; Rule 3 is S-attributed and L-attributed (C) Rule 1 is neither S-attributed nor L-attributed; Rule 2 is not S-attributed and is L-attributed; Rule 3 is S-attributed and L-attributed (D) Rule 1 is S-attributed and not L-attributed; Rule 2 is not S-attributed and is L-attributed; Rule 3 is S-attributed and L-attributed</p></div>
+ <div class="text"><ul class="pts">
+  <li>Rule 1: R.i = A.i + 1 defines R.i at the head, from the body, so R.i acts as a synthesized attribute. B.i = R.i − 1 makes an inherited attribute read it, and A.i = B.i makes A read B, the symbol to its right. The rules even form a cycle: R.i needs A.i, which needs B.i, which needs R.i. Rule 1 is neither S- nor L-attributed.</li>
+  <li>Rule 2: D.i = C.i + 2 is an inherited attribute of D that reads C, to its left. That is allowed in an L-attributed definition but not in an S-attributed one. P.i = C.i + D.i is synthesized. Rule 2 is L-attributed and not S-attributed.</li>
+  <li>Rule 3: Q.i = E.i + F.i is synthesized, so Rule 3 is S-attributed, and therefore L-attributed too.</li>
+ </ul><p><strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider the productions A → PQ and A → XY. Each of the five non-terminals A, P, Q, X, and Y has two attributes: s is a synthesized attribute, and i is an inherited attribute. Consider the following rules.</p><p>Rule 1: P.i = A.i + 2, Q.i = P.i + A.i, and A.s = P.s + Q.s</p><p>Rule 2: X.i = A.i + Y.s and Y.i = X.s + A.i</p><p>Which one of the following is TRUE?</p><p>(A) Both Rule 1 and Rule 2 are L-attributed. (B) Only Rule 1 is L-attributed. (C) Only Rule 2 is L-attributed. (D) Neither Rule 1 nor Rule 2 is L-attributed.</p></div>
+ <div class="text"><p>Rule 1: P.i reads A.i, an inherited attribute of the head; Q.i reads P.i, from the symbol to its left, and A.i; and A.s is synthesized. Every rule keeps to the limits, so Rule 1 is L-attributed. Rule 2: X.i = A.i + Y.s reads Y, the symbol to the right of X, so Rule 2 is not L-attributed (Y.i = X.s + A.i on its own would be fine). <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>Every evaluation order must follow the dependency graph, so it is a topological order; a cycle means no order exists. S-attributed: only synthesized attributes, evaluated in post-order. L-attributed: an inherited attribute of X<sub>i</sub> in A → X<sub>1</sub> … X<sub>n</sub> reads only A’s inherited attributes, the symbols to its left and itself, so one depth-first, left-to-right walk evaluates it. Every S-attributed definition is L-attributed.</p></div>
+</div></section>
+
+<!-- ============ 5 DURING PARSING ============ -->
+<section id="parsing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Evaluating attributes while parsing</h2>
+ <div class="text"><p>A compiler rarely builds the whole parse tree and then walks it. It evaluates the attributes while it parses, in the order in which the parser meets the nodes. Which definitions can be handled this way depends on the kind of parser.</p></div>
+ <h3>S-attributed definitions with a bottom-up parser</h3>
+ <div class="text"><p>A bottom-up parser builds the tree in post-order: a reduction by A → β creates the node for A after all the nodes of β. That is exactly the order that an S-attributed definition needs. The parser keeps a <strong>value stack</strong> beside its stack of symbols, so that each symbol on the stack has its attribute value next to it. On a reduction by A → X<sub>1</sub> … X<sub>r</sub>, the values of X<sub>1</sub> to X<sub>r</sub> are the top r entries. The parser computes A’s value from them, pops the r entries and pushes A with its value. For the desk calculator, the rule of T → T<sub>1</sub> * F becomes:</p></div>
+ <pre class="calc">T → T1 * F {
+  val[top-2] = val[top-2]
+             * val[top];
+  top = top - 2;
+}</pre>
+ <div class="text"><p>Here val[top] is F’s value and val[top−2] is T<sub>1</sub>’s; the * token in between has no value. The trace below parses 3 * 5 + 4, where _ marks a token that has no value.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Stack</th><th>Values</th><th>Input</th><th>Action</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Stack">$</td><td data-l="Values"></td><td data-l="Input">3 * 5 + 4 $</td><td data-l="Action">shift</td></tr>
+   <tr><td data-l="Stack">$ digit</td><td data-l="Values">3</td><td data-l="Input">* 5 + 4 $</td><td data-l="Action">reduce F → digit</td></tr>
+   <tr><td data-l="Stack">$ F</td><td data-l="Values">3</td><td data-l="Input">* 5 + 4 $</td><td data-l="Action">reduce T → F</td></tr>
+   <tr><td data-l="Stack">$ T</td><td data-l="Values">3</td><td data-l="Input">* 5 + 4 $</td><td data-l="Action">shift</td></tr>
+   <tr><td data-l="Stack">$ T *</td><td data-l="Values">3 _</td><td data-l="Input">5 + 4 $</td><td data-l="Action">shift</td></tr>
+   <tr><td data-l="Stack">$ T * digit</td><td data-l="Values">3 _ 5</td><td data-l="Input">+ 4 $</td><td data-l="Action">reduce F → digit</td></tr>
+   <tr><td data-l="Stack">$ T * F</td><td data-l="Values">3 _ 5</td><td data-l="Input">+ 4 $</td><td data-l="Action">reduce T → T * F</td></tr>
+   <tr><td data-l="Stack">$ T</td><td data-l="Values">15</td><td data-l="Input">+ 4 $</td><td data-l="Action">reduce E → T</td></tr>
+   <tr><td data-l="Stack">$ E</td><td data-l="Values">15</td><td data-l="Input">+ 4 $</td><td data-l="Action">shift</td></tr>
+   <tr><td data-l="Stack">$ E +</td><td data-l="Values">15 _</td><td data-l="Input">4 $</td><td data-l="Action">shift</td></tr>
+   <tr><td data-l="Stack">$ E + digit</td><td data-l="Values">15 _ 4</td><td data-l="Input">$</td><td data-l="Action">reduce F → digit</td></tr>
+   <tr><td data-l="Stack">$ E + F</td><td data-l="Values">15 _ 4</td><td data-l="Input">$</td><td data-l="Action">reduce T → F</td></tr>
+   <tr><td data-l="Stack">$ E + T</td><td data-l="Values">15 _ 4</td><td data-l="Input">$</td><td data-l="Action">reduce E → E + T</td></tr>
+   <tr><td data-l="Stack">$ E</td><td data-l="Values">19</td><td data-l="Input">$</td><td data-l="Action">accept</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>The values change only at the reductions: 3 and 5 become 15 when T * F is reduced, and 15 and 4 become 19 when E + T is reduced.</p></div>
+ <h3>L-attributed definitions with a top-down parser</h3>
+ <div class="text"><p>A recursive descent parser has one function for each non-terminal, and its calls visit the tree depth first, from left to right: exactly the order an L-attributed definition needs. Give each function the <strong>inherited</strong> attributes of its non-terminal as <strong>parameters</strong>, and make it <strong>return</strong> the <strong>synthesized</strong> ones. For the E′ definition of Chapter 3:</p></div>
+ <pre class="calc">int Eprime(int inh) {
+  if (next == '+') {
+    match('+');
+    int t = T();
+    return Eprime(inh + t);
+  }
+  return inh;      /* E′ → ε */
+}
+int E() {
+  int t = T();
+  return Eprime(t);
+}</pre>
+ <div class="text"><p>The parameter inh is E′.inh, the value passed to the recursive call is E′<sub>1</sub>.inh, and the value returned is E′.syn. A table-driven LL(1) parser can do the same by keeping records for the attributes on its stack.</p></div>
+ <h3>L-attributed definitions with a bottom-up parser</h3>
+ <div class="text"><p>Inherited attributes are harder for a bottom-up parser, because while it works on the body of a production it does not yet know which production it is in. The standard fix puts a <strong>marker</strong> non-terminal M → ε in front of each symbol that has inherited attributes. The reduction by M → ε happens just before that symbol is parsed. Its action computes the inherited attribute from values already on the stack and leaves the result on the stack, where the symbol after it can find it.</p>
+ <p>If the grammar is LL(1), the grammar with the markers added is LR(1), so every L-attributed definition on an LL(1) grammar can be evaluated bottom-up. For a grammar that is LR(1) but not LL(1), the markers can bring conflicts: the parser may have to reduce M → ε before it can tell which production it is in. So not every L-attributed definition on an LR(1) grammar can be evaluated bottom-up.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Definition</th><th>Parser</th><th>How</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Definition">S-attributed</td><td data-l="Parser">Bottom-up (LR)</td><td data-l="How">A value stack; compute the head’s value at each reduction</td></tr>
+   <tr><td data-l="Definition">S-attributed, on an LL(1) grammar</td><td data-l="Parser">Top-down</td><td data-l="How">Each function returns its synthesized values</td></tr>
+   <tr><td data-l="Definition">L-attributed, on an LL(1) grammar</td><td data-l="Parser">Top-down (recursive descent, LL(1))</td><td data-l="How">Inherited attributes as parameters, synthesized ones as return values</td></tr>
+   <tr><td data-l="Definition">L-attributed, on an LL(1) grammar</td><td data-l="Parser">Bottom-up</td><td data-l="How">Marker non-terminals M → ε</td></tr>
+   <tr><td data-l="Definition">L-attributed, on an LR(1) grammar</td><td data-l="Parser">Bottom-up</td><td data-l="How">Not always: markers can bring conflicts</td></tr>
+  </tbody></table></div>
+ <div class="box trick"><b>Trick</b><p>Bottom-up parsers suit synthesized attributes: each reduction computes the head’s value from the values on top of the stack. Top-down parsers suit inherited attributes: pass them down as parameters.</p></div>
+ <div class="box trap"><b>Trap</b><p>Watch the words “no” and “all”. “No L-attributed definition can be evaluated bottom-up” is false, because every S-attributed definition is L-attributed. “All L-attributed definitions on LR(1) grammars can be evaluated bottom-up” is false too. The true statement lies between: those on LL(1) grammars all can.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Which of the following statements is/are FALSE?</p><p>(A) An attribute grammar is a syntax-directed definition (SDD) in which the functions in the semantic rules have no side effects (B) The attributes in a L-attributed definition cannot always be evaluated in a depth-first order (C) Synthesized attributes can be evaluated by a bottom-up parser as the input is parsed (D) All L-attributed definitions based on LR(1) grammar can be evaluated using a bottom-up parsing strategy</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) is true: it is the definition of an attribute grammar.</li>
+  <li>(B) is false: an L-attributed definition can always be evaluated in one depth-first, left-to-right walk. That is what the L promises.</li>
+  <li>(C) is true: an LR parser computes each synthesized attribute when it reduces.</li>
+  <li>(D) is false: markers keep an LL(1) grammar LR(1), but on an LR(1) grammar that is not LL(1) a marker can bring a conflict.</li>
+ </ul><p>The false statements are (B) and (D). <strong>Answer: (B) and (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Which of the following statements are TRUE?</p><p>I. There exist parsing algorithms for some programming languages whose complexities are less than Θ(n<sup>3</sup>).<br>II. A programming language which allows recursion can be implemented with static storage allocation.<br>III. No L-attributed definition can be evaluated in the framework of bottom-up parsing.<br>IV. Code improving transformations can be performed at both source language and intermediate code level.</p><p>(A) I and II (B) I and IV (C) III and IV (D) I, III and IV</p></div>
+ <div class="text"><ul class="pts">
+  <li>I is true: LL(1) and LR(1) parsers take linear time, far less than Θ(n<sup>3</sup>).</li>
+  <li>II is false: with recursion, one function can be active several times at once, and each activation needs its own copy of its local variables, which static allocation cannot give.</li>
+  <li>III is false: every S-attributed definition is L-attributed and is evaluated bottom-up, at the reductions; L-attributed definitions on LL(1) grammars can be too, with markers.</li>
+  <li>IV is true: code can be improved on the source program and on the intermediate code.</li>
+ </ul><p><strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>An LR parser evaluates an S-attributed definition at its reductions, with a value stack beside its stack of symbols. A recursive descent parser evaluates an L-attributed definition by passing inherited attributes as parameters and returning synthesized ones. Bottom-up evaluation of inherited attributes uses marker non-terminals M → ε; it works for every L-attributed definition on an LL(1) grammar, but not for every one on an LR(1) grammar.</p></div>
+</div></section>
+
+<!-- ============ 6 TRANSLATION SCHEMES ============ -->
+<section id="schemes" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Translation schemes</h2>
+ <div class="text"><p>A <strong>syntax-directed translation scheme</strong> (SDT) writes program fragments, called <strong>semantic actions</strong>, inside the production bodies, in braces, at the place where they should run. Where an SDD only says what to compute, an SDT also says when. The rule is simple: an action runs as soon as everything to its left in the body has been recognized.</p></div>
+ <h3>Infix to postfix</h3>
+ <div class="text"><p>This scheme prints an expression in postfix form, with each operator after its two operands:</p></div>
+ <pre class="calc">E → E1 + T  { print('+') }
+E → E1 − T  { print('−') }
+E → T
+T → 0  { print('0') }
+  …
+T → 9  { print('9') }</pre>
+ <div class="text"><p>To see what it does for 9 − 5 + 2, draw the parse tree and hang each action as an extra leaf, at its place in the body. Then walk the tree depth first, from left to right, and run each action when the walk reaches it. Reading the leaves from left to right gives the same order.</p></div>
+ <figure><div id="fig-postfix"></div><figcaption>The parse tree of 9 − 5 + 2 with its actions hung as extra leaves. Read from left to right, the actions print 9 5 − 2 +.</figcaption></figure>
+ <div class="text"><p>The walk prints 9, then 5, then −, then 2, and then +: the postfix form 9 5 − 2 +. Each operator is printed after both of its operands, because its action sits at the right end of its production.</p></div>
+ <h3>When actions run in a bottom-up parser</h3>
+ <div class="text"><p>When every action sits at the right end of its production, the scheme is a <strong>postfix SDT</strong>. A bottom-up parser runs each action when it reduces by that production. Its reductions come in post-order, children before parents and left before right, so the output is the actions of the reductions in the order the parser makes them. Every S-attributed definition on an LR grammar can be run this way: put each production’s rules, as one action, at its right end.</p></div>
+ <h3>Actions in the middle of a body</h3>
+ <div class="text"><p>An action between two symbols, as in B → X { a } Y, runs after X has been recognized and before Y is. A top-down parser simply runs it at that point. A bottom-up parser can run code only when it reduces, so it replaces the action by a <strong>marker</strong>: B → X M Y with M → ε { a }. The reduction by M → ε happens just after X, which is when the action should run. If the marker brings a conflict, that bottom-up parser cannot run the scheme.</p>
+ <p>The place of an action also decides the translation. With <code>{ print('+') }</code> at the right end of E → E<sub>1</sub> + T, the scheme prints postfix. At the start, E → <code>{ print('+') }</code> E<sub>1</sub> + T, it prints prefix: + − 9 5 2 for 9 − 5 + 2. Between E<sub>1</sub> and T it prints the infix form again.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find what a scheme prints, draw the parse tree, hang each action as a leaf at its place, and read the leaves from left to right. For a postfix scheme run by a bottom-up parser, this is simply the order of the reductions: list them, and write down each one’s action.</p></div>
+ <div class="box trap"><b>Trap</b><p>The first thing printed comes from the deepest, leftmost reduction, not from the root. An action at the right end of a production prints after everything below it, so the root’s action prints last.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following Syntax Directed Translation Scheme (SDTS), with non-terminals {S, A} and terminals {a, b}.</p><p>S → aA { print 1 }<br>S → a { print 2 }<br>A → Sb { print 3 }</p><p>Using the above SDTS, the output printed by a bottom-up parser, for the input aab is:</p><p>(A) 1 3 2 (B) 2 2 3 (C) 2 3 1 (D) syntax error</p></div>
+ <div class="text"><p>A bottom-up parser runs each action when it reduces by that production. For aab the tree is S → a A, with A → S b and the inner S → a. The first reduction is S → a, for the second a: print 2. Then S b is reduced to A: print 3. Last, a A is reduced to S: print 1. The output is 2 3 1. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>A translation scheme puts actions inside the production bodies, and an action runs when everything to its left has been recognized. To trace a scheme, hang the actions as leaves and walk the tree depth first, from left to right. A postfix scheme, with every action at a right end, runs at the reductions of a bottom-up parser, in post-order. A bottom-up parser runs an action in the middle of a body through a marker M → ε.</p></div>
+</div></section>
+
+<!-- ============ 7 TYPE CHECKING ============ -->
+<section id="types" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Type checking</h2>
+ <div class="text"><p>Type checking is the main job of the semantic analyzer. It makes sure that every operator is applied to operands of the right kind: arithmetic to numbers, ! and &amp;&amp; to booleans, an index to an array, a call to a function with the right number and types of arguments. A type error found at compile time saves a crash or a wrong answer at run time.</p></div>
+ <h3>Type expressions</h3>
+ <div class="text"><p>The checker writes types as <strong>type expressions</strong>:</p><ul class="pts">
+  <li>basic types: boolean, char, integer, float and void;</li>
+  <li>array(n, t), an array of n elements of type t. The C declaration <code>int a[2][3];</code> gives a the type array(2, array(3, integer)): an array of 2 rows, each an array of 3 integers;</li>
+  <li>pointer(t), a pointer to a value of type t;</li>
+  <li>s → t, a function from arguments of type s to a result of type t, and s × t for a pair of arguments;</li>
+  <li>record(…) for a structure, with the names and types of its fields.</li>
+ </ul></div>
+ <h3>Checking with a translation scheme</h3>
+ <div class="text"><p>Declarations record the type of each name in the symbol table, with a side effect such as addType (Chapter 3). Expressions get a synthesized attribute type, computed from the types of their parts:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rule</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">E → num</td><td data-l="Semantic rule">E.type = integer</td></tr>
+   <tr><td data-l="Production">E → id</td><td data-l="Semantic rule">E.type = lookup(id.entry)</td></tr>
+   <tr><td data-l="Production">E → E<sub>1</sub> + E<sub>2</sub></td><td data-l="Semantic rule">if E<sub>1</sub>.type = integer and E<sub>2</sub>.type = integer then integer, else type_error</td></tr>
+   <tr><td data-l="Production">E → E<sub>1</sub> [ E<sub>2</sub> ]</td><td data-l="Semantic rule">if E<sub>2</sub>.type = integer and E<sub>1</sub>.type = array(s, t) then t, else type_error</td></tr>
+   <tr><td data-l="Production">E → * E<sub>1</sub></td><td data-l="Semantic rule">if E<sub>1</sub>.type = pointer(t) then t, else type_error</td></tr>
+   <tr><td data-l="Production">E → E<sub>1</sub> ( E<sub>2</sub> )</td><td data-l="Semantic rule">if E<sub>1</sub>.type = s → t and E<sub>2</sub>.type = s then t, else type_error</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>The rule for E → id is the link between declarations and uses: it looks the name up in the symbol table and takes the type that the declaration recorded there. Without it, the checker would have no idea what a name is.</p></div>
+ <h3>Conversions, overloading and run-time checks</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Coercion.</strong> Many languages allow i + f with i an integer and f a float. The checker widens the integer to a float, inserting a conversion into the code, and gives the sum the type float. A conversion made automatically like this is a coercion; one written by the programmer is a cast.</li>
+  <li><strong>Overloading.</strong> One symbol can have several meanings, such as + on integers and on floats. The types of the operands pick the meaning.</li>
+  <li><strong>Static and dynamic checking.</strong> Checks made by the compiler are static; checks made while the program runs are dynamic. Some checks can only be dynamic, such as whether a computed array index is inside the bounds. A language is <strong>strongly typed</strong> if its compiler guarantees that the programs it accepts run without type errors.</li>
+  <li><strong>Type equivalence.</strong> Under structural equivalence two types are the same if their type expressions are the same; under name equivalence, only if they have the same name.</li>
+ </ul></div>
+ <div class="box trick"><b>Trick</b><p>In a type-checking question, follow one name from its declaration to its use. If the rule for E → id does not look the name up, every name gets the same type, whatever its declaration said.</p></div>
+ <div class="box trap"><b>Trap</b><p>Type checking needs facts from the declarations, which come earlier in the program, and a context-free grammar cannot carry them that far. That is why the checker uses the symbol table: the declaration’s action writes the type there, and each use reads it back.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following grammar (that admits a series of declarations, followed by expressions) and the associated syntax directed translation (SDT) actions, given as pseudo-code:</p><p>P → D<sup>*</sup> E<sup>*</sup><br>D → int ID {record that ID.lexeme is of type int}<br>D → bool ID {record that ID.lexeme is of type bool}<br>E → E<sub>1</sub> + E<sub>2</sub> {check that E<sub>1</sub>.type = E<sub>2</sub>.type = int; set E.type := int}<br>E → !E<sub>1</sub> {check that E<sub>1</sub>.type = bool; set E.type := bool}<br>E → ID {set E.type := int}</p><p>With respect to the above grammar, which one of the following choices is correct?</p><p>(A) The actions can be used to correctly type-check any syntactically correct program. (B) The actions can be used to type-check syntactically correct integer variable declarations and integer expressions. (C) The actions can be used to type-check syntactically correct boolean variable declarations and boolean expressions. (D) The actions will lead to an infinite loop.</p></div>
+ <div class="text"><p>Look at E → ID: it sets E.type := int without looking up what was recorded for the name, so every name acts as an int.</p><ul class="pts">
+  <li>For integer declarations and integer expressions this is right: every name is an int, and the check on + passes exactly when it should. (B) is correct.</li>
+  <li>(A) and (C) fail on booleans: after bool b, the expression !b is correct, but b gets E.type = int, so the check E<sub>1</sub>.type = bool fails and a correct program is rejected.</li>
+  <li>(D) fails: each action runs once, at its node, and nothing loops.</li>
+ </ul><p><strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>The type checker gives each expression a synthesized attribute type, computed from the types of its parts, and reports an operator applied to the wrong types. Declarations write types into the symbol table and E → id reads them back. Coercion widens an integer to a float automatically, overloading lets the operand types pick an operator’s meaning, and some checks, such as bounds on computed indexes, can only be made at run time.</p></div>
+</div></section>
+
+<!-- ============ 8 INTERMEDIATE CODE ============ -->
+<section id="ir" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Intermediate code</h2>
+ <div class="text"><p>The front end of a compiler (lexical analysis, parsing and semantic analysis) depends on the source language; the back end, which generates machine code, depends on the target machine. Between them, the front end translates the program into <strong>intermediate code</strong>: a form of the program that is easier to analyse and translate than the source, and that does not depend on any machine.</p></div>
+ <h3>Why compilers use it</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Retargeting.</strong> To compile m languages for n machines, a compiler writer needs m front ends and n back ends that share one intermediate code: m + n parts. Without it, every language needs its own compiler for every machine: m × n compilers. A new machine needs only a new back end.</li>
+  <li><strong>One optimizer for all.</strong> A machine-independent optimizer works on the intermediate code, so the same optimizer serves every target machine, and it can be reused in other compilers that use the same intermediate code.</li>
+  <li><strong>Simpler steps.</strong> Each translation is smaller: source to intermediate code, then intermediate code to machine code.</li>
+ </ul></div>
+ <figure><div id="fig-ir"></div><figcaption>Three languages and three machines. With a shared intermediate code, 3 front ends and 3 back ends (6 parts) do the work of 3 × 3 = 9 separate compilers.</figcaption></figure>
+ <h3>The main forms</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Form</th><th>What it is</th><th>Used for</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Form">Syntax tree (AST)</td><td data-l="What it is">The parse tree without its chains of non-terminals: operators inside, operands at the leaves</td><td data-l="Used for">Type checking and simple translation</td></tr>
+   <tr><td data-l="Form">DAG</td><td data-l="What it is">A syntax tree in which a repeated subexpression is one node with several parents</td><td data-l="Used for">Finding common subexpressions</td></tr>
+   <tr><td data-l="Form">Postfix notation</td><td data-l="What it is">Each operator after its operands, as in a b c * +</td><td data-l="Used for">Stack machines and simple interpreters</td></tr>
+   <tr><td data-l="Form">Three-address code</td><td data-l="What it is">A list of instructions with at most one operator each, such as t1 = b * c</td><td data-l="Used for">Optimization and code generation</td></tr>
+   <tr><td data-l="Form">SSA form</td><td data-l="What it is">Three-address code in which every name is assigned exactly once</td><td data-l="Used for">Optimization</td></tr>
+   <tr><td data-l="Form">Control flow graph</td><td data-l="What it is">Basic blocks of three-address code, joined by the jumps that can happen between them</td><td data-l="Used for">Data flow analysis and optimization</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>Syntax trees and DAGs are <strong>high-level</strong>: close to the source program. Three-address code is <strong>low-level</strong>: close to machine instructions. Real compilers often use more than one form, such as a syntax tree first and then three-address code.</p>
+ <p>A syntax tree and a control flow graph look alike, as boxes joined by lines, but they show different things. The nodes of a syntax tree are parts of the program: a + node has two children, a call has one child for each argument, a block one for each statement. The nodes of a flow graph are basic blocks (Chapter 13), each a run of instructions, and its edges are the jumps that can happen between them. A loop makes a cycle, and an edge can lead back to code that comes earlier in the program.</p></div>
+ <div class="box trick"><b>Trick</b><p>m languages and n machines: m × n compilers without intermediate code, m + n parts with it. That saving, and an optimizer that serves every machine, are why intermediate code exists.</p></div>
+ <div class="box trap"><b>Trap</b><p>The symbol table is used by every phase, but it is not an intermediate representation: it records facts about the names (types, scopes, storage), not what the program computes.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Some code optimizations are carried out on the intermediate code because</p><p>(A) they enhance the portability of the compiler to other target processors (B) program analysis is more accurate on intermediate code than on machine code (C) the information from dataflow analysis cannot otherwise be used for optimization (D) the information from the front end cannot otherwise be used for optimization</p></div>
+ <div class="text"><p>Optimizations on intermediate code are machine-independent: the same optimizer serves every target, so moving the compiler to a new processor needs only a new back end. That is the reason in (A). The other options give no real reason: analysis can be done on machine code too, and data flow and front-end information can be used by a machine-dependent optimizer as well. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>One of the purposes of using intermediate code in compilers is to</p><p>(A) make parsing and semantic analysis simpler. (B) improve error recovery and error reporting. (C) increase the chances of reusing the machine-independent code optimizer in other compilers. (D) improve the register allocation.</p></div>
+ <div class="text"><p>Intermediate code separates the front end from the back end, so a machine-independent optimizer that works on it can be reused in other compilers that produce the same intermediate code. Parsing and semantic analysis come before the intermediate code exists, error reporting belongs to the front end, and register allocation is done on target code. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>In the context of compilers, which of the following is/are NOT an intermediate representation of the source program?</p><p>(A) Three address code (B) Abstract Syntax Tree (AST) (C) Control Flow Graph (CFG) (D) Symbol table</p></div>
+ <div class="text"><p>Three-address code, abstract syntax trees and control flow graphs each represent the program itself, in a form between source and target code. The symbol table records facts about names, such as type, scope and storage, that every phase looks up; it does not represent the computation. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>In the context of abstract-syntax-tree (AST) and control-flow-graph (CFG), which one of the following is TRUE?</p><p>(A) In both AST and CFG, let node N<sub>2</sub> be the successor of node N<sub>1</sub>. In the input program, the code corresponding to N<sub>2</sub> is present after the code corresponding to N<sub>1</sub> (B) For any input program, neither AST nor CFG will contain a cycle (C) The maximum number of successors of a node in an AST and a CFG depends on the input program (D) Each node in AST and CFG corresponds to at most one statement in the input program</p></div>
+ <div class="text"><ul class="pts">
+  <li>(A) is false for a CFG: the edge at the end of a loop leads back to a block that comes earlier in the program.</li>
+  <li>(B) is false: a CFG has a cycle for every loop.</li>
+  <li>(C) is true: an AST node has as many children as its construct has parts, such as the arguments of a call or the statements of a block, and a CFG node as many successors as the places its last instruction can go to, such as the cases of a switch. Both depend on the program.</li>
+  <li>(D) is false: a CFG node is a basic block, which can hold many statements.</li>
+ </ul><p><strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>Intermediate code sits between the front end and the back end. With it, m languages and n machines need m + n parts instead of m × n compilers, and one machine-independent optimizer serves every target. Syntax trees and DAGs are high-level forms; three-address code (quadruples, triples) and SSA are low-level; control flow graphs organize three-address code for analysis. The symbol table is not an intermediate representation.</p></div>
+</div></section>
+
+<!-- ============ 9 SYNTAX TREES AND DAGS ============ -->
+<section id="dag" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Syntax trees and DAGs</h2>
+ <div class="text"><p>A <strong>syntax tree</strong>, or abstract syntax tree (AST), keeps only what matters for the meaning: each operator is an interior node, and its operands are its children. The chains of a parse tree, such as E → T → F → id, disappear, and so do tokens like brackets, whose only job was to shape the tree.</p></div>
+ <h3>Building a syntax tree with an SDD</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic rule</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">E → E<sub>1</sub> + T</td><td data-l="Semantic rule">E.node = new Node(‘+’, E<sub>1</sub>.node, T.node)</td></tr>
+   <tr><td data-l="Production">E → E<sub>1</sub> − T</td><td data-l="Semantic rule">E.node = new Node(‘−’, E<sub>1</sub>.node, T.node)</td></tr>
+   <tr><td data-l="Production">E → T</td><td data-l="Semantic rule">E.node = T.node</td></tr>
+   <tr><td data-l="Production">T → ( E )</td><td data-l="Semantic rule">T.node = E.node</td></tr>
+   <tr><td data-l="Production">T → id</td><td data-l="Semantic rule">T.node = new Leaf(id, id.entry)</td></tr>
+   <tr><td data-l="Production">T → num</td><td data-l="Semantic rule">T.node = new Leaf(num, num.value)</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>The attribute node is synthesized: it points to the part of the tree built so far. For a − 4 + c the rules make the leaf a, the leaf 4, the − node over them, the leaf c, and finally the + node at the root, whose children are the − node and c.</p></div>
+ <h3>DAGs</h3>
+ <div class="text"><p>In a + a * (b − c) + (b − c) * d, the subexpression b − c appears twice, and so does a. A <strong>directed acyclic graph</strong> (DAG) for the expression gives each value one node, so a node can have more than one parent. The SDD above builds a DAG if its constructors first look for an existing node with the same label and the same children, and return that node instead of making a new one.</p></div>
+ <figure><div id="fig-dag"></div><figcaption>The syntax tree and the DAG of a + a * (b − c) + (b − c) * d. The tree has 13 nodes; the DAG shares a and b − c, and has 9.</figcaption></figure>
+ <div class="text"><p>The DAG has the 4 leaves a, b, c and d, the − node, and 4 more operator nodes: 9 nodes in all. The tree repeats a, b, c and the − node, and has 13. A DAG tells the code generator that b − c has to be computed only once.</p>
+ <p>One simple way to find existing nodes is the <strong>value-number method</strong>. The nodes are kept in an array; a leaf is a record (id, entry) or (num, value), and an operator node is a record (op, left, right) whose children are given by their indexes. The index of a node is its <strong>value number</strong>. Before making a node, search for a record with the same fields (with a hash table, quickly); if one exists, use its value number.</p></div>
+ <h3>The DAG of straight-line code</h3>
+ <div class="text"><p>A DAG can also be built for a run of assignments with no jumps between them. It shows which values are computed and which names hold them at the end:</p><ul class="pts">
+  <li>A name used before it is assigned is a leaf for its initial value, and so is each constant.</li>
+  <li>For x = y op z, find or make the node op whose children are the current nodes of y and z. Attach the name x to it, and take x off the node it labelled before.</li>
+  <li>For a copy x = y, make no node: attach x to the current node of y.</li>
+ </ul></div>
+ <pre class="calc">a = b + c
+b = a - d
+c = b + c
+d = a - d</pre>
+ <div class="text"><p>The leaves are b, c and d, the initial values. a = b + c makes a + node. b = a − d makes a − node over it and the leaf d. c = b + c makes a + node over the new b and the leaf c. Then d = a − d finds the − node that b = a − d made, because a and d have not changed since: d just joins b on that node. The DAG has 3 leaves and 3 operator nodes, 6 in all, and the last statement needs no computing at all.</p></div>
+ <div class="box trick"><b>Trick</b><p>A DAG node stands for a value. Two computations with the same operator on the same child nodes are one node, even when the names in the source are different. To count nodes, count the leaves (initial values and constants), then each new operation once.</p></div>
+ <div class="box trap"><b>Trap</b><p>Make no node for a copy, and none for an operation that already exists with the same children. But after a name is assigned again, later uses refer to its new node: the same operator on the same names is then a different value, and gets a new node.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following C code segment:</p><pre class="calc">a = b + c;
+e = a + 1;
+d = b + c;
+f = d + 1;
+g = e + f;</pre><p>In a compiler, this code segment is represented internally as a directed acyclic graph (DAG). The number of nodes in the DAG is __________.</p></div>
+ <div class="text"><p>The leaves are the values used: b, c and the constant 1, three nodes. a = b + c makes a + node over b and c. e = a + 1 makes a + node over that node and 1. d = b + c finds the first + node, so d becomes a second name on it, and f = d + 1 then finds the node of e in the same way. g = e + f makes one more + node, whose two children are both the node of e. That is 3 leaves and 3 operator nodes, 6 in all. <strong>Answer: 6</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>A syntax tree has an interior node for each operator and a leaf for each operand. A DAG gives a repeated value one node: before making a node, look for one with the same operator and children. For straight-line code, each assignment attaches its target name to a node, copies make no node, and the count is leaves plus distinct operations.</p></div>
+</div></section>
+
+<!-- ============ 10 THREE-ADDRESS CODE ============ -->
+<section id="tac" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Three-address code</h2>
+ <div class="text"><p><strong>Three-address code</strong> is a list of simple instructions, each with at most one operator on its right side. An instruction such as x = y + z names at most three addresses: two operands and a result. An address is a name from the program, a constant, or a <strong>temporary</strong> (t1, t2, …) that the compiler makes up to hold a value in the middle of a computation.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Instruction</th><th>Meaning</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Instruction">x = y op z</td><td data-l="Meaning">A binary operation</td></tr>
+   <tr><td data-l="Instruction">x = op y</td><td data-l="Meaning">A unary operation: minus, not, or a conversion</td></tr>
+   <tr><td data-l="Instruction">x = y</td><td data-l="Meaning">A copy</td></tr>
+   <tr><td data-l="Instruction">goto L</td><td data-l="Meaning">A jump to the instruction labelled L</td></tr>
+   <tr><td data-l="Instruction">if x goto L, ifFalse x goto L</td><td data-l="Meaning">A jump that depends on the value of x</td></tr>
+   <tr><td data-l="Instruction">if x relop y goto L</td><td data-l="Meaning">A jump that depends on a comparison, such as x &lt; y</td></tr>
+   <tr><td data-l="Instruction">param x, call p, n, return y</td><td data-l="Meaning">A procedure call with n parameters, and its return</td></tr>
+   <tr><td data-l="Instruction">x = y[i], x[i] = y</td><td data-l="Meaning">Copies from and to the element i of an array</td></tr>
+   <tr><td data-l="Instruction">x = &amp;y, x = *y, *x = y</td><td data-l="Meaning">Addresses and pointers</td></tr>
+  </tbody></table></div>
+ <h3>Translating an expression</h3>
+ <div class="text"><p>Walk the syntax tree in post-order and give each operator a new temporary for its result. For a = b * −c + b * −c:</p></div>
+ <pre class="calc">t1 = minus c
+t2 = b * t1
+t3 = minus c
+t4 = b * t3
+t5 = t2 + t4
+a = t5</pre>
+ <div class="text"><p>Each of the 5 operators (two minus signs, two *, one +) gets a temporary, and the assignment is a sixth instruction. (A DAG would notice that b * −c is computed twice; this is the code from the tree.)</p></div>
+ <h3>Quadruples, triples and indirect triples</h3>
+ <div class="text"><p>A compiler stores three-address code as records, in one of three ways.</p><ul class="pts">
+  <li><strong>Quadruples</strong> have four fields: op, arg 1, arg 2 and result. The result is a named temporary.</li>
+  <li><strong>Triples</strong> have only op, arg 1 and arg 2. A result has no name: it is referred to by the position of the triple that computes it, written (0), (1), ….</li>
+  <li><strong>Indirect triples</strong> keep the triples, plus a separate list of pointers to them in the order they are to run.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Quadruple</th><th>op</th><th>arg 1</th><th>arg 2</th><th>result</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Quadruple">0</td><td data-l="op">minus</td><td data-l="arg 1">c</td><td data-l="arg 2"></td><td data-l="result">t1</td></tr>
+   <tr><td data-l="Quadruple">1</td><td data-l="op">*</td><td data-l="arg 1">b</td><td data-l="arg 2">t1</td><td data-l="result">t2</td></tr>
+   <tr><td data-l="Quadruple">2</td><td data-l="op">minus</td><td data-l="arg 1">c</td><td data-l="arg 2"></td><td data-l="result">t3</td></tr>
+   <tr><td data-l="Quadruple">3</td><td data-l="op">*</td><td data-l="arg 1">b</td><td data-l="arg 2">t3</td><td data-l="result">t4</td></tr>
+   <tr><td data-l="Quadruple">4</td><td data-l="op">+</td><td data-l="arg 1">t2</td><td data-l="arg 2">t4</td><td data-l="result">t5</td></tr>
+   <tr><td data-l="Quadruple">5</td><td data-l="op">=</td><td data-l="arg 1">t5</td><td data-l="arg 2"></td><td data-l="result">a</td></tr>
+  </tbody></table></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Triple</th><th>op</th><th>arg 1</th><th>arg 2</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Triple">(0)</td><td data-l="op">minus</td><td data-l="arg 1">c</td><td data-l="arg 2"></td></tr>
+   <tr><td data-l="Triple">(1)</td><td data-l="op">*</td><td data-l="arg 1">b</td><td data-l="arg 2">(0)</td></tr>
+   <tr><td data-l="Triple">(2)</td><td data-l="op">minus</td><td data-l="arg 1">c</td><td data-l="arg 2"></td></tr>
+   <tr><td data-l="Triple">(3)</td><td data-l="op">*</td><td data-l="arg 1">b</td><td data-l="arg 2">(2)</td></tr>
+   <tr><td data-l="Triple">(4)</td><td data-l="op">+</td><td data-l="arg 1">(1)</td><td data-l="arg 2">(3)</td></tr>
+   <tr><td data-l="Triple">(5)</td><td data-l="op">=</td><td data-l="arg 1">a</td><td data-l="arg 2">(4)</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>Triples save the result field, but they are hard to rearrange: an optimizer that moves triple (2) must change every triple that refers to (2). Quadruples can be moved freely, since their results are named. Indirect triples get the best of both: to reorder the code, only the list of pointers changes, and the triples stay where they are.</p>
+ <p>An array access needs a triple of its own. x[i] = y takes two triples: ([]=, x, i) for the place, then (=, (k), y) to store the value, where (k) is the first. In the same way, x = y[i] is (=[], y, i) followed by an assignment.</p></div>
+ <h3>Array addresses</h3>
+ <div class="text"><p>C stores arrays in <strong>row-major</strong> order: row 0 first, then row 1, and so on. For an array A[n<sub>1</sub>][n<sub>2</sub>] whose elements are w bytes wide, indexed from 0, the element A[i][j] is at</p></div>
+ <pre class="calc">base + (i × n2 + j) × w
+= base + i × (n2 × w) + j × w</pre>
+ <figure><div id="fig-rowmajor"></div><figcaption>int A[2][3] in row-major order, with 4-byte elements. A[1][2] comes after 1 full row and 2 more elements: (1 × 3 + 2) × 4 = 20 bytes in.</figcaption></figure>
+ <div class="text"><p>For int A[10][20] with 4-byte integers, A[i][j] is at base + i × 80 + j × 4, and the code for t4 = A[i][j] is:</p></div>
+ <pre class="calc">t1 = i * 80
+t2 = j * 4
+t3 = t1 + t2
+t4 = A[t3]</pre>
+ <div class="text"><p>With three dimensions, X[n<sub>1</sub>][n<sub>2</sub>][n<sub>3</sub>], the element X[i][j][k] is at base + i × (n<sub>2</sub>n<sub>3</sub>w) + j × (n<sub>3</sub>w) + k × w. Each multiplier, the <strong>stride</strong>, is the number of bytes to skip when that index grows by 1. The first dimension n<sub>1</sub> never appears. If an index starts at a lower bound low instead of 0, use i − low in place of i. Fortran stores arrays in <strong>column-major</strong> order instead, column by column: there, A[i][j] is at base + (j × n<sub>1</sub> + i) × w.</p></div>
+ <div class="box trick"><b>Trick</b><p>To read an array declaration back from its code, take the multipliers of the indexes from the last to the first. The last one is the element size w. Each earlier one is the next one times a dimension, so dividing neighbouring multipliers gives the dimensions: with 1024, 32 and 4, w = 4, n<sub>3</sub> = 32 / 4 = 8 and n<sub>2</sub> = 1024 / 32 = 32.</p></div>
+ <div class="box trap"><b>Trap</b><p>In triples a result is a position such as (3), never a name, and a store into an array element takes two triples, []= and then =. Moving a triple means renumbering every reference to it; quadruples and indirect triples avoid that.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider the following expression: x[i] = (p + r) * −s[i] + u/w. The following sequence shows the list of triples representing the given expression, with entries missing for triples (1), (3), and (6).</p><table class="stack"><thead><tr><th>Triple</th><th>op</th><th>arg 1</th><th>arg 2</th></tr></thead><tbody><tr><td data-l="Triple">(0)</td><td data-l="op">+</td><td data-l="arg 1">p</td><td data-l="arg 2">r</td></tr><tr><td data-l="Triple">(1)</td><td data-l="op">?</td><td data-l="arg 1">?</td><td data-l="arg 2">?</td></tr><tr><td data-l="Triple">(2)</td><td data-l="op">uminus</td><td data-l="arg 1">(1)</td><td data-l="arg 2"></td></tr><tr><td data-l="Triple">(3)</td><td data-l="op">?</td><td data-l="arg 1">?</td><td data-l="arg 2">?</td></tr><tr><td data-l="Triple">(4)</td><td data-l="op">/</td><td data-l="arg 1">u</td><td data-l="arg 2">w</td></tr><tr><td data-l="Triple">(5)</td><td data-l="op">+</td><td data-l="arg 1">(3)</td><td data-l="arg 2">(4)</td></tr><tr><td data-l="Triple">(6)</td><td data-l="op">?</td><td data-l="arg 1">?</td><td data-l="arg 2">?</td></tr><tr><td data-l="Triple">(7)</td><td data-l="op">=</td><td data-l="arg 1">(6)</td><td data-l="arg 2">(5)</td></tr></tbody></table><p>Which one of the following options fills in the missing entries CORRECTLY?</p><p>(A) (1) <code>=[] s i</code>, (3) <code>* (0) (2)</code>, (6) <code>[]= x i</code> (B) (1) <code>[]= s i</code>, (3) <code>- (0) (2)</code>, (6) <code>=[] x (5)</code> (C) (1) <code>=[] s i</code>, (3) <code>* (0) (2)</code>, (6) <code>[]= x (5)</code> (D) (1) <code>[]= s i</code>, (3) <code>- (0) (2)</code>, (6) <code>=[] x i</code></p></div>
+ <div class="text"><p>Triples evaluate the expression in post-order, each referring to earlier results by their numbers. (0) is p + r. (1) must fetch s[i], so it is =[] s i, and (2) negates it. (3) multiplies (0) by (2): * (0) (2). (4) is u / w, and (5) adds (3) and (4). The assignment to x[i] takes two triples: (6) []= x i gives the place x[i], and (7) = (6) (5) stores the value there. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>For a C program accessing <code>X[i][j][k]</code>, the following intermediate code is generated by a compiler. Assume that the size of an <code>integer</code> is 32 bits and the size of a <code>character</code> is 8 bits.</p><pre class="calc">t0 = i * 1024
+t1 = j * 32
+t2 = k * 4
+t3 = t1 + t0
+t4 = t3 + t2
+t5 = X[t4]</pre><p>Which one of the following statements about the source code for the C program is CORRECT?</p><p>(A) <code>X</code> is declared as “<code>int X[32][32][8]</code>”. (B) <code>X</code> is declared as “<code>int X[4][1024][32]</code>”. (C) <code>X</code> is declared as “<code>char X[4][32][8]</code>”. (D) <code>X</code> is declared as “<code>char X[32][16][2]</code>”.</p></div>
+ <div class="text"><p>In row-major order, for X[n<sub>1</sub>][n<sub>2</sub>][n<sub>3</sub>] with w-byte elements, the offset of X[i][j][k] is i × n<sub>2</sub>n<sub>3</sub>w + j × n<sub>3</sub>w + k × w. Match it with the code. The multiplier of k is the element size: w = 4 bytes, an int of 32 bits. Then n<sub>3</sub> × 4 = 32 gives n<sub>3</sub> = 8, and n<sub>2</sub> × 8 × 4 = 1024 gives n<sub>2</sub> = 32. So X is int X[n<sub>1</sub>][32][8], and only (A) fits; n<sub>1</sub> does not appear in the code. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>Three-address code has at most one operator on the right of each instruction, with temporaries for the values in between; a post-order walk of the syntax tree produces it. Quadruples name each result; triples refer to results by position; indirect triples add a list of pointers so that the code can be reordered. In row-major order, X[i][j][k] of X[n<sub>1</sub>][n<sub>2</sub>][n<sub>3</sub>] with w-byte elements is at base + (i × n<sub>2</sub>n<sub>3</sub> + j × n<sub>3</sub> + k) × w.</p></div>
+</div></section>
+
+<!-- ============ 11 SSA ============ -->
+<section id="ssa" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Static single assignment form</h2>
+ <div class="text"><p>In <strong>static single assignment</strong> (SSA) form, every name is assigned exactly once in the program text. Each assignment to a variable x creates a new version, x1, x2 and so on, and each use of x names the version whose value reaches it.</p></div>
+ <pre class="calc">p = a + b      p1 = a + b
+q = p - c      q1 = p1 - c
+p = q * d      p2 = q1 * d
+p = e - p      p3 = e - p2
+q = p + q      q2 = p3 + q1</pre>
+ <div class="text"><p>On the left is ordinary three-address code, on the right its SSA form. p is assigned three times, so it gets three versions; q gets two. Each use reads the latest version: the last line adds p3, from the line just above, and q1, from the second line. The names a, b, c, d and e are never assigned: they are the inputs, and they keep their names.</p></div>
+ <h3>φ functions</h3>
+ <div class="text"><p>Where two paths of control join, a variable can arrive with a different version along each path. SSA merges them with a <strong>φ function</strong> (phi) placed at the join:</p></div>
+ <pre class="calc">if (flag) x = -1;  if (flag) x1 = -1;
+else x = 1;        else x2 = 1;
+y = x * a;         x3 = φ(x1, x2);
+                   y = x3 * a;</pre>
+ <figure><div id="fig-phi"></div><figcaption>The two assignments to x become x1 and x2. At the join, x3 = φ(x1, x2) takes x1 if control came from the left and x2 if from the right.</figcaption></figure>
+ <div class="text"><p>With one definition for each use, many optimizations become simpler: constant propagation, dead code elimination and finding common subexpressions can follow each value straight to the one place where it is defined.</p></div>
+ <h3>Counting questions</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Total variables in SSA form</strong>: one new version for each assignment, plus one name for each input: a variable whose value is used before it is first assigned. A variable that is never assigned at all is always an input.</li>
+  <li><strong>Temporaries for an expression</strong> in SSA three-address code: one for each operator. In ordinary three-address code a temporary can be used again once its value has been read, but in SSA that would assign it twice.</li>
+ </ul><p>For (a + b) * (c + d) − e, ordinary code gets by with 2 temporaries, t1 = a + b, t2 = c + d, t1 = t1 * t2, t1 = t1 − e, while SSA needs 4, one for each of the 4 operators.</p></div>
+ <h3>Checking an SSA answer</h3>
+ <div class="text"><p>A candidate is the SSA form of a piece of straight-line code if:</p><ul class="pts">
+  <li>no name is assigned twice;</li>
+  <li>every use names a version that was assigned before it, or an input that is never assigned;</li>
+  <li>every use names the latest version of its variable at that point.</li>
+ </ul><p>The numbers themselves do not matter: they need not start at 1, and they need not be consecutive.</p></div>
+ <div class="box trick"><b>Trick</b><p>SSA counts in one line each. Total variables = assignments + inputs (variables used before any assignment to them). Temporaries for an expression = its operators.</p></div>
+ <div class="box trap"><b>Trap</b><p>An option that still uses an old name, p where it should say p1, is not SSA, and neither is one that uses a version that was never assigned. But an option whose numbers start at 3, or skip a few, can be perfectly correct.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the following intermediate program in three address code</p><pre class="calc">p = a - b
+q = p * c
+p = u * v
+q = p + q</pre><p>Which one of the following corresponds to a static single assignment form of the above code?</p><p>(A)</p><pre class="calc">p1 = a - b
+q1 = p1 * c
+p1 = u * v
+q1 = p1 + q1</pre><p>(B)</p><pre class="calc">p3 = a - b
+q4 = p3 * c
+p4 = u * v
+q5 = p4 + q4</pre><p>(C)</p><pre class="calc">p1 = a - b
+q1 = p2 * c
+p3 = u * v
+q2 = p4 + q3</pre><p>(D)</p><pre class="calc">p1 = a - b
+q1 = p * c
+p2 = u * v
+q2 = p + q</pre></div>
+ <div class="text"><p>In SSA every name is assigned once and every use names the version that reaches it. (A) assigns p1 and q1 twice each. (C) uses p2, p4 and q3, which are never assigned. (D) uses p and q, the old names, where it should use the versions p1, p2 and q1. (B) gives each assignment a new name, and each use the latest version: q4 = p3 * c reads p3, and q5 = p4 + q4 reads the new p and the q of the second line. Its numbers start at 3, which does not matter. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following code segment.</p><pre class="calc">x = u - t;
+y = x * v;
+x = y + w;
+y = t - z;
+y = x * y;</pre><p>The minimum number of total variables required to convert the above code segment to static single assignment form is _________ .</p></div>
+ <div class="text"><p>Each of the 5 assignments makes a new version: x1 = u − t, y1 = x1 * v, x2 = y1 + w, y2 = t − z and y3 = x2 * y2. The inputs u, t, v, w and z are used but never assigned, and keep their names: 5 more. That is 5 + 5 = 10 variables. <strong>Answer: 10</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>The least number of temporary variables required to create a three-address code in static single assignment form for the expression q + r/3 + s − t * 5 + u * v/w is ________.</p></div>
+ <div class="text"><p>The expression has 8 operators: +, /, +, −, *, +, * and /. In three-address code each operator puts its result in a temporary, and in SSA no temporary may be assigned twice, so each needs its own:</p></div>
+ <pre class="calc">t1 = r / 3      t5 = t3 - t4
+t2 = q + t1     t6 = u * v
+t3 = t2 + s     t7 = t6 / w
+t4 = t * 5      t8 = t5 + t7</pre>
+ <div class="text"><p>That is 8 temporaries. <strong>Answer: 8</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>In SSA form every name is assigned exactly once: each assignment creates a new version, each use names the version that reaches it, and φ functions merge versions where paths of control join. Total variables in SSA = assignments + inputs (variables used before they are assigned); SSA temporaries for an expression = its operators.</p></div>
+</div></section>
+
+<!-- ============ 12 BACKPATCHING ============ -->
+<section id="backpatch" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>Control flow and backpatching</h2>
+ <div class="text"><p>Conditions and loops turn into jumps. This chapter shows the code a compiler produces for them, and backpatching, the technique that produces it in one pass.</p></div>
+ <h3>Boolean expressions as jumps</h3>
+ <div class="text"><p>For a condition such as x &lt; 100 || x &gt; 200 &amp;&amp; x != y, a compiler rarely computes a value true or false. It produces <strong>jumping code</strong>: the value of the condition is the place the code jumps to. Each condition B has two exits, B.true, where control goes if B is true, and B.false. The operators &amp;&amp; and || <strong>short-circuit</strong>: in B<sub>1</sub> || B<sub>2</sub>, if B<sub>1</sub> is true, B<sub>2</sub> is not evaluated at all, and in B<sub>1</sub> &amp;&amp; B<sub>2</sub>, if B<sub>1</sub> is false, B<sub>2</sub> is skipped. For the statement if (x &lt; 100 || x &gt; 200 &amp;&amp; x != y) x = 0; the code is:</p></div>
+ <pre class="calc">    if x &lt; 100 goto L2
+    goto L3
+L3: if x > 200 goto L4
+    goto L1
+L4: if x != y goto L2
+    goto L1
+L2: x = 0
+L1:</pre>
+ <div class="text"><p>&amp;&amp; binds tighter than ||, so the condition is x &lt; 100 || (x &gt; 200 &amp;&amp; x != y). L2 is the true exit, the assignment, and L1 the false exit, the code after the statement.</p></div>
+ <h3>Code for statements</h3>
+ <div class="text"><p>The statements fit their pieces together with labels:</p></div>
+ <pre class="calc">if (B) S1 else S2:
+        code of B
+B.true:
+        code of S1
+        goto S.next
+B.false:
+        code of S2
+S.next:</pre>
+ <pre class="calc">while (B) S1:
+begin:
+        code of B
+B.true:
+        code of S1
+        goto begin
+B.false:</pre>
+ <div class="text"><p>In the while loop, B.false is S.next, the code after the loop, and the jump back to begin runs the test again.</p></div>
+ <h3>Backpatching</h3>
+ <div class="text"><p>Producing this code in one pass has a problem: a jump forward has to name its target before the code of the target exists. With labels, the compiler can invent a name now and place it later, but then the labels must be passed around as inherited attributes, or a second pass must turn them into addresses. <strong>Backpatching</strong> works in one pass. A jump whose target is not yet known is emitted with the target left empty, and its address is kept on a list. When the target becomes known, every jump on the list is filled in.</p><ul class="pts">
+  <li>makelist(i) makes a new list holding only i, the address of a jump.</li>
+  <li>merge(p<sub>1</sub>, p<sub>2</sub>) joins two lists.</li>
+  <li>backpatch(p, i) fills in i as the target of every jump on the list p.</li>
+ </ul><p>Each condition B gets two synthesized lists: B.truelist, its jumps to take when B is true, and B.falselist. A statement S gets S.nextlist, its jumps to the code after S. A marker M → ε with the action M.instr = nextinstr records where the next instruction will go.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Production</th><th>Semantic actions</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">B → B<sub>1</sub> || M B<sub>2</sub></td><td data-l="Semantic actions">backpatch(B<sub>1</sub>.falselist, M.instr); B.truelist = merge(B<sub>1</sub>.truelist, B<sub>2</sub>.truelist); B.falselist = B<sub>2</sub>.falselist</td></tr>
+   <tr><td data-l="Production">B → B<sub>1</sub> &amp;&amp; M B<sub>2</sub></td><td data-l="Semantic actions">backpatch(B<sub>1</sub>.truelist, M.instr); B.truelist = B<sub>2</sub>.truelist; B.falselist = merge(B<sub>1</sub>.falselist, B<sub>2</sub>.falselist)</td></tr>
+   <tr><td data-l="Production">B → ! B<sub>1</sub></td><td data-l="Semantic actions">B.truelist = B<sub>1</sub>.falselist; B.falselist = B<sub>1</sub>.truelist</td></tr>
+   <tr><td data-l="Production">B → E<sub>1</sub> rel E<sub>2</sub></td><td data-l="Semantic actions">B.truelist = makelist(nextinstr); B.falselist = makelist(nextinstr + 1); emit(if E<sub>1</sub> rel E<sub>2</sub> goto _); emit(goto _)</td></tr>
+   <tr><td data-l="Production">M → ε</td><td data-l="Semantic actions">M.instr = nextinstr</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>Take x &lt; 100 || x &gt; 200 &amp;&amp; x != y again, with the code starting at address 100. Each comparison emits two jumps with empty targets. When the parser reduces x &gt; 200 &amp;&amp; x != y, the marker before x != y holds 104, so the true jump at 102 is patched to 104. When it reduces the ||, the marker before the right side holds 102, so the false jump at 101 is patched to 102.</p></div>
+ <figure><div id="fig-bp"></div><figcaption>The code of x &lt; 100 || x &gt; 200 &amp;&amp; x != y from address 100. Two jumps are patched inside the condition; the true list {100, 104} and the false list {103, 105} wait for the statement around it.</figcaption></figure>
+ <div class="text"><p>The whole condition ends with truelist {100, 104} and falselist {103, 105}. The statement around it patches them later. For if ( B ) M S<sub>1</sub>, the rule is backpatch(B.truelist, M.instr), so the true jumps go to the start of S<sub>1</sub>, and S.nextlist = merge(B.falselist, S<sub>1</sub>.nextlist), so the false jumps wait for the code after the statement. For while M<sub>1</sub> ( B ) M<sub>2</sub> S<sub>1</sub>, the rules patch S<sub>1</sub>.nextlist to M<sub>1</sub>.instr, the test, and B.truelist to M<sub>2</sub>.instr, the body, then emit goto M<sub>1</sub>.instr and leave B.falselist as S.nextlist. That last jump goes back to the test, which is already known, so it is emitted complete.</p></div>
+ <div class="box trick"><b>Trick</b><p>In B<sub>1</sub> || B<sub>2</sub>, B<sub>1</sub>’s false exit leads into B<sub>2</sub>, so B<sub>1</sub>.falselist is patched to B<sub>2</sub>’s start. In B<sub>1</sub> &amp;&amp; B<sub>2</sub>, B<sub>1</sub>’s true exit leads into B<sub>2</sub>, so B<sub>1</sub>.truelist is patched. B<sub>1</sub>’s other list joins the same list of the whole expression.</p></div>
+ <div class="box trap"><b>Trap</b><p>Backpatching is needed only for jumps forward, whose targets are not yet known; a jump back, such as the one to a loop’s test, is emitted complete. And ! B emits no code at all: it just swaps the two lists.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider the following statements about the use of backpatching in a compiler for intermediate code generation:</p><p>(I) Backpatching can be used to generate code for Boolean expression in one pass.</p><p>(II) Backpatching can be used to generate code for flow-of-control statements in one pass.</p><p>Which ONE of the following options is CORRECT?</p><p>(A) Only (I) is correct. (B) Only (II) is correct. (C) Both (I) and (II) are correct. (D) Neither (I) nor (II) is correct.</p></div>
+ <div class="text"><p>Backpatching exists to produce jumping code in one pass: a jump whose target is not yet known goes on a list and is filled in when the target is reached. It does this for Boolean expressions, with truelist and falselist, and for flow-of-control statements such as if and while, with nextlist. Both statements are correct. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>Conditions become jumping code with short-circuit evaluation. Backpatching produces it in one pass: a forward jump is emitted with an empty target and kept on a list (truelist, falselist, nextlist), and backpatch fills every jump on a list once its target is known. In B<sub>1</sub> || B<sub>2</sub>, B<sub>1</sub>.falselist is patched to B<sub>2</sub>’s start; in B<sub>1</sub> &amp;&amp; B<sub>2</sub>, B<sub>1</sub>.truelist is.</p></div>
+</div></section>
+
+<!-- ============ 13 BASIC BLOCKS ============ -->
+<section id="blocks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Basic blocks and flow graphs</h2>
+ <div class="text"><p>Optimizers and code generators work on pieces of code whose control flow is simple. A <strong>basic block</strong> is a longest possible run of consecutive instructions that control can enter only at the first instruction and leave only after the last, with no jump in or out in between.</p></div>
+ <h3>Finding the blocks</h3>
+ <div class="text"><p>First find the <strong>leaders</strong>, the first instructions of the blocks:</p><ul class="pts">
+  <li>the first instruction of the program is a leader;</li>
+  <li>every instruction that is the target of a jump, conditional or not, is a leader;</li>
+  <li>every instruction that comes right after a jump, conditional or not, is a leader.</li>
+ </ul><p>Each leader’s block runs up to, but not including, the next leader, or to the end of the program. So the number of blocks is the number of leaders. This code adds up the n elements of an array a of 4-byte integers:</p></div>
+ <pre class="calc">(1) i = 0
+(2) s = 0
+(3) if i >= n goto (9)
+(4) t1 = 4 * i
+(5) t2 = a[t1]
+(6) s = s + t2
+(7) i = i + 1
+(8) goto (3)
+(9) return s</pre>
+ <div class="text"><p>The leaders are (1), the first instruction; (3) and (9), the targets of the jumps; and (4), which comes right after the jump at (3). (9) also comes right after the jump at (8). So there are 4 blocks: B1 = (1) to (2), B2 = (3), B3 = (4) to (8) and B4 = (9).</p></div>
+ <h3>Flow graphs</h3>
+ <div class="text"><p>The <strong>flow graph</strong> has a node for each basic block, and an edge from block B to block C when C can run right after B: either B’s last instruction jumps to C’s leader, or C comes right after B in the code and B does not end with an unconditional jump. Two extra nodes are often added: ENTRY, with an edge to the first block, and EXIT, with an edge from every block that can end the program.</p></div>
+ <figure><div id="fig-flow"></div><figcaption>The flow graph of the array sum. B2 tests the loop; the edge from B3 back to B2 closes the loop, and B4 leaves it.</figcaption></figure>
+ <div class="text"><p>The edges are ENTRY → B1, B1 → B2, B2 → B3 (when i &lt; n, falling through), B2 → B4 (the jump when i ≥ n), B3 → B2 (the goto) and B4 → EXIT. That is 6 nodes and 6 edges with ENTRY and EXIT, or 4 nodes and 4 edges without them. The edge B3 → B2 goes back to an earlier block: it is the loop.</p></div>
+ <div class="box trick"><b>Trick</b><p>Ask three questions of each line. Is it the first line? Does any jump go to it? Does it come right after a jump? A yes to any of them makes it a leader, and the number of blocks is the number of leaders.</p></div>
+ <div class="box trap"><b>Trap</b><p>A label that no jump uses does not start a block, while the target of a jump is a leader even when the jump is far below it. The line after a conditional jump is a leader too. Whether ENTRY and EXIT count as nodes depends on the question, so check the options.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Refer to the given 3-address code sequence. This code sequence is split into basic blocks. The number of basic blocks is ________. (Answer in integer)</p><pre class="calc">1001: i = 1
+1002: j = 1
+1003: t1 = 10*i
+1004: t2 = t1+j
+1005: t3 = 8*t2
+1006: t4 = t3-88
+1007: a[t4] = 0.0
+1008: j = j+1
+1009: if j &lt;= 10 goto 1003
+1010: i = i+1
+1011: if i &lt;= 10 goto 1002
+1012: i = 1
+1013: t5 = i-1
+1014: t6 = 88*t5
+1015: a[t6] = 1.0
+1016: i = i+1
+1017: if i &lt;= 10 goto 1013</pre></div>
+ <div class="text"><p>The leaders are 1001, the first instruction; 1003, 1002 and 1013, the targets of the jumps; and 1010 and 1012, the instructions right after the jumps at 1009 and 1011 (nothing comes after the jump at 1017). Six leaders give six blocks: 1001, 1002, 1003 to 1009, 1010 to 1011, 1012, and 1013 to 1017. <strong>Answer: 6</strong>.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider the following pseudo-code.</p><pre class="calc">L1:   t1 = −1
+L2:   t2 = 0
+L3:   t3 = 0
+L4:   t4 = 4 * t3
+L5:   t5 = 4 * t2
+L6:   t6 = t5 * M
+L7:   t7 = t4 + t6
+L8:   t8 = a[t7]
+L9:   if t8 &lt;= max goto L11
+L10:  t1 = t8
+L11:  t3 = t3 + 1
+L12:  if t3 &lt; M goto L4
+L13:  t2 = t2 + 1
+L14:  if t2 &lt; N goto L3
+L15:  max = t1</pre><p>Which one of the following options CORRECTLY specifies the number of basic blocks and the number of instructions in the largest basic block, respectively ?</p><p>(A) 6 and 6 (B) 6 and 7 (C) 7 and 7 (D) 7 and 6</p></div>
+ <div class="text"><p>The leaders are L1, the first line; L11, L4 and L3, the targets of the jumps; and L10, L13 and L15, the lines right after the jumps. That is 7 leaders, so 7 blocks: L1 to L2 (2 instructions), L3 (1), L4 to L9 (6), L10 (1), L11 to L12 (2), L13 to L14 (2) and L15 (1). The largest, L4 to L9, has 6 instructions. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Consider the intermediate code given below.</p><pre class="calc">(1)   i = 1
+(2)   j = 1
+(3)   t1 = 5 * i
+(4)   t2 = t1 + j
+(5)   t3 = 4 * t2
+(6)   t4 = t3
+(7)   a[t4] = -1
+(8)   j = j + 1
+(9)   if j&lt;=5 goto (3)
+(10)  i=i+1
+(11)  if i&lt;5 goto (2)</pre><p>The number of nodes and edges in the control-flow-graph constructed for the above code, respectively, are</p><p>(A) 5 and 7 (B) 6 and 7 (C) 5 and 5 (D) 7 and 8</p></div>
+ <div class="text"><p>The leaders are (1), the first line; (3) and (2), the targets of the jumps; and (10), which comes right after the jump at (9). Nothing comes after (11). So the blocks are B1 = (1), B2 = (2), B3 = (3) to (9) and B4 = (10) to (11), and with ENTRY and EXIT the graph has 6 nodes. Its edges are ENTRY → B1, B1 → B2, B2 → B3, B3 → B3 (the jump back to (3)), B3 → B4 (when j &gt; 5), B4 → B2 (the jump to (2)) and B4 → EXIT: 7 edges. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>Remember</b><p>The leaders are the first instruction, every jump target and every instruction right after a jump; a basic block runs from a leader up to the next one, so blocks = leaders. The flow graph has an edge from B to C when B’s last instruction jumps to C’s leader, or when C comes next and B does not end in an unconditional jump. ENTRY and EXIT, when counted, add a node each and the edges to the first block and from the blocks that end the program.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>SDD</td><td>A grammar with attributes on its symbols and semantic rules on its productions.</td></tr>
+   <tr><td>Attribute</td><td>Any value a symbol carries: a number, a type, code, a symbol-table entry. Written X.a.</td></tr>
+   <tr><td>Annotated parse tree</td><td>A parse tree with the value of each attribute at its node.</td></tr>
+   <tr><td>Synthesized</td><td>Defined at the node’s own production (the node is the head), from its children and itself. Carries values up.</td></tr>
+   <tr><td>Inherited</td><td>Defined at the parent’s production (the node is in the body), from the parent, the siblings and itself. Carries values down and across.</td></tr>
+   <tr><td>Tokens</td><td>Only synthesized attributes, from the lexical analyzer: digit.lexval, id.entry.</td></tr>
+   <tr><td>Attribute grammar</td><td>An SDD whose rules have no side effects.</td></tr>
+   <tr><td>S-attributed</td><td>Only synthesized attributes. Evaluated in post-order; an LR parser does it at its reductions.</td></tr>
+   <tr><td>Evaluating by hand</td><td>Work from the deepest nodes up; for a chain X → a X | ε, start at the ε end.</td></tr>
+   <tr><td>Precedence in a grammar</td><td>The operator handled further from the start symbol binds tighter and is applied first.</td></tr>
+   <tr><td>Associativity in a grammar</td><td>Left recursion (E → E # T): left associative. Right recursion (T → F &amp; T): right associative.</td></tr>
+   <tr><td>Expression values</td><td>Bracket first, tightest level first, grouping as the recursion says; then compute with the semantic rules, not the symbols.</td></tr>
+   <tr><td>Root of an expression</td><td>The lowest-precedence operator: its last occurrence if left associative, its first if right associative.</td></tr>
+   <tr><td>Declarations</td><td>D → T L: L.inh = T.type. The type flows down the list, and addType runs once for each name.</td></tr>
+   <tr><td>Left recursion removed</td><td>E → T E′: E′.inh carries the running total down, and E′ → ε hands it back up as E′.syn.</td></tr>
+   <tr><td>Dependency graph</td><td>One node per attribute instance; an edge X.a → Y.b when the rule for Y.b reads X.a.</td></tr>
+   <tr><td>Evaluation order</td><td>Any topological order of the dependency graph. A cycle means no order exists.</td></tr>
+   <tr><td>L-attributed</td><td>An inherited attribute of X<sub>i</sub> in A → X<sub>1</sub> … X<sub>n</sub> reads only A’s inherited attributes, X<sub>1</sub> … X<sub>i−1</sub>, and X<sub>i</sub> itself.</td></tr>
+   <tr><td>Breaking the L</td><td>An inherited rule that reads a symbol to its right, or a synthesized attribute of the head.</td></tr>
+   <tr><td>S and L</td><td>Every S-attributed definition is L-attributed, so “S but not L” is impossible.</td></tr>
+   <tr><td>L-attributed evaluation</td><td>One depth-first, left-to-right walk: a child’s inherited attributes before visiting it, a node’s synthesized ones when leaving it.</td></tr>
+   <tr><td>Value stack</td><td>Reducing A → X<sub>1</sub> … X<sub>r</sub>: the values of X<sub>1</sub> … X<sub>r</sub> are the top r entries; pop them and push A’s value.</td></tr>
+   <tr><td>Recursive descent</td><td>Inherited attributes become parameters, synthesized attributes return values.</td></tr>
+   <tr><td>Markers</td><td>M → ε before a symbol with inherited attributes; its reduction computes them for a bottom-up parser.</td></tr>
+   <tr><td>L-attributed bottom-up</td><td>Always possible on LL(1) grammars; not always on LR(1) grammars.</td></tr>
+   <tr><td>Translation scheme</td><td>Actions inside the bodies; an action runs when everything to its left has been recognized.</td></tr>
+   <tr><td>Tracing a scheme</td><td>Hang the actions as leaves and read them from left to right: a depth-first walk.</td></tr>
+   <tr><td>Postfix SDT</td><td>Every action at a right end; a bottom-up parser runs them at its reductions, in post-order.</td></tr>
+   <tr><td>Where the action goes</td><td>At the end of E → E + T: postfix output. At the start: prefix. Between the operands: infix.</td></tr>
+   <tr><td>Type expressions</td><td>Basic types, array(n, t), pointer(t), s → t, s × t, record(…). int a[2][3] is array(2, array(3, integer)).</td></tr>
+   <tr><td>Type checking</td><td>E.type is synthesized from the types of the parts; E → id looks the name up in the symbol table.</td></tr>
+   <tr><td>Coercion</td><td>An automatic conversion, such as int to float in i + f; a cast is written by the programmer.</td></tr>
+   <tr><td>Static and dynamic</td><td>Compile-time checks are static; checks such as bounds on a computed index are dynamic.</td></tr>
+   <tr><td>Why intermediate code</td><td>m languages and n machines: m × n compilers without it, m + n parts with it, and one optimizer for every target.</td></tr>
+   <tr><td>Forms of intermediate code</td><td>High-level: syntax tree, DAG. Low-level: three-address code, quadruples, triples, SSA. Flow graphs for analysis.</td></tr>
+   <tr><td>Not intermediate code</td><td>The symbol table: it describes the names, not the computation.</td></tr>
+   <tr><td>Syntax tree</td><td>Operators inside, operands at the leaves; chains of non-terminals and brackets disappear.</td></tr>
+   <tr><td>DAG</td><td>One node per value: look for a node with the same operator and children before making one.</td></tr>
+   <tr><td>DAG of a block</td><td>Leaves for initial values and constants, each new operation once, and no node for a copy.</td></tr>
+   <tr><td>Three-address code</td><td>At most one operator on the right; a new temporary for each operator, in a post-order walk of the tree.</td></tr>
+   <tr><td>Quadruples</td><td>op, arg 1, arg 2, result: named results, so instructions can be moved.</td></tr>
+   <tr><td>Triples</td><td>op, arg 1, arg 2: results by position, such as (3); x[i] = y takes two triples.</td></tr>
+   <tr><td>Indirect triples</td><td>Triples plus a list of pointers in the order of execution: reorder the list, not the triples.</td></tr>
+   <tr><td>Row-major address</td><td>X[i][j][k] of X[n<sub>1</sub>][n<sub>2</sub>][n<sub>3</sub>]: base + (i × n<sub>2</sub>n<sub>3</sub> + j × n<sub>3</sub> + k) × w. The first dimension never appears.</td></tr>
+   <tr><td>Strides backwards</td><td>The last multiplier is w; divide neighbouring multipliers to get the dimensions.</td></tr>
+   <tr><td>SSA</td><td>Every name assigned exactly once; each use names the version that reaches it; φ functions at the joins.</td></tr>
+   <tr><td>SSA counts</td><td>Total variables = assignments + inputs used before any assignment. Temporaries for an expression = its operators.</td></tr>
+   <tr><td>Jumping code</td><td>A condition’s value is where control goes; &amp;&amp; and || short-circuit.</td></tr>
+   <tr><td>Backpatching</td><td>Forward jumps go out with empty targets, kept on lists; backpatch fills them once the target is known. One pass.</td></tr>
+   <tr><td>Which list</td><td>B<sub>1</sub> || B<sub>2</sub>: patch B<sub>1</sub>.falselist to B<sub>2</sub>. B<sub>1</sub> &amp;&amp; B<sub>2</sub>: patch B<sub>1</sub>.truelist to B<sub>2</sub>. ! B swaps the lists.</td></tr>
+   <tr><td>Leaders</td><td>The first instruction, every jump target, every instruction right after a jump. Blocks = leaders.</td></tr>
+   <tr><td>Flow graph edges</td><td>A jump to a leader, or falling through when a block does not end in an unconditional jump. ENTRY and EXIT when asked.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution. “The declaration SDD” is the one of Chapter 3 (D → T L, L → L<sub>1</sub> , id | id), and “the E′ definition” is the one of Chapter 3 for expressions without left recursion.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Which kind <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The production A → B C has two rules: A.s = B.s + C.s and C.i = A.i + B.s. Which is true?</p>
+  <ol class="op"><li>(A) A.s is synthesized and C.i is inherited</li><li>(B) Both are synthesized</li><li>(C) A.s is inherited and C.i is synthesized</li><li>(D) Both are inherited</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A.s is an attribute of the head, defined from the body: synthesized. C.i is an attribute of a body symbol, defined at this production from the head and a sibling: inherited.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Nesting depth <span class="meta">NAT · 2 marks</span></h3>
+  <p>The SDD S → ( S<sub>1</sub> ) S<sub>2</sub> { S.d = max(S<sub>1</sub>.d + 1, S<sub>2</sub>.d) }, S → ε { S.d = 0 } is applied to the input ( ( ) ( ) ) ( ). What is S.d at the root?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>Each ( ) pair with nothing inside gets d = max(0 + 1, 0) = 1. The first group, ( ( ) ( ) ), wraps the two inner pairs, whose S has d = 1, so the root takes max(1 + 1, S<sub>2</sub>.d). S<sub>2</sub> is the last ( ), with d = 1. So S.d = max(2, 1) = 2: the deepest nesting.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Bits read backwards <span class="meta">NAT · 2 marks</span></h3>
+  <p>The SDD N → L { N.v = L.v }, L → B L<sub>1</sub> { L.v = B.v + 2 × L<sub>1</sub>.v }, L → B { L.v = B.v }, B → 0 { B.v = 0 }, B → 1 { B.v = 1 } is applied to the input 1101. What is N.v?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>Start at the end of the chain: the last bit, 1, gives L.v = 1. Then 0 + 2 × 1 = 2, then 1 + 2 × 2 = 5, then 1 + 2 × 5 = 11. The rule reads the first bit as the least significant one: 1 + 2 + 8 = 11.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Attribute grammars <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement about syntax-directed definitions is correct?</p>
+  <ol class="op"><li>(A) Every SDD is an attribute grammar</li><li>(B) Tokens can have inherited attributes, defined by semantic rules</li><li>(C) An SDD fixes the order in which its rules run</li><li>(D) An attribute grammar is an SDD whose rules have no side effects</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>An SDD may have side effects, such as print or addType; an attribute grammar may not. Tokens get only synthesized attributes, from the lexical analyzer, and the order of an SDD’s rules comes from the dependencies, not from the definition.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · Swapped meanings <span class="meta">NAT · 2 marks</span></h3>
+  <p>An SDD has E → E<sub>1</sub> * T { E.v = E<sub>1</sub>.v + T.v } | T { E.v = T.v }, T → F − T<sub>1</sub> { T.v = F.v × T<sub>1</sub>.v } | F { T.v = F.v } and F → num { F.v = num.value }. What is E.v for 2 * 3 − 4 − 1 * 5?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 19</p>
+  <p>− is handled by T, one level below E, so it binds tighter, and T → F − T<sub>1</sub> makes it right associative. * is left associative. The tree groups (2 * (3 − (4 − 1))) * 5. With the rules, − multiplies and * adds: 4 × 1 = 4, then 3 × 4 = 12, then 2 + 12 = 14, then 14 + 5 = 19.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Right-associative minus <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In a language, − has higher precedence than *, and both are right associative. What is the value of 10 − 2 − 3 * 2?</p>
+  <ol class="op"><li>(A) 2</li><li>(B) 10</li><li>(C) 22</li><li>(D) 14</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The − signs are grouped first, from the right: 10 − (2 − 3) = 11. Then * is applied: 11 × 2 = 22. School rules would give 2.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Which grammar <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which grammar makes ^ right associative and of higher precedence than +, with + left associative?</p>
+  <ol class="op"><li>(A) E → T + E | T, T → F ^ T | F, F → id</li><li>(B) E → E + T | T, T → F ^ T | F, F → id</li><li>(C) E → E + T | T, T → T ^ F | F, F → id</li><li>(D) E → E ^ T | T, T → T + F | F, F → id</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>^ must be one level below + (handled by T), with right recursion; + must use left recursion. (A) makes + right associative, (C) makes ^ left associative, and (D) swaps the two levels.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The two attributes of a declaration <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the declaration SDD, which kinds are T.type and L.inh, in that order?</p>
+  <ol class="op"><li>(A) Inherited, synthesized</li><li>(B) Both synthesized</li><li>(C) Synthesized, inherited</li><li>(D) Both inherited</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>T.type is defined in T → int and T → float, where T is the head: synthesized. L.inh is defined in D → T L and L → L<sub>1</sub> , id, where the L that gets it is in the body: inherited.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Keeping left associativity <span class="meta">NAT · 2 marks</span></h3>
+  <p>The E′ definition is used with − in place of +: E′ → − T E′<sub>1</sub> { E′<sub>1</sub>.inh = E′.inh − T.val; E′.syn = E′<sub>1</sub>.syn }. What is E.val for 20 − 6 − 4 − 3?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>The inherited totals going down are 20, then 20 − 6 = 14, then 14 − 4 = 10, then 10 − 3 = 7, and E′ → ε hands 7 back up. That is ((20 − 6) − 4) − 3 = 7, the left-associative value.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Passing the type down <span class="meta">NAT · 1 mark</span></h3>
+  <p>With the declaration SDD, how many times is the rule L<sub>1</sub>.inh = L.inh applied for the input float p, q, r, s?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The list of 4 names has 4 L nodes: 3 use L → L<sub>1</sub> , id, one for each name after the first, and the innermost uses L → id. The rule belongs to L → L<sub>1</sub> , id, so it is applied 3 times.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Rules that keep the L <span class="meta">MSQ · 2 marks</span></h3>
+  <p>For the production A → B C D, where s is synthesized and i inherited, which of these rules, each on its own, keep a definition L-attributed?</p>
+  <ol class="op"><li>(A) C.i = A.i + B.s</li><li>(B) B.i = C.s</li><li>(C) A.s = D.s + B.i</li><li>(D) D.i = A.s</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>(A) reads the head’s inherited attribute and B, to the left of C: allowed. (C) defines a synthesized attribute, which may read anything. (B) makes B read C, to its right, and (D) reads A.s, a synthesized attribute of the head: both break the L.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · S and L <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement is true?</p>
+  <ol class="op"><li>(A) Every S-attributed definition is L-attributed</li><li>(B) Every L-attributed definition is S-attributed</li><li>(C) No definition is both S-attributed and L-attributed</li><li>(D) An L-attributed definition can have a cycle in its dependency graph</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>An S-attributed definition has no inherited attributes, so the limits of the L do not apply: it is L-attributed. The declaration SDD is L-attributed but not S-attributed. The limits of the L rule out cycles.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Edges of a dependency graph <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many edges does the dependency graph of 7 + 1 + 4 + 2 have under the E′ definition? Count num.value as an attribute instance.</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>With 4 numbers: 4 edges num.value → T.val; 1 edge from the first T.val to the first E′.inh; 2 edges into each of the other 3 E′.inh (the E′.inh above and the T.val beside it), 6 in all; 1 edge from the last E′.inh to its E′.syn; 3 edges up the chain of E′.syn; and 1 edge into E.val. 4 + 1 + 6 + 1 + 3 + 1 = 16.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · When the value appears <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An LR parser evaluates the desk calculator SDD on 3 * 5 + 4. When does the value 15 first appear on its value stack?</p>
+  <ol class="op"><li>(A) When the 5 is shifted</li><li>(B) When E + T is reduced</li><li>(C) When the parser accepts</li><li>(D) When T * F is reduced to T</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Values change only at reductions. Reducing T * F to T replaces 3 and 5 by 3 × 5 = 15. The reduction of E + T later turns 15 and 4 into 19.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Attributes in a recursive descent parser <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A recursive descent parser evaluates an L-attributed definition. How does the function of a non-terminal handle that non-terminal’s attributes?</p>
+  <ol class="op"><li>(A) Inherited attributes are return values and synthesized ones parameters</li><li>(B) Both are kept in global variables</li><li>(C) Inherited attributes are parameters and synthesized ones return values</li><li>(D) Both are parameters</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Inherited attributes come from the parent and the siblings to the left, which are known when the function is called. Synthesized attributes are known only when the function has parsed its whole subtree, so it returns them.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Bottom-up evaluation <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which can always be evaluated during bottom-up parsing?</p>
+  <ol class="op"><li>(A) An S-attributed definition on an LR(1) grammar</li><li>(B) An L-attributed definition on an LL(1) grammar</li><li>(C) Any L-attributed definition on an LR(1) grammar</li><li>(D) Any SDD whose dependency graphs have no cycles</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>(A) is evaluated at the reductions, with a value stack. (B) works with marker non-terminals, which keep an LL(1) grammar LR(1). For (C), markers can bring conflicts, and (D) includes definitions whose attributes flow from right to left, which a left-to-right parse cannot follow.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Postfix output <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The infix-to-postfix scheme of Chapter 6 is run on 8 − 3 − 1. What does it print?</p>
+  <ol class="op"><li>(A) 8 3 1 − −</li><li>(B) 8 3 − 1 −</li><li>(C) − − 8 3 1</li><li>(D) 8 − 3 − 1</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>E → E<sub>1</sub> − T is left recursive, so the tree groups (8 − 3) − 1. The inner − is printed after 8 and 3, and the outer one after 1.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · A printing scheme <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A bottom-up parser runs the scheme S → x x W { print 1 }, S → y { print 2 }, W → S z { print 3 } on the input x x x x y z z. What does it print?</p>
+  <ol class="op"><li>(A) 2 3 1 3 1</li><li>(B) 1 1 2 3 3</li><li>(C) 1 3 1 3 2</li><li>(D) 2 3 1 1 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The tree is S → x x W, W → S z, S → x x W, W → S z, S → y. The reductions come from the bottom: S → y prints 2, then W → S z prints 3, S → x x W prints 1, W → S z prints 3 and the outer S → x x W prints 1.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · An action at the start <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A scheme has E → <code>{ print('+') }</code> E<sub>1</sub> + T, E → T and T → num <code>{ print(num.value) }</code>. What does a depth-first walk of the tree of 1 + 2 + 3 print?</p>
+  <ol class="op"><li>(A) 1 2 + 3 +</li><li>(B) + 1 + 2 3</li><li>(C) 1 + 2 + 3</li><li>(D) + + 1 2 3</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The tree groups (1 + 2) + 3. The walk meets the root’s action first and prints +, then goes into E<sub>1</sub>, whose action prints + again, then prints 1, 2 and 3 in order. An action at the start of the body gives prefix form.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · An action in the middle <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A bottom-up parser has to run the scheme A → B { a } C. What does it do?</p>
+  <ol class="op"><li>(A) It runs a when it reduces by A → B C</li><li>(B) It runs a before it shifts the first token of B</li><li>(C) It adds a marker: A → B M C, with M → ε { a }</li><li>(D) It can never run an action in the middle of a body</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A bottom-up parser runs code only at reductions. The reduction by M → ε happens right after B has been recognized, which is when a should run. Running a at the reduction of A would be too late.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · A type expression <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What is the type expression of x in the C declaration <code>int x[4][6];</code>?</p>
+  <ol class="op"><li>(A) array(6, array(4, integer))</li><li>(B) array(4, array(6, integer))</li><li>(C) array(24, integer)</li><li>(D) pointer(array(6, integer))</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>x is an array of 4 rows, and each row is an array of 6 integers.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Coercion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>With i an int and f a float, and the usual coercion rules, what is the type of i * 2 + f?</p>
+  <ol class="op"><li>(A) int</li><li>(B) A type error</li><li>(C) int, after f is converted</li><li>(D) float</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>i * 2 is an int. Adding a float makes the checker widen that int to a float, so the sum is a float.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · Run-time checks <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which checks can, in general, be made only while the program runs?</p>
+  <ol class="op"><li>(A) That an array index computed from the input is inside the bounds</li><li>(B) That a name is declared before it is used</li><li>(C) That a function is called with the right number of arguments</li><li>(D) That a pointer is not null when it is dereferenced</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (D)</p>
+  <p>The value of an index computed from the input, and whether a pointer is null, are known only at run time. Declarations and the number of arguments are in the program text, so the compiler checks them.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Parts saved <span class="meta">NAT · 1 mark</span></h3>
+  <p>A company builds compilers for 5 languages and 4 machines. How many fewer parts does it build with one shared intermediate code (a front end per language and a back end per machine) than with a separate compiler for each language and machine?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>Separate compilers: 5 × 4 = 20. With intermediate code: 5 + 4 = 9 parts. That is 20 − 9 = 11 fewer.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Intermediate representations <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are intermediate representations of a program?</p>
+  <ol class="op"><li>(A) Postfix notation</li><li>(B) Quadruples</li><li>(C) The symbol table</li><li>(D) A DAG</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>Postfix notation, quadruples and DAGs each describe the computation. The symbol table describes the names.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · DAG of an expression <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many nodes does the DAG of (a + b) * (a + b) − c * (a + b) have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+  <p>Leaves a, b and c: 3. Then a + b once, (a + b) * (a + b) with both children the same node, c * (a + b), and the −: 4 operator nodes. 3 + 4 = 7.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · DAG of a block <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many nodes does the DAG of this block have?</p>
+  <pre class="calc">x = a * b
+y = a * b
+z = x + y
+x = z - a
+w = a * b</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>Leaves a and b: 2. x = a * b makes a * node, and y = a * b finds it. z = x + y makes a + node with both children the * node. x = z − a makes a − node. w = a * b finds the * node again, since a and b have not changed. 2 leaves + 3 operator nodes = 5.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Counting instructions <span class="meta">NAT · 1 mark</span></h3>
+  <p>x = (a + b) * (c − d) / e is translated into three-address code with a new temporary for each operator, then one copy into x. How many instructions are there?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The 4 operators +, −, * and / give t1 = a + b, t2 = c − d, t3 = t1 * t2 and t4 = t3 / e, and the copy x = t4 is the fifth instruction: 5 in all.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Moving instructions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which two representations let an optimizer reorder instructions without renumbering the references to their results?</p>
+  <ol class="op"><li>(A) Quadruples and triples</li><li>(B) Triples and indirect triples</li><li>(C) Quadruples and indirect triples</li><li>(D) Triples only</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Quadruples name their results, so they can move. Indirect triples are reordered through their list of pointers, while the triples themselves stay in place. Plain triples are referred to by position, so moving one changes the numbers.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · A row-major address <span class="meta">NAT · 2 marks</span></h3>
+  <p>int A[10][20] is stored in row-major order from address 1000, with 4-byte integers and indexes from 0. What is the address of A[5][6]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1424</p>
+  <p>Before A[5][6] come 5 full rows of 20 elements and 6 more elements: 5 × 20 + 6 = 106 elements of 4 bytes, so 106 × 4 = 424 bytes. 1000 + 424 = 1424.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · A column-major address <span class="meta">NAT · 2 marks</span></h3>
+  <p>The same array, int A[10][20], is stored in column-major order from address 1000, with 4-byte integers and indexes from 0. What is the address of A[5][6]?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1260</p>
+  <p>Column-major order stores the columns one after another, each holding 10 elements. Before A[5][6] come 6 full columns and 5 more elements: 6 × 10 + 5 = 65 elements, so 65 × 4 = 260 bytes. 1000 + 260 = 1260.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · A declaration from its code <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For c = X[i][j][k], with 8-byte double elements, a compiler gives:</p>
+  <pre class="calc">t1 = i * 240
+t2 = j * 24
+t3 = k * 8
+t4 = t1 + t2
+t5 = t4 + t3
+c = X[t5]</pre>
+  <p>Which declaration fits?</p>
+  <ol class="op"><li>(A) double X[5][10][3]</li><li>(B) double X[10][3][8]</li><li>(C) double X[3][10][5]</li><li>(D) double X[240][24][8]</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The multiplier of k is the element size, 8. Then n<sub>3</sub> = 24 / 8 = 3 and n<sub>2</sub> = 240 / 24 = 10, so X is double X[n<sub>1</sub>][10][3]. Only (A) fits.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Triples for a store <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many triples does a[i] = b * c + d take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>(0) * b c and (1) + (0) d compute the value. The store into an array element takes two more: (2) []= a i for the place and (3) = (2) (1). That is 4 triples.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Variables in SSA form <span class="meta">NAT · 2 marks</span></h3>
+  <p>What is the least number of variables in the SSA form of this code?</p>
+  <pre class="calc">a = b + c
+c = a - d
+b = c * a
+a = b + d
+d = a - c</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 8</p>
+  <p>The 5 assignments make 5 versions: a1 = b + c, c1 = a1 − d, b1 = c1 * a1, a2 = b1 + d and d1 = a2 − c1. The inputs b, c and d are used before they are assigned, and need names of their own: 3 more. 5 + 3 = 8.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Temporaries in SSA form <span class="meta">NAT · 1 mark</span></h3>
+  <p>What is the least number of temporaries needed to write x * y + z * w − x / v as three-address code in SSA form?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The expression has 5 operators, *, +, *, − and /, and in SSA form no temporary can be assigned twice, so each needs its own: 5.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · φ functions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Where does SSA form place a φ function?</p>
+  <ol class="op"><li>(A) At every assignment</li><li>(B) At every use of a variable</li><li>(C) Only at the start of the program</li><li>(D) Where paths of control join and bring different versions of a variable</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A φ function picks the version that arrives along the path actually taken, so it is needed only where paths join with different versions.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · The lists of a condition <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Code for a &lt; b &amp;&amp; c &lt; d || e &lt; f is produced with backpatching from address 100, each comparison emitting a conditional jump and then a goto. What are the true list and the false list of the whole condition?</p>
+  <ol class="op"><li>(A) True list {102, 104}, false list {105}</li><li>(B) True list {100, 104}, false list {103, 105}</li><li>(C) True list {102}, false list {101, 103, 105}</li><li>(D) True list {100, 102, 104}, false list {105}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>a &lt; b uses 100 and 101, c &lt; d uses 102 and 103, e &lt; f uses 104 and 105. The &amp;&amp; patches 100 to 102, leaving true {102} and false {101, 103}. The || patches that false list to 104, the start of e &lt; f, so the true list is {102, 104} and the false list {105}.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Which list is patched <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In B → B<sub>1</sub> &amp;&amp; M B<sub>2</sub>, which list is backpatched to M.instr?</p>
+  <ol class="op"><li>(A) B<sub>1</sub>.falselist</li><li>(B) B<sub>1</sub>.truelist</li><li>(C) B<sub>2</sub>.truelist</li><li>(D) B<sub>2</sub>.falselist</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>If B<sub>1</sub> is true, B<sub>2</sub> must be tested, so B<sub>1</sub>’s true jumps go to B<sub>2</sub>’s first instruction, M.instr. If B<sub>1</sub> is false, the whole condition is false.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Counting basic blocks <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many basic blocks does this code have?</p>
+  <pre class="calc">(1)  x = 0
+(2)  i = 1
+(3)  if i > n goto (10)
+(4)  t = i % 2
+(5)  if t == 0 goto (8)
+(6)  x = x + i
+(7)  goto (8)
+(8)  i = i + 1
+(9)  goto (3)
+(10) y = x
+(11) return y</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>The leaders are (1); the targets (10), (8) and (3); and (4), (6), (8) and (10), which follow jumps. That gives 6 distinct leaders, (1), (3), (4), (6), (8) and (10), so 6 blocks.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Nodes and edges <span class="meta">MCQ · 2 marks</span></h3>
+  <p>For the code of Q39, how many nodes and edges does the flow graph have, counting ENTRY and EXIT?</p>
+  <ol class="op"><li>(A) 6 and 7</li><li>(B) 8 and 9</li><li>(C) 8 and 10</li><li>(D) 6 and 9</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The blocks are B1 = (1) to (2), B2 = (3), B3 = (4) to (5), B4 = (6) to (7), B5 = (8) to (9) and B6 = (10) to (11): with ENTRY and EXIT, 8 nodes. The edges are ENTRY → B1, B1 → B2, B2 → B6, B2 → B3, B3 → B5, B3 → B4, B4 → B5, B5 → B2 and B6 → EXIT: 9 edges.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: each past GATE question and each solved question was written as a model, which built the parse trees, evaluated the attributes, tested the S-attributed and L-attributed rules, ran the bottom-up parses and their actions, built the DAGs, the three-address code, the triples and the SSA forms, did the backpatching, and found the basic blocks and flow graphs. The figures were drawn and measured too.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+const MONO=`${mono};opacity:1`;
+/* a tree is [label, kids] for a node and a string for a leaf; a node with no kids has the one leaf ε.
+   A leaf written '@X' is a non-terminal drawn without its subtree, and '@X1' gets the subscript 1. */
+const leafT=t=>!Array.isArray(t);
+const kidsT=t=>leafT(t)?[]:t[1].length?t[1]:['ε'];
+const hgt=n=>n.leaf?0:1+Math.max(...n.kids.map(hgt));
+/* lay a tree out: leaves o.gap apart from o.x0 (or at o.xs), levels o.dy apart from the root at o.y0.
+   o.align puts every leaf on the lowest level; o.bottom instead puts each node hgt levels above the leaves at y = o.bottom */
+const layT=(t,o)=>{const N=[];let k=0;
+ const go=(t,d,par)=>{const n={label:leafT(t)?t:t[0],leaf:leafT(t),d,par,kids:[],i:N.length};N.push(n);
+  if(n.leaf){n.x=o.xs?o.xs[k]:o.x0+k*o.gap;k++;}
+  else{n.kids=kidsT(t).map(c=>go(c,d+1,n));n.x=(n.kids[0].x+n.kids[n.kids.length-1].x)/2;}
+  return n;};
+ const root=go(t,0,null),H=hgt(root);
+ for(const n of N)n.y=o.bottom!==undefined?o.bottom-hgt(n)*o.dy:o.y0+(o.align&&n.leaf?H:n.d)*o.dy;
+ return {root,N,H};};
+/* a name as SVG text: '@E1' becomes E with a subscript 1 */
+const nm=s=>{s=s.replace(/^@/,'');const m=s.match(/^([A-Za-z]+′?)(\d)$/);return m?`${m[1]}<tspan dy="4" style="font-size:10px">${m[2]}</tspan>`:BK.esc(s);};
+const NR=14;
+const isNTn=n=>!n.leaf||n.label[0]==='@';
+const lw=s=>Math.max(26,s.length*8.4+12);
+const greek=s=>/^[α-ω]$/.test(s);
+/* draw a laid-out tree. o.nt(n) and o.lf(n) give {f, s, c, sw}: fill, stroke, ink and stroke width of a non-terminal
+   or a token box; o.es(p, n) the style of the edge from p down to n; o.mono sets non-terminal names in monospace;
+   o.tip false leaves out the tooltips that name each production */
+const drawT=(L,o={})=>{let b='';
+ const box=n=>!isNTn(n);
+ for(const n of L.N)for(const c of n.kids){
+  const q=box(c)?[c.x,c.y-11]:[c.x,c.y],a=Math.atan2(q[1]-n.y,q[0]-n.x);
+  const s=[n.x+Math.cos(a)*NR,n.y+Math.sin(a)*NR],e=box(c)?q:[c.x-Math.cos(a)*NR,c.y-Math.sin(a)*NR];
+  b+=line(s[0],s[1],e[0],e[1],o.es?o.es(n,c):'stroke:currentColor;stroke-width:1.6');}
+ for(const n of L.N){
+  if(box(n)){const q=(o.lf&&o.lf(n))||{},wd=lw(n.label),eps=n.label==='ε';
+   b+=rect(n.x-wd/2,n.y-11,wd,22,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-width:${q.sw||1.4}${eps||q.d?';stroke-dasharray:4 3':''}${q.o?';stroke-opacity:'+q.o:''}`,5)
+    +tx(n.x,n.y+5,nm(n.label),'middle','sm',`${eps||greek(n.label)?'':mono+';'}font-size:14px;opacity:${q.o??1};fill:${q.c||'currentColor'}`);}
+  else{const q=(o.nt&&o.nt(n))||{};
+   const up=n.label==='↑',dn=n.label==='↓',ink=q.c||'currentColor';
+   b+=`<circle cx="${r1(n.x)}" cy="${r1(n.y)}" r="${NR}" style="fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-width:${q.sw||1.6}"/>`
+    +(up||dn?line(n.x,n.y+(up?7:-7),n.x,n.y+(up?-3:3),`stroke:${ink};stroke-width:2.2`)+head(n.x,n.y+(up?-8:8),up?-Math.PI/2:Math.PI/2,ink)
+     :tx(n.x,n.y+5,nm(n.label),'middle','lab',`${o.mono?mono+';':''}fill:${ink}`));
+   if(o.tip!==false&&!n.leaf)b+=vhit([n.x,n.y],BK.esc(n.label+' → '+n.kids.map(k=>k.label.replace(/^@/,'')).join(' ')),NR+3);}}
+ return b;};
+/* a box with lines of text in it, from its top-left corner */
+const tbox=(x,y,wd,lines,o={})=>{const h=(o.head?22:8)+lines.length*18;
+ let s=rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.s||'currentColor'};stroke-width:${o.sw||1.5}`,6);
+ if(o.head)s+=tx(x+8,y+16,o.head,'start','sm','opacity:1;font-weight:700'+(o.hc?';fill:'+o.hc:''));
+ lines.forEach((t,i)=>{s+=tx(x+8,y+(o.head?22:8)+13+i*18,t,'start','sm',`${mono};font-size:13px;opacity:1`);});
+ return [s,h];};
+/* a curve from p to q bent through the control point c (or c1, c2), its head at q */
+const qarr=(p,c,q,col='currentColor',sw=1.8,dash=false)=>{const a=Math.atan2(q[1]-c[1],q[0]-c[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return `<path d="M${r1(p[0])} ${r1(p[1])}Q${r1(c[0])} ${r1(c[1])} ${r1(e[0])} ${r1(e[1])}" style="fill:none;stroke:${col};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}"/>`+head(q[0],q[1],a,col);};
+const carr=(p,c1,c2,q,col='currentColor',sw=1.8)=>{const a=Math.atan2(q[1]-c2[1],q[0]-c2[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return `<path d="M${r1(p[0])} ${r1(p[1])}C${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(e[0])} ${r1(e[1])}" style="fill:none;stroke:${col};stroke-width:${sw}"/>`+head(q[0],q[1],a,col);};
+/* a name with a subscript, such as X1, inside a longer text: 'X1.inh' */
+const subs=s=>BK.esc(s).replace(/([A-Za-z′])(\d)/g,'$1<tspan dy="4" style="font-size:10px">$2</tspan><tspan dy="-4">\u200b</tspan>');
+/* a laid-out tree whose nodes are placed by hand: t is the tree, at(n, path) gives [x, y] */
+const placeT=(t,at)=>{const N=[];
+ const go=(t,d,par,path)=>{const n={label:leafT(t)?t:t[0],leaf:leafT(t),d,par,kids:[],i:N.length,path};N.push(n);
+  if(!n.leaf)n.kids=kidsT(t).map((c,k)=>go(c,d+1,n,path+k));
+  [n.x,n.y]=at(n,path);return n;};
+ const root=go(t,0,null,'');return {root,N,H:Math.max(...N.map(n=>n.d))};};
+/* the value of an expression tree under the rules of a table: rules[label](kid values, kids) */
+const evalT=(n,rules)=>{const v=n.kids.map(k=>evalT(k,rules));n.v=n.leaf?(isNaN(+n.label)?null:+n.label):rules[n.label](v,n.kids);return n.v;};
+const VAL='opacity:1;font-weight:700;fill:var(--blue)';
+const FT='stroke:currentColor;stroke-opacity:.35;stroke-width:1.5';
+/* a block of code: lines in monospace inside a box centred at x, top at y */
+const codeBox=(cx,y,wd,lines,o={})=>{const h=10+lines.length*18;
+ return rect(cx-wd/2,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.s||'currentColor'};stroke-width:${o.sw||1.5}`,6)
+  +lines.map((t,i)=>tx(o.left?cx-wd/2+10:cx,y+18+i*18,t,o.left?'start':'middle','sm',`${mono};font-size:13px;opacity:1${o.c?';fill:'+o.c:''}`)).join('');};
+
+/* ---------- hero: x = a + b * c, its syntax tree and its three-address code (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LB='#cde2f7',LA='#f5e2b0',LW='#f4f6fa';
+ const T=['=',['x',['+',['a',['*',['b','c']]]]]],XS={x:44,a:112,b:156,c:244};
+ const L=placeT(T,(n,path)=>[n.leaf?XS[n.label]:null,50+n.d*58]);
+ for(const n of [...L.N].reverse())if(!n.leaf)n.x=(n.kids[0].x+n.kids[n.kids.length-1].x)/2;
+ const FILL={'*':LA,'+':LB,'=':LW},ORD={'*':1,'+':2,'=':3};
+ let b=drawT(L,{tip:false,nt:n=>({f:FILL[n.label],s:INK,c:INK}),lf:()=>({f:LW,s:INK,c:INK}),es:()=>`stroke:${W};stroke-width:1.6;stroke-opacity:.9`});
+ const code={1:'t1 = b * c',2:'t2 = a + t1',3:'x = t2'},why={1:'* is lowest in the tree, so it runs first: t1 = b * c',2:'+ adds a to the product: t2 = a + t1',3:'= copies the sum into x: x = t2'};
+ for(const n of L.N)if(!n.leaf){const k=ORD[n.label],p=[n.x+21,n.y-17];
+  b+=`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="9" style="fill:${FILL[n.label]};stroke:${INK};stroke-width:1.2"/>`+tx(p[0],p[1]+4,String(k),'middle','ix',`opacity:1;font-weight:700;fill:${INK}`)
+   +vhit([n.x,n.y],BK.esc(`${k}. ${why[k]}`),16);}
+ b+=tx(8,22,'Syntax tree','start','sm',`opacity:1;font-weight:700;fill:${W}`)+tx(290,22,'Three-address code','start','sm',`opacity:1;font-weight:700;fill:${W}`);
+ [1,2,3].forEach((k,i)=>{const y=56+i*50,f=[LA,LB,LW][i];
+  b+=rect(290,y-17,162,34,`fill:${f};stroke:${INK};stroke-width:1.2`,6)
+   +`<circle cx="306" cy="${y}" r="9" style="fill:${W};stroke:${INK};stroke-width:1.2"/>`+tx(306,y+4,String(k),'middle','ix',`opacity:1;font-weight:700;fill:${INK}`)
+   +tx(324,y+5,code[k],'start','sm',`${mono};font-size:14px;opacity:1;fill:${INK}`)+hit(290,y-17,162,34,BK.esc(`${k}. ${why[k]}`));});
+ b+=tx(290,214,'lowest operator first:','start','sm',`opacity:1;fill:${W}`)+tx(290,232,'1, then 2, then 3','start','sm',`opacity:1;fill:${W}`);
+ put('hero',svg('0 0 460 246','The syntax tree of x = a + b * c next to its three-address code. The * node sits lowest and becomes instruction 1, t1 = b * c; the + node becomes instruction 2, t2 = a + t1; the = node becomes instruction 3, x = t2.',b));
+ centre('hero');}
+
+/* ---------- Chapter 1: the annotated parse tree of 3 * 5 + 4 n ---------- */
+{const T=['L',[['E',[['E',[['T',[['T',[['F',['3']]]],'*',['F',['5']]]]]],'+',['T',[['F',['4']]]]]],'n']];
+ const L=layT(T,{x0:40,gap:72,bottom:276,dy:41});
+ evalT(L.root,{L:v=>v[0],E:v=>v.length>1?v[0]+v[2]:v[0],T:v=>v.length>1?v[0]*v[2]:v[0],F:v=>v[0]});
+ const RULE={L:'L → E n: L.val = E.val',E1:'E → T: E.val = T.val',E3:'E → E1 + T: E.val = E1.val + T.val',T1:'T → F: T.val = F.val',T3:'T → T1 * F: T.val = T1.val × F.val',F1:'F → digit: F.val = digit.lexval'};
+ let b=drawT(L,{tip:false});
+ for(const n of L.N)if(!n.leaf){const k=n.label+(n.label==='L'?'':n.kids.length),left=n.label==='E'&&n.kids.length===1;
+  const op=k==='E3'?`${n.kids[0].v} + ${n.kids[2].v} = ${n.v}`:k==='T3'?`${n.kids[0].v} × ${n.kids[2].v} = ${n.v}`:`${n.v}`;
+  b+=tx(left?n.x-19:n.x+19,n.y+5,'val = '+n.v,left?'end':'start','sm',VAL)+vhit([n.x,n.y],BK.esc(`${RULE[k]}, so ${n.label}.val = ${op}`),16);}
+ put('fig-annot',svg('0 0 460 300','The annotated parse tree of 3 * 5 + 4 n. The three F nodes take the values 3, 5 and 4 from their digits. The lower T multiplies 3 by 5 to get 15, the E above it copies 15, the right T copies 4, the top E adds 15 and 4 to get 19, and the root L takes val = 19.',b,460));
+ centre('fig-annot');}
+
+/* ---------- Chapter 2: the parse tree of 2 # 3 & 4 & 5 # 2 ---------- */
+{const T=['E',[['E',[['E',[['T',[['F',['2']]]]]],'#',['T',[['F',['3']],'&',['T',[['F',['4']],'&',['T',[['F',['5']]]]]]]]]],'#',['T',[['F',['2']]]]]];
+ const L=layT(T,{x0:30,gap:50,bottom:288,dy:43});
+ evalT(L.root,{E:v=>v.length>1?v[0]*v[2]:v[0],T:v=>v.length>1?v[0]-v[2]:v[0],F:v=>v[0]});
+ const fmt=v=>String(v).replace('-','−');
+ let b=drawT(L,{tip:false});
+ for(const n of L.N)if(!n.leaf&&n.label!=='F'){const three=n.kids.length>1,left=n.label==='E'&&!three;
+  const tip=n.label==='E'?(three?`E → E1 # T: E.val = E1.val × T.val = ${fmt(n.kids[0].v)} × ${fmt(n.kids[2].v)} = ${fmt(n.v)}`:`E → T: E.val = T.val = ${fmt(n.v)}`)
+   :(three?`T → F & T1: T.val = F.val − T1.val = ${fmt(n.kids[0].v)} − ${n.kids[2].v<0?'('+fmt(n.kids[2].v)+')':n.kids[2].v} = ${fmt(n.v)}`:`T → F: T.val = F.val = ${fmt(n.v)}`);
+  b+=tx(left?n.x-19:n.x+19,n.y+5,fmt(n.v),left?'end':'start','sm',VAL)+vhit([n.x,n.y],BK.esc(tip),16);}
+ for(const n of L.N)if(n.label==='F')b+=vhit([n.x,n.y],BK.esc(`F → num: F.val = ${n.v}`),16);
+ put('fig-expr',svg('0 0 460 312','The parse tree of 2 # 3 & 4 & 5 # 2. The & operators hang to the right, deep in the tree: 4 & 5 gives −1, then 3 & −1 gives 4. The # operators lean to the left: 2 # 4 gives 8, and the root, 8 # 2, gives 16.',b,460));
+ centre('fig-expr');}
+
+/* ---------- Chapter 3: the annotated tree of float a, b, c ---------- */
+{const T=['D',[['T',['float']],['L',[['L',[['L',['a']],',','b']],',','c']]]],XS=[40,206,258,310,362,414];
+ const L=layT(T,{xs:XS,y0:30,dy:56,align:true});
+ const nodes=L.N.filter(n=>!n.leaf),[D,Tn,L1,L2,L3]=nodes;
+ let b=drawT(L,{tip:false});
+ const lab=(n,t,left,c)=>tx(left?n.x-19:n.x+19,n.y+5,t,left?'end':'start','sm',`opacity:1;font-weight:700;fill:${c}`);
+ b+=lab(Tn,'type = float',false,'var(--gold)')+vhit([Tn.x,Tn.y],BK.esc('T → float: T.type = float, synthesized from the keyword'),16);
+ b+=lab(L1,'inh = float',true,'var(--blue)')+vhit([L1.x,L1.y],BK.esc('D → T L: L.inh = T.type = float, inherited from the sibling T'),16);
+ b+=lab(L2,'inh = float',true,'var(--blue)')+vhit([L2.x,L2.y],BK.esc('L → L1 , id: L1.inh = L.inh = float, inherited from the parent'),16);
+ b+=lab(L3,'inh = float',true,'var(--blue)')+vhit([L3.x,L3.y],BK.esc('L → L1 , id: L1.inh = L.inh = float, inherited from the parent'),16);
+ b+=vhit([D.x,D.y],BK.esc('D → T L'),16);
+ /* the type passed across, then down */
+ b+=par([[Tn.x+108,Tn.y],[L1.x-100,L1.y]],'var(--blue)',1.8);
+ b+=par([[L1.x-62,L1.y+12],[L2.x-50,L2.y-10]],'var(--blue)',1.8)+par([[L2.x-62,L2.y+12],[L3.x-50,L3.y-10]],'var(--blue)',1.8);
+ /* each name gets the type */
+ for(const n of L.N)if(['a','b','c'].includes(n.label))b+=tx(n.x,n.y+34,'float','middle','sm','opacity:1;font-weight:700;fill:var(--green)')+hit(n.x-22,n.y-11,44,52,BK.esc(`addType(${n.label}.entry, float): ${n.label} is recorded as float`));
+ put('fig-decl',svg('0 0 460 296','The annotated parse tree of float a, b, c. T gets type = float from the keyword. An arrow carries it across to the top L as inh = float, and arrows carry it down the chain of lists, so every L has inh = float. Under each of the names a, b and c, float shows the type that addType records.',b,460));
+ centre('fig-decl');}
+
+/* ---------- Chapter 4: the dependency graph of 9 + 5 + 2 under the E′ definition ---------- */
+{const T=['E',[['T',['9']],['E′',['+',['T',['5']],['E′',['+',['T',['2']],['E′',[]]]]]]]];
+ const POS={'':[75,34],'0':[40,104],'00':[40,174],'1':[170,104],'10':[125,174],'11':[180,174],'110':[180,244],'12':[295,174],'120':[245,244],'121':[300,244],'1210':[300,314],'122':[410,244],'1220':[410,314]};
+ const L=placeT(T,(n,path)=>POS[path]);
+ const by=p=>L.N.find(n=>n.path===p);
+ let b=drawT(L,{tip:false,es:()=>FT,nt:()=>({s:'currentColor',c:'currentColor'})});
+ /* the attribute instances: [number, node path, kind, value, where] */
+ const A=[[1,'00','num.value',9],[2,'110','num.value',5],[3,'1210','num.value',2],[4,'0','T.val',9],[5,'11','T.val',5],[6,'121','T.val',2],
+  [7,'1','E′.inh',9],[8,'12','E′.inh',14],[9,'122','E′.inh',16],[10,'122','E′.syn',16],[11,'12','E′.syn',16],[12,'1','E′.syn',16],[13,'','E.val',16]];
+ const at={};
+ for(const [k,p,name] of A){const n=by(p);at[k]=name==='E′.inh'?[n.x-26,n.y+8]:name==='E′.syn'||name==='E.val'?[n.x+26,n.y-8]:[n.x+26,n.y];}
+ const IN='var(--blue)',SY='var(--gold)',kind=k=>A[k-1][2]==='E′.inh'?IN:SY;
+ const E=[[1,4],[2,5],[3,6],[4,7],[7,8],[5,8],[8,9],[6,9],[10,11],[11,12],[12,13]];
+ for(const [p,q] of E)b+=ar(at[p],at[q],kind(q),1.8,9);
+ /* E′.inh to E′.syn at the bottom E′ goes round under its node */
+ b+=carr([at[9][0]+6,at[9][1]+7],[396,292],[446,290],[at[10][0]+2,at[10][1]+9],SY,1.8);
+ const why={1:'the token’s value, 9',2:'the token’s value, 5',3:'the token’s value, 2',4:'T.val = num.value = 9',5:'T.val = num.value = 5',6:'T.val = num.value = 2',
+  7:'E′.inh = T.val = 9, from E → T E′',8:'E′.inh = 9 + 5 = 14: the inh above plus the T beside it',9:'E′.inh = 14 + 2 = 16',10:'E′.syn = E′.inh = 16, from E′ → ε',
+  11:'E′.syn = 16, copied up from the E′ below',12:'E′.syn = 16, copied up from the E′ below',13:'E.val = E′.syn = 16'};
+ for(const [k,,name,v] of A)b+=badge(at[k][0],at[k][1],k,kind(k))+vhit(at[k],BK.esc(`${k}. ${name} = ${v}: ${why[k]}`),11);
+ /* the key */
+ b+=badge(22,276,7,IN)+tx(38,281,'inherited: E′.inh','start','sm','opacity:1')+badge(22,304,10,SY)+tx(38,309,'synthesized: num.value, T.val,','start','sm','opacity:1')+tx(38,327,'E′.syn and E.val','start','sm','opacity:1');
+ put('fig-dep',svg('0 0 460 340','The dependency graph of 9 + 5 + 2 under the E′ definition, drawn over its faint parse tree. Nodes 1 to 3 are the num values and 4 to 6 the T values. Nodes 7 to 9 are the E′.inh totals 9, 14 and 16, running down the chain of E′ nodes, each from the one above and the T beside it. Node 10, E′.syn at the bottom, copies 16, and nodes 11 to 13 carry it back up to E.val.',b,460));
+ centre('fig-dep');}
+
+/* ---------- Chapter 4: what an inherited attribute of X2 may read ---------- */
+{let b='';
+ b+=rect(96,16,268,50,'fill:none;stroke:currentColor;stroke-opacity:.4;stroke-width:1.3;stroke-dasharray:5 4',10);
+ b+=pill(150,41,84,30,'A.inh','fill:var(--bg);stroke:var(--blue);stroke-width:1.8','font-size:14px')+pill(310,41,84,30,'A.syn','fill:var(--bg);stroke:var(--red);stroke-width:1.8','font-size:14px');
+ b+=tx(230,46,'A','middle','lab','opacity:1');
+ const box=(cx,t,c)=>rect(cx-50,154,100,32,`fill:var(--bg);stroke:${c};stroke-width:1.8`,6)+tx(cx,175,subs(t),'middle','sm',`${mono};font-size:14px;opacity:1`);
+ b+=box(85,'X1','currentColor')+box(230,'X2.inh','var(--blue)')+box(375,'X3','currentColor');
+ b+=par([[164,57],[206,152]],'var(--blue)',2)+par([[136,170],[178,170]],'var(--blue)',2);
+ b+=par([[296,57],[254,152]],'var(--red)',2,true)+par([[324,170],[282,170]],'var(--red)',2,true);
+ b+=lost(275,104)+lost(303,170)+tick(171,104,'var(--blue)')+tick(157,158,'var(--blue)');
+ b+=hit(108,26,84,30,BK.esc('An inherited attribute of the head A: allowed'))+hit(268,26,84,30,BK.esc('A synthesized attribute of the head A: not allowed, it is computed only after X2'));
+ b+=hit(35,154,100,32,BK.esc('Any attribute of X1, to the left of X2: allowed'))+hit(325,154,100,32,BK.esc('Any attribute of X3, to the right of X2: not allowed'))+hit(180,154,100,32,BK.esc('X2.inh, an inherited attribute of X2, computed at the production A → X1 X2 X3'));
+ b+=key(84,226,'stroke:var(--blue);stroke-width:2','allowed')+key(240,226,'stroke:var(--red);stroke-width:2;stroke-dasharray:5 4','breaks the L');
+ put('fig-lrule',svg('0 0 460 240','The production A → X1 X2 X3 and the attribute X2.inh. Solid blue arrows from A.inh and from X1 show what X2.inh may read. Dashed red arrows from A.syn and from X3, each crossed out, show what it may not read: they break the L.',b,460));
+ centre('fig-lrule');}
+
+/* ---------- Chapter 6: the parse tree of 9 − 5 + 2 with its actions as leaves ---------- */
+{const T=['E',[['E',[['E',[['T',['9','{9}']]]],'−',['T',['5','{5}']],'{−}']],'+',['T',['2','{2}']],'{+}']];
+ const XS=[21,66.7,112.4,151.1,196.8,249.5,295.2,333.9,379.6,432.3];
+ const L=layT(T,{xs:XS,y0:26,dy:50});
+ const act=n=>n.leaf&&n.label[0]==='{',shown={N:L.N.filter(n=>!act(n))};
+ let b=drawT(shown,{tip:false,es:(p,c)=>act(c)?'stroke:var(--gold);stroke-width:1.5;stroke-dasharray:4 3':'stroke:currentColor;stroke-width:1.6'});
+ let k=0;
+ for(const n of L.N)if(act(n)){const ch=n.label.slice(1,-1);k++;
+  b+=rect(n.x-20,n.y-11,40,36,'fill:var(--tg);stroke:var(--gold);stroke-width:1.5;stroke-dasharray:4 3',6)+tx(n.x,n.y+4,'print','middle','sm','opacity:1')+tx(n.x,n.y+20,ch,'middle','sm',`${mono};font-size:14px;opacity:1;font-weight:700`)
+   +hit(n.x-20,n.y-11,40,36,BK.esc(`Action ${k}: print('${ch}'), run when the walk reaches it`));}
+ for(const n of L.N)if(!n.leaf)b+=vhit([n.x,n.y],BK.esc(n.label+' → '+n.kids.map(c=>act(c)?`{ print('${c.label.slice(1,-1)}') }`:c.label).join(' ')),16);
+ b+=tx(230,262,'Output, left to right:','end','sm','opacity:1')+tx(240,262,'9 5 − 2 +','start','sm',`${mono};font-size:15px;opacity:1;font-weight:700;fill:var(--gold)`);
+ put('fig-postfix',svg('0 0 460 274','The parse tree of 9 − 5 + 2 with each action hung as an extra leaf on a dashed edge. From left to right the action leaves print 9, 5, −, 2 and +, so the output is 9 5 − 2 +.',b,460));
+ centre('fig-postfix');}
+
+/* ---------- Chapter 8: three languages and three machines ---------- */
+{let b='';const Y=[62,112,162],LG=['C','Java','Rust'],MC=['x86','ARM','RISC-V'];
+ const bx=(cx,y,wd,t,f='var(--bg)',c='currentColor')=>rect(cx-wd/2,y-15,wd,30,`fill:${f};stroke:${c};stroke-width:1.5`,6)+tx(cx,y+5,t,'middle','sm','opacity:1;font-weight:600');
+ b+=tx(115,22,'Without: 3 × 3 = 9 compilers','middle','sm','opacity:1;font-weight:700');
+ for(const y1 of Y)for(const y2 of Y)b+=par([[78,y1],[150,y2]],'currentColor',1.3);
+ Y.forEach((y,i)=>{b+=bx(46,y,64,LG[i],'var(--tb)','var(--blue)')+bx(184,y,64,MC[i],'var(--tg)','var(--gold)');});
+ b+=hit(78,40,72,140,BK.esc('Without intermediate code: one compiler for each language and machine, 3 × 3 = 9'));
+ b+=line(230,8,230,206,'stroke:currentColor;stroke-opacity:.25;stroke-width:1.2');
+ b+=tx(345,22,'With IR: 3 + 3 = 6 parts','middle','sm','opacity:1;font-weight:700');
+ b+=rect(326,47,40,130,'fill:var(--tn);stroke:var(--green);stroke-width:1.6',6)+tx(346,117,'IR','middle','sm','opacity:1;font-weight:700');
+ Y.forEach((y,i)=>{b+=bx(268,y,56,LG[i],'var(--tb)','var(--blue)')+bx(422,y,64,MC[i],'var(--tg)','var(--gold)')+par([[296,y],[326,y]],'var(--blue)',1.6)+par([[366,y],[390,y]],'var(--gold)',1.6);});
+ b+=tx(268,198,'front ends','middle','sm','opacity:1')+tx(422,198,'back ends','middle','sm','opacity:1');
+ b+=hit(326,47,40,130,BK.esc('IR: the shared intermediate code. Each front end writes it, each back end reads it'));
+ put('fig-ir',svg('0 0 460 210','On the left, three languages, C, Java and Rust, each joined to three machines, x86, ARM and RISC-V, by nine arrows: nine separate compilers. On the right, the three languages feed one intermediate code, IR, which feeds the three machines: three front ends and three back ends, six parts.',b,460));
+ centre('fig-ir');}
+
+/* ---------- Chapter 9: the syntax tree and the DAG of a + a * (b − c) + (b − c) * d ---------- */
+{let b='';const R=13,G={f:'var(--tg)',c:'var(--gold)'};
+ const draw=(P,E,hot,tips)=>{let s='';for(const [p,q] of E)s+=ed(P[p],P[q],'stroke:currentColor;stroke-width:1.6',R);
+  for(const k in P){const [x,y,t]=P[k];s+=nd([x,y],t,{r:R,...(hot.includes(k)?G:{}),st:t.length>1?'':`${mono};font-size:15px`})+vhit([x,y],BK.esc(tips[k]),R+2);}return s;};
+ const TP={r:[116,26,'+'],p:[46,76,'+'],m2:[186,76,'*'],a1:[18,126,'a'],m1:[74,126,'*'],s2:[162,126,'−'],d:[210,126,'d'],a2:[50,176,'a'],s1:[98,176,'−'],b2:[146,176,'b'],c2:[178,176,'c'],b1:[82,226,'b'],c1:[114,226,'c']};
+ const TE=[['r','p'],['r','m2'],['p','a1'],['p','m1'],['m1','a2'],['m1','s1'],['s1','b1'],['s1','c1'],['m2','s2'],['m2','d'],['s2','b2'],['s2','c2']];
+ const tt={r:'The root +: (a + a * (b − c)) + (b − c) * d',p:'a + a * (b − c)',m2:'(b − c) * d',a1:'a, the first time',m1:'a * (b − c)',s2:'b − c, the second time',d:'d',a2:'a again: a second leaf in the tree',s1:'b − c, the first time',b2:'b again',c2:'c again',b1:'b',c1:'c'};
+ b+=draw(TP,TE,['a2','s2','b2','c2'],tt);
+ b+=line(232,8,232,250,'stroke:currentColor;stroke-opacity:.25;stroke-width:1.2');
+ const DP={r:[345,26,'+'],p:[290,76,'+'],m2:[400,76,'*'],m1:[330,126,'*'],d:[440,126,'d'],a:[268,176,'a'],s:[372,176,'−'],b:[346,226,'b'],c:[398,226,'c']};
+ const DE=[['r','p'],['r','m2'],['p','a'],['p','m1'],['m1','a'],['m1','s'],['m2','s'],['m2','d'],['s','b'],['s','c']];
+ const dt={r:'The root +',p:'a + a * (b − c)',m2:'(b − c) * d',m1:'a * (b − c)',d:'d',a:'a: one leaf with two parents, the + and the *',s:'b − c: one node with two parents, the two * nodes',b:'b',c:'c'};
+ b+=draw(DP,DE,['a','s'],dt);
+ b+=tx(116,268,'Syntax tree: 13 nodes','middle','sm','opacity:1;font-weight:700')+tx(345,268,'DAG: 9 nodes','middle','sm','opacity:1;font-weight:700');
+ put('fig-dag',svg('0 0 460 280','On the left, the syntax tree of a + a * (b − c) + (b − c) * d, with 13 nodes; the second a and the second copy of b − c are shaded. On the right, the DAG, with 9 nodes: a single leaf a has two parents, and a single − node for b − c is shared by both * nodes.',b,460));
+ centre('fig-dag');}
+
+/* ---------- Chapter 10: int A[2][3] in row-major order ---------- */
+{let b='';const hot={f:'var(--tg)',c:'var(--gold)',so:1,sw:2,b:1};
+ const nm2=(i,j)=>`A[${i}][${j}]`;
+ for(let j=0;j<3;j++)b+=tx(168+j*62,20,'col '+j,'middle','ix','opacity:.8');
+ for(let i=0;i<2;i++){b+=tx(129,50+i*30,'row '+i,'end','sm','opacity:1');
+  for(let j=0;j<3;j++){const h=i===1&&j===2;b+=cell(137+j*62,30+i*30,62,30,'',h?hot:{so:.6})+tx(168+j*62,50+i*30,nm2(i,j),'middle','sm',`${mono};font-size:13px;opacity:1${h?';font-weight:700':''}`)
+   +hit(137+j*62,30+i*30,62,30,BK.esc(`${nm2(i,j)}: element ${i*3+j} in memory, ${(i*3+j)*4} bytes from the base`));}}
+ b+=brace(14,228,122,1)+brace(232,446,122,1)+tx(121,114,'row 0','middle','sm','opacity:1;font-weight:700')+tx(339,114,'row 1','middle','sm','opacity:1;font-weight:700');
+ for(let k=0;k<6;k++){const i=Math.floor(k/3),j=k%3,h=k===5,x=14+k*72;
+  b+=cell(x,134,72,30,'',h?hot:{so:.6})+tx(x+36,154,nm2(i,j),'middle','sm',`${mono};font-size:13px;opacity:1${h?';font-weight:700':''}`)
+   +tx(x+36,184,String(k*4),'middle','sm',`${mono};font-size:13px;opacity:1${h?';font-weight:700;fill:var(--gold)':''}`)+hit(x,134,72,30,BK.esc(`${nm2(i,j)} at base + ${k*4}: (${i} × 3 + ${j}) × 4 = ${k*4}`));}
+ b+=tx(10,204,'bytes from the base','start','ix','opacity:.8');
+ b+=line(20,214,368,214,'stroke:var(--gold);stroke-width:1.6')+head(374,214,0,'var(--gold)')+line(14,207,14,221,'stroke:var(--gold);stroke-width:1.6')+line(374,207,374,221,'stroke:var(--gold);stroke-width:1.6');
+ b+=tx(194,234,'(1 × 3 + 2) × 4 = 20 bytes','middle','sm','opacity:1;font-weight:700;fill:var(--gold)');
+ put('fig-rowmajor',svg('0 0 460 244','int A[2][3] drawn as a grid of 2 rows and 3 columns, and below it the same six elements in one row of memory: row 0, A[0][0] to A[0][2], then row 1, A[1][0] to A[1][2], at byte offsets 0, 4, 8, 12, 16 and 20. A[1][2] is shaded in both: it starts (1 × 3 + 2) × 4 = 20 bytes after the base.',b,460));
+ centre('fig-rowmajor');}
+
+/* ---------- Chapter 11: a φ function at a join ---------- */
+{let b='';const BL='var(--blue)',GD='var(--gold)';
+ const blk=(cx,cy,wd,h,lines,c='currentColor')=>rect(cx-wd/2,cy-h/2,wd,h,`fill:var(--bg);stroke:${c};stroke-width:1.6`,6)+lines.map((t,i)=>tx(cx,cy+5+(i-(lines.length-1)/2)*20,t,'middle','sm',`${mono};font-size:14px;opacity:1`)).join('');
+ b+=blk(230,30,124,32,['if (flag)'])+hit(168,14,124,32,BK.esc('The test: control goes left if flag is true, right if it is false'));
+ b+=blk(112,108,112,32,['x1 = −1'],BL)+hit(56,92,112,32,BK.esc('The first assignment to x becomes x1'));
+ b+=blk(348,108,112,32,['x2 = 1'],GD)+hit(292,92,112,32,BK.esc('The second assignment to x becomes x2'));
+ b+=blk(230,194,176,52,[`x3 = φ(<tspan style="fill:${BL};font-weight:700">x1</tspan>, <tspan style="fill:${GD};font-weight:700">x2</tspan>)`,'y = x3 * a'])
+  +hit(142,168,176,52,BK.esc('The join: x3 = φ(x1, x2) is x1 if control came from the left and x2 if it came from the right, and y reads x3'));
+ b+=par([[196,47],[134,91]],BL,1.8)+par([[264,47],[326,91]],GD,1.8)+par([[124,125],[186,167]],BL,1.8)+par([[336,125],[274,167]],GD,1.8);
+ b+=tx(148,64,'true','end','sm',`opacity:1;font-weight:700;fill:${BL}`)+tx(312,64,'false','start','sm',`opacity:1;font-weight:700;fill:${GD}`);
+ put('fig-phi',svg('0 0 460 232','A test of flag splits into two blocks: on the true side x1 = −1, on the false side x2 = 1. Both lead to a join block, which starts with x3 = φ(x1, x2) and then computes y = x3 * a.',b,460));
+ centre('fig-phi');}
+
+/* ---------- Chapter 12: backpatching x < 100 || x > 200 && x != y ---------- */
+{let b='';const BL='var(--blue)',GD='var(--gold)',RY=i=>40+i*30;
+ const rows=[[100,'if x < 100 goto ','_','t'],[101,'goto ','102','p'],[102,'if x > 200 goto ','104','p'],[103,'goto ','_','f'],[104,'if x != y goto ','_','t'],[105,'goto ','_','f']];
+ const why={100:'x < 100 is true: the whole condition is true. On the true list, waiting',101:'x < 100 is false: try the right side of ||. Patched by || to 102, the start of x > 200',
+  102:'x > 200 is true: go on to x != y. Patched by && to 104, the start of x != y',103:'x > 200 is false: the && is false, so the whole condition is false. On the false list',
+  104:'x != y is true: the whole condition is true. On the true list',105:'x != y is false: the whole condition is false. On the false list'};
+ rows.forEach(([a,op,t,k],i)=>{const y=RY(i);
+  b+=tx(84,y+5,String(a),'end','sm',`${mono};font-size:13px;opacity:1;font-weight:700`)
+   +tx(96,y+5,BK.esc(op)+`<tspan style="${k==='p'?`fill:${BL};font-weight:700`:'opacity:.6'}">${t}</tspan>`,'start','sm',`${mono};font-size:13px;opacity:1`)
+   +hit(50,y-13,220,26,BK.esc(`${a}: ${why[a]}`));
+  if(k==='p')b+=tx(286,y+5,a===101?'patched by ||':'patched by &&','start','sm',`opacity:1;font-style:italic;fill:${BL}`);
+  else b+=pill(330,y,92,22,k==='t'?'true list':'false list',`fill:${k==='t'?'var(--tb)':'var(--tg)'};stroke:${k==='t'?BL:GD};stroke-width:1.4`,'font-size:12px');});
+ b+=par([[48,RY(1)],[32,RY(1)],[32,RY(2)-5],[48,RY(2)-5]],BL,1.6)+par([[48,RY(2)+5],[16,RY(2)+5],[16,RY(4)],[48,RY(4)]],BL,1.6);
+ b+=tx(24,232,'truelist = {100, 104}','start','sm',`${mono};font-size:13px;opacity:1;font-weight:700;fill:${BL}`)+tx(250,232,'falselist = {103, 105}','start','sm',`${mono};font-size:13px;opacity:1;font-weight:700;fill:${GD}`);
+ put('fig-bp',svg('0 0 460 244','The six jumps of x < 100 || x > 200 && x != y from address 100. The goto at 101 is patched to 102 and the jump at 102 to 104, shown by arrows on the left. The jumps at 100 and 104 stay on the true list and those at 103 and 105 on the false list, with empty targets.',b,460));
+ centre('fig-bp');}
+
+/* ---------- Chapter 13: the flow graph of the array sum ---------- */
+{let b='';const GD='var(--gold)';
+ const blockAt=(cx,y,wd,lines,name,tip,o={})=>{const h=10+lines.length*18;
+  return codeBox(cx,y,wd,lines,{left:true,...o})+tx(cx-wd/2,y-6,name,'start','sm','opacity:1;font-weight:700')+hit(cx-wd/2,y,wd,h,BK.esc(tip));};
+ const ent=(cx,cy,t)=>pill(cx,cy,74,24,t,'fill:var(--tn);stroke:var(--green);stroke-width:1.4','font-size:12px;font-weight:700');
+ b+=ent(170,20,'ENTRY');
+ b+=blockAt(170,54,112,['(1) i = 0','(2) s = 0'],'B1','B1 = (1) to (2): the leader (1) is the first instruction');
+ b+=blockAt(170,128,190,['(3) if i >= n goto B4'],'B2','B2 = (3): a leader, as the target of the goto at (8)');
+ b+=blockAt(170,186,132,['(4) t1 = 4 * i','(5) t2 = a[t1]','(6) s = s + t2','(7) i = i + 1','(8) goto B2'],'B3','B3 = (4) to (8): (4) comes right after the jump at (3)');
+ b+=blockAt(372,128,112,['(9) return s'],'B4','B4 = (9): the target of the jump at (3)');
+ b+=ent(372,214,'EXIT');
+ b+=par([[170,32],[170,54]])+par([[170,100],[170,128]])+par([[170,156],[170,186]])+par([[265,142],[316,142]])+par([[372,156],[372,202]]);
+ b+=tx(178,175,'i < n','start','sm','opacity:1')+tx(290,135,'i ≥ n','middle','sm','opacity:1');
+ b+=par([[104,231],[40,231],[40,142],[75,142]],GD,2)+tx(34,190,'loop','end','sm',`opacity:1;font-weight:700;fill:${GD}`);
+ b+=ehit([40,231],[40,142],BK.esc('B3 → B2: the goto at (8) jumps back to the test, closing the loop'));
+ put('fig-flow',svg('0 0 460 290','The flow graph of the array sum. ENTRY leads to B1, i = 0 and s = 0, then to B2, the test i >= n. If i < n, B2 falls through to B3, the loop body, whose goto leads back to B2 along the loop edge. If i ≥ n, B2 jumps to B4, return s, which leads to EXIT.',b,460));
+ centre('fig-flow');}
+}
+</script>
+</body>
+</html>
