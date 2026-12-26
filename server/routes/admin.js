@@ -2,13 +2,14 @@
 // every student, and test series. Coaching-centre routes live in server.js
 // (/api/institutes): centre admins use those too, and only ever see their own
 // centre's students.
-import { userDb, seriesDb, instituteDb, attemptDb, mockAttemptDb, bookmarkDb, noteDb, testRecordDb, potdDb, reportDb, discussionDb } from '../db/index.js'
+import { userDb, seriesDb, instituteDb, attemptDb, mockAttemptDb, bookmarkDb, noteDb, testRecordDb, potdDb, reportDb, discussionDb, searchDb } from '../db/index.js'
 import { findBadge } from '../../shared/engagement.js'
 import { ageFromDob } from '../../shared/profile.js'
 import { requireAuth, requireAdmin } from '../services/auth.js'
 import { seriesAccess, centreSeat } from '../services/access.js'
 import { studentReport } from '../services/institutes.js'
-import { dayKey } from '../../shared/practice.js'
+import { dayKey, BRANCHES } from '../../shared/practice.js'
+import { summarizeSearches } from '../../shared/searchLog.js'
 
 const DAY_MS = 24 * 3600 * 1000
 const ADMIN_TZ = 'Asia/Kolkata'
@@ -102,6 +103,21 @@ export function registerAdminRoutes(app, { mockTests, refreshPracticeStats, ques
     } catch (err) {
       console.error('Admin overview error:', err)
       res.status(500).json({ error: 'Failed to load the overview.' })
+    }
+  })
+
+  // --- SEARCH BAR LOG ---
+  // What students type into the header search: top terms, terms with no
+  // results (content gaps) and searches per day, for 7, 30, 90 or 365 days
+  app.get('/api/admin/searches', ...admin, (req, res) => {
+    try {
+      const period = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30
+      const branch = BRANCHES.includes(req.query.branch) ? req.query.branch : 'all'
+      const days = lastDays(period)
+      res.status(200).json({ period, branch, ...summarizeSearches(searchDb.all(), { days, branch, limit: 100 }), generatedAt: Date.now() })
+    } catch (err) {
+      console.error('Admin searches error:', err)
+      res.status(500).json({ error: 'Failed to load the search log.' })
     }
   })
 

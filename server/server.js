@@ -10,8 +10,9 @@ import fs from 'fs'
 import rateLimit from 'express-rate-limit'
 
 // Database and Auth Services
-import { userDb, bookmarkDb, noteDb, testRecordDb, discussionDb, reportDb, attemptDb, mockAttemptDb, potdDb, instituteDb, seriesDb, coachingDb, questionVoteDb, initStorage, flushStorage, storageHealth } from './db/index.js'
-import { mergePractice, sanitizePractice, practiceSummary, dayKey, currentStreak, longestStreak } from '../shared/practice.js'
+import { userDb, bookmarkDb, noteDb, testRecordDb, discussionDb, reportDb, attemptDb, mockAttemptDb, potdDb, instituteDb, seriesDb, coachingDb, questionVoteDb, searchDb, initStorage, flushStorage, storageHealth } from './db/index.js'
+import { mergePractice, sanitizePractice, practiceSummary, dayKey, currentStreak, longestStreak, BRANCHES } from '../shared/practice.js'
+import { normalizeSearchTerm } from '../shared/searchLog.js'
 import { findMockTest, mockTests } from '../shared/mockTests.js'
 import { isPyqPaperId, pyqPaperQuestions, pyqPaperMinutes, pyqPaperTitle } from '../shared/pyqPapers.js'
 import { peerAnalytics } from './services/analytics.js'
@@ -255,6 +256,8 @@ const postLimiter = limiter(10 * 60 * 1000, 30, 'You are posting very fast. Plea
 // Votes are cheap and students toggle them, so they get their own, larger bucket
 // (sharing postLimiter's 30 made votes silently undo themselves after a few clicks)
 const voteLimiter = limiter(10 * 60 * 1000, 300, 'You are voting very fast. Please wait a minute.', userOrIpKey)
+// Search-bar logging: one call per finished search, so 60 a minute is plenty
+const searchLogLimiter = limiter(60 * 1000, 60, 'Too many searches logged.', userOrIpKey)
 
 // Parse JSON request bodies: 1 MB normally, 10 MB only for routes that carry
 // images (scratchpad notes and discussion posts)
@@ -904,6 +907,24 @@ app.delete('/api/discussions/:questionId/posts/:postId', requireAuth, (req, res)
     res.status(200).json({ success: true })
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete the comment.' })
+  }
+})
+
+// Header search bar: one anonymous entry per finished search (the term, the
+// branch, how many results it had and whether a result was opened), so the
+// admin site can show what students search for most. No user id is stored.
+app.post('/api/search-log', searchLogLimiter, (req, res) => {
+  const { term: rawTerm, branch, results, opened } = req.body || {}
+  const term = normalizeSearchTerm(rawTerm)
+  if (!term || !BRANCHES.includes(branch) || !Number.isInteger(results) || results < 0 || typeof opened !== 'boolean') {
+    return res.status(400).json({ error: 'Invalid search entry.' })
+  }
+  try {
+    searchDb.record({ day: dayKey(Date.now(), 'Asia/Kolkata'), branch, term, results, opened })
+    res.status(204).end()
+  } catch (err) {
+    console.error('Search log error:', err)
+    res.status(500).json({ error: 'Failed to log the search.' })
   }
 })
 

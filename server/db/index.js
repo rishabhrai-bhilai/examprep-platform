@@ -2,6 +2,7 @@ import fs from 'fs'
 import crypto from 'crypto'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { searchStatKey, SEARCH_LOG_KEEP_DAYS } from '../../shared/searchLog.js'
 import { connectMongo, isMongoEnabled, mongoPeek, mongoSaveRecord, flushMongo, mongoHealth } from './mongoStore.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -26,7 +27,8 @@ const FILES = {
   institutes: path.join(DATA_DIR, 'institutes.json'),
   testSeries: path.join(DATA_DIR, 'test_series.json'),
   coaching: path.join(DATA_DIR, 'coaching.json'),
-  questionVotes: path.join(DATA_DIR, 'question_votes.json')
+  questionVotes: path.join(DATA_DIR, 'question_votes.json'),
+  searchStats: path.join(DATA_DIR, 'search_stats.json')
 }
 
 // How each file is shaped, for MongoDB: a list of records with ids, or an object by key
@@ -34,7 +36,7 @@ const FILE_KINDS = {
   users: 'array', reports: 'array', mockAttempts: 'array', institutes: 'array',
   testSeries: 'array',
   bookmarks: 'object', notes: 'object', testRecords: 'object', discussions: 'object', attempts: 'object', potd: 'object',
-  coaching: 'object', questionVotes: 'object'
+  coaching: 'object', questionVotes: 'object', searchStats: 'object'
 }
 
 // With MONGODB_URI set, data lives in MongoDB (Render's disk is wiped on every
@@ -380,6 +382,29 @@ export const potdDb = {
     putRecord('potd', userId, { ...days, [dateKey]: entry })
     return { entry, isNew: true }
   }
+}
+
+// --- SEARCH BAR LOG ---
+// { ['day|branch|term']: { day, branch, term, count, noResults, opened } }
+// Anonymous counts only; records older than SEARCH_LOG_KEEP_DAYS are dropped
+let searchPrunedOn = ''
+export const searchDb = {
+  record: ({ day, branch, term, results, opened }) => {
+    const key = searchStatKey(day, branch, term)
+    const rec = rawRecord('searchStats', key) || { day, branch, term, count: 0, noResults: 0, opened: 0 }
+    putRecord('searchStats', key, {
+      ...rec,
+      count: rec.count + 1,
+      noResults: rec.noResults + (results === 0 ? 1 : 0),
+      opened: rec.opened + (opened ? 1 : 0)
+    })
+    if (searchPrunedOn !== day) {
+      searchPrunedOn = day
+      const cutoff = new Date(Date.parse(day) - SEARCH_LOG_KEEP_DAYS * 86400000).toISOString().slice(0, 10)
+      Object.entries(peek('searchStats')).forEach(([k, r]) => { if (!r?.day || r.day < cutoff) deleteRecord('searchStats', k) })
+    }
+  },
+  all: () => Object.values(peek('searchStats'))
 }
 
 // --- QUESTION VOTES ---
