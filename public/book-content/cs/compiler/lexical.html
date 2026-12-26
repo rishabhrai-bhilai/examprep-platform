@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Compiler phases and lexical analysis for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: what a compiler does, the seven phases and what each takes in and gives out, front end and back end, intermediate code, tokens, lexemes and patterns, counting tokens, regular expressions, NFAs, the subset construction, minimizing a DFA, the longest-match rule, input buffering, lexical, syntax and semantic errors, the symbol table and type checking, with every past GATE question on the chapter answered.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%8C%88%E2%8C%89%E2%8C%8A%E2%8C%8B%E2%88%9A%E2%88%9E%E2%86%94%E2%86%90%E2%88%88%E2%8A%95%E2%88%85%E2%88%AA%E2%87%92&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Compiler Design</p>
+   <h1>Compiler phases and lexical analysis, made simple</h1>
+   <p class="lead">A compiler turns a program that people can read into code that a machine can run. This book follows one line of code through the seven phases of a compiler, then looks closely at the first of them: how the lexical analyzer cuts a stream of characters into tokens, using regular expressions and finite automata. It covers the phases and what each takes in and gives out, intermediate code, tokens and how to count them, regular expressions, NFAs and DFAs, minimizing a DFA, the longest-match rule, errors, the symbol table and type checking.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 21 past questions on this chapter, in 15 of the 20 years from 2007 to 2026. This book works all 21 in full, each in the chapter it belongs to.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">24 characters in, 8 tokens out: the spaces are dropped, and each lexeme becomes one token.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#compiler">Compilers</a><a href="#phases">Phases</a><a href="#ends">Front and back end</a><a href="#tokens">Tokens</a><a href="#count">Counting tokens</a><a href="#regex">Regular expressions</a><a href="#nfa">NFAs</a><a href="#dfa">DFAs</a><a href="#min">Minimizing</a><a href="#scanner">Longest match</a><a href="#errors">Errors</a><a href="#symtab">Symbol table</a><a href="#semantic">Type checking</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 COMPILERS ============ -->
+<section id="compiler" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>What a compiler does</h2>
+ <div class="text"><p>A processor understands only machine code: numbers that stand for instructions such as “add these two registers” or “jump to this address”. People write programs in languages such as C, which a processor cannot run as they are. Something has to translate.</p>
+ <p>A <strong>compiler</strong> is a program that reads a program written in one language, the <strong>source language</strong>, and translates it into an equivalent program in another language, the <strong>target language</strong>, usually assembly or machine code. While it translates, it also reports the errors it finds in the source program. The target program can then be run as often as you like, on any input, without the compiler.</p></div>
+ <h3>Compilers and interpreters</h3>
+ <div class="text"><p>An <strong>interpreter</strong> does not produce a target program. It takes the source program and its input together and carries out the statements one by one, as if it were a machine that understood the source language itself.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Question</th><th>Compiler</th><th>Interpreter</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Question">What does it produce?</td><td data-l="Compiler">A target program for the whole source</td><td data-l="Interpreter">No target program; it runs the statements directly</td></tr>
+   <tr><td data-l="Question">When does it read the input data?</td><td data-l="Compiler">Never; the target program does</td><td data-l="Interpreter">While it runs the program</td></tr>
+   <tr><td data-l="Question">Speed of the program</td><td data-l="Compiler">Fast: the translation is done once, beforehand</td><td data-l="Interpreter">Slower: each statement is analysed again every time it runs</td></tr>
+   <tr><td data-l="Question">Errors</td><td data-l="Compiler">Reported for the whole program before it runs</td><td data-l="Interpreter">Found at the statement being run, with the values at hand</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>C and C++ are normally compiled; shell scripts are normally interpreted. Java mixes the two. The Java compiler translates the source into <strong>bytecode</strong>, the instructions of a virtual machine. The Java Virtual Machine then runs the bytecode: it interprets it, and a <strong>just-in-time (JIT) compiler</strong> inside it translates the busiest parts into machine code while the program runs.</p></div>
+ <div class="box trap"><b>Trap</b><p>An interpreter also analyses the source program, statement by statement, but it never writes out a translated program. Producing a target program for the whole source, to be run later, is what makes a compiler.</p></div>
+ <h3>From source file to running program</h3>
+ <div class="text"><p>The compiler is one stage in a chain of programs. For C, the chain is:</p><ol class="pts">
+  <li>The <strong>preprocessor</strong> collects the source program, which may be spread over several files: it pulls in the files named by <code>#include</code> and expands the macros defined by <code>#define</code>.</li>
+  <li>The <strong>compiler</strong> translates the result into an <strong>assembly language</strong> program, which is easier to produce and to check than raw machine code.</li>
+  <li>The <strong>assembler</strong> turns the assembly program into <strong>relocatable machine code</strong>: machine code whose addresses still count from 0, so that it can be placed anywhere later. This is an object file.</li>
+  <li>The <strong>linker</strong> joins several object files and the library code they use into one executable file. It resolves references from one file to a name defined in another, such as a call to <code>printf</code>.</li>
+  <li>The <strong>loader</strong> copies the executable into memory, adjusts its addresses to where it was placed, and starts it.</li>
+ </ol></div>
+ <figure><div id="fig-lps"></div><figcaption>The chain from a C source file to a running program. The compiler is only the second step; the linker also takes in library files and other object files.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>The order is <strong>P C A L L</strong>: Preprocessor, Compiler, Assembler, Linker, Loader. The compiler’s output is assembly, the assembler’s is relocatable machine code, and the linker’s is the executable.</p></div>
+ <div class="text"><p>GATE questions use two words for when something happens. <strong>Compile time</strong> is the work done while the program is being translated, before it runs. <strong>Run time</strong> is while the target program runs. Chapter 3 sorts the jobs of a compiler between the two.</p></div>
+ <h3>Cross compilers and bootstrapping</h3>
+ <div class="text"><p>Three languages describe a compiler: the language it reads (its source language), the language it writes (its target language), and the language it is itself written in (its <strong>implementation language</strong>).</p>
+ <p>A <strong>cross compiler</strong> runs on one kind of machine and produces code for another: a compiler that runs on a laptop and produces code for the processor of a washing machine is one. <strong>Bootstrapping</strong> is how a compiler is written in its own language. Write a C compiler in C; compile it once with an existing C compiler, perhaps a cross compiler on another machine, and you get a C compiler that runs on the new machine. From then on, each new version of the compiler can be compiled by the version before it.</p></div>
+ <div class="box key"><b>Remember</b><p>A compiler translates the whole source program into a target program and reports errors; an interpreter runs the source statement by statement and produces no target program. The chain is preprocessor, compiler, assembler, linker, loader. A cross compiler produces code for a machine other than the one it runs on.</p></div>
+</div></section>
+
+<!-- ============ 2 PHASES ============ -->
+<section id="phases" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>The seven phases of a compiler</h2>
+ <div class="text"><p>A compiler does its work in steps called <strong>phases</strong>. Each phase takes the program in one form and hands it to the next in another form. The usual list has seven:</p><ol class="pts">
+  <li><strong>Lexical analysis</strong> (scanning): reads the characters and groups them into tokens.</li>
+  <li><strong>Syntax analysis</strong> (parsing): checks that the tokens follow the grammar and builds a tree.</li>
+  <li><strong>Semantic analysis</strong>: checks the meaning, above all the types, and adds conversions where they are needed.</li>
+  <li><strong>Intermediate code generation</strong>: writes the program in a simple form that belongs to no particular machine.</li>
+  <li><strong>Machine-independent code optimization</strong>: improves the intermediate code.</li>
+  <li><strong>Code generation</strong>: chooses machine instructions and registers.</li>
+  <li><strong>Machine-dependent code optimization</strong>: improves the target code, using what the machine can do.</li>
+ </ol>
+ <p>Two helpers serve every phase: the <strong>symbol table</strong>, which keeps what is known about each name in the program (Chapter 12), and the <strong>error handler</strong>, which reports errors and lets the compiler carry on looking for more (Chapter 11).</p></div>
+ <figure><div id="fig-phases"></div><figcaption>The seven phases. The first four make up the front end and depend on the source language; the last two depend on the machine. Every phase uses the symbol table and the error handler.</figcaption></figure>
+ <h3>One statement through all seven phases</h3>
+ <div class="text"><p>Follow one C statement through the compiler. Say <code>cost</code>, <code>base</code> and <code>rate</code> are <code>float</code> variables:</p></div>
+<pre class="calc">cost = base + rate * 12;</pre>
+ <div class="text"><p><strong>1. Lexical analysis.</strong> The scanner reads the 24 characters and finds 8 <strong>lexemes</strong>, the groups of characters that belong together. For each it hands the parser a <strong>token</strong>: a name for the kind of lexeme, with a value when one is needed. The spaces vanish.</p></div>
+<pre class="calc">lexeme   token
+cost     id, entry 1
+=        =
+base     id, entry 2
++        +
+rate     id, entry 3
+*        *
+12       num, value 12
+;        ;</pre>
+ <div class="text"><p>Entries 1, 2 and 3 are the places of <code>cost</code>, <code>base</code> and <code>rate</code> in the symbol table. The parser only needs to know that each is an identifier; the entry says which one. An operator or a punctuation mark is its own token and needs no value.</p>
+ <p><strong>2. Syntax analysis.</strong> The parser checks the tokens against the grammar of C and builds a <strong>syntax tree</strong>: the assignment at the root, <code>cost</code> on its left, and on its right a + whose right child is the *. The * sits lower than the +, because * binds tighter: the multiplication is done first.</p>
+ <p><strong>3. Semantic analysis.</strong> The semantic analyser walks the tree and checks it against the declarations in the symbol table. <code>rate</code> is a <code>float</code> but 12 is an <code>int</code>, so it puts a conversion, <code>inttofloat</code>, above the 12. It would report an error here if, say, <code>cost</code> had never been declared.</p></div>
+ <figure><div id="fig-tree"></div><figcaption>The syntax tree of the statement, and the same tree after semantic analysis, with the conversion of 12 to a float that the types call for.</figcaption></figure>
+ <div class="text"><p><strong>4. Intermediate code generation.</strong> The tree becomes <strong>three-address code</strong>: simple instructions with at most one operator each, which use temporary names t1, t2, … for the results in between.</p></div>
+<pre class="calc">t1 = inttofloat(12)
+t2 = id3 * t1
+t3 = id2 + t2
+id1 = t3</pre>
+ <div class="text"><p><strong>5. Machine-independent optimization.</strong> This is the phase usually just called code optimization. The optimizer sees that 12 can be turned into 12.0 once and for all, now, instead of every time the program runs, and that t3 is only copied into id1. Two instructions are enough:</p></div>
+<pre class="calc">t1 = id3 * 12.0
+id1 = id2 + t1</pre>
+ <div class="text"><p><strong>6. Code generation.</strong> The code generator picks instructions and registers for a target machine: load each value into a register, multiply, add, store. Here, F marks the floating-point instructions and # an immediate number:</p></div>
+<pre class="calc">LDF  R2, id3
+MULF R2, R2, #12.0
+LDF  R1, id2
+ADDF R1, R1, R2
+STF  id1, R1</pre>
+ <div class="text"><p><strong>7. Machine-dependent optimization.</strong> The last phase looks at short stretches of the target code and replaces them with cheaper ones that do the same: it drops a load of a value already in a register, or uses a shift for a multiplication by 8. This is <strong>peephole optimization</strong>. The five instructions above leave it nothing to improve.</p></div>
+ <h3>What each phase takes in, gives out and is built on</h3>
+ <div class="text"><p>GATE often asks you to match a phase with what it reads, what it produces, or the theory and tools it uses. This table holds all of them.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Phase</th><th>Takes in</th><th>Gives out</th><th>Built on</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Phase">Lexical analysis</td><td data-l="Takes in">Character stream</td><td data-l="Gives out">Token stream</td><td data-l="Built on">Regular expressions, finite automata, DFA minimization; the tool Lex</td></tr>
+   <tr><td data-l="Phase">Syntax analysis</td><td data-l="Takes in">Token stream</td><td data-l="Gives out">Parse tree</td><td data-l="Built on">Context-free grammars, pushdown automata, derivations; the tool Yacc</td></tr>
+   <tr><td data-l="Phase">Semantic analysis</td><td data-l="Takes in">Syntax tree</td><td data-l="Gives out">Syntax tree with types added</td><td data-l="Built on">Type checking, the symbol table, attributes</td></tr>
+   <tr><td data-l="Phase">Intermediate code generation</td><td data-l="Takes in">Checked syntax tree</td><td data-l="Gives out">An intermediate representation: abstract syntax tree, DAG or three-address code</td><td data-l="Built on">Syntax-directed translation</td></tr>
+   <tr><td data-l="Phase">Machine-independent optimization</td><td data-l="Takes in">Intermediate code</td><td data-l="Gives out">Better intermediate code</td><td data-l="Built on">Data-flow analysis; constant folding, common subexpressions, dead code</td></tr>
+   <tr><td data-l="Phase">Code generation</td><td data-l="Takes in">Intermediate representation</td><td data-l="Gives out">Target code</td><td data-l="Built on">Instruction selection, register allocation by graph colouring</td></tr>
+   <tr><td data-l="Phase">Machine-dependent optimization</td><td data-l="Takes in">Target code</td><td data-l="Gives out">Better target code</td><td data-l="Built on">Peephole optimization</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>A few words in the table come up again in later questions:</p><ul class="pts">
+  <li>A <strong>pushdown automaton</strong> is a finite automaton with a stack. It recognizes exactly the languages that context-free grammars describe, which is why parsers are built on it.</li>
+  <li>A <strong>top-down</strong> parser builds the tree from the root down and always expands the leftmost unfinished part first, which traces a <strong>leftmost derivation</strong>. A bottom-up parser traces a rightmost derivation, backwards.</li>
+  <li><strong>Register allocation</strong> is solved as <strong>graph colouring</strong>: each variable is a vertex, two variables that are needed at the same time are joined by an edge, and each colour stands for a register.</li>
+  <li>An expression tree is <strong>evaluated in post-order</strong>: both operands first, then the operator. Postfix notation, such as <code>a b c * +</code>, is exactly the post-order listing of the tree.</li>
+  <li>A <strong>runtime environment</strong> is built from <strong>activation records</strong>: the block of memory each function call gets on the stack, holding its parameters, local variables and return address.</li>
+ </ul></div>
+ <h3>GATE asks this in five ways</h3>
+ <div class="box key"><b>GATE 2009</b><p>Match all items in Group 1 with correct options from those given in Group 2.</p><p>Group 1: P. Regular expression; Q. Pushdown automata; R. Dataflow analysis; S. Register allocation</p><p>Group 2: 1. Syntax analysis; 2. Code generation; 3. Lexical analysis; 4. Code Optimization</p><p>(A) P – 4, Q – 1, R – 2, S – 3 (B) P – 3, Q – 1, R – 4, S – 2 (C) P – 3, Q – 4, R – 1, S – 2 (D) P – 2, Q – 1, R – 4, S – 3</p></div>
+ <div class="text"><p>Regular expressions describe tokens, so P goes with lexical analysis (3). Pushdown automata recognize context-free languages, the job of syntax analysis (1). Data-flow analysis feeds the code optimizer (4), and register allocation is part of code generation (2). <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Match the following:</p><p>P. Lexical analysis; Q. Parsing; R. Register allocation; S. Expression evaluation</p><p>1. Graph coloring; 2. DFA minimization; 3. Post-order traversal; 4. Production tree</p><p>(A) P-2, Q-3, R-1, S-4 (B) P-2, Q-1, R-4, S-3 (C) P-2, Q-4, R-1, S-3 (D) P-2, Q-3, R-4, S-1</p></div>
+ <div class="text"><p>The scanner’s automaton is a minimized DFA (P–2). A parser produces the parse tree, here called a production tree (Q–4). Registers are allocated by graph colouring (R–1), and an expression is evaluated by a post-order traversal of its tree (S–3). <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Match the following:</p><p>(P) Lexical analysis; (Q) Top down parsing; (R) Semantic analysis; (S) Runtime environments</p><p>(i) Leftmost derivation; (ii) Type checking; (iii) Regular expressions; (iv) Activation records</p><p>(A) P ↔ i, Q ↔ ii, R ↔ iv, S ↔ iii (B) P ↔ iii, Q ↔ i, R ↔ ii, S ↔ iv (C) P ↔ ii, Q ↔ iii, R ↔ i, S ↔ iv (D) P ↔ iv, Q ↔ i, R ↔ ii, S ↔ iii</p></div>
+ <div class="text"><p>Lexical analysis uses regular expressions (P–iii), a top-down parser traces a leftmost derivation (Q–i), semantic analysis does the type checking (R–ii), and a runtime environment is made of activation records (S–iv). <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Match the following according to input (from the left column) to the compiler phase (in the right column) that processes it:</p><p>(P) Syntax tree; (Q) Character stream; (R) Intermediate representation; (S) Token stream</p><p>(i) Code generator; (ii) Syntax analyzer; (iii) Semantic analyzer; (iv) Lexical analyzer</p><p>(A) P → (ii), Q → (iii), R → (iv), S → (i) (B) P → (ii), Q → (i), R → (iii), S → (iv) (C) P → (iii), Q → (iv), R → (i), S → (ii) (D) P → (i), Q → (iv), R → (ii), S → (iii)</p></div>
+ <div class="text"><p>Each phase reads what the phase before it writes. The lexical analyser reads the character stream (Q–iv), the syntax analyser reads the token stream (S–ii), the semantic analyser reads the syntax tree (P–iii), and the code generator reads the intermediate representation (R–i). <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider the following two sets:</p><p>Set X: P. Lexical Analyzer; Q. Syntax Analyzer; R. Intermediate Code Generator; S. Code Optimizer</p><p>Set Y: 1. Abstract Syntax Tree; 2. Token; 3. Parse Tree; 4. Constant Folding</p><p>Which one of the following options is the CORRECT match from Set X to Set Y?</p><p>(A) P – 4; Q – 1; R – 3; S – 2 (B) P – 2; Q – 3; R – 1; S – 4 (C) P – 2; Q – 1; R – 3; S – 4 (D) P – 4; Q – 3; R – 2; S – 1</p></div>
+ <div class="text"><p>The lexical analyser produces tokens (P–2) and the syntax analyser a parse tree (Q–3). The intermediate code generator produces an intermediate representation, and an abstract syntax tree is one (R–1). Constant folding, working out <code>2 * 3</code> as 6 at compile time, is a job of the code optimizer (S–4). <strong>Answer: (B)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>For “what does this phase read?”, take the output of the phase before it: characters → scanner → tokens → parser → tree → semantic analyser → checked tree → intermediate code generator → intermediate code → optimizer → code generator → target code.</p></div>
+ <div class="box trap"><b>Trap</b><p>Constant folding and register allocation are both done at compile time but by different phases: folding by the optimizer, which works on intermediate code; register allocation by the code generator, which needs to know the machine’s registers.</p></div>
+ <div class="box key"><b>Remember</b><p>Lexical analysis finds the tokens; syntax analysis builds the tree; semantic analysis checks types and declarations; then come intermediate code, machine-independent optimization, code generation, and machine-dependent optimization. The symbol table and the error handler serve all seven. Regular expressions and DFAs belong to the scanner, grammars and pushdown automata to the parser, data-flow analysis to the optimizer, and graph colouring to register allocation.</p></div>
+</div></section>
+
+<!-- ============ 3 FRONT END AND BACK END ============ -->
+<section id="ends" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Front end, back end and intermediate code</h2>
+ <div class="text"><p>The seven phases fall into two halves.</p><ul class="pts">
+  <li>The <strong>front end</strong>, or <strong>analysis</strong> part, takes the source program apart and works out what it means: lexical analysis, syntax analysis, semantic analysis and intermediate code generation. It depends on the <strong>source language</strong> and not on the target machine. The front end of a C compiler knows all about C and nothing about the processor.</li>
+  <li>The <strong>back end</strong>, or <strong>synthesis</strong> part, builds the target program from the intermediate code: code generation and machine-dependent optimization. It depends on the <strong>target machine</strong> and not on the source language.</li>
+ </ul>
+ <p>Machine-independent optimization sits between the two. It works on the intermediate code, so it depends on neither the source language nor the machine. Some books count it in the front end, some in the back end, and some call it the middle end.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the following statements regarding the front-end and back-end of a compiler.</p><p>S1: The front-end includes phases that are independent of the target hardware.</p><p>S2: The back-end includes phases that are specific to the target hardware.</p><p>S3: The back-end includes phases that are specific to the programming language used in the source code.</p><p>Identify the CORRECT option.</p><p>(A) Only S1 is TRUE. (B) Only S1 and S2 are TRUE. (C) S1, S2, and S3 are all TRUE. (D) Only S1 and S3 are TRUE.</p></div>
+ <div class="text"><p>S1 and S2 say exactly what the front end and the back end are. S3 is false: knowing the source language is the front end’s business, and the back end sees only intermediate code. <strong>Answer: (B)</strong>.</p></div>
+ <h3>Why compilers use intermediate code</h3>
+ <div class="text"><p>Suppose you need compilers for 3 languages on 4 kinds of machine. Translating each language straight to each machine needs 3 × 4 = 12 complete compilers. With an intermediate representation, or IR, in the middle, you write 3 front ends, each translating one language into it, and 4 back ends, each translating it into one machine’s code: 3 + 4 = 7 parts, and any front end can be joined to any back end.</p></div>
+ <figure><div id="fig-ir"></div><figcaption>3 languages and 4 machines: 12 direct compilers, or 3 front ends and 4 back ends meeting at one intermediate representation.</figcaption></figure>
+ <div class="text"><p>So intermediate code brings three gains:</p><ul class="pts">
+  <li><strong>Retargeting</strong>: a compiler for a new machine needs only a new back end.</li>
+  <li><strong>Reuse of the optimizer</strong>: a machine-independent optimizer works on the intermediate code, so one optimizer serves every front end and every back end, in many compilers.</li>
+  <li><strong>Simpler steps</strong>: going from a tree to simple instructions, and from those to machine code, is easier than one big leap.</li>
+ </ul>
+ <p>The common intermediate forms are <strong>syntax trees</strong> (abstract syntax trees), <strong>DAGs</strong> (syntax trees in which repeated parts are shared), <strong>postfix notation</strong> and <strong>three-address code</strong>, in which each instruction has at most one operator, as in Chapter 2.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>One of the purposes of using intermediate code in compilers is to</p><p>(A) make parsing and semantic analysis simpler. (B) improve error recovery and error reporting. (C) increase the chances of reusing the machine-independent code optimizer in other compilers. (D) improve the register allocation.</p></div>
+ <div class="text"><p>Intermediate code does not make parsing or error reporting easier, since those happen before it exists, and register allocation is a job of the back end. What it gives is a common form that a machine-independent optimizer can work on, so the same optimizer can be used in other compilers. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>m languages on n machines: m × n compilers without an intermediate form, m + n parts with one. For 5 languages and 6 machines that is 30 against 11.</p></div>
+ <h3>Passes</h3>
+ <div class="text"><p>A <strong>pass</strong> is one reading of the whole program, in source form or in an intermediate form, from start to end. Several phases can share a pass: the scanner, for one, usually works inside the parser’s pass, handing over a token each time the parser asks for one.</p><ul class="pts">
+  <li>A <strong>one-pass compiler</strong> does everything in a single reading. It is fast and needs little memory, but it cannot look ahead: for a jump to a label further down, it leaves the address blank and fills it in when it reaches the label, which is called <strong>backpatching</strong>.</li>
+  <li>A <strong>multi-pass compiler</strong> writes an intermediate form and reads it again. It needs more time, but each pass can see the whole program, which good optimization requires.</li>
+ </ul></div>
+ <h3>Compile time and run time</h3>
+ <div class="text"><p>A compiler decides much about a program, but some things can only happen while the program runs, because they depend on its input. Sort a job by asking: does it need values that exist only when the program runs?</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Job</th><th>When</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Job">Type checking in C or Java</td><td data-l="When">Compile time</td><td data-l="Why">The declared types are known from the source</td></tr>
+   <tr><td data-l="Job">Symbol table management</td><td data-l="When">Compile time</td><td data-l="Why">The compiler keeps it while it translates</td></tr>
+   <tr><td data-l="Job">Inline expansion</td><td data-l="When">Compile time</td><td data-l="Why">An optimization: a call is replaced by a copy of the function’s body</td></tr>
+   <tr><td data-l="Job">Constant folding</td><td data-l="When">Compile time</td><td data-l="Why"><code>2 * 3</code> is worked out once, by the compiler</td></tr>
+   <tr><td data-l="Job">Register allocation</td><td data-l="When">Compile time</td><td data-l="Why">The code generator chooses the registers</td></tr>
+   <tr><td data-l="Job">The place of each local variable in its function’s activation record</td><td data-l="When">Compile time</td><td data-l="Why">Sizes and offsets follow from the declarations</td></tr>
+   <tr><td data-l="Job">Dynamic memory allocation (<code>malloc</code>, <code>new</code>)</td><td data-l="When">Run time</td><td data-l="Why">How much, and when, depends on the input</td></tr>
+   <tr><td data-l="Job">Making an activation record for a call</td><td data-l="When">Run time</td><td data-l="Why">Done on every call, as it happens</td></tr>
+   <tr><td data-l="Job">Garbage collection</td><td data-l="When">Run time</td><td data-l="Why">Memory becomes garbage while the program runs</td></tr>
+  </tbody></table></div>
+ <div class="box key"><b>GATE 2014</b><p>Which one of the following is NOT performed during compilation?</p><p>(A) Dynamic memory allocation (B) Type checking (C) Symbol table management (D) Inline expansion</p></div>
+ <div class="text"><p>Type checking, symbol table management and inline expansion are all done by the compiler. Dynamic memory allocation happens when the running program calls <code>malloc</code> or <code>new</code>: the compiler only generates the call. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trap"><b>Trap</b><p>The compiler decides the layout of an activation record, but the record itself is made at run time, on every call. “The compiler allocates the local variables” means it decides their offsets, not that it reserves the memory.</p></div>
+ <div class="box key"><b>Remember</b><p>The front end (lexical, syntax and semantic analysis, intermediate code) depends on the source language; the back end (code generation and machine-dependent optimization) depends on the machine. Intermediate code allows retargeting and lets one machine-independent optimizer serve many compilers. Dynamic memory allocation is a run-time job.</p></div>
+</div></section>
+
+<!-- ============ 4 TOKENS ============ -->
+<section id="tokens" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Tokens, lexemes and patterns</h2>
+ <div class="text"><p>The rest of this book is about the first phase, <strong>lexical analysis</strong>. The lexical analyser, or <strong>scanner</strong>, is the only part of the compiler that reads the source program character by character. It groups the characters into meaningful units and passes them on, one at a time, to the parser. Three words describe what it works with:</p><ul class="pts">
+  <li>A <strong>token</strong> is a pair: a <strong>token name</strong>, a symbol that stands for a kind of unit, such as <code>id</code> for identifiers or <code>num</code> for numbers, and an optional <strong>attribute value</strong>. The parser works with token names only.</li>
+  <li>A <strong>pattern</strong> is the rule that says which strings belong to a token, usually written as a regular expression (Chapter 6). The pattern of <code>id</code> is “a letter followed by letters and digits”.</li>
+  <li>A <strong>lexeme</strong> is an actual string of characters in the program that matches the pattern of some token. In <code>count = count + 1;</code> the lexemes are <code>count</code>, <code>=</code>, <code>count</code>, <code>+</code>, <code>1</code> and <code>;</code>.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Token</th><th>Pattern, in words</th><th>Sample lexemes</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Token">if</td><td data-l="Pattern, in words">The characters i, f</td><td data-l="Sample lexemes"><code>if</code></td></tr>
+   <tr><td data-l="Token">id</td><td data-l="Pattern, in words">A letter, then any letters and digits</td><td data-l="Sample lexemes"><code>cost</code>, <code>x1</code>, <code>rate</code></td></tr>
+   <tr><td data-l="Token">num</td><td data-l="Pattern, in words">One or more digits</td><td data-l="Sample lexemes"><code>12</code>, <code>0</code>, <code>2048</code></td></tr>
+   <tr><td data-l="Token">relop</td><td data-l="Pattern, in words"><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>==</code> or <code>!=</code></td><td data-l="Sample lexemes"><code>&lt;=</code>, <code>!=</code></td></tr>
+   <tr><td data-l="Token">literal</td><td data-l="Pattern, in words">Anything between double quotes, except a double quote</td><td data-l="Sample lexemes"><code>"sum = %d"</code></td></tr>
+  </tbody></table></div>
+ <div class="text"><p>Most tokens fall into five classes: <strong>keywords</strong> (one token for each keyword), <strong>identifiers</strong> (one token, <code>id</code>, for all of them), <strong>constants</strong> such as numbers, characters and strings, <strong>operators</strong> (one token for each operator, or one for a group such as <code>relop</code>), and <strong>punctuation</strong> such as parentheses, braces, commas and semicolons.</p></div>
+ <h3>Attribute values</h3>
+ <div class="text"><p>When several lexemes share a token name, the parser needs only the name, but later phases need to know which lexeme it was. The attribute value tells them:</p><ul class="pts">
+  <li>for <code>id</code>, a pointer to the identifier’s entry in the symbol table, which holds its lexeme, its type and where it is stored;</li>
+  <li>for <code>num</code>, the value of the number, or a pointer to it in a table of constants;</li>
+  <li>for <code>relop</code>, which operator it was: less than, less or equal, and so on.</li>
+ </ul></div>
+ <figure><div id="fig-scanner"></div><figcaption>The parser asks for the next token each time it needs one; the scanner reads just enough characters to find it. Both use the symbol table.</figcaption></figure>
+ <h3>What else the scanner does</h3>
+ <div class="text"><ul class="pts">
+  <li>It removes <strong>white space</strong> (blanks, tabs, newlines) and <strong>comments</strong>. They separate tokens but never become tokens.</li>
+  <li>It counts the newlines, so that every error message can name its line.</li>
+  <li>It enters identifiers into the symbol table, or passes their lexemes on for the parser to enter.</li>
+  <li>In some compilers it also expands macros.</li>
+ </ul></div>
+ <h3>Why scanning is a separate phase</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>Simpler design.</strong> A parser that had to handle comments and white space at every point would be far more complicated. With a scanner in front, the grammar speaks of tokens only.</li>
+  <li><strong>Speed.</strong> Reading the characters is the one job that touches every byte of the program, and a scanner built on a finite automaton, with careful input buffering (Chapter 10), does it fast.</li>
+  <li><strong>Portability.</strong> Quirks of the input, such as how a file marks the end of a line, stay inside the scanner.</li>
+ </ul></div>
+ <h3>Keywords</h3>
+ <div class="text"><p>A keyword such as <code>while</code> also fits the pattern of an identifier. The scanner sorts this out in one of two ways:</p><ul class="pts">
+  <li>The keywords are put into the symbol table before scanning starts, marked as reserved. When the scanner reads an identifier-shaped lexeme, it looks it up; if it is marked, the scanner returns the keyword’s own token instead of <code>id</code>.</li>
+  <li>Each keyword gets its own pattern, listed before the pattern of <code>id</code>. When two patterns match the same lexeme, the one listed first wins (Chapter 10).</li>
+ </ul>
+ <p>Either way, keywords are recognized by the scanner, during lexical analysis. In C they are <strong>reserved</strong>: you cannot name a variable <code>while</code>.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>In a compiler, keywords of a language are recognized during</p><p>(A) parsing of the program (B) the code generation (C) the lexical analysis of the program (D) dataflow analysis</p></div>
+ <div class="text"><p>A keyword is a token like any other, so it is the scanner that recognizes it, with a keyword table or a pattern of its own. The parser sees only the token. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trap"><b>Trap</b><p>A misspelt keyword is not a lexical error. <code>whlie</code> is a perfectly good identifier, so the scanner passes it on as <code>id</code>; the mistake shows up later, in the parser or in semantic analysis.</p></div>
+ <div class="box key"><b>Remember</b><p>A token is a name with an optional attribute; a pattern describes its lexemes; a lexeme is the actual text. The scanner removes white space and comments, counts lines, recognizes keywords and fills the symbol table. It works on demand: one token each time the parser asks.</p></div>
+</div></section>
+
+<!-- ============ 5 COUNTING TOKENS ============ -->
+<section id="count" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Counting tokens</h2>
+ <div class="text"><p>“How many tokens are in this statement?” is a favourite GATE question. It needs no theory, only care. For C, use these rules:</p><ol class="pts">
+  <li>Each keyword, identifier, number and operator is one token.</li>
+  <li>A string literal is <strong>one</strong> token, quotes included, however long it is and whatever is inside it, spaces, commas and <code>%d</code> included.</li>
+  <li>A character constant such as <code>'a'</code> or <code>'\n'</code> is one token.</li>
+  <li>Each punctuation mark is one token: <code>(</code> <code>)</code> <code>{</code> <code>}</code> <code>[</code> <code>]</code> <code>;</code> <code>,</code>.</li>
+  <li>An operator made of several characters is one token: <code>++</code> <code>--</code> <code>==</code> <code>!=</code> <code>&lt;=</code> <code>&gt;=</code> <code>&amp;&amp;</code> <code>||</code> <code>+=</code> <code>-&gt;</code> <code>&lt;&lt;</code> and the rest.</li>
+  <li>White space and comments are not tokens. They only separate tokens.</li>
+ </ol></div>
+ <h3>Worked examples</h3>
+ <div class="text"><p>In each example below, a bar separates the tokens.</p></div>
+<pre class="calc">printf("total = %d", n + 1);
+
+printf | ( | "total = %d" | , |
+n | + | 1 | ) | ;
+→ 9 tokens</pre>
+ <div class="text"><p>The string, with its spaces, its = and its <code>%d</code>, is a single token.</p></div>
+<pre class="calc">int x = 10, *p = &amp;x;
+
+int | x | = | 10 | , | * | p |
+= | &amp; | x | ;
+→ 11 tokens</pre>
+<pre class="calc">if (a &gt;= b) a += b++; else b--;
+
+if | ( | a | &gt;= | b | ) | a | += |
+b | ++ | ; | else | b | -- | ;
+→ 15 tokens</pre>
+ <div class="text"><p><code>&gt;=</code>, <code>+=</code>, <code>++</code> and <code>--</code> are one token each.</p></div>
+<pre class="calc">x = y /* half */ / 2;
+
+x | = | y | / | 2 | ;
+→ 6 tokens</pre>
+ <div class="text"><p>The comment disappears; the <code>/</code> after it is the division.</p></div>
+ <h3>Longest match decides where a token ends</h3>
+ <div class="text"><p>When operator characters touch, the scanner always takes the <strong>longest</strong> operator it can, then carries on from there. It never goes back to look for a split that would make better sense.</p></div>
+<pre class="calc">a+++b    →  a | ++ | + | b
+a---b    →  a | -- | - | b
+a+++++b  →  a | ++ | ++ | + | b</pre>
+ <div class="box trap"><b>Trap</b><p>The scanner does not care whether the result makes sense. <code>a+++++b</code> becomes <code>a ++ ++ + b</code>, which a later phase rejects, because <code>a++</code> is a value and cannot be incremented again, even though <code>a++ + ++b</code> would have been correct. And <code>x = y/*p;</code> does not divide by <code>*p</code>: <code>/*</code> opens a comment that runs on to the next <code>*/</code>. Write <code>y / *p</code>.</p></div>
+ <h3>Tokens defined by the question</h3>
+ <div class="text"><p>Sometimes the question gives its own token definitions instead of C’s. Then follow them exactly, still taking the longest match at each point. Here an identifier must start with a letter, so in <code>23mm</code> the longest number is <code>23</code>; it cannot continue into the letters, and <code>mm</code> starts a new token, an identifier.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>A lexical analyzer uses the following token definitions</p><p>letter → [A-Za-z]<br>digit → [0-9]<br>id → letter (letter | digit)<sup>*</sup><br>number → digit<sup>+</sup><br>ws → (blank | tab | newline)<sup>+</sup></p><p>For the string given below,</p><p><code>x1 23mm 78 y 7z zz5 14A 8H AaYcD</code></p><p>the number of tokens (excluding ws) that will be produced by the lexical analyzer is __________. (answer in integer)</p></div>
+<pre class="calc">x1      id                  1
+23mm    23 num, mm id       2
+78      num                 1
+y       id                  1
+7z      7 num, z id         2
+zz5     id                  1
+14A     14 num, A id        2
+8H      8 num, H id         2
+AaYcD   id                  1
+total                      13</pre>
+ <div class="text"><p>A group that starts with a letter is one identifier, whatever follows (<code>x1</code>, <code>zz5</code>, <code>AaYcD</code>). A group that starts with digits gives a number for the digits and then an identifier for the letters after them. <strong>Answer: 13</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To count fast, mark the end of each token as you go: after an identifier or number, at the first character that cannot continue it; after an operator, at the end of the longest operator. Skip a whole string or comment in one jump. Then count the marks.</p></div>
+ <div class="box key"><b>Remember</b><p>A string literal is one token; a comment is none; <code>++</code>, <code>&gt;=</code> and <code>+=</code> are one each. The scanner takes the longest match and never looks back to make sense of the result.</p></div>
+</div></section>
+
+<!-- ============ 6 REGULAR EXPRESSIONS ============ -->
+<section id="regex" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Regular expressions for tokens</h2>
+ <div class="text"><p>A scanner needs an exact description of the lexemes of each token. <strong>Regular expressions</strong> give it in a short, precise form, and Chapters 7 to 9 show how a program can turn them into a fast recognizer.</p></div>
+ <h3>Strings and languages</h3>
+ <div class="text"><ul class="pts">
+  <li>An <strong>alphabet</strong> is a finite set of symbols, such as {0, 1} or the characters of the keyboard.</li>
+  <li>A <strong>string</strong> over an alphabet is a finite sequence of its symbols. The <strong>empty string</strong>, with no symbols at all, is written ε.</li>
+  <li>A <strong>language</strong> is a set of strings over an alphabet, such as “all identifiers” or “all strings of 0s and 1s that end in 1”.</li>
+ </ul></div>
+ <h3>The three operations</h3>
+ <div class="text"><p>A regular expression is built from single symbols and ε with three operations:</p><ul class="pts">
+  <li><strong>Union</strong>, r | s: a string of r or a string of s.</li>
+  <li><strong>Concatenation</strong>, rs: a string of r followed by a string of s.</li>
+  <li><strong>Kleene star</strong>, r*: zero or more strings of r, one after another. Zero of them gives ε, so r* always contains ε.</li>
+ </ul>
+ <p>Parentheses group, as in arithmetic. Without them, * binds tightest, then concatenation, then |. So <code>a|bc*</code> means a | (b(c*)): the string a, or a b followed by any number of c’s.</p></div>
+ <div class="box trick"><b>Trick</b><p>Read the precedence as in arithmetic: * is like a power, concatenation like multiplication, and | like addition. <code>a|bc*</code> groups like <code>a + b·c²</code>.</p></div>
+ <div class="text"><p>Some expressions over the alphabet {a, b} and the languages they describe:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Expression</th><th>Language</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Expression"><code>a|b</code></td><td data-l="Language">a and b</td></tr>
+   <tr><td data-l="Expression"><code>(a|b)(a|b)</code></td><td data-l="Language">aa, ab, ba and bb: every string of length 2</td></tr>
+   <tr><td data-l="Expression"><code>a*</code></td><td data-l="Language">ε, a, aa, aaa, …</td></tr>
+   <tr><td data-l="Expression"><code>(a|b)*</code></td><td data-l="Language">Every string of a’s and b’s, ε included</td></tr>
+   <tr><td data-l="Expression"><code>a|a*b</code></td><td data-l="Language">a, and b with any number of a’s before it: a, b, ab, aab, …</td></tr>
+   <tr><td data-l="Expression"><code>(a|b)*ab</code></td><td data-l="Language">Every string that ends in ab</td></tr>
+   <tr><td data-l="Expression"><code>b*(ab*ab*)*</code></td><td data-l="Language">Every string with an even number of a’s</td></tr>
+  </tbody></table></div>
+ <div class="box trap"><b>Trap</b><p><code>(a|b)*</code> is not <code>a*|b*</code>. The first allows a’s and b’s mixed in any order; the second allows only all a’s or all b’s. The string aab is in the first and not in the second.</p></div>
+ <h3>Shorthands</h3>
+ <div class="text"><p>Tools such as Lex add shorthands. They make expressions shorter but describe no new languages:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Shorthand</th><th>Meaning</th><th>Same as</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Shorthand"><code>r+</code></td><td data-l="Meaning">One or more strings of r</td><td data-l="Same as"><code>rr*</code></td></tr>
+   <tr><td data-l="Shorthand"><code>r?</code></td><td data-l="Meaning">Zero or one string of r</td><td data-l="Same as"><code>r|ε</code></td></tr>
+   <tr><td data-l="Shorthand"><code>[abc]</code></td><td data-l="Meaning">One of the characters listed</td><td data-l="Same as"><code>a|b|c</code></td></tr>
+   <tr><td data-l="Shorthand"><code>[a-z]</code></td><td data-l="Meaning">One character in the range</td><td data-l="Same as"><code>a|b|…|z</code></td></tr>
+  </tbody></table></div>
+ <h3>Regular definitions</h3>
+ <div class="text"><p>Long expressions become readable when you give names to their parts. In a <strong>regular definition</strong>, each line names an expression, and may use the names defined above it:</p></div>
+<pre class="calc">letter → [A-Za-z_]
+digit  → [0-9]
+digits → digit+
+id     → letter (letter | digit)*
+frac   → . digits
+exp    → E [+-]? digits
+number → digits frac? exp?
+ws     → (blank | tab | newline)+</pre>
+ <div class="text"><p>With these, <code>number</code> matches 12, 3.75, 6E23 and 1.5E-3. It does not match .5, which has no digit before the point, nor 5., which has none after it, nor 1E, which has no digits after the E. Each name must be defined before it is used, and no name may use itself; that is what keeps a regular definition regular.</p></div>
+ <h3>Laws for comparing expressions</h3>
+ <div class="text"><p>Questions often ask whether two expressions describe the same language. These rules help:</p><ul class="pts">
+  <li>r | s = s | r, and r | r = r.</li>
+  <li>r(s | t) = rs | rt, and (r | s)t = rt | st.</li>
+  <li>εr = rε = r.</li>
+  <li>(r*)* = r*, and r*r* = r*.</li>
+  <li>r*r = rr* = r+.</li>
+  <li>(r | s)* = (r*s*)* = (r* | s*)*.</li>
+  <li>(rs)*r = r(sr)*.</li>
+ </ul>
+ <p>To show that two expressions differ, one short string that one of them allows and the other does not is enough. Try ε, then the strings of length 1 and 2.</p></div>
+ <h3>What regular expressions cannot describe</h3>
+ <div class="text"><p>A regular expression has no way to count without limit. It cannot describe balanced parentheses, comments nested inside comments, strings of the form a<sup>n</sup>b<sup>n</sup>, or the rule that a variable must be declared before it is used. Tokens do not need any of this. Balanced and nested structure is left to the parser, which uses a context-free grammar, and declarations are checked in semantic analysis.</p></div>
+ <div class="box key"><b>Remember</b><p>A regular expression uses union, concatenation and star, binding in the order star, concatenation, union. <code>r+</code>, <code>r?</code> and <code>[a-z]</code> are only shorthands. Regular definitions name parts of an expression; no name may refer to itself. Regular expressions cannot count, so nesting and declarations are checked by later phases.</p></div>
+</div></section>
+
+<!-- ============ 7 NFAs ============ -->
+<section id="nfa" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>From a pattern to an automaton</h2>
+ <div class="text"><p>A regular expression says which strings form a token; a scanner needs a way to <em>recognize</em> them as it reads. That is the job of a <strong>finite automaton</strong>: a small machine with a fixed number of states that reads one character at a time and moves from state to state.</p></div>
+ <h3>Transition diagrams</h3>
+ <div class="text"><p>A <strong>transition diagram</strong> draws such a machine. The states are circles; an arrow from nowhere marks the <strong>start state</strong>; a double circle marks an <strong>accepting state</strong>, where a lexeme has been found; and each edge is labelled with the characters that take the machine along it.</p>
+ <p>Here is the diagram for six operators of C: <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>=</code> and <code>==</code>. After reading <code>&lt;</code>, the scanner cannot yet tell which operator it has: <code>&lt;=</code> is still possible. It reads one more character. If that is <code>=</code>, the lexeme is <code>&lt;=</code>. If it is anything else, the lexeme was just <code>&lt;</code>, and the extra character belongs to the next token.</p></div>
+ <figure><div id="fig-relop"></div><figcaption>A transition diagram for six operators. An accepting state marked * has read one character past the end of the lexeme; the scanner puts that character back before it returns the token.</figcaption></figure>
+ <div class="text"><p>Putting a character back is called <strong>retracting</strong>. A scanner written by hand follows such a diagram closely: one piece of code for each state, choosing the next state from the next character.</p></div>
+ <h3>Two kinds of finite automata</h3>
+ <div class="text"><ul class="pts">
+  <li>In a <strong>deterministic finite automaton (DFA)</strong>, each state has at most one edge for each input symbol, and no edge labelled ε. At every step there is only one thing the machine can do.</li>
+  <li>In a <strong>nondeterministic finite automaton (NFA)</strong>, a state may have several edges with the same symbol, and edges labelled <strong>ε</strong>, which the machine may take without reading anything. The NFA accepts a string if <em>some</em> way of following the edges reads the whole string and ends in an accepting state.</li>
+ </ul>
+ <p>Both kinds recognize exactly the same languages, those that regular expressions describe, called the <strong>regular languages</strong>. An NFA is easy to build from a regular expression; a DFA is fast to run. So a scanner generator such as Lex goes from the expression to an NFA (this chapter), then to a DFA (Chapter 8), and finally to the smallest DFA (Chapter 9).</p></div>
+ <h3>Thompson’s construction</h3>
+ <div class="text"><p><strong>Thompson’s construction</strong> builds an NFA for any regular expression, piece by piece, following the way the expression is built. Each piece has one start state and one accepting state:</p><ul class="pts">
+  <li>For ε or a single symbol a: two states, joined by an edge labelled ε or a.</li>
+  <li>For r | s: a new start state with ε edges to the starts of r and s, and ε edges from their ends to a new accepting state.</li>
+  <li>For rs: the accepting state of r is merged with the start state of s.</li>
+  <li>For r*: a new start and a new accepting state. ε edges lead from the new start into r and straight to the new end (zero times round), and from the end of r back to its start (once more) and on to the new end.</li>
+ </ul></div>
+ <figure><div id="fig-thompson"></div><figcaption>The rules of Thompson’s construction. Each box stands for the NFA of a smaller expression, with its start state on the left and its accepting state on the right.</figcaption></figure>
+ <div class="text"><p>Every NFA it builds has exactly one accepting state; no edge enters the start state and none leaves the accepting state; and each state has at most two edges going out. Counting its states is mechanical:</p></div>
+<pre class="calc">states = 2 × (symbols + |s + *s)
+         − concatenations</pre>
+ <div class="text"><p>Every symbol in the expression brings 2 states, every | and every * adds 2 new ones, and every concatenation merges two states into one.</p></div>
+ <div class="box trap"><b>Trap</b><p>Some books join the two parts of rs with an ε edge instead of merging two states. Then a concatenation removes nothing, and the count changes. The language accepted is the same either way, so check which rule a question uses before counting states.</p></div>
+ <h3>An NFA for identifiers</h3>
+ <div class="text"><p>Take the pattern of identifiers, <code>letter (letter | digit)*</code>. Thompson’s construction builds it in four steps: 2 states for the first letter; 6 for <code>letter | digit</code>; 8 once the star is added; and 2 + 8 − 1 = 9 after the concatenation merges the end of the first letter with the start of the starred part. The formula agrees: 3 symbols, one | and one * make 2 × 5 = 10, minus 1 for the one concatenation.</p></div>
+ <figure><div id="fig-nfa"></div><figcaption>Thompson’s NFA for letter (letter | digit)*, with 9 states. State 1 ends the first letter and starts the starred part; state 8 is the only accepting state.</figcaption></figure>
+ <div class="text"><p>To see whether it accepts a string, follow every possibility at once: keep the <em>set</em> of states the NFA could be in. Start with state 0. Reading a letter leads to state 1, and from there ε edges lead to 2, 3, 5 and 8 without reading anything, so after one letter the NFA could be in {1, 2, 3, 5, 8}. That set holds the accepting state 8: a single letter is an identifier. Chapter 8 turns this idea into a DFA.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the following definition of a lexical token id for an identifier in a programming language, using extended regular expressions:</p><p>letter → [A-Za-z]<br>digit → [0-9]<br>id → letter (letter | digit)<sup>*</sup></p><p>Which one of the following Non-deterministic Finite-state Automata with ε-transitions accepts the set of valid identifiers? (A double-circle denotes a final state)</p><p>(A), (B), (C) and (D) are the four automata drawn below.</p></div>
+ <figure><div id="fig-q23"></div><figcaption>The four automata of GATE 2023, redrawn. The double circles are the final states.</figcaption></figure>
+ <div class="text"><p>An identifier is one letter followed by any mix of letters and digits. Test each automaton with a few strings:</p><ul class="pts">
+  <li>(A) has an ε edge from the start straight to the final state. It accepts the empty string and strings that begin with a digit, such as 1a. Wrong.</li>
+  <li>(B) after the first letter, can go on with letters only or with digits only, never both: a1b is rejected. Wrong.</li>
+  <li>(C) after the first letter, is already in a final state, and each trip round the loop reads either one letter or one digit, in any order. It accepts exactly the identifiers.</li>
+  <li>(D) after the first letter, can go round only by reading a letter and then a digit, so it rejects ab and a1. Wrong.</li>
+ </ul>
+ <p><strong>Answer: (C)</strong>. It is the NFA of the figure above with states 1, 2 and 8 merged into one final state; going round zero times then needs no ε edge.</p></div>
+ <div class="box key"><b>Remember</b><p>An NFA may have ε edges and several choices for one symbol; a DFA has neither. Both recognize exactly the regular languages. Thompson’s construction builds an NFA with one start and one accepting state; with merged concatenation it has 2 × (symbols + unions + stars) − concatenations states.</p></div>
+</div></section>
+
+<!-- ============ 8 DFAs ============ -->
+<section id="dfa" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>From an NFA to a DFA</h2>
+ <div class="text"><p>An NFA is awkward to run, because at each step it may have several choices. The fix was already used at the end of Chapter 7: keep track of the <em>set</em> of states the NFA could be in. The <strong>subset construction</strong> makes each such set one state of a DFA. Since the sets are worked out in advance, the DFA never has a choice to make.</p></div>
+ <h3>Two operations</h3>
+ <div class="text"><ul class="pts">
+  <li><strong>ε-closure(T)</strong>: every state you can reach from a state in the set T by following ε edges only, T itself included.</li>
+  <li><strong>move(T, a)</strong>: every state you can reach from a state in T by one edge labelled a.</li>
+ </ul></div>
+ <h3>The construction</h3>
+ <div class="text"><ol class="pts">
+  <li>The start state of the DFA is ε-closure({s<sub>0</sub>}), where s<sub>0</sub> is the start state of the NFA.</li>
+  <li>For each DFA state T not yet handled, and each input symbol a, work out U = ε-closure(move(T, a)). If U is a new set, it becomes a new DFA state. Either way, add the edge T → U labelled a.</li>
+  <li>Repeat until no new sets appear.</li>
+  <li>A DFA state is accepting if its set contains an accepting state of the NFA.</li>
+ </ol>
+ <p>If move(T, a) is empty, the NFA is stuck: no string that continues this way can be accepted. The empty set is the <strong>dead state</strong>. It is usually left out of drawings, and an edge that would go there is simply not drawn.</p></div>
+ <h3>The identifier NFA as a DFA</h3>
+ <div class="text"><p>Apply the construction to the 9-state NFA of Chapter 7, for <code>letter (letter | digit)*</code>:</p></div>
+<pre class="calc">A = ε-closure({0}) = {0}
+move(A, letter) = {1}
+ε-closure({1}) = {1,2,3,5,8} = B
+move(A, digit) = ∅  (dead)
+move(B, letter) = {4}
+ε-closure({4}) = {2,3,4,5,7,8} = C
+move(B, digit) = {6}
+ε-closure({6}) = {2,3,5,6,7,8} = D
+C, D on letter: {4} → C
+C, D on digit:  {6} → D</pre>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>DFA state</th><th>NFA states</th><th>On letter</th><th>On digit</th></tr></thead>
+  <tbody>
+   <tr><td data-l="DFA state">A (start)</td><td data-l="NFA states">{0}</td><td data-l="On letter">B</td><td data-l="On digit">dead</td></tr>
+   <tr><td data-l="DFA state">B (accepting)</td><td data-l="NFA states">{1, 2, 3, 5, 8}</td><td data-l="On letter">C</td><td data-l="On digit">D</td></tr>
+   <tr><td data-l="DFA state">C (accepting)</td><td data-l="NFA states">{2, 3, 4, 5, 7, 8}</td><td data-l="On letter">C</td><td data-l="On digit">D</td></tr>
+   <tr><td data-l="DFA state">D (accepting)</td><td data-l="NFA states">{2, 3, 5, 6, 7, 8}</td><td data-l="On letter">C</td><td data-l="On digit">D</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>B, C and D are accepting because each contains state 8. The DFA has 4 states, plus the dead state that A goes to on a digit: an identifier cannot start with a digit.</p></div>
+ <figure><div id="fig-dfa"></div><figcaption>The DFA that the subset construction gives for identifiers. The dead state, reached from A on a digit, is not drawn.</figcaption></figure>
+ <div class="box trick"><b>Trick</b><p>To find an ε-closure without missing anything, use a stack: push the states of T, and each time you pop a state, push every state its ε edges reach that is not yet in the closure. Stop when the stack is empty.</p></div>
+ <h3>How big can the DFA get?</h3>
+ <div class="text"><p>Each DFA state is a subset of the n NFA states, so there can be up to 2<sup>n</sup> of them. Here 9 NFA states gave only 4, which is typical for tokens, but the worst case does happen. For the strings over {a, b} whose k-th symbol from the end is a, an NFA needs only k + 1 states, but any DFA needs 2<sup>k</sup>: it must remember the last k symbols, since any of them may turn out to be the k-th from the end.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Approach</th><th>Size of the machine</th><th>Work per input character</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Approach">Run the NFA, keeping a set of states</td><td data-l="Size of the machine">About as many states as the expression has symbols and operators</td><td data-l="Work per input character">Update the whole set: slow</td></tr>
+   <tr><td data-l="Approach">Build the DFA first</td><td data-l="Size of the machine">Up to 2<sup>n</sup> states, usually far fewer</td><td data-l="Work per input character">One table lookup: fast</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>A scanner reads every character of every program it compiles, so it pays to build the DFA once, when the scanner is made.</p></div>
+ <div class="box trap"><b>Trap</b><p>The subset construction does not give the smallest DFA. Here B, C and D behave exactly alike: all accept, and all go to an accepting state on a letter or a digit. Chapter 9 merges them.</p></div>
+ <div class="box key"><b>Remember</b><p>A DFA state is the set of NFA states the NFA could be in. Start with the ε-closure of the start state; for each set and symbol, take ε-closure(move(T, a)). A set is accepting if it holds an accepting NFA state. n NFA states can give up to 2<sup>n</sup> DFA states.</p></div>
+</div></section>
+
+<!-- ============ 9 MINIMIZING ============ -->
+<section id="min" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>The smallest DFA</h2>
+ <div class="text"><p>A DFA with fewer states takes less memory and runs just as fast, so a scanner generator <strong>minimizes</strong> the DFA it builds. That is why GATE pairs lexical analysis with DFA minimization.</p>
+ <p>Two states are <strong>equivalent</strong> if, from either of them, every input string leads to acceptance from both or from neither. Equivalent states can be merged into one without changing the language. A DFA in which no two states are equivalent, and every state can be reached from the start, is the minimal DFA, and for each regular language it is unique, apart from the names of its states.</p></div>
+ <h3>Minimizing by splitting groups</h3>
+ <div class="text"><ol class="pts">
+  <li>Remove the states that cannot be reached from the start state.</li>
+  <li>Split the states into two groups: accepting and not accepting. No accepting state can be equivalent to a non-accepting one, since the empty string tells them apart.</li>
+  <li>Take each group in turn. If two of its states go, on some symbol, into <em>different</em> groups, they are not equivalent: split the group so that states going to the same groups stay together.</li>
+  <li>Repeat step 3 until no group splits. Each group is then one state of the minimal DFA.</li>
+ </ol></div>
+ <h3>An example</h3>
+ <div class="text"><p>This DFA over {a, b} has 5 states, with A the start and C the only accepting state:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>State</th><th>On a</th><th>On b</th></tr></thead>
+  <tbody>
+   <tr><td data-l="State">A (start)</td><td data-l="On a">B</td><td data-l="On b">D</td></tr>
+   <tr><td data-l="State">B</td><td data-l="On a">E</td><td data-l="On b">C</td></tr>
+   <tr><td data-l="State">C (accepting)</td><td data-l="On a">E</td><td data-l="On b">D</td></tr>
+   <tr><td data-l="State">D</td><td data-l="On a">E</td><td data-l="On b">A</td></tr>
+   <tr><td data-l="State">E</td><td data-l="On a">B</td><td data-l="On b">C</td></tr>
+  </tbody></table></div>
+<pre class="calc">start:   {C}  {A,B,D,E}
+on b:    A→D  B→C  D→A  E→C
+split:   {C}  {A,D}  {B,E}
+{A,D}:   a→B, E   b→D, A
+{B,E}:   a→E, B   b→C, C
+         no group splits</pre>
+ <div class="text"><p>On b, B and E go into the accepting group while A and D stay outside it, so {A, B, D, E} splits into {A, D} and {B, E}. In the next round, A and D go to the same groups on both symbols, and so do B and E. Nothing splits, and the minimal DFA has 3 states: {A, D}, {B, E} and {C}.</p></div>
+ <figure><div id="fig-min"></div><figcaption>The 5-state DFA, with its equivalent states shaded alike, and the 3-state DFA that merging them gives. It accepts the strings that end in ab.</figcaption></figure>
+ <div class="text"><p>The merged states have a plain meaning. {A, D} means “no progress yet”; {B, E} means “the last symbol was a”; {C} means “the last two symbols were ab”. A DFA for “ends in ab” needs to remember exactly these three things, no more.</p></div>
+ <div class="box trick"><b>Trick</b><p>To guess the size of a minimal DFA, list the different situations the machine must remember. “Ends in ab”: nothing useful, just saw a, just saw ab, so 3 states. “Number of a’s is even”: even so far, odd so far, so 2 states.</p></div>
+ <h3>The dead state</h3>
+ <div class="text"><p>A <strong>complete</strong> DFA has an edge for every symbol from every state, so it needs a dead state wherever a string can no longer be accepted. In GATE, the minimal DFA is complete: count the dead state when there is one. The identifier DFA of Chapter 8 shows both cases. B, C and D are all accepting and all go to that same group on a letter or a digit, so they merge. The minimal DFA has a start state, one accepting state that loops on letters and digits, and the dead state, reached from the start on a digit: 3 states, or 2 if the dead state is left out.</p></div>
+ <div class="box trap"><b>Trap</b><p>For a scanner, the first split is finer. Accepting states that announce <em>different</em> tokens must not merge, or the scanner could no longer tell an identifier from a number. So start with one group of non-accepting states and one group for each token.</p></div>
+ <div class="box key"><b>Remember</b><p>Remove unreachable states, split into accepting and non-accepting, and keep splitting any group whose states go to different groups on some symbol. The groups that remain are the states of the minimal DFA, which is unique. GATE counts the dead state of a complete DFA. A scanner starts with one group per token.</p></div>
+</div></section>
+
+<!-- ============ 10 LONGEST MATCH ============ -->
+<section id="scanner" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>How a scanner picks the next token</h2>
+ <div class="text"><p>A scanner has a pattern for every token. At any point in the input, several patterns may match strings of different lengths: <code>&lt;</code> and <code>&lt;=</code>, or <code>if</code> and <code>ifcount</code>. Three rules settle every case:</p><ol class="pts">
+  <li><strong>Longest match.</strong> From the current position, take the longest string that matches any pattern. This rule is also called <strong>maximal munch</strong>.</li>
+  <li><strong>First pattern wins a tie.</strong> If two patterns match the same longest string, take the one listed first. That is why keyword patterns come before the pattern of identifiers: <code>if</code> matches both, and the keyword wins; <code>ifcount</code> is longer as an identifier, so the identifier wins.</li>
+  <li><strong>No match is an error.</strong> If no pattern matches even one character, the scanner reports a lexical error, usually skips the character, and carries on.</li>
+ </ol></div>
+ <h3>Finding the longest match with a DFA</h3>
+ <div class="text"><p>The scanner runs its DFA from the current position and does not stop at the first accepting state. It keeps reading, remembering the last accepting state it passed and where. When the DFA gets stuck, or the input ends, it goes back to that last accepting point, returns its token, and starts again just after it.</p>
+ <p>Going back can mean more than one character. With the <code>number</code> pattern of Chapter 6, take the input <code>12.5Ex</code>. After <code>12.5</code> the DFA is in an accepting state. It reads <code>E</code>, since an exponent may follow, and is no longer accepting. Then <code>x</code> is neither a digit nor a sign, so it is stuck. The last accepting point was after <code>12.5</code>, so the scanner returns <code>num</code> for 12.5, puts back the two characters <code>Ex</code>, and starts the next token at <code>E</code>.</p></div>
+ <div class="box trick"><b>Trick</b><p>For a longest-match question, write the candidates under each other: for every pattern, the longest prefix it can match from the current position. Take the longest, break ties by the order of the patterns, and repeat from just after it.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>A lexical analyzer uses the following patterns to recognize three tokens T<sub>1</sub>, T<sub>2</sub>, and T<sub>3</sub> over the alphabet {a,b,c}.</p><p>T<sub>1</sub>: a?(b|c)<sup>*</sup>a<br>T<sub>2</sub>: b?(a|c)<sup>*</sup>b<br>T<sub>3</sub>: c?(b|a)<sup>*</sup>c</p><p>Note that ‘x?’ means 0 or 1 occurrence of the symbol x. Note also that the analyzer outputs the token that matches the longest possible prefix.</p><p>If the string bbaacabc is processed by the analyzer, which one of the following is the sequence of tokens it outputs?</p><p>(A) T<sub>1</sub>T<sub>2</sub>T<sub>3</sub> (B) T<sub>1</sub>T<sub>1</sub>T<sub>3</sub> (C) T<sub>2</sub>T<sub>1</sub>T<sub>3</sub> (D) T<sub>3</sub>T<sub>3</sub></p></div>
+ <div class="text"><p>Start at the first character of <code>bbaacabc</code> and find, for each pattern, the longest prefix it matches:</p><ul class="pts">
+  <li>T<sub>1</sub> = a?(b|c)*a: skip the optional a, let (b|c)* read bb, then end with a: <code>bba</code>, 3 characters. It cannot go further, because (b|c)* never reads an a.</li>
+  <li>T<sub>2</sub> = b?(a|c)*b: the optional b reads b, (a|c)* reads nothing, and the final b reads the second b: <code>bb</code>, 2 characters.</li>
+  <li>T<sub>3</sub> = c?(b|a)*c: skip the optional c, let (b|a)* read bbaa, then end with c: <code>bbaac</code>, 5 characters.</li>
+ </ul>
+ <p>T<sub>3</sub> wins with 5. The rest is <code>abc</code>: T<sub>1</sub> matches only <code>a</code>, T<sub>2</sub> matches <code>ab</code>, and T<sub>3</sub> matches all of <code>abc</code>, reading ab with (b|a)* and then c. T<sub>3</sub> wins again, and the input is used up. <strong>Answer: (D)</strong>, T<sub>3</sub>T<sub>3</sub>.</p></div>
+ <figure><div id="fig-match"></div><figcaption>GATE 2018: from each starting point, the longest prefix each pattern matches. The longest one, shaded, becomes the token.</figcaption></figure>
+ <h3>Lookahead</h3>
+ <div class="text"><p>Sometimes the scanner must read past the end of a lexeme to know that it has ended: after <code>&lt;</code> it reads one more character to rule out <code>&lt;=</code>. In most languages one or two characters are enough. Old Fortran, which ignores blanks, is the famous exception. <code>DO 5 I = 1.25</code> is an assignment to a variable named <code>DO5I</code>, but <code>DO 5 I = 1,25</code> starts a loop; the scanner cannot tell what <code>DO</code> is until it reaches the dot or the comma. Lex has an operator for such cases: the pattern <code>r1/r2</code> matches <code>r1</code> only when <code>r2</code> follows it, without making <code>r2</code> part of the lexeme.</p></div>
+ <h3>Input buffering</h3>
+ <div class="text"><p>Reading the file one character at a time, with a system call for each, would be far too slow. The scanner reads a whole block at a time into a buffer, using two halves of N characters each, where N is the size of a disk block, such as 4096. Two pointers move through it:</p><ul class="pts">
+  <li><strong>lexemeBegin</strong> marks the start of the current lexeme;</li>
+  <li><strong>forward</strong> moves ahead one character at a time until a token is found. Then lexemeBegin jumps to where forward stopped.</li>
+ </ul>
+ <p>When forward runs off the end of one half, the other half is refilled from the file. Since a lexeme can cross from one half into the other, the scanner can always go back to its start; only a lexeme longer than N characters would cause trouble.</p>
+ <p>A naive scanner makes two tests for every character it reads: “am I at the end of the buffer?” and “which character is this?”. A <strong>sentinel</strong>, a special <code>eof</code> character placed at the end of each half, merges them. The scanner tests only the character, and only when it sees <code>eof</code> does it check whether it is at the end of a half (refill the other one) or at the real end of the input (stop).</p></div>
+ <figure><div id="fig-buffer"></div><figcaption>Two buffer halves, each ending in a sentinel. lexemeBegin marks the start of the current lexeme; forward has read ahead to find where it ends.</figcaption></figure>
+ <h3>Lex</h3>
+ <div class="text"><p><strong>Lex</strong>, and its modern version Flex, builds a scanner from a list of patterns. A Lex program has three parts, separated by lines holding <code>%%</code>: declarations, then the rules (a pattern with an action in braces, such as returning a token), then helper functions. Lex combines the patterns into one NFA, turns it into a DFA as in Chapters 7 to 9, and writes a C function, <code>yylex()</code>, that runs the DFA and returns one token each time it is called. Inside an action, <code>yytext</code> holds the lexeme and <code>yyleng</code> its length. The rules are applied with longest match first, then the first rule listed.</p></div>
+ <h3>How much power does a scanner need?</h3>
+ <div class="text"><p>Every token of a normal language is described by a regular expression, and a finite automaton recognizes every regular language. So a finite automaton is enough for lexical analysis. It is also the least that will do, since tokens such as identifiers and numbers have no fixed length. Nothing more powerful is needed, such as the stack of a pushdown automaton, which the parser needs for nested structure.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>The lexical analysis for a modern computer language such as Java needs the power of which one of the following machine models in a necessary and sufficient sense?</p><p>(A) Finite state automata (B) Deterministic pushdown automata (C) Non-deterministic pushdown automata (D) Turing machine</p></div>
+ <div class="text"><p>Tokens are regular languages, and finite automata recognize exactly the regular languages: they are enough, and no weaker model would do. Pushdown automata belong to parsing, and Turing machines are far more than any compiler phase needs. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trap"><b>Trap</b><p>A context-free grammar can describe tokens too, because every regular language is context-free. Compilers use regular expressions for tokens because they are simpler and give faster recognizers, not because grammars cannot do it.</p></div>
+ <div class="box key"><b>Remember</b><p>Longest match first, then the pattern listed first; no match is a lexical error. A DFA scanner remembers its last accepting point and goes back to it when it gets stuck. Buffers come in two halves with an eof sentinel at the end of each, so most characters cost one test. Lexical analysis needs exactly the power of a finite automaton.</p></div>
+</div></section>
+
+<!-- ============ 11 ERRORS ============ -->
+<section id="errors" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Errors: which phase catches what</h2>
+ <div class="text"><p>Each phase can detect only the errors it can see. The scanner sees characters, the parser sees the order of tokens, and the semantic analyser sees meaning. Some errors no phase can see, because they depend on values that exist only when the program runs.</p><ul class="pts">
+  <li><strong>Lexical errors</strong>: a group of characters that cannot form any token. A character that no token can start with, such as <code>@</code> in C outside strings and comments; a string literal or a comment that is never closed.</li>
+  <li><strong>Syntax errors</strong>: every token is fine, but they come in an order the grammar does not allow. A missing semicolon or parenthesis, an operator with an operand missing.</li>
+  <li><strong>Semantic errors</strong>: the program has the right shape but breaks a rule about meaning. A name used without being declared, a name declared twice in one scope, types that do not match, a function called with the wrong number of arguments, a <code>break</code> outside any loop.</li>
+  <li><strong>Run-time errors</strong>: found only while the program runs, if at all. A division by a variable that happens to be 0; an array index past the end, which C does not check.</li>
+ </ul></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Code</th><th>Error found in</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Code"><code>x = 5 @ 3;</code></td><td data-l="Error found in">Lexical analysis</td><td data-l="Why">No C token can start with <code>@</code></td></tr>
+   <tr><td data-l="Code"><code>/* a comment that never ends</code></td><td data-l="Error found in">Lexical analysis</td><td data-l="Why">The scanner reaches the end of the file inside the comment</td></tr>
+   <tr><td data-l="Code"><code>while (x &lt; 10 {</code></td><td data-l="Error found in">Syntax analysis</td><td data-l="Why">The tokens are fine; a <code>)</code> is missing</td></tr>
+   <tr><td data-l="Code"><code>a = b + ;</code></td><td data-l="Error found in">Syntax analysis</td><td data-l="Why">The + has no right operand</td></tr>
+   <tr><td data-l="Code"><code>whlie (x) { }</code></td><td data-l="Error found in">Syntax analysis</td><td data-l="Why"><code>whlie</code> is an identifier, so <code>whlie (x)</code> reads as a function call, and a call cannot be followed by <code>{</code></td></tr>
+   <tr><td data-l="Code"><code>y = 5;</code> with no declaration of <code>y</code></td><td data-l="Error found in">Semantic analysis</td><td data-l="Why">The name is not in the symbol table</td></tr>
+   <tr><td data-l="Code"><code>int n; float n;</code> in one block</td><td data-l="Error found in">Semantic analysis</td><td data-l="Why">The same name declared twice in one scope</td></tr>
+   <tr><td data-l="Code"><code>f(1, 2)</code> for <code>int f(int a)</code></td><td data-l="Error found in">Semantic analysis</td><td data-l="Why">The number of arguments does not match the declaration</td></tr>
+   <tr><td data-l="Code"><code>x = a / b;</code> when <code>b</code> is 0</td><td data-l="Error found in">Run time</td><td data-l="Why">The value of <code>b</code> is known only when the program runs</td></tr>
+  </tbody></table></div>
+ <div class="box trick"><b>Trick</b><p>Ask three questions in order. Can these characters be cut into tokens at all? If not, it is lexical. Are the tokens in an order the grammar allows? If not, it is syntax. Does the program break a rule about names, types or meaning? Then it is semantic.</p></div>
+ <h3>Why “declare before use” is not a syntax rule</h3>
+ <div class="text"><p>To check that every variable is declared before it is used, a phase must remember every name declared so far and compare each use with them. A context-free grammar cannot do that: the language of a string, then a separator, then the same string again, which is what a declaration followed by a use looks like, is not context-free. So the parser accepts <code>y = 5;</code> as a well-formed assignment, and the semantic analyser, looking the name up in the symbol table, reports that <code>y</code> was never declared.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following ANSI C program:</p><pre class="calc">int main() {
+   Integer x;
+   return 0;
+}</pre><p>Which one of the following phases in a seven-phase C compiler will throw an error?</p><p>(A) Lexical analyzer (B) Syntax analyzer (C) Semantic analyzer (D) Machine dependent optimizer</p></div>
+ <div class="text"><p>Every token is fine: <code>Integer</code> and <code>x</code> are both identifiers. The parser sees an identifier, a second identifier and a semicolon, which is the shape of a declaration such as <code>size_t n;</code>, where the first name is a type. Whether <code>Integer</code> really names a type is a question about meaning, settled by looking it up in the symbol table. It was never declared, so the semantic analyser reports the error. <strong>Answer: (C)</strong>. Real C compilers report it while parsing, as an unknown type name, because C’s grammar needs the symbol table to tell type names from other names; in GATE’s seven-phase model it counts as a semantic error.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider the following C statements:</p><pre class="calc">char *str1 = "Hello;   /* S1 */
+char *str2 = "Hello;"; /* S2 */
+int *str3 = "Hello";   /* S3 */</pre><p>Which of the following options is/are correct?</p><p>(A) <code>S1</code> and <code>S2</code> have syntactic errors (B) <code>S2</code> has a lexical error and <code>S3</code> has a syntactic error (C) <code>S1</code> has a lexical error and <code>S3</code> has a semantic error (D) <code>S1</code> has a syntactic error and <code>S3</code> has a semantic error</p></div>
+ <div class="text"><p>In S1 the string is never closed. The scanner reads from the opening quote to the end of the line without finding the closing one, so it cannot form a token: a lexical error. S2 is correct, because the semicolon inside the quotes is part of the string. In S3 every token is fine and the declaration has the right shape, but a string, which is an array of <code>char</code>, is used to set a pointer to <code>int</code>: the types do not match, a semantic error. Only (C) says both. <strong>Answer: (C)</strong>.</p></div>
+ <h3>Recovering from errors</h3>
+ <div class="text"><p>A compiler that stopped at the first error would make you compile once per mistake. So each phase tries to <strong>recover</strong> and keep looking:</p><ul class="pts">
+  <li><strong>Panic mode.</strong> The scanner deletes characters until it can form a token again. The parser skips tokens until it reaches a synchronizing token such as <code>;</code> or <code>}</code>, then carries on.</li>
+  <li><strong>Phrase level.</strong> A local repair: insert a missing semicolon, delete an extra comma.</li>
+  <li><strong>Error productions.</strong> The grammar is given extra rules for common mistakes, so that the parser recognizes them and gives a clear message.</li>
+  <li><strong>Global correction.</strong> Find the fewest changes that make the program correct. It is too costly for real compilers and is mainly of theoretical interest.</li>
+ </ul></div>
+ <div class="box trap"><b>Trap</b><p>A misspelt keyword is not a lexical error, and neither is an undeclared name: both are valid identifiers to the scanner. An unclosed string or comment, or a character that cannot start any token, is.</p></div>
+ <div class="box key"><b>Remember</b><p>Lexical: characters that form no token (illegal character, unclosed string or comment). Syntax: tokens in a wrong order (missing <code>;</code> or <code>)</code>). Semantic: names and types (undeclared or doubly declared names, type mismatch, wrong argument count). Run time: anything that depends on values, such as division by zero.</p></div>
+</div></section>
+
+<!-- ============ 12 SYMBOL TABLE ============ -->
+<section id="symtab" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>The symbol table</h2>
+ <div class="text"><p>The <strong>symbol table</strong> is the compiler’s record of every name in the program. It has one entry for each identifier, holding what the compiler knows about it:</p><ul class="pts">
+  <li>its lexeme, and what kind of name it is: variable, function, type or constant;</li>
+  <li>its type, and its size in bytes;</li>
+  <li>its scope: the block or function it was declared in;</li>
+  <li>where it will be stored: an address, or an offset in an activation record;</li>
+  <li>for a function, the number and types of its parameters and its return type; for an array, its dimensions;</li>
+  <li>the line where it was declared, for error messages.</li>
+ </ul>
+ <p>It does not hold the values the variables will have when the program runs; the compiler never knows those.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Which data structure in a compiler is used for managing information about variables and their attributes?</p><p>(A) Abstract syntax tree (B) Symbol table (C) Semantic stack (D) Parse table</p></div>
+ <div class="text"><p>That is the symbol table’s job. An abstract syntax tree holds the structure of the program, a parse table guides the parser, and a semantic stack holds values while a translation is being done. <strong>Answer: (B)</strong>.</p></div>
+ <h3>Every phase uses it</h3>
+ <div class="text"><ul class="pts">
+  <li>The <strong>scanner</strong> or the <strong>parser</strong> creates the entries. In some compilers the scanner enters each identifier as it meets it; in others the parser enters names when it sees their declarations.</li>
+  <li>The <strong>semantic analyser</strong> looks up types and scopes to check every use of a name.</li>
+  <li><strong>Intermediate code generation</strong> and <strong>code generation</strong> use the types, sizes and offsets to produce the right instructions and addresses.</li>
+  <li>After compilation, part of it is kept in the object file: names for the <strong>linker</strong>, and names and places for the <strong>debugger</strong>.</li>
+ </ul></div>
+ <h3>How it is stored</h3>
+ <div class="text"><p>The two operations are <strong>insert</strong>, to add a name with its facts, and <strong>lookup</strong>, to find a name. Lookups far outnumber inserts, since every use of a name is a lookup.</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Structure</th><th>Insert</th><th>Lookup</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Structure">Unsorted list</td><td data-l="Insert">O(1), or O(n) with a check for duplicates</td><td data-l="Lookup">O(n)</td><td data-l="Note">Simple; fine only for very small programs</td></tr>
+   <tr><td data-l="Structure">Sorted array</td><td data-l="Insert">O(n)</td><td data-l="Lookup">O(log n), by binary search</td><td data-l="Note">Inserts must shift entries</td></tr>
+   <tr><td data-l="Structure">Binary search tree</td><td data-l="Insert">O(log n) on average</td><td data-l="Lookup">O(log n) on average</td><td data-l="Note">O(n) if the names arrive in sorted order</td></tr>
+   <tr><td data-l="Structure">Hash table</td><td data-l="Insert">O(1) on average</td><td data-l="Lookup">O(1) on average</td><td data-l="Note">The usual choice</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>The Hashing book shows how a hash table handles names that land in the same slot.</p></div>
+ <div class="box trick"><b>Trick</b><p>Inserting n names into an unsorted list, each after checking that it is not already there, costs 0 + 1 + … + (n − 1) = n(n − 1)/2 comparisons: 4950 for 100 names. A hash table needs about n.</p></div>
+ <h3>Scopes</h3>
+ <div class="text"><p>In C, a name declared inside a block hides the same name outside it, and a use of a name refers to the <strong>innermost</strong> declaration that encloses it. The symbol table must follow these rules. A common way is one table per scope, each linked to the table of the scope around it:</p><ul class="pts">
+  <li>Entering a block creates a new table and makes it the current one.</li>
+  <li>A lookup searches the current table first, then follows the links outward until it finds the name, or reports it undeclared after the outermost table.</li>
+  <li>Leaving a block discards its table, and the enclosing table becomes current again.</li>
+ </ul>
+ <p>Another way keeps one hash table for all scopes, with a scope number in each entry, and removes a block’s entries when the block ends.</p></div>
+<pre class="calc">int x;  float y;
+void f(int a) {
+    int b;
+    {   float x;
+        x = a + b * y;
+    }
+}</pre>
+ <div class="text"><p>In the inner block, <code>x</code> is found at once in the block’s own table: it is the <code>float x</code>, not the global <code>int x</code>. <code>a</code> and <code>b</code> are found one level out, in the table of <code>f</code>, and <code>y</code> two levels out, in the global table.</p></div>
+ <figure><div id="fig-scope"></div><figcaption>One table per scope, each linked to the scope around it. Looking up x from the inner block stops at the block’s own x; y is found two links out.</figcaption></figure>
+ <h3>GATE on the symbol table</h3>
+ <div class="box key"><b>GATE 2020</b><p>Consider the following statements.</p><p>I. Symbol table is accessed only during lexical analysis and syntax analysis.</p><p>II. Compilers for programming languages that support recursion necessarily need heap storage for memory allocation in the run-time environment.</p><p>III. Errors violating the condition ‘any variable must be declared before its use’ are detected during syntax analysis.</p><p>Which of the above statements is/are TRUE?</p><p>(A) I only (B) I and III only (C) II only (D) None of I, II, and III</p></div>
+ <div class="text"><p>All three are false. I: semantic analysis and code generation use the symbol table too. II: recursion needs a <strong>stack</strong>, so that each call gets its own activation record; a heap is for memory requested at run time, such as with <code>malloc</code>. III: whether a name was declared is a semantic check, made with the symbol table (Chapter 11). <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Which ONE of the following statements is FALSE regarding the symbol table?</p><p>(A) Symbol table is responsible for keeping track of the scope of variables. (B) Symbol table can be implemented using a binary search tree. (C) Symbol table is not required after the parsing phase. (D) Symbol table is created during the lexical analysis phase.</p></div>
+ <div class="text"><p>(A), (B) and (D) are true: the table records each name’s scope, it can be a binary search tree, and its first entries are made while scanning. (C) is false: semantic analysis, intermediate code generation and code generation all need it after parsing. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Which one of the following statements is TRUE?</p><p>(A) The LALR(1) parser for a grammar G cannot have reduce-reduce conflict if the LR(1) parser for G does not have reduce-reduce conflict. (B) Symbol table is accessed only during the lexical analysis phase. (C) Data flow analysis is necessary for run-time memory management. (D) LR(1) parsing is sufficient for deterministic context-free languages.</p></div>
+ <div class="text"><p>(B) is false, as above. (C) is false: managing memory while the program runs, by allocating and freeing it, is done at run time, while data-flow analysis is a compile-time technique for optimization. (A) is about parsers: an LALR(1) parser is made from the LR(1) parser by merging states that hold the same items with different lookahead symbols. The merge never adds a shift-reduce conflict, but it can add a reduce-reduce conflict that the LR(1) parser did not have, so (A) is false. (D) is true: LR(1) parsing handles every deterministic context-free language, that is, every language a deterministic pushdown automaton accepts. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box trap"><b>Trap</b><p>“The symbol table is used only by the first phases” and “it is not needed after parsing” are GATE’s favourite false statements. It is created early but used by every phase, and parts of it survive into the object file.</p></div>
+ <div class="box key"><b>Remember</b><p>One entry per name: kind, type, size, scope, storage place, parameters. Created during scanning or parsing, used by every phase. Usually a hash table; lookups in a list cost O(n), in a balanced tree O(log n). Nested scopes: one table per scope, searched from the innermost outward.</p></div>
+</div></section>
+
+<!-- ============ 13 TYPE CHECKING ============ -->
+<section id="semantic" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Semantic analysis and type checking</h2>
+ <div class="text"><p>After parsing, the compiler knows the program has the right shape. <strong>Semantic analysis</strong> checks that it also makes sense. It walks the syntax tree with the symbol table at hand and checks, among other things:</p><ul class="pts">
+  <li>that every name is declared, and not declared twice in one scope;</li>
+  <li>that the types of the operands suit each operator, and the types of the arguments suit each function;</li>
+  <li>that the left side of an assignment is something that can be assigned to, such as a variable;</li>
+  <li>that <code>break</code> and <code>continue</code> appear inside loops, and that <code>return</code> gives a value of the right type.</li>
+ </ul>
+ <p>It needs the tree that the parser built, so it always comes <strong>after</strong> parsing.</p></div>
+ <h3>Types and type rules</h3>
+ <div class="text"><p>Every value has a <strong>type</strong>: a basic type such as <code>int</code>, <code>float</code>, <code>char</code> or <code>bool</code>, or one built from others, such as an array of 10 <code>int</code>s, a pointer to <code>float</code>, or a function from <code>int</code> to <code>int</code>. A <strong>type checker</strong> gives every expression a type, using one rule per kind of expression:</p></div>
+<pre class="calc">E1 + E2  int, int     → int
+         float, int   → float
+E1[E2]   array of T, int → T
+*E       pointer to T → T
+&amp;E       T → pointer to T
+f(E)     function from S to T, S → T</pre>
+ <div class="text"><p>Read each line as a rule: if the operands have the types before the arrow, the expression has the type after it. The last line says that <code>f(E)</code> has type T when <code>f</code> is a function from S to T and <code>E</code> has type S.</p>
+ <p>When one operand is an <code>int</code> and the other a <code>float</code>, C converts the <code>int</code> automatically. Such a conversion is a <strong>coercion</strong>, and the type checker writes it into the tree, as it wrote <code>inttofloat</code> into the tree of Chapter 2. With <code>i</code> an <code>int</code> and <code>f</code> a <code>float</code>:</p></div>
+<pre class="calc">i * 2 + f
+i * 2       int * int     → int
+(i*2) + f   int + float   → float
+t1 = i * 2
+t2 = inttofloat(t1)
+t3 = t2 + f</pre>
+ <div class="text"><ul class="pts">
+  <li><strong>Static</strong> checking is done by the compiler, before the program runs, as in C and Java. <strong>Dynamic</strong> checking is done while the program runs, as in Python.</li>
+  <li>A language is <strong>strongly typed</strong> if no type error can go undetected, whether at compile time or at run time.</li>
+ </ul></div>
+ <h3>Attributes and actions</h3>
+ <div class="text"><p>How does the type checker carry the types up the tree? Each grammar symbol can carry values called <strong>attributes</strong>, such as <code>E.type</code>, and each grammar rule can have <strong>actions</strong> that compute them. An attribute that a node computes from its children, as <code>E.type</code> is computed from the types of the operands, is called <strong>synthesized</strong>. A rule with its actions is a <strong>syntax-directed definition</strong>:</p></div>
+<pre class="calc">E → num      E.type = int
+E → id       E.type = type of id
+             in the symbol table
+E → E1 + E2  if both are int:
+               E.type = int
+             else: type error</pre>
+ <div class="text"><p>Each action runs when its rule is used, so the types flow up the tree from the leaves to the root. The rule for <code>id</code> is the one that matters below: it must take the type from the declaration.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Consider the following grammar (that admits a series of declarations, followed by expressions) and the associated syntax directed translation (SDT) actions, given as pseudo-code:</p><p>P → D* E*<br>D → int ID {record that ID.lexeme is of type int}<br>D → bool ID {record that ID.lexeme is of type bool}<br>E → E<sub>1</sub> + E<sub>2</sub> {check that E<sub>1</sub>.type = E<sub>2</sub>.type = int; set E.type := int}<br>E → !E<sub>1</sub> {check that E<sub>1</sub>.type = bool; set E.type := bool}<br>E → ID {set E.type := int}</p><p>With respect to the above grammar, which one of the following choices is correct?</p><p>(A) The actions can be used to correctly type-check any syntactically correct program. (B) The actions can be used to type-check syntactically correct integer variable declarations and integer expressions. (C) The actions can be used to type-check syntactically correct boolean variable declarations and boolean expressions. (D) The actions will lead to an infinite loop.</p></div>
+ <div class="text"><p>The declaration actions record types correctly, and the rules for + and ! check the right things. The flaw is the last rule: <code>E → ID</code> sets the type to <code>int</code> without looking at how the name was declared. Try four small programs:</p></div>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Program</th><th>What the actions decide</th><th>Right?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Program"><code>int x; int y; x + y</code></td><td data-l="What the actions decide">Type int, no error</td><td data-l="Right?">Yes</td></tr>
+   <tr><td data-l="Program"><code>int x; !x</code></td><td data-l="What the actions decide">Error: x has type int, not bool</td><td data-l="Right?">Yes, ! needs a bool</td></tr>
+   <tr><td data-l="Program"><code>bool b; !b</code></td><td data-l="What the actions decide">Error: E → ID made b an int</td><td data-l="Right?">No: the program is correct</td></tr>
+   <tr><td data-l="Program"><code>bool b; int x; b + x</code></td><td data-l="What the actions decide">Type int, no error</td><td data-l="Right?">No: adding a bool is an error</td></tr>
+  </tbody></table></div>
+ <div class="text"><p>As long as every variable is an <code>int</code>, “every ID is an int” happens to be true and the checks come out right. As soon as a <code>bool</code> variable is used, they go wrong. So (A) and (C) are false, and (D) is false too: each action runs once per use of its rule, so nothing can loop. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Which one of the following statements is FALSE?</p><p>(A) Context-free grammar can be used to specify both lexical and syntax rules. (B) Type checking is done before parsing. (C) High-level language programs can be translated to different Intermediate Representations. (D) Arguments to a function can be passed using the program stack.</p></div>
+ <div class="text"><p>(B) is false: type checking is part of semantic analysis, which needs the syntax tree and so comes after parsing. (A) is true, since every regular language is also context-free, even though compilers describe tokens with regular expressions. (C) is true: trees, DAGs and three-address code are all intermediate representations. (D) is true: arguments are usually passed on the stack, in the activation record of the call. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box trap"><b>Trap</b><p>Semantic analysis is not one more pass over the characters: it works on the syntax tree. Anything that needs the tree, such as type checking, comes after parsing, never before.</p></div>
+ <div class="box key"><b>Remember</b><p>Semantic analysis comes after parsing and checks declarations, scopes, types, arguments and assignments, using the symbol table. Type rules give every expression a type; an int meeting a float is converted by a coercion that the checker writes into the tree. Types travel up the tree as synthesized attributes, and the type of an identifier must come from its declaration.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Compiler</td><td>Translates the whole source program into a target program and reports errors; the target program then runs without it.</td></tr>
+   <tr><td>Interpreter</td><td>Runs the source statement by statement with its input; produces no target program; slower, but errors show at the statement with its values.</td></tr>
+   <tr><td>Java</td><td>Compiled to bytecode; the virtual machine interprets it and a JIT compiler turns busy parts into machine code.</td></tr>
+   <tr><td>The toolchain</td><td>P C A L L: preprocessor, compiler, assembler, linker, loader. Compiler → assembly; assembler → relocatable code; linker → executable.</td></tr>
+   <tr><td>Linker and loader</td><td>The linker joins object files and libraries and resolves names across files; the loader puts the program in memory, fixes addresses and starts it.</td></tr>
+   <tr><td>Cross compiler</td><td>Runs on one machine, produces code for another.</td></tr>
+   <tr><td>Bootstrapping</td><td>A compiler written in its own language, compiled once by an existing compiler, then by its own earlier versions.</td></tr>
+   <tr><td>The seven phases</td><td>Lexical, syntax, semantic analysis; intermediate code; machine-independent optimization; code generation; machine-dependent optimization.</td></tr>
+   <tr><td>Shared by all phases</td><td>The symbol table and the error handler.</td></tr>
+   <tr><td>Inputs and outputs</td><td>Characters → scanner → tokens → parser → parse tree → semantic analyser → checked tree → intermediate code → optimizer → code generator → target code.</td></tr>
+   <tr><td>Built on</td><td>Lexical: regular expressions, finite automata, DFA minimization. Syntax: context-free grammars, pushdown automata. Optimization: data-flow analysis. Code generation: register allocation by graph colouring.</td></tr>
+   <tr><td>Derivations</td><td>Top-down parsing traces a leftmost derivation; bottom-up parsing a rightmost one in reverse.</td></tr>
+   <tr><td>Expression evaluation</td><td>Post-order traversal of the expression tree; postfix notation is that order written out.</td></tr>
+   <tr><td>Runtime environment</td><td>Built from activation records: parameters, locals and return address of each call.</td></tr>
+   <tr><td>Constant folding</td><td>Working out <code>2 * 3</code> at compile time; a job of the code optimizer.</td></tr>
+   <tr><td>Peephole optimization</td><td>Machine-dependent: replace short stretches of target code with cheaper ones.</td></tr>
+   <tr><td>Front end</td><td>Lexical, syntax and semantic analysis and intermediate code: depends on the source language, not on the machine.</td></tr>
+   <tr><td>Back end</td><td>Code generation and machine-dependent optimization: depends on the machine, not on the source language.</td></tr>
+   <tr><td>Intermediate code (GATE 2014)</td><td>Allows retargeting and lets one machine-independent optimizer serve many compilers.</td></tr>
+   <tr><td>m languages, n machines</td><td>m × n compilers without intermediate code, m + n parts with it: 3 and 4 give 12 against 7.</td></tr>
+   <tr><td>Intermediate forms</td><td>Abstract syntax trees, DAGs, postfix, three-address code.</td></tr>
+   <tr><td>One-pass compiler</td><td>Fast, small memory, little optimization; forward jumps are filled in later by backpatching.</td></tr>
+   <tr><td>Compile time</td><td>Type checking, symbol table management, inline expansion, constant folding, register allocation, offsets of locals.</td></tr>
+   <tr><td>Run time</td><td>Dynamic memory allocation, making activation records, garbage collection.</td></tr>
+   <tr><td>Token, pattern, lexeme</td><td>Token: a name with an optional attribute. Pattern: the rule. Lexeme: the actual characters that match it.</td></tr>
+   <tr><td>Attribute of id</td><td>A pointer to its symbol-table entry; for num, the value.</td></tr>
+   <tr><td>The scanner’s extra jobs</td><td>Removes white space and comments, counts lines for error messages, enters identifiers into the symbol table.</td></tr>
+   <tr><td>Why a separate scanner</td><td>Simpler parser, faster reading of characters, input quirks kept in one place.</td></tr>
+   <tr><td>Keywords (GATE 2011)</td><td>Recognized by the scanner: a reserved-word table or keyword patterns listed before id.</td></tr>
+   <tr><td>Counting tokens</td><td>Keyword, identifier, number, operator, punctuation mark: one each. A string literal: one. A comment or white space: none.</td></tr>
+   <tr><td>Operators of two characters</td><td><code>++</code> <code>--</code> <code>==</code> <code>!=</code> <code>&lt;=</code> <code>&gt;=</code> <code>&amp;&amp;</code> <code>||</code> <code>+=</code> <code>-&gt;</code>: one token each.</td></tr>
+   <tr><td>a+++b</td><td><code>a ++ + b</code>: longest match, never a split that makes more sense.</td></tr>
+   <tr><td>y/*p</td><td><code>/*</code> opens a comment; write <code>y / *p</code> to divide.</td></tr>
+   <tr><td>Tokens in GATE 2026</td><td>23mm is a number and an identifier, x1 one identifier: 13 tokens.</td></tr>
+   <tr><td>Regular expression precedence</td><td>Star, then concatenation, then union: like power, product, sum.</td></tr>
+   <tr><td>Shorthands</td><td><code>r+</code> = <code>rr*</code>, <code>r?</code> = <code>r|ε</code>, <code>[a-z]</code> = one of the range. No new languages.</td></tr>
+   <tr><td>(a|b)* against a*|b*</td><td>The first mixes freely; the second is all a’s or all b’s. aab tells them apart.</td></tr>
+   <tr><td>Regular definition</td><td>Names for expressions, each using only names above it; none may use itself.</td></tr>
+   <tr><td>number pattern</td><td><code>digits frac? exp?</code>: 3.75 and 6E23 match; .5, 5. and 1E do not.</td></tr>
+   <tr><td>Useful laws</td><td>(r*)* = r*; r*r = rr* = r+; (r|s)* = (r*s*)*; (rs)*r = r(sr)*.</td></tr>
+   <tr><td>Not regular</td><td>Balanced parentheses, nested comments, a<sup>n</sup>b<sup>n</sup>, declare before use.</td></tr>
+   <tr><td>Retract</td><td>An accepting state marked * read one character too many; the scanner puts it back.</td></tr>
+   <tr><td>DFA and NFA</td><td>A DFA has one move per state and symbol and no ε edges; an NFA may have several and ε edges. Same power: the regular languages.</td></tr>
+   <tr><td>Thompson’s construction</td><td>One start and one accepting state; at most two edges out of any state.</td></tr>
+   <tr><td>Thompson state count</td><td>2 × (symbols + unions + stars) − concatenations, when concatenation merges states.</td></tr>
+   <tr><td>Identifier NFA</td><td>letter (letter | digit)*: 9 states.</td></tr>
+   <tr><td>GATE 2023 NFA</td><td>Reject an ε edge from the start (accepts ε), separate letter and digit loops (no mixing), and a forced letter-digit cycle.</td></tr>
+   <tr><td>ε-closure and move</td><td>ε-closure: all states reachable by ε edges alone. move(T, a): one a-edge from T.</td></tr>
+   <tr><td>Subset construction</td><td>Start with ε-closure(start); each new state is ε-closure(move(T, a)); accepting if it holds an accepting NFA state.</td></tr>
+   <tr><td>DFA blow-up</td><td>n NFA states can need 2<sup>n</sup> DFA states: “the k-th symbol from the end is a” needs 2<sup>k</sup>.</td></tr>
+   <tr><td>Identifier DFA</td><td>The subset construction gives 4 states; the minimal DFA has 2, or 3 with the dead state.</td></tr>
+   <tr><td>Minimizing</td><td>Remove unreachable states; split accepting from non-accepting; split any group whose states go to different groups on some symbol.</td></tr>
+   <tr><td>Minimal DFA</td><td>Unique for each language; count the dead state in a complete DFA.</td></tr>
+   <tr><td>Guessing the size</td><td>One state per situation to remember: “ends in ab” needs 3, “even number of a’s” needs 2.</td></tr>
+   <tr><td>Scanner minimization</td><td>Start with one group per token, so different tokens never merge.</td></tr>
+   <tr><td>Longest match</td><td>Take the longest prefix any pattern matches; a tie goes to the pattern listed first; nothing matches: lexical error.</td></tr>
+   <tr><td>GATE 2018 tokens</td><td>bbaacabc: T<sub>3</sub> takes bbaac (5), then abc (3): T<sub>3</sub>T<sub>3</sub>.</td></tr>
+   <tr><td>Going back</td><td>The DFA remembers its last accepting point: 12.5Ex gives 12.5, then starts again at E.</td></tr>
+   <tr><td>Input buffering</td><td>Two halves of N characters, lexemeBegin and forward pointers, an eof sentinel at the end of each half: most characters need only one test.</td></tr>
+   <tr><td>Lex</td><td>Declarations %% rules %% functions; <code>yylex()</code> returns tokens, <code>yytext</code> holds the lexeme; longest match, then first rule.</td></tr>
+   <tr><td>Power of a scanner (GATE 2011)</td><td>Finite automata: necessary and sufficient. A grammar could describe tokens too, but is not needed.</td></tr>
+   <tr><td>Lexical errors</td><td>A character no token starts with, an unclosed string or comment.</td></tr>
+   <tr><td>Syntax errors</td><td>Tokens in a wrong order: missing <code>;</code> or <code>)</code>, a missing operand.</td></tr>
+   <tr><td>Semantic errors</td><td>Undeclared or doubly declared names, type mismatch, wrong number of arguments, break outside a loop.</td></tr>
+   <tr><td>Misspelt keyword</td><td>Not a lexical error: <code>whlie</code> is an identifier.</td></tr>
+   <tr><td>Declare before use (GATE 2020)</td><td>Semantic, not syntax: a context-free grammar cannot remember the declared names.</td></tr>
+   <tr><td>Integer x; (GATE 2021)</td><td>Valid tokens and a valid shape; Integer is no declared type: semantic error.</td></tr>
+   <tr><td>Unclosed string (GATE 2026)</td><td>Lexical error; <code>int *p = "Hello";</code> is a semantic error.</td></tr>
+   <tr><td>Error recovery</td><td>Panic mode (skip to ; or }), phrase level (local repair), error productions, global correction.</td></tr>
+   <tr><td>Symbol table entry</td><td>Lexeme, kind, type, size, scope, storage place, parameters; never the run-time values.</td></tr>
+   <tr><td>Who uses the symbol table</td><td>Every phase; created while scanning or parsing; parts kept for the linker and debugger.</td></tr>
+   <tr><td>Symbol table structures</td><td>List O(n) lookup, sorted array O(log n), search tree O(log n) on average, hash table O(1) on average.</td></tr>
+   <tr><td>Nested scopes</td><td>One table per scope, linked outward; look up from the innermost table out.</td></tr>
+   <tr><td>Recursion (GATE 2020)</td><td>Needs a stack of activation records, not a heap.</td></tr>
+   <tr><td>LALR(1) from LR(1) (GATE 2022)</td><td>Merging states with the same items can add reduce-reduce conflicts, never shift-reduce ones.</td></tr>
+   <tr><td>LR(1) (GATE 2022)</td><td>Handles every deterministic context-free language.</td></tr>
+   <tr><td>Semantic analysis</td><td>After parsing, on the tree: declarations, scopes, types, arguments, assignments.</td></tr>
+   <tr><td>Coercion</td><td>int meets float: the checker inserts inttofloat and the result is a float.</td></tr>
+   <tr><td>Static and dynamic checking</td><td>Static: at compile time (C, Java). Dynamic: at run time (Python). Strongly typed: no type error goes undetected.</td></tr>
+   <tr><td>Synthesized attribute</td><td>Computed from the children, like <code>E.type</code> from the operands’ types.</td></tr>
+   <tr><td>GATE 2021 type checker</td><td>E → ID sets int whatever the declaration: right for int-only programs, wrong once a bool is used.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Compiler or interpreter <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement is true of an interpreter?</p>
+  <ol class="op"><li>(A) It produces a target program for the whole source before running it</li><li>(B) It runs the source program statement by statement, together with its input</li><li>(C) Programs usually run faster under it than when compiled</li><li>(D) It cannot report errors in the source program</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>An interpreter carries out the statements directly and writes no target program, which is (A)’s description of a compiler. Analysing each statement again every time it runs makes interpreted programs slower, and an interpreter reports errors at the statement where it meets them.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · The toolchain <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In which order do these programs handle a C program on its way to running?</p>
+  <ol class="op"><li>(A) Compiler, preprocessor, assembler, loader, linker</li><li>(B) Compiler, assembler, preprocessor, linker, loader</li><li>(C) Preprocessor, assembler, compiler, linker, loader</li><li>(D) Preprocessor, compiler, assembler, linker, loader</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>P C A L L. The preprocessor must expand macros and includes before the compiler can read the program; the assembler needs the compiler’s assembly code; the linker joins the object files; the loader runs the result.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Linker, loader and preprocessor <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) The linker resolves a call in one object file to a function defined in another</li><li>(B) The loader adjusts addresses for where the program is placed in memory</li><li>(C) The assembler produces the executable file that the loader runs</li><li>(D) The preprocessor expands macros before the compiler reads the program</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>The assembler produces relocatable object code, one file at a time. It is the linker that joins the object files and libraries into the executable.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · A compiler for another machine <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A compiler runs on a laptop with an x86 processor and produces code for an ARM microcontroller. It is</p>
+  <ol class="op"><li>(A) an interpreter</li><li>(B) a just-in-time compiler</li><li>(C) a loader</li><li>(D) a cross compiler</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>A cross compiler produces code for a machine other than the one it runs on. A just-in-time compiler produces code for the machine it is running on, while the program runs.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · The token stream <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which phase takes the token stream as its input?</p>
+  <ol class="op"><li>(A) Lexical analysis</li><li>(B) Syntax analysis</li><li>(C) Semantic analysis</li><li>(D) Code generation</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The scanner produces the tokens and the parser reads them. The semantic analyser reads the syntax tree, and the code generator the intermediate code.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Techniques and phases <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Match each technique with the phase that uses it.</p>
+<pre class="calc">P. Peephole optimization
+Q. Graph colouring
+R. Pushdown automaton
+S. Finite automaton
+
+1. Syntax analysis
+2. Lexical analysis
+3. Machine-dependent optimization
+4. Register allocation</pre>
+  <ol class="op"><li>(A) P–3, Q–4, R–1, S–2</li><li>(B) P–4, Q–3, R–1, S–2</li><li>(C) P–3, Q–4, R–2, S–1</li><li>(D) P–1, Q–4, R–3, S–2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Peephole optimization improves target code; registers are allocated by colouring a graph; a parser is a pushdown automaton; a scanner is a finite automaton.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Where the conversion comes from <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In <code>cost = base + rate * 12;</code>, where all three variables are <code>float</code>, which phase adds the conversion of 12 to a floating-point number?</p>
+  <ol class="op"><li>(A) Lexical analysis</li><li>(B) Syntax analysis</li><li>(C) Semantic analysis</li><li>(D) Code generation</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Only the semantic analyser knows the types: it sees a <code>float</code> multiplied by an <code>int</code> and writes the coercion into the tree. The optimizer may later fold it into the constant 12.0, but it did not add it.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Three-address code <span class="meta">NAT · 1 mark</span></h3>
+  <p>Each three-address instruction has at most one operator on its right side. What is the least number of such instructions for <code>x = a + b * c - d;</code>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">t1 = b * c
+t2 = a + t1
+x  = t2 - d</pre>
+  <p>Three operators need three instructions; the last one can store straight into x.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · The front end <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these are part of a compiler’s front end?</p>
+  <ol class="op"><li>(A) Semantic analysis</li><li>(B) Register allocation</li><li>(C) Intermediate code generation</li><li>(D) Peephole optimization</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>The front end is lexical, syntax and semantic analysis and intermediate code generation. Register allocation and peephole optimization depend on the machine, so they belong to the back end.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Front ends and back ends <span class="meta">NAT · 1 mark</span></h3>
+  <p>A company needs compilers for 5 languages on 6 kinds of machine. With one shared intermediate representation, how many front ends and back ends must it write in all?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+<pre class="calc">front ends: 5
+back ends:  6
+total: 5 + 6 = 11
+without it: 5 × 6 = 30</pre></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Run time <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these happen at run time?</p>
+  <ol class="op"><li>(A) Allocating memory with <code>malloc</code></li><li>(B) Constant folding</li><li>(C) Making the activation record of a function call</li><li>(D) Checking the types in a C expression</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Constant folding and type checking in C are done by the compiler. A <code>malloc</code> call and the activation record of a call happen only when the program runs.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Which is the lexeme? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In <code>total = total + 25;</code>, which of these is a lexeme?</p>
+  <ol class="op"><li>(A) The token name id</li><li>(B) The rule “a letter followed by letters and digits”</li><li>(C) The characters total</li><li>(D) The symbol-table entry of total</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A lexeme is the actual text in the program. (A) is the token name, (B) the pattern, and (D) is where the token’s attribute points.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · The attribute of id <span class="meta">MCQ · 1 mark</span></h3>
+  <p>What does a scanner usually pass on as the attribute value of an <code>id</code> token?</p>
+  <ol class="op"><li>(A) The value the variable will hold at run time</li><li>(B) Only the number of the line it is on</li><li>(C) A pointer to the identifier’s entry in the symbol table</li><li>(D) Nothing at all</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The entry holds the lexeme and everything later phases learn about the name. Run-time values are never known to the compiler.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Tokens in a printf <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many tokens does a C scanner produce for this statement?</p>
+<pre class="calc">printf("a = %d, b = %d\n", a, b);</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 9</p>
+<pre class="calc">printf | ( | "a = %d, b = %d\n" |
+, | a | , | b | ) | ;</pre>
+  <p>The string, with its commas, spaces and <code>\n</code>, is one token.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Tokens in a function <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many tokens does a C scanner produce for this function?</p>
+<pre class="calc">int max(int a, int b) {
+  return a &gt; b ? a : b; /* max */
+}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 20</p>
+<pre class="calc">int max ( int a , int b ) {   10
+return a &gt; b ? a : b ;         9
+}                              1
+total                         20</pre>
+  <p>The comment gives no token, and <code>?</code> and <code>:</code> are one token each.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Longest match <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many tokens does a C scanner produce for <code>x+=y---z;</code>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 7</p>
+<pre class="calc">x | += | y | -- | - | z | ;</pre>
+  <p>After <code>y</code>, the longest operator in <code>---</code> is <code>--</code>; the third minus is a token of its own.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · What is a token? <span class="meta">MSQ · 1 mark</span></h3>
+  <p>In <code>if (n &gt; 0) /* positive */ x = 1;</code>, which of these are tokens?</p>
+  <ol class="op"><li>(A) The comment <code>/* positive */</code></li><li>(B) <code>&gt;</code></li><li>(C) The blank after <code>if</code></li><li>(D) <code>;</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B) and (D)</p>
+  <p>Comments and white space separate tokens but are removed by the scanner.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Precedence in an expression <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which strings match the regular expression <code>ab*|b</code>?</p>
+  <ol class="op"><li>(A) abb</li><li>(B) abab</li><li>(C) b</li><li>(D) bb</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (C)</p>
+  <p>Star binds tightest and union loosest, so the expression is (a(b*)) | b: an a followed by any number of b’s, or a single b. Read wrongly as a(b*|b), it would not match b.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · The same language <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which expression describes the same language as <code>(a|b)*</code>?</p>
+  <ol class="op"><li>(A) <code>a*|b*</code></li><li>(B) <code>a*b*</code></li><li>(C) <code>(ab)*</code></li><li>(D) <code>(a*b*)*</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>(a|b)* = (a*b*)* is one of the laws of Chapter 6. Each of the others misses a short string: (A) and (B) miss ba, and (C) misses a.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Which are numbers? <span class="meta">MSQ · 1 mark</span></h3>
+  <p>With the regular definition <code>frac → . digits</code>, <code>exp → E [+-]? digits</code> and <code>number → digits frac? exp?</code>, which strings are numbers?</p>
+  <ol class="op"><li>(A) 0.5</li><li>(B) 7E+2</li><li>(C) 3.</li><li>(D) 4E</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>A point must have digits after it, and so must the E, so 3. and 4E are not numbers. In 7E+2 the fraction is left out and the exponent has a sign.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Beyond regular expressions <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these cannot be described by a regular expression?</p>
+  <ol class="op"><li>(A) Identifiers of any length</li><li>(B) Numbers with an optional fraction</li><li>(C) Strings of balanced parentheses</li><li>(D) Comments that start with <code>/*</code> and end at the first <code>*/</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Balanced parentheses need counting without limit. A C comment does not nest, so it ends at the first <code>*/</code> and is regular.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · States in Thompson’s NFA <span class="meta">NAT · 2 marks</span></h3>
+  <p>Thompson’s construction, which merges the accepting state of r with the start state of s when it builds rs, is applied to <code>(a|b)*ab</code>. How many states does the NFA have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+<pre class="calc">symbols a, b, a, b: 4
+unions 1, stars 1
+2 × (4 + 1 + 1) = 12
+concatenations: 2
+12 − 2 = 10</pre>
+  <p>Built up: 6 states for a|b, 8 with the star, then a and b each add one state, since each brings two and merges one.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · An ε-closure <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the 9-state NFA for identifiers in Chapter 7, what is ε-closure({7})?</p>
+  <ol class="op"><li>(A) {7, 8}</li><li>(B) {2, 3, 5, 7, 8}</li><li>(C) {2, 7, 8}</li><li>(D) {2, 3, 4, 5, 6, 7, 8}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>From 7, ε edges lead to 2 and 8, and from 2 on to 3 and 5. States 4 and 6 are reached only by reading a letter or a digit.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · The subset construction <span class="meta">NAT · 2 marks</span></h3>
+  <p>The subset construction is applied to Thompson’s NFA for <code>(a|b)*ab</code> from Q22. How many states does the DFA have, not counting a dead state?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Number the NFA as Thompson builds it. 0 and 7 are the start and end of the star, with ε edges 0 → 1, 0 → 7, 6 → 1 and 6 → 7. Inside it, 1 starts the union with ε edges to 2 and 4; 2 → 3 reads a and 4 → 5 reads b; 3 and 5 have ε edges to 6. Then 7 → 8 reads a and 8 → 9 reads b, and 9 accepts.</p>
+<pre class="calc">A = {0,1,2,4,7}       start
+a: {3,8} → B = {1,2,3,4,6,7,8}
+b: {5}   → C = {1,2,4,5,6,7}
+B, a → B    B, b → D
+D = {1,2,4,5,6,7,9}   accepting
+C and D: a → B, b → C</pre>
+  <p>Every state has a move on both symbols, so there is no dead state. A and C behave alike, so the minimal DFA has only 3 states.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · A minimal DFA <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many states does the minimal DFA have for the strings over {a, b} that contain aa?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The machine needs to remember one of three things: no a just seen, one a just seen, or aa already found. Once aa is found, the string is accepted whatever follows, so the third state loops on both symbols and no dead state is needed.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Counting the dead state <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many states does the minimal complete DFA have for the strings over {a, b} that start with ab?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>Start; after a; after ab, which accepts and loops on both symbols; and the dead state, for strings that start with b or with aa. A complete DFA needs the dead state.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · Minimizing a table <span class="meta">NAT · 2 marks</span></h3>
+  <p>A DFA over {0, 1} has start state q0 and accepting states q0 and q3. How many states does the minimal DFA have?</p>
+<pre class="calc">state  on 0  on 1
+q0     q3    q1
+q1     q2    q3
+q2     q4    q5
+q3     q0    q4
+q4     q5    q0
+q5     q1    q2</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+<pre class="calc">start: {q0,q3} {q1,q2,q4,q5}
+on 1: q1→q3 q4→q0 (accepting)
+      q2→q5 q5→q2 (not)
+split: {q0,q3} {q1,q4} {q2,q5}
+nothing splits further</pre>
+  <p>q0 and q3 go to {q1, q4} on 1 and to each other on 0, so they stay together; so do the other pairs. This DFA accepts the binary numbers divisible by 3, and its three states are the three remainders.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · How big a DFA? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The subset construction turns an NFA with n states into a DFA. At most how many states can the DFA have?</p>
+  <ol class="op"><li>(A) n</li><li>(B) 2n</li><li>(C) n<sup>2</sup></li><li>(D) 2<sup>n</sup></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Each DFA state is a set of NFA states, and n states have 2<sup>n</sup> subsets, the empty set, which is the dead state, included.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Three patterns <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A scanner has three patterns, T<sub>1</sub>: <code>a+b</code>, T<sub>2</sub>: <code>b+</code> and T<sub>3</sub>: <code>(ab)*a</code>, and always takes the longest match. What does it output for <code>aabbaba</code>?</p>
+  <ol class="op"><li>(A) T<sub>1</sub>T<sub>2</sub>T<sub>3</sub></li><li>(B) T<sub>1</sub>T<sub>1</sub>T<sub>3</sub></li><li>(C) T<sub>3</sub>T<sub>1</sub>T<sub>2</sub>T<sub>3</sub></li><li>(D) T<sub>1</sub>T<sub>2</sub>T<sub>1</sub>T<sub>3</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+<pre class="calc">at aabbaba:
+T1 aab (3), T3 a (1)  → T1
+at baba:
+T2 b (1)              → T2
+at aba:
+T1 ab (2), T3 aba (3) → T3</pre>
+  <p>At the start, T<sub>1</sub> takes aab and T<sub>3</sub> only a. Then only T<sub>2</sub> matches, and only the single b, since an a follows. On aba, T<sub>3</sub> matches all three characters and beats T<sub>1</sub>’s ab: taking ab would leave a final a, which is (D).</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Keyword or identifier? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A Lex program lists a rule for the keyword <code>then</code> before its rule for identifiers. What does it return for <code>thenx then</code>?</p>
+  <ol class="op"><li>(A) The keyword then, the identifier x, the keyword then</li><li>(B) Two identifiers</li><li>(C) The keyword then twice</li><li>(D) An identifier, then the keyword then</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Longest match comes first: thenx is a longer match as an identifier than then is as a keyword. For the second word both rules match four characters, and the rule listed first, the keyword, wins.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Going back <span class="meta">NAT · 2 marks</span></h3>
+  <p>A scanner has three patterns: <code>number → digits (. digits)? (E [+-]? digits)?</code>, <code>id → letter (letter | digit)*</code>, and the operator <code>+</code>. It takes the longest match. How many tokens does it produce for <code>3.5E+x</code>?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+<pre class="calc">3.5    accepting: remember it
+3.5E   waiting for digits
+3.5E+  still waiting
+3.5E+x stuck → back to 3.5
+tokens: 3.5 | E | + | x</pre>
+  <p>The DFA reads past 3.5 hoping for an exponent, gets stuck at x, and goes back to its last accepting point. Scanning starts again at E, which is an identifier on its own, since + cannot continue it.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · The sentinel <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Why does a scanner put an <code>eof</code> sentinel at the end of each half of its input buffer?</p>
+  <ol class="op"><li>(A) To mark the end of every lexeme</li><li>(B) So that most characters need one test instead of two</li><li>(C) To allow lexemes longer than the buffer</li><li>(D) To keep comments out of the buffer</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Without it, every character costs a test for the end of the buffer and a test of the character itself. With it, the end of the buffer is noticed only when the character read is <code>eof</code>.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Lex <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the action of a Lex rule, which variable holds the text of the lexeme just matched?</p>
+  <ol class="op"><li>(A) <code>yytext</code></li><li>(B) <code>yylval</code></li><li>(C) <code>yylex</code></li><li>(D) <code>yyin</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p><code>yylex</code> is the scanning function itself, <code>yyin</code> the input file, and <code>yylval</code> is where an action can leave the token’s attribute value for the parser.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Lexical errors <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these errors are found during lexical analysis of a C program?</p>
+  <ol class="op"><li>(A) <code>x = 3 @ 4;</code> inside a function</li><li>(B) A string literal with no closing quote</li><li>(C) <code>int a = b;</code> where <code>b</code> was never declared</li><li>(D) <code>for (i = 0; i &lt; n; i++</code> with the closing parenthesis missing</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A) and (B)</p>
+  <p>No C token starts with <code>@</code>, and an unclosed string cannot become a token: both are lexical. An undeclared name is a semantic error, and a missing parenthesis a syntax error.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Three errors <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Each statement below has one error. S1: <code>a = (b + c;</code> S2: <code>int a; a();</code> S3: <code>char c = 'x;</code>. In which phases are they found?</p>
+  <ol class="op"><li>(A) S1 syntax, S2 semantic, S3 lexical</li><li>(B) S1 lexical, S2 semantic, S3 syntax</li><li>(C) S1 syntax, S2 syntax, S3 lexical</li><li>(D) S1 semantic, S2 syntax, S3 lexical</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>S1 is missing a parenthesis: syntax. S2 has the shape of a call, but <code>a</code> is an <code>int</code>, not a function: semantic. In S3 the character constant is never closed: lexical.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · An unsorted symbol table <span class="meta">NAT · 1 mark</span></h3>
+  <p>A compiler keeps its symbol table as an unsorted list and compares each new name with every name already there before adding it. How many comparisons does it make to insert 80 different names?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3160</p>
+<pre class="calc">0 + 1 + … + 79
+= 80 × 79 / 2
+= 3160</pre>
+  <p>The k-th name is compared with the k − 1 names before it.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Nested scopes <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The function <code>show</code> prints its argument. What do the calls at P, Q and R print, in that order?</p>
+<pre class="calc">int a = 1;
+void g(void) {
+  int b = 2;
+  { int a = 3;
+    { int b = 4;
+      show(a + b); /* P */ }
+    show(a + b);   /* Q */ }
+  show(a + b);     /* R */
+}</pre>
+  <ol class="op"><li>(A) 7, 5, 3</li><li>(B) 7, 7, 3</li><li>(C) 5, 5, 3</li><li>(D) 7, 5, 5</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Each use takes the innermost declaration around it. At P, a = 3 and b = 4. At Q the inner b has gone: a = 3, b = 2. At R the block with a = 3 has gone too, so a is the global 1 and b = 2.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · A symbol-table entry <span class="meta">MSQ · 1 mark</span></h3>
+  <p>What does the symbol-table entry of a local variable usually hold?</p>
+  <ol class="op"><li>(A) Its type</li><li>(B) Its offset in the activation record</li><li>(C) The value it has when the function returns</li><li>(D) The scope it was declared in</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B) and (D)</p>
+  <p>The compiler knows the type, the scope and the place it chose for the variable, but never the values it takes at run time.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · The type of an expression <span class="meta">MCQ · 1 mark</span></h3>
+  <p>With <code>int i; float f; char c;</code>, what type does C give to <code>i / 2 + f * c</code>?</p>
+  <ol class="op"><li>(A) int</li><li>(B) float</li><li>(C) char</li><li>(D) It is a type error</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+<pre class="calc">i / 2    int / int     → int
+f * c    float * char  → float
+sum      int + float   → float</pre>
+  <p>The <code>char</code> is converted for the multiplication, and the <code>int</code> for the addition.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · A careless action <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A type checker has the action <code>E → E1 + E2 { E.type := E1.type }</code>, and gives each identifier its declared type. With <code>int i; float x;</code> and C’s rules as the standard, which expression gets the wrong type?</p>
+  <ol class="op"><li>(A) <code>i + i</code></li><li>(B) <code>x + x</code></li><li>(C) <code>i + x</code></li><li>(D) <code>x + i</code></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The action copies the left operand’s type and ignores the right one. In C, <code>i + x</code> is a <code>float</code>, but the action calls it an <code>int</code>. When the left operand is the <code>float</code>, or both have the same type, the copy happens to be right.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: each past GATE question and each solved question was written as a model, the regular expressions were run against every short string, the NFAs, DFAs and minimal DFAs were built and compared state by state, the scanners were run on every input in the book, and every token count was made by a small C scanner. The figures were drawn and measured too.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers ---------- */
+/* a box centred at (cx, cy) with one or two lines of text */
+const sbox=(cx,cy,wd,h,t,st='fill:var(--bg);stroke:currentColor;stroke-width:1.6',tst='opacity:1',rx=6)=>{const L=Array.isArray(t)?t:[t];
+ return rect(cx-wd/2,cy-h/2,wd,h,st,rx)+L.map((s,i)=>tx(cx,cy+4.5+(i-(L.length-1)/2)*15,s,'middle','sm',tst)).join('');};
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+/* a state of an automaton: o.r its radius, o.acc the inner ring of an accepting state, o.f its fill */
+const RS=17;
+const state=(p,t,o={})=>{const r=o.r||RS;return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:${o.f||'var(--bg)'};stroke:currentColor;stroke-width:1.8"/>`
+ +(o.acc?`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r-4}" style="fill:none;stroke:currentColor;stroke-width:1.4"/>`:'')+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.ts||''));};
+/* the arrow from nowhere into the start state p, coming from the left */
+const into=(p,r=RS,len=20)=>line(p[0]-r-len,p[1],p[0]-r-6,p[1],'stroke:currentColor;stroke-width:1.8')+head(p[0]-r,p[1],0);
+/* an edge between two states and a loop on one, drawn by the library with this book’s radius */
+const E=(a,b,t,o={})=>BK.edge(a,b,t,{r:RS,...o});
+const LP=(p,t,o={})=>BK.loop(p,t,{r:RS,...o});
+/* T with a subscript, as in GATE 2018 */
+const Tn=k=>`T<tspan dy="4" style="font-size:10px">${k}</tspan>`;
+const MONO=`${mono};opacity:1`;
+
+/* ---------- hero: one statement, 24 characters in and 8 tokens out (on the dark band: light fills, dark ink) ---------- */
+{const W='#fff',INK='#10131a',LB='#cde2f7',LA='#f5e2b0',LW='#f4f6fa',LG='#c3cfdc';
+ const src='cost = base + rate * 12;',cw=17,x0=(460-src.length*cw)/2,y0=30,ch=28,py=130;
+ // the lexemes: first character, one past the last, token, its fill, and what the scanner hands on
+ const lex=[[0,4,'id',LB,'cost becomes the token id, with entry 1 of the symbol table'],[5,6,'=',LW,'= becomes the token =, with no value'],[7,11,'id',LB,'base becomes the token id, with entry 2'],[12,13,'+',LW,'+ becomes the token +'],
+  [14,18,'id',LB,'rate becomes the token id, with entry 3'],[19,20,'*',LW,'* becomes the token *'],[21,23,'num',LA,'12 becomes the token num, with the value 12'],[23,24,';',LG,'; becomes the token ;']];
+ let b=tx(230,18,`${src.length} characters`,'middle','sm',`opacity:1;font-weight:700;fill:${W}`);
+ [...src].forEach((c,i)=>{const x=x0+i*cw;
+  b+=c===' '?rect(x+2,y0+2,cw-4,ch-4,`fill:none;stroke:${W};stroke-opacity:.5;stroke-width:1;stroke-dasharray:3 3`,2)
+   :rect(x,y0,cw,ch,`fill:${LW};stroke:${INK};stroke-opacity:.35;stroke-width:1`)+tx(x+cw/2,y0+ch/2+5,BK.esc(c),'middle','sm',`${mono};font-size:15px;opacity:1;fill:${INK}`);});
+ const px=i=>44+i*(372/(lex.length-1));
+ lex.forEach(([s,e,t,f,tip],i)=>{const x1=x0+s*cw,x2=x0+e*cw,lx=(x1+x2)/2,wd=t.length>2?44:t.length>1?36:30;
+  b+=brace(x1+2,x2-2,y0+ch+9,-1,W)+par([[lx,y0+ch+10],[px(i),py-13]],W,1.3);
+  b+=pill(px(i),py,wd,24,BK.esc(t),`fill:${f};stroke:${INK};stroke-opacity:.35;stroke-width:1`,`font-weight:700;fill:${INK}`);
+  b+=hit(x1,y0,x2-x1,ch,BK.esc(tip))+hit(px(i)-wd/2,py-12,wd,24,BK.esc(tip));});
+ b+=tx(230,py+36,`${lex.length} tokens`,'middle','sm',`opacity:1;font-weight:700;fill:${W}`);
+ put('hero',svg('0 0 460 176','The statement cost = base + rate * 12; as 24 characters. The scanner drops the 6 blanks and groups the other characters into 8 lexemes, each of which becomes one token: id, =, id, +, id, *, num and ;.',b));
+ centre('hero');}
+
+/* ---------- Chapter 1: from source file to running program ---------- */
+{const L=[['Preprocessor','pulls in the #include files and expands the macros'],['Compiler','translates the program into assembly language'],['Assembler','turns assembly into relocatable machine code'],['Linker','joins object files and library code into one executable'],['Loader','copies the executable into memory and starts it']];
+ const F=['source program (.c files)','expanded source program','assembly program','relocatable machine code','executable file','running program'];
+ const bx=30,bw=140,bh=32,y0=48,st=68,ax=bx+bw/2;
+ let b='';
+ F.forEach((t,i)=>{const yA=i<5?y0+i*st-36:y0+4*st+bh,yB=yA+36;
+  b+=par([[ax,yA],[ax,yB]])+tx(ax+12,(yA+yB)/2+4.5,t,'start','sm','opacity:1');});
+ L.forEach(([t,tip],i)=>{const y=y0+i*st,c=i===1;
+  b+=rect(bx,y,bw,bh,`fill:${c?TB:'var(--bg)'};stroke:${c?'var(--blue)':'currentColor'};stroke-width:${c?2.2:1.6}`,6)+tx(ax,y+bh/2+5,t,'middle','lab',c?'fill:var(--blue)':'')+hit(bx,y,bw,bh,`${t}: ${tip}`);});
+ const ly=y0+3*st+bh/2;
+ b+=sbox(372,ly,148,40,['library files and','other object files'],'fill:var(--bg);stroke:currentColor;stroke-width:1.4;stroke-dasharray:5 4')+par([[296,ly],[bx+bw+2,ly]]);
+ put('fig-lps',svg('0 0 460 400','The chain of programs from a C source file to a running program: preprocessor, compiler, assembler, linker and loader. The compiler turns the expanded source program into an assembly program, the assembler turns that into relocatable machine code, the linker joins it with library files and other object files into an executable file, and the loader runs it.',b,460));
+ centre('fig-lps');}
+
+/* ---------- Chapter 2: the seven phases ---------- */
+{const P=[['Lexical analysis'],['Syntax analysis'],['Semantic analysis'],['Intermediate code','generation'],['Machine-independent','optimization'],['Code generation'],['Machine-dependent','optimization']];
+ const F=['character stream','tokens','syntax tree','checked syntax tree','intermediate code','intermediate code','target code','target machine code'];
+ const bx=110,bw=160,bh=34,y0=40,st=56,ax=bx+bw/2,cy=i=>y0+i*st+bh/2,bus=330;
+ let b='';
+ F.forEach((t,i)=>{const yA=i?y0+(i-1)*st+bh:y0-22,yB=i<7?y0+i*st:yA+22;
+  b+=par([[ax,yA],[ax,yB]],'currentColor',1.6)+tx(ax+9,(yA+yB)/2+4.5,t,'start','sm','opacity:1;font-size:12px');});
+ P.forEach((t,i)=>{b+=sbox(ax,cy(i),bw,bh,t,`fill:${i<4?TB:i>4?TG:'var(--bg)'};stroke:currentColor;stroke-width:1.5`,'opacity:1;font-weight:600');
+  b+=line(bx+bw,cy(i),bus,cy(i),'stroke:currentColor;stroke-opacity:.45;stroke-width:1.3');});
+ b+=line(bus,cy(0),bus,cy(6),'stroke:currentColor;stroke-opacity:.45;stroke-width:1.3');
+ const side=[['symbol table',(cy(1)+cy(2))/2],['error handler',(cy(4)+cy(5))/2]];
+ for(const [t,y] of side)b+=line(bus,y,bus+16,y,'stroke:currentColor;stroke-opacity:.45;stroke-width:1.3')+sbox(bus+16+53,y,106,38,t,'fill:var(--bg);stroke:currentColor;stroke-width:1.5','opacity:1;font-weight:700');
+ const ends=[[0,3,'front end','source language'],[5,6,'back end','machine']];
+ for(const [i,j,t,on] of ends){const yA=y0+i*st,yB=y0+j*st+bh,m=(yA+yB)/2;
+  b+=vbrace(bx-10,yA,yB,1)+tx(bx-18,m-10,t,'end','sm','opacity:1;font-weight:700')+tx(bx-18,m+6,'depends on the','end','sm','opacity:1;font-size:12px')+tx(bx-18,m+21,on,'end','sm','opacity:1;font-size:12px');}
+ put('fig-phases',svg('0 0 460 440','The seven phases of a compiler in order: lexical analysis, syntax analysis, semantic analysis, intermediate code generation, machine-independent optimization, code generation and machine-dependent optimization. A character stream goes in; tokens, a syntax tree, a checked syntax tree and intermediate code pass between the phases; target machine code comes out. The first four phases form the front end, which depends on the source language, and the last two the back end, which depends on the machine. All seven use the symbol table and the error handler.',b,460));
+ centre('fig-phases');}
+
+/* ---------- Chapter 2: the syntax tree, before and after semantic analysis ---------- */
+{const op=(p,t)=>`<circle cx="${p[0]}" cy="${p[1]}" r="15" style="fill:var(--bg);stroke:currentColor;stroke-width:1.8"/>`+tx(p[0],p[1]+5,BK.esc(t),'middle','lab',mono);
+ const leaf=(p,t,wd=46,o={})=>rect(p[0]-wd/2,p[1]-12,wd,24,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-width:${o.c?2:1.5}`,6)+tx(p[0],p[1]+4.5,t,'middle','sm',`${MONO};font-size:${o.fs||14}px${o.b?';font-weight:700':''}`);
+ // an edge from an operator at p down to a node at q: a leaf’s top is 12 above its centre, an operator’s edge stops at its circle
+ const te=(p,q,isLeaf,from=15)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),e=isLeaf?1-12/dy:1-15/L;
+  return line(p[0]+dx*(from/L),p[1]+dy*(from/L),p[0]+dx*e,p[1]+dy*e,'stroke:currentColor;stroke-width:1.6');};
+ const tree=(X,conv)=>{const eq=[X[0],46],cost=[X[1],98],plus=[X[2],98],base=[X[3],150],star=[X[4],150],rate=[X[5],202],k=[X[6],conv?254:202],cv=[X[6],202];
+  let s=te(eq,cost,true)+te(eq,plus,false)+te(plus,base,true)+te(plus,star,false)+te(star,rate,true);
+  if(conv)s+=te(star,cv,true)+line(cv[0],cv[1]+12,k[0],k[1]-12,'stroke:currentColor;stroke-width:1.6')+leaf(cv,'inttofloat',82,{f:TG,c:'var(--gold)',b:true,fs:13});
+  else s+=te(star,k,true);
+  return s+op(eq,'=')+leaf(cost,'cost')+op(plus,'+')+leaf(base,'base')+op(star,'*')+leaf(rate,'rate')+leaf(k,'12',36);};
+ let b=tx(115,18,'syntax tree','middle','sm','opacity:1;font-weight:700')+tx(345,18,'after semantic analysis','middle','sm','opacity:1;font-weight:700');
+ b+=tree([76,30,122,80,166,124,204],false)+tree([300,256,344,302,384,336,412],true);
+ b+=hit(371,190,82,24,'inttofloat: added by the semantic analyser, because rate is a float and 12 an int');
+ put('fig-tree',svg('0 0 460 274','Two syntax trees for cost = base + rate * 12. In both, = is at the root with cost on its left and + on its right; + has base on its left and * on its right; * has rate on its left. In the first tree the right child of * is 12. In the second, after semantic analysis, it is inttofloat, whose child is 12.',b,460));
+ centre('fig-tree');}
+
+/* ---------- Chapter 3: m × n compilers, or m + n parts ---------- */
+{const LG=['C','Fortran','Go'],MC=['x86','ARM','RISC-V','MIPS'],ly=[56,94,132],my=[42,78,114,150],bh=24;
+ const LS='fill:var(--tb);stroke:currentColor;stroke-width:1.2',MS='fill:var(--tg);stroke:currentColor;stroke-width:1.2',WIRE='stroke:currentColor;stroke-opacity:.55;stroke-width:1.2';
+ let b=tx(102,16,'3 × 4 = 12 compilers','middle','sm','opacity:1;font-weight:700')+tx(336,16,'3 + 4 = 7 parts','middle','sm','opacity:1;font-weight:700');
+ // left: each language straight to each machine
+ const l1=6,m1=140,w=58;
+ for(const a of ly)for(const c of my)b+=line(l1+w,a,m1,c,WIRE);
+ LG.forEach((t,i)=>b+=sbox(l1+w/2,ly[i],w,bh,t,LS));MC.forEach((t,i)=>b+=sbox(m1+w/2,my[i],w,bh,t,MS));
+ // right: front ends into one IR, back ends out of it
+ const l2=214,ir=[334,94],m2=398;
+ for(const a of ly)b+=par([[l2+w,a],[ir[0]-23,ir[1]+(a-ir[1])*.18]],'currentColor',1.3);
+ for(const c of my)b+=par([[ir[0]+23,ir[1]+(c-ir[1])*.18],[m2-1,c]],'currentColor',1.3);
+ LG.forEach((t,i)=>b+=sbox(l2+w/2,ly[i],w,bh,t,LS));MC.forEach((t,i)=>b+=sbox(m2+w/2,my[i],w,bh,t,MS));
+ b+=sbox(ir[0],ir[1],44,34,'IR','fill:var(--tn);stroke:currentColor;stroke-width:1.6','opacity:1;font-weight:700')+hit(ir[0]-22,ir[1]-17,44,34,'IR: the intermediate representation that every front end writes and every back end reads');
+ put('fig-ir',svg('0 0 460 166','Compilers for 3 languages, C, Fortran and Go, on 4 machines, x86, ARM, RISC-V and MIPS. On the left, 12 lines join every language to every machine: 12 compilers. On the right, the 3 languages lead into one intermediate representation, or IR, and 4 lines lead from it to the machines: 3 front ends and 4 back ends, 7 parts.',b,460));
+ centre('fig-ir');}
+
+/* ---------- Chapter 4: the scanner and the parser ---------- */
+{let b=tx(34,57,'source','middle','sm','opacity:1')+tx(34,72,'program','middle','sm','opacity:1')+par([[64,62],[94,62]]);
+ b+=sbox(151,62,110,44,['lexical','analyzer'],'fill:var(--tb);stroke:currentColor;stroke-width:1.6','opacity:1;font-weight:700');
+ b+=sbox(341,62,90,44,'parser','fill:var(--bg);stroke:currentColor;stroke-width:1.6','opacity:1;font-weight:700');
+ b+=par([[208,52],[294,52]],'var(--blue)')+tx(251,44,'token','middle','sm','opacity:1;font-weight:700;fill:var(--blue)');
+ b+=par([[294,72],[208,72]])+tx(251,92,'get next token','middle','sm','opacity:1');
+ b+=par([[388,62],[452,62]])+tx(420,54,'tree','middle','sm','opacity:1');
+ b+=sbox(246,136,150,32,'symbol table','fill:var(--tg);stroke:currentColor;stroke-width:1.4','opacity:1;font-weight:700');
+ b+=line(160,86,206,120,DASH)+line(332,86,286,120,DASH);
+ put('fig-scanner',svg('0 0 460 158','The source program goes into the lexical analyzer. The parser sends it a request for the next token, and the lexical analyzer answers with one token; the parser builds a tree from them. Both read and write the symbol table.',b,460));
+ centre('fig-scanner');}
+
+/* ---------- Chapter 7: the transition diagram for six operators ---------- */
+{const S=[[34,160],[130,56],[250,28],[250,84],[130,160],[250,132],[250,188],[130,264],[250,236],[250,292]];
+ let b=into(S[0]);
+ S.forEach((p,i)=>b+=state(p,String(i),{acc:[2,3,5,6,8,9].includes(i)}));
+ const O=c=>`<tspan style="${mono};font-size:16px;font-weight:700">${c}</tspan>`;
+ [[1,'&lt;',-13],[4,'&gt;',-13],[7,'=',13]].forEach(([m,c,lo])=>{const eq=S[m+1],ot=S[m+2];
+  b+=E(S[0],S[m],O(c),{lo})+E(S[m],eq,O('='),{lo:-13})+E(S[m],ot,'other');
+  b+=tx(eq[0]+28,eq[1]+5,`found ${O(c+'=')}`,'start','sm','opacity:1');
+  b+=tx(ot[0]+28,ot[1]+5,`found ${O(c)}`,'start','sm','opacity:1');
+  b+=tx(ot[0]+19,ot[1]-10,'*','middle','lab','fill:var(--red);font-weight:700')+vhit(ot,`state ${m+2}: the character after ${c} was not =, so it is put back`,18);});
+ put('fig-relop',svg('0 0 460 316','A transition diagram with 10 states for the operators <, <=, >, >=, = and ==. From the start state 0, < leads to state 1, which goes on = to accepting state 2 for <= and on any other character to accepting state 3 for <. > leads to state 4, then to 5 for >= or 6 for >; = leads to state 7, then to 8 for == or 9 for =. States 3, 6 and 9 are marked * because they read one character too many.',b,460));
+ centre('fig-relop');}
+
+/* ---------- Chapter 7: Thompson’s rules ---------- */
+{const R=13,e=(a,b,t,o={})=>BK.edge(a,b,t,{r:R,...o}),s=(p,acc,f)=>state(p,'',{r:R,acc,f});
+ const box=(x1,x2,y,t)=>rect(x1,y-17,x2-x1,34,'fill:none;stroke:currentColor;stroke-opacity:.6;stroke-width:1.3;stroke-dasharray:5 4',10)+tx((x1+x2)/2,y+4.5,t,'middle','sm',MONO);
+ const lab=(x,y,t)=>tx(x,y,t,'start','lab',mono);
+ let b='';
+ // ε and a
+ for(const [x,t] of [[0,'ε'],[232,'a']]){const i=[x+64,30],f=[x+164,30];b+=lab(x+8,35,t)+into(i,R,14)+s(i)+s(f,true)+e(i,f,t,{lo:-13});}
+ // r | s
+ {const i=[92,118],f=[364,118],r0=[156,82],r1_=[284,82],s0=[156,154],s1=[284,154];
+  b+=lab(8,123,'r | s')+box(140,300,82,'N(r)')+box(140,300,154,'N(s)')+into(i,R,14)+s(i)+s(f,true)+s(r0)+s(r1_)+s(s0)+s(s1);
+  b+=e(i,r0,'ε',{lo:-13})+e(i,s0,'ε')+e(r1_,f,'ε',{lo:-13})+e(s1,f,'ε');}
+ // rs
+ {const a=[136,224],m=[240,224],z=[344,224];
+  b+=lab(8,229,'rs')+box(120,240,224,'N(r)')+box(240,360,224,'N(s)')+into(a,R,14)+s(a)+s(m,false,TG)+s(z,true)+vhit(m,'the accepting state of r and the start state of s, merged into one',R);}
+ // r*
+ {const i=[92,320],f=[364,320],r0=[156,320],r1_=[284,320];
+  b+=lab(8,325,'r*')+box(140,300,320,'N(r)')+into(i,R,14)+s(i)+s(f,true)+s(r0)+s(r1_);
+  b+=e(i,r0,'ε',{lo:-13})+e(r1_,f,'ε',{lo:-13})+e(r1_,r0,'ε',{bend:30})+e(i,f,'ε',{bend:36});}
+ put('fig-thompson',svg('0 0 460 388','Thompson’s rules. For ε or a symbol a: a start state and an accepting state joined by one edge labelled ε or a. For r | s: a new start state with ε edges into the NFAs of r and of s, whose ends have ε edges to a new accepting state. For rs: the NFA of r followed by that of s, the end of r merged with the start of s. For r*: a new start and a new accepting state, an ε edge into r, an ε edge from the end of r to the new end, an ε edge from the end of r back to its start, and an ε edge from the new start straight to the new end.',b,460));
+ centre('fig-thompson');}
+
+/* ---------- Chapter 7: Thompson’s NFA for identifiers ---------- */
+{const S=[[34,112],[106,112],[164,112],[218,70],[294,70],[218,154],[294,154],[350,112],[418,112]];
+ let b=into(S[0]);
+ b+=E(S[0],S[1],'letter',{lo:-13})+E(S[1],S[2],'ε',{lo:-13})+E(S[2],S[3],'ε')+E(S[2],S[5],'ε')+E(S[3],S[4],'letter',{lo:-13})+E(S[5],S[6],'digit');
+ b+=E(S[4],S[7],'ε')+E(S[6],S[7],'ε')+E(S[7],S[8],'ε',{lo:-13})+E(S[7],S[2],'ε',{bend:82})+E(S[1],S[8],'ε',{bend:80});
+ S.forEach((p,i)=>b+=state(p,String(i),{acc:i===8}));
+ put('fig-nfa',svg('0 0 460 224','Thompson’s NFA for letter (letter | digit)*, with states 0 to 8. State 0 goes to 1 on a letter. From 1, ε edges lead to 2 and to the accepting state 8. From 2, ε edges lead to 3 and 5; 3 goes to 4 on a letter and 5 to 6 on a digit; 4 and 6 have ε edges to 7, and 7 has ε edges back to 2 and on to 8.',b,460));
+ centre('fig-nfa');}
+
+/* ---------- Chapter 7: the four automata of GATE 2023 ---------- */
+{const lab=(x,y,t)=>tx(x,y,t,'start','lab','font-weight:700');
+ let b='';
+ {const s=[40,84],f=[150,84];b+=lab(6,18,'(A)')+into(s)+state(s,'')+state(f,'',{acc:true})+E(s,f,'letter',{lo:-13})+E(s,f,'ε',{bend:26})+LP(f,'letter, digit');}
+ {const s=[250,76],q1=[330,76],q2=[384,36],q3=[384,116];
+  b+=lab(226,18,'(B)')+into(s)+state(s,'')+state(q1,'',{acc:true})+state(q2,'',{acc:true})+state(q3,'',{acc:true});
+  b+=E(s,q1,'letter',{lo:-13})+E(q1,q2,'ε',{lo:-13})+E(q1,q3,'ε')+LP(q2,'',{a:0})+LP(q3,'',{a:0});
+  for(const [q,t] of [[q2,'letter'],[q3,'digit']])b+=tx(q[0]+36,q[1]+5,t,'start','sm','opacity:1;font-weight:600');}
+ {const s=[40,250],q1=[118,250],a1=[196,210],a2=[284,210],b1=[196,290],b2=[284,290],m=[364,250];
+  b+=lab(6,168,'(C)')+into(s)+[s,a1,a2,b1,b2,m].map(p=>state(p,'')).join('')+state(q1,'',{acc:true});
+  b+=E(s,q1,'letter',{lo:-13})+E(q1,a1,'ε',{lo:-13})+E(q1,b1,'ε')+E(a1,a2,'letter',{lo:-13})+E(b1,b2,'digit')+E(a2,m,'ε',{lo:-13})+E(b2,m,'ε')+E(m,q1,'ε',{bend:85});}
+ {const s=[40,400],q1=[126,400],q2=[226,400],q3=[326,400];
+  b+=lab(6,340,'(D)')+into(s)+state(s,'')+state(q1,'',{acc:true})+state(q2,'')+state(q3,'');
+  b+=E(s,q1,'letter')+E(q1,q2,'letter')+E(q2,q3,'digit')+E(q3,q1,'ε',{bend:46});}
+ put('fig-q23',svg('0 0 460 428','The four automata of GATE 2023. (A): the start state goes to a final state on a letter and also on ε, and the final state loops on letters and digits. (B): after a letter, a final state with ε edges to two final states, one looping on letters and one on digits. (C): after a letter, a final state with ε edges into two branches, one reading a letter and one a digit, which join and lead back to it by ε. (D): after a letter, a final state from which a letter and then a digit lead back to it by ε.',b,460));
+ centre('fig-q23');}
+
+/* ---------- Chapter 8: the DFA for identifiers ---------- */
+{const R=18,A=[44,104],B=[152,104],C=[290,54],D=[290,154],o={r:R};
+ let b=into(A,R)+state(A,'A',o)+state(B,'B',{...o,acc:true})+state(C,'C',{...o,acc:true})+state(D,'D',{...o,acc:true});
+ b+=E(A,B,'letter',{...o,lo:-13})+E(B,C,'letter',{...o,lo:-13})+E(B,D,'digit',o)+E(C,D,'digit',{...o,bend:14})+E(D,C,'letter',{...o,bend:14})+LP(C,'letter',{...o,a:-90})+LP(D,'digit',{...o,a:90});
+ const set=(p,t,dx,dy,a)=>tx(p[0]+dx,p[1]+dy,t,a,'sm',`${MONO};font-size:12px`);
+ b+=set(A,'{0}',0,38,'middle')+set(B,'{1,2,3,5,8}',0,38,'middle')+set(C,'{2,3,4,5,7,8}',28,5,'start')+set(D,'{2,3,5,6,7,8}',28,5,'start');
+ put('fig-dfa',svg('0 0 460 212','The DFA for identifiers from the subset construction. The start state A, the NFA set {0}, goes on a letter to B, {1,2,3,5,8}. B goes to C, {2,3,4,5,7,8}, on a letter and to D, {2,3,5,6,7,8}, on a digit. C stays in C on a letter and goes to D on a digit; D stays in D on a digit and goes to C on a letter. B, C and D are accepting.',b,460));
+ centre('fig-dfa');}
+
+/* ---------- Chapter 9: minimizing the DFA for “ends in ab” ---------- */
+{const R=18,A=[62,56],B=[212,56],C=[380,116],D=[62,176],Z=[212,176],o={r:R};
+ const fA=TB,fB=TG,fC=TN;
+ let b=tx(8,16,'5 states','start','sm','opacity:1;font-weight:700');
+ b+=E(A,B,'a',{...o,lo:-13})+E(A,D,'b',{...o,bend:12})+E(D,A,'b',{...o,bend:12})+E(B,Z,'a',{...o,bend:12})+E(Z,B,'a',{...o,bend:12});
+ b+=E(B,C,'b',{...o,lo:-13})+E(Z,C,'b',{...o,bend:10})+E(C,Z,'a',{...o,bend:10})+E(C,D,'b',{...o,bend:-82})+E(D,Z,'a',{...o,lo:-13});
+ b+=into(A,R)+state(A,'A',{...o,f:fA})+state(D,'D',{...o,f:fA})+state(B,'B',{...o,f:fB})+state(Z,'E',{...o,f:fB})+state(C,'C',{...o,f:fC,acc:true});
+ const R3=22,P=[80,330],Q=[220,330],S=[360,330],o3={r:R3};
+ b+=tx(8,282,'3 states','start','sm','opacity:1;font-weight:700');
+ b+=E(P,Q,'a',{...o3,lo:-13})+E(Q,S,'b',{...o3,bend:12})+E(S,Q,'a',{...o3,bend:12})+E(S,P,'b',{...o3,bend:-62})+LP(P,'b',o3)+LP(Q,'a',o3);
+ b+=into(P,R3)+state(P,'A, D',{...o3,f:fA})+state(Q,'B, E',{...o3,f:fB})+state(S,'C',{...o3,f:fC,acc:true});
+ put('fig-min',svg('0 0 460 424','Above, the 5-state DFA with states A to E: A goes to B on a and to D on b; B to E on a and to C on b; C, the accepting state, to E on a and to D on b; D to E on a and to A on b; E to B on a and to C on b. A and D are shaded alike, and so are B and E. Below, the 3-state DFA that merging them gives: {A, D} stays on b and goes to {B, E} on a; {B, E} stays on a and goes to C on b; C goes to {B, E} on a and to {A, D} on b.',b,460));
+ centre('fig-min');}
+
+/* ---------- Chapter 10: GATE 2018, the longest match from each starting point ---------- */
+{const s='bbaacabc',cw=40,x0=100,y0=10,ch=28,G=[[0,58,['bba','bb','bbaac']],[5,146,['a','ab','abc']]];
+ let b='';
+ for(let i=0;i<=s.length;i++)b+=line(x0+i*cw,y0+ch,x0+i*cw,214,'stroke:currentColor;stroke-opacity:.14;stroke-width:1');
+ [...s].forEach((c,i)=>b+=cell(x0+i*cw,y0,cw,ch,c,{so:.55,b:true}));
+ b+=line(8,134,452,134,'stroke:currentColor;stroke-opacity:.25;stroke-width:1;stroke-dasharray:4 4');
+ G.forEach(([st,y,m],g)=>{const best=Math.max(...m.map(x=>x.length));
+  b+=tx(8,y+24+13,`token ${g+1}`,'start','sm','opacity:1;font-weight:700');
+  m.forEach((t,k)=>{const yy=y+k*24,win=t.length===best,x=x0+st*cw;
+   b+=tx(x0-10,yy+14,Tn(k+1),'end','lab','font-size:14px');
+   b+=rect(x+2,yy,t.length*cw-4,18,win?'fill:var(--tb);stroke:var(--blue);stroke-width:1.6':'fill:var(--bg);stroke:currentColor;stroke-opacity:.5;stroke-width:1.2',4);
+   b+=tx(x+t.length*cw/2,yy+13.5,t,'middle','sm',`${MONO};font-size:13px${win?';font-weight:700;fill:var(--blue)':''}`)+hit(x+2,yy,t.length*cw-4,18,`T${k+1} matches ${t}, ${t.length} character${t.length>1?'s':''}${win?': the longest':''}`);});});
+ put('fig-match',svg('0 0 460 222','GATE 2018 on the input bbaacabc. From the first character, T1 matches bba, T2 matches bb and T3 matches bbaac, the longest, so the first token is T3. From the sixth character, T1 matches a, T2 matches ab and T3 matches abc, again the longest, so the second token is T3.',b,460));
+ centre('fig-match');}
+
+/* ---------- Chapter 10: the input buffer with sentinels ---------- */
+{const H=[['c','o','s','t',' ','=',' ','b','a','eof'],['s','e',' ','+',' ','r','a','t','e','eof']],cw=20,ew=32,x0=18,y0=44,ch=30;
+ let b='',x=x0;const cx=[],ends=[x0];
+ H.forEach((h,g)=>{h.forEach((c,i)=>{const w=c==='eof'?ew:cw,lex=(g===0&&i>=7&&i<=8)||(g===1&&i<=1);
+   b+=rect(x,y0,w,ch,`fill:${c==='eof'?TR:lex?TB:'var(--bg)'};stroke:currentColor;stroke-opacity:.45;stroke-width:1`);
+   if(c!==' ')b+=tx(x+w/2,y0+ch/2+5,c,'middle','sm',c==='eof'?`${MONO};font-size:11px;font-weight:700;fill:var(--red)`:`${MONO};font-size:15px`);
+   cx.push(x+w/2);x+=w;});ends.push(x);});
+ b+=line(ends[1],y0-4,ends[1],y0+ch+4,'stroke:currentColor;stroke-width:2.4');
+ ['first half','second half'].forEach((t,g)=>b+=brace(ends[g]+2,ends[g+1]-2,y0-10,1)+tx((ends[g]+ends[g+1])/2,y0-18,t,'middle','sm','opacity:1;font-weight:700'));
+ const P=[[cx[7],'lexemeBegin'],[cx[12],'forward']];
+ for(const [px,t] of P)b+=par([[px,y0+ch+38],[px,y0+ch+3]],'var(--blue)',1.8)+tx(px,y0+ch+54,t,'middle','sm','opacity:1;font-weight:700;fill:var(--blue)');
+ b+=hit(cx[7]-cw/2,y0,ends[1]-cx[7]+cw/2+2*cw,ch,'the lexeme base, crossing from the first half into the second');
+ put('fig-buffer',svg('0 0 460 134','An input buffer in two halves, each ending in an eof sentinel. The first half holds cost = ba and the second se + rate, so the lexeme base crosses from one half into the other. lexemeBegin points at its b, and forward at the blank just after it.',b,460));
+ centre('fig-buffer');}
+
+/* ---------- Chapter 12: one symbol table per scope ---------- */
+{const T=[['global',4,[['x','int'],['y','float'],['f','function']]],['f',165,[['a','int, parameter'],['b','int']]],['inner block',326,[['x','float']]]];
+ const nw=34,iw=96,rh=26,y0=34;
+ let b='';
+ T.forEach(([name,x,rows],k)=>{b+=tx(x+(nw+iw)/2,y0-12,name,'middle','sm','opacity:1;font-weight:700');
+  rows.forEach(([n,t],i)=>{const y=y0+i*rh,f=(k===2&&n==='x')?TN:(k===0&&n==='y')?TG:'var(--bg)';
+   b+=rect(x,y,nw,rh,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1`)+tx(x+nw/2,y+rh/2+5,n,'middle','sm',`${MONO};font-size:14px;font-weight:700`);
+   b+=rect(x+nw,y,iw,rh,`fill:${f};stroke:currentColor;stroke-opacity:.5;stroke-width:1`)+tx(x+nw+8,y+rh/2+4.5,t,'start','sm','opacity:1;font-size:12px');});
+  b+=tx(x+(nw+iw)/2,y0+rows.length*rh+20,k===0?'y is found here':k===1?'a and b are found here':'x is found here','middle','sm','opacity:1;font-size:12px');});
+ b+=par([[324,y0+13],[297,y0+13]])+par([[163,y0+13],[136,y0+13]]);
+ put('fig-scope',svg('0 0 460 140','Three symbol tables, one per scope. The global table holds x, an int, y, a float, and the function f; the table of f holds a, an int parameter, and b, an int; the table of the inner block holds x, a float. The block’s table links to f’s, and f’s to the global one. A lookup of x from the block stops in the block’s own table; a lookup of y goes two links out, to the global table.',b,460));
+ centre('fig-scope');}
+}
+</script>
+</body>
+</html>
