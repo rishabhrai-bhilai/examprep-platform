@@ -323,5 +323,15 @@ export const BOOKS = [
     chapters: { 'Lexical Analysis': '' },
     summary: 'What a compiler does and the toolchain around it, the seven phases followed with one statement from characters to target code, front end, back end and intermediate code, compile time and run time, tokens, lexemes and patterns, how to count tokens, regular expressions and regular definitions, transition diagrams, Thompson’s construction, the subset construction, minimizing a DFA, the longest-match rule and lookahead, input buffering with sentinels, Lex, lexical, syntax and semantic errors and recovery, the symbol table and scopes, and type checking. All 21 past GATE questions on the chapter are worked in full.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-compiler-parsing',
+    branch: 'CS',
+    subject: 'Compiler Design',
+    title: 'Grammars and parsing, made simple',
+    file: '/book-content/cs/compiler/parsing.html',
+    chapters: { 'Parsing Techniques': '' },
+    summary: 'What a parser does and the kinds of parsers, context-free grammars, derivations and parse trees, ambiguity and the dangling else, precedence and associativity in trees, grammars and operator tables, left recursion and left factoring, recursive descent with and without backtracking, FIRST and FOLLOW, LL(1) tables and the LL(1) parser, handles, viable prefixes and shift-reduce parsing, operator precedence relations, LR(0) items and the LR(0) automaton, SLR(1), canonical LR(1) and LALR(1) tables, and how the classes of grammars and languages fit together. 49 of the 50 past GATE questions on the chapter are worked in full; the other one is answered here and worked in “Compiler phases and lexical analysis, made simple”.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
