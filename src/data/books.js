@@ -303,5 +303,15 @@ export const BOOKS = [
     chapters: { 'Memory Management': '' },
     summary: 'Logical and physical addresses, the MMU, base and limit, swapping, contiguous allocation with first, next, best and worst fit, internal and external fragmentation, paging and address translation, page table sizes, the TLB and effective access time, multi-level, hashed and inverted page tables, segmentation, the TLB and the cache, page colours, demand paging and page faults, FIFO, optimal, LRU and other replacement policies, Belady’s anomaly and stack algorithms, the clock, thrashing and the working set, with all 46 past GATE questions on the chapter worked in full, in plain words with diagrams.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-os-files',
+    branch: 'CS',
+    subject: 'Operating Systems',
+    title: 'File systems, disk scheduling and I/O, made simple',
+    file: '/book-content/cs/os/files.html',
+    chapters: { 'File Systems & Device Management': '' },
+    summary: 'Files and their attributes, open-file tables, access methods, directories, paths, hard and symbolic links, Unix permissions and access control, consistency semantics and locks, the layout of a file system, contiguous, linked, FAT and indexed allocation, the Unix inode and the largest file, free-space bitmaps, lists, grouping and counting, the buffer cache, journaling and recovery, disk geometry and access time, RAID, the six disk scheduling algorithms on one running example, and how the operating system handles I/O: polling, interrupts, DMA, blocking and non-blocking calls, buffering and spooling. 15 of the 30 past GATE questions on the chapter are worked in full; the other 15, about the disk’s timing and I/O, get short answers that name the chapter of the Disks and I/O book or the processes book that works each one.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
