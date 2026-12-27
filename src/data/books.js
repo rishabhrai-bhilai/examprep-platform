@@ -383,5 +383,15 @@ export const BOOKS = [
     chapters: { 'Relational Algebra & Relational Calculus': '' },
     summary: 'Relations and the two kinds of query language, selection and projection with estimates of result sizes, union, intersection and difference, Cartesian product and rename for “at least k” and largest-value questions, theta, equi and natural joins and counting their rows, outer joins and NULL, division and “for all” questions, equivalent expressions and query trees, tuple relational calculus, quantifiers and negation, safe expressions and Codd’s theorem, and domain relational calculus side by side with SQL. All 25 past GATE questions on the chapter are worked in full.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-sql',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'SQL, made simple',
+    file: '/book-content/cs/databases/sql.html',
+    chapters: { 'SQL': '' },
+    summary: 'The parts of SQL and the shape of a query, SELECT with DISTINCT and ORDER BY, conditions in WHERE with NULL and three-valued logic, joins written in FROM, with ON and NATURAL JOIN, and counting their rows, outer joins and the ON or WHERE choice, aggregate functions with GROUP BY, HAVING and the order in which the clauses are worked out, subqueries with IN and NOT IN, ANY and ALL with the empty list, correlated subqueries and EXISTS, “none” and “for all” queries, set operations with and without ALL, derived tables, WITH and views, creating tables with keys and constraints, and the cost of a nested-loop join. Every query of the chapters is run on a real database. All 33 past GATE questions on the chapter are worked in full.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
