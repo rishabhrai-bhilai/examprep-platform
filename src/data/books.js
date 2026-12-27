@@ -393,5 +393,15 @@ export const BOOKS = [
     chapters: { 'SQL': '' },
     summary: 'The parts of SQL and the shape of a query, SELECT with DISTINCT and ORDER BY, conditions in WHERE with NULL and three-valued logic, joins written in FROM, with ON and NATURAL JOIN, and counting their rows, outer joins and the ON or WHERE choice, aggregate functions with GROUP BY, HAVING and the order in which the clauses are worked out, subqueries with IN and NOT IN, ANY and ALL with the empty list, correlated subqueries and EXISTS, “none” and “for all” queries, set operations with and without ALL, derived tables, WITH and views, creating tables with keys and constraints, and the cost of a nested-loop join. Every query of the chapters is run on a real database. All 33 past GATE questions on the chapter are worked in full.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-transactions',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'Transactions and concurrency control, made simple',
+    file: '/book-content/cs/databases/transactions.html',
+    chapters: { 'Transactions & Concurrency Control': '' },
+    summary: 'The ACID properties and the states of a transaction, schedules and how many there are, the lost update, the dirty read and the other problems of a careless order, conflicting operations and conflict equivalence, the precedence graph and the test for conflict serializability, serial orders and counting the conflict serializable schedules, view serializability and blind writes, recoverable, cascadeless and strict schedules, shared and exclusive locks with two-phase locking and its kinds, deadlocks with the wait-for graph, wait-die and wound-wait, timestamp ordering with Thomas’s write rule, and recovery with a log, write-ahead logging, undo and redo, and checkpoints. Every schedule of the chapters is checked by a program. All 30 past GATE questions on the chapter are worked in full.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
