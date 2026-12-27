@@ -403,5 +403,15 @@ export const BOOKS = [
     chapters: { 'Transactions & Concurrency Control': '' },
     summary: 'The ACID properties and the states of a transaction, schedules and how many there are, the lost update, the dirty read and the other problems of a careless order, conflicting operations and conflict equivalence, the precedence graph and the test for conflict serializability, serial orders and counting the conflict serializable schedules, view serializability and blind writes, recoverable, cascadeless and strict schedules, shared and exclusive locks with two-phase locking and its kinds, deadlocks with the wait-for graph, wait-die and wound-wait, timestamp ordering with Thomas’s write rule, and recovery with a log, write-ahead logging, undo and redo, and checkpoints. Every schedule of the chapters is checked by a program. All 30 past GATE questions on the chapter are worked in full.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-db-indexing',
+    branch: 'CS',
+    subject: 'Databases',
+    title: 'File structures and indexing, made simple',
+    file: '/book-content/cs/databases/indexing.html',
+    chapters: { 'File Structures & Indexing': '' },
+    summary: 'Records and blocks, the blocking factor and spanned records, heap, sorted and hashed files and the cost of each in block accesses, dense and sparse indexes, primary, clustering and secondary indexes, clustered and unclustered indexes, the size of an index and the cost of a search, multi-level indexes, hash indexes and dynamic hashing, B-trees with insertion and splits, B+ trees and how full their nodes must be, the order of a node from the block size, the height of a tree, disk accesses and range queries along the leaf chain, and insertion into a B+ tree with leaf and inner splits. Every count in the chapters is checked by a program. All 24 past GATE questions on the chapter are worked in full.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
