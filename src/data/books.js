@@ -413,5 +413,15 @@ export const BOOKS = [
     chapters: { 'File Structures & Indexing': '' },
     summary: 'Records and blocks, the blocking factor and spanned records, heap, sorted and hashed files and the cost of each in block accesses, dense and sparse indexes, primary, clustering and secondary indexes, clustered and unclustered indexes, the size of an index and the cost of a search, multi-level indexes, hash indexes and dynamic hashing, B-trees with insertion and splits, B+ trees and how full their nodes must be, the order of a node from the block size, the height of a tree, disk accesses and range queries along the leaf chain, and insertion into a B+ tree with leaf and inner splits. Every count in the chapters is checked by a program. All 24 past GATE questions on the chapter are worked in full.',
     stats: ['12 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-toc-regular',
+    branch: 'CS',
+    subject: 'Theory of Computation',
+    title: 'Regular languages and finite automata, made simple',
+    file: '/book-content/cs/toc/regular.html',
+    chapters: { 'RL, FA, RE & RG': '' },
+    summary: 'Strings, languages and the operations on them, DFAs and how to read one, the dead state, designing DFAs for prefixes, patterns, counts and binary remainders, the product construction and the complement, counting the states a language needs, NFAs, ε-moves and the ε-closure, the subset construction and how big the DFA can be, minimizing a DFA and machines with outputs, regular expressions and their laws, counting strings, from automata to expressions and back by removing states and by Arden’s rule, regular grammars, closure properties and the powers of a language, and the pumping lemma, with the tricks that make each question quick. The 54 past GATE questions on the chapter that need nothing beyond regular languages are worked in full.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
