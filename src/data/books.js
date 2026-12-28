@@ -433,5 +433,15 @@ export const BOOKS = [
     chapters: { 'CFL & PDA': '' },
     summary: 'Context-free grammars and derivations, reading a grammar’s language and testing the options with short strings, designing grammars from the outside in, leftmost and rightmost derivations and counting parse trees, ambiguity, the dangling else and inherent ambiguity, counting with a grammar by scoring its productions, useless variables, ε-productions and unit productions, Chomsky and Greibach normal forms and the CYK table, pushdown automata, their runs and the two kinds of acceptance, designing PDAs, deterministic PDAs and what guessing adds, telling whether a language is context-free and the pumping lemma, closure properties, and mixed questions on regular languages, with the tricks that make each question quick. The 47 past GATE questions on the chapter whose hardest part is context-free languages are worked in full.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-toc-tm',
+    branch: 'CS',
+    subject: 'Theory of Computation',
+    title: 'Turing machines and the classes of languages, made simple',
+    file: '/book-content/cs/toc/turing.html',
+    chapters: { 'CSL, RS, RES, LBA & TM': '' },
+    summary: 'Turing machines, their moves and configurations, designing machines with marks and passes and counting their moves, computing functions, the variants of the Turing machine and why none adds power, two stacks and the universal machine, recursive and recursively enumerable languages, deciders, recognizers and dovetailing, a language and its complement, linear bounded automata, context-sensitive grammars and the Chomsky hierarchy, closure properties of all six classes, countable and uncountable sets and the diagonal argument, telling quickly whether a language is regular, telling whether it is context-free, and a method for placing any language in its class, with the tricks that make each question quick. The 34 past GATE questions on the chapter whose hardest part is Turing machines and the classes of languages are worked in full.',
+    stats: ['10 chapters', 'Trick sheet', '40 solved questions']
   }
 ]

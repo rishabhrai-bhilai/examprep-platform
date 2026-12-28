@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Turing machines and the classes of languages for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: Turing machines and how to design them, their variants, recursive and recursively enumerable languages, linear bounded automata and context-sensitive languages, closure properties, countable and uncountable sets, and a quick method for placing any language in its class, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%89%A5%E2%86%92%E2%8A%A2%E2%9F%A8%E2%9F%A9%E2%88%88%E2%89%A4%E2%87%92%E2%8A%82%E2%88%A9%E2%88%AA%E2%88%85%E2%89%A0%E2%84%95%E2%89%A1%E2%84%93&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}.ol{text-decoration:overline}.ol2{border-top:1.5px solid currentColor;padding-top:1px}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Theory of Computation</p>
+   <h1>Turing machines and the classes of languages, made simple</h1>
+   <p class="lead">A pushdown automaton can match one count against another, but not three: its stack forgets what it pops. A Turing machine has a tape it can read and write anywhere, as often as it likes, and with it a machine can do anything a computer program can. This book explains, in small steps, how Turing machines work and how to design them, why their variants are no stronger, which languages they decide and which they can only recognize, where linear bounded automata and context-sensitive grammars fit, which operations keep each class closed, why some languages have no machine at all, and how to place any language in its class quickly.</p>
+   <div class="kpis"><div><b>10</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 43 past questions that touch this chapter, in 17 of the 20 years from 2007 to 2026. This book works in full the 34 whose hardest part is this chapter’s topic, each in the chapter it belongs to. The other 9 also need undecidability, so they are not worked here.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">A Turing machine reads and writes one cell of its tape at a time, moving left or right.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#tm">Turing machines</a><a href="#tm-design">Designing TMs</a><a href="#variants">Variants</a><a href="#recursive">Recursive and RE</a><a href="#csl">LBAs and CSLs</a><a href="#closure">Closure</a><a href="#countable">Countability</a><a href="#regular">Is it regular?</a><a href="#cfl">Is it context-free?</a><a href="#placing">Placing a language</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 TURING MACHINES ============ -->
+<section id="tm" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Turing machines</h2>
+ <div class="text"><p>“Context-free languages and pushdown automata, made simple” ended with languages that no pushdown automaton accepts, such as {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> | n ≥ 1}. A PDA can push the a’s and pop one for each b, but popping destroys the count, so nothing is left to check the c’s against. In 1936, before any electronic computer had been built, Alan Turing described a machine with a tape that it can read and write anywhere, moving back and forth as often as it likes. That one change makes it as powerful as any computer. This chapter sets out the machine and how it runs.</p></div>
+ <h3>The tape, the head and the moves</h3>
+ <div class="text"><p>A <strong>Turing machine</strong> (TM) has a finite control, which is always in one of finitely many states, and a tape divided into cells, each holding one symbol. The tape has a first cell and goes on without end to the right. At the start, the input is written in the first cells, every other cell holds the <strong>blank</strong>, written B, and the head is on the first cell, in the start state. Each move depends on the state and on the symbol under the head, and does three things: it writes a symbol in that cell, perhaps the same one; it moves the head one cell left or right; and it changes the state.</p></div>
+ <table class="stack">
+  <thead><tr><th>Part</th><th>What it is</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Part">Q, the states</td><td data-l="What it is">Finitely many, among them the start state q<sub>0</sub> and the accepting states F</td></tr>
+   <tr><td data-l="Part">Σ, the input alphabet</td><td data-l="What it is">The symbols an input may contain</td></tr>
+   <tr><td data-l="Part">Γ, the tape alphabet</td><td data-l="What it is">The symbols of Σ, the blank B, and any marks the machine writes, such as X and Y</td></tr>
+   <tr><td data-l="Part">δ, the moves</td><td data-l="What it is">δ(q, a) = (p, X, D): in state q reading a, write X, move D (L or R), and go to state p</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>In a drawing, the label a → X, R on an arrow from q to p means δ(q, a) = (p, X, R). GATE also writes it a/X, R or (a, X, R).</p></div>
+ <h3>Accepting, rejecting and running forever</h3>
+ <div class="text"><p>A TM is deterministic: for each state and symbol there is at most one move. When there is none, the machine <strong>halts</strong>. If it halts in an accepting state it <strong>accepts</strong> the input, and if it halts in any other state it <strong>rejects</strong> it. But it may also never halt. A machine in q<sub>0</sub> whose only move is B → B, R halts at once on the input a, since it has no move on a, but on the empty input it walks right over blanks forever. L(M), the <strong>language</strong> of M, is the set of strings M accepts. A string outside L(M) is either rejected or makes M run forever, and watching M for a while cannot tell which: a machine still running may halt later. This is the big difference from finite automata and PDAs, which read each symbol once and then stop.</p></div>
+ <h3>Configurations</h3>
+ <div class="text"><p>A <strong>configuration</strong>, also called an instantaneous description, records the whole situation at one moment. It is written u q v: the tape holds uv followed by blanks, the machine is in state q, and the head is on the first symbol of v. So Xq<sub>1</sub>abb means the tape holds Xabb, the state is q<sub>1</sub>, and the head is on the a in the second cell. One move is written ⊢.</p></div>
+ <h3>A machine for a<sup>n</sup>b<sup>n</sup></h3>
+ <div class="text"><p>Here is a TM for {a<sup>n</sup>b<sup>n</sup> | n ≥ 1}. It crosses off the a’s and b’s in pairs. Each pass turns the leftmost a into an X, runs right to the first b and turns it into a Y, then runs back left to the X and starts again on the next a. When no a is left, it checks that only Y’s remain.</p></div>
+ <figure><div id="fig-anbn"></div><figcaption>A TM for a<sup>n</sup>b<sup>n</sup> with n ≥ 1. q<sub>0</sub> marks an a as X, q<sub>1</sub> marks the first b as Y, q<sub>2</sub> returns, q<sub>3</sub> checks; q<sub>4</sub> accepts.</figcaption></figure>
+ <div class="text"><p>Its run on aabb:</p></div>
+ <pre class="calc">q0aabb ⊢ Xq1abb ⊢ Xaq1bb
+       ⊢ Xq2aYb ⊢ q2XaYb
+       ⊢ Xq0aYb ⊢ XXq1Yb
+       ⊢ XXYq1b ⊢ XXq2YY
+       ⊢ Xq2XYY ⊢ XXq0YY
+       ⊢ XXYq3Y ⊢ XXYYq3B
+       ⊢ XXYYBq4B</pre>
+ <div class="text"><p>After 13 moves the machine is in q<sub>4</sub>, an accepting state with no moves, so aabb is accepted. On aab, the second pass marks the second a, but q<sub>1</sub> then runs over the Y onto a blank, where it has no move: the machine halts in q<sub>1</sub> and rejects. On abb, q<sub>3</sub> meets the second b, has no move, and rejects.</p></div>
+ <h3>Why a TM can do more than a PDA</h3>
+ <div class="text"><p>A TM can do anything a PDA can, since it can keep a stack at the right end of its tape. It can do more because it can go back over what it has read and change it: the a<sup>n</sup>b<sup>n</sup> machine needs only one more state to accept a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, as Chapter 2 shows. The <strong>Church–Turing thesis</strong> says that Turing machines can carry out every algorithm: whatever a computer program can compute, a TM can compute, given enough time and tape. It is not a theorem, since “algorithm” has no other exact definition, but every model of computation proposed since 1936 has turned out to be no stronger.</p></div>
+ <div class="box trick"><b>Trick</b><p>To see what a TM accepts, follow one pass: what it marks, where it turns back, and what its last state checks. The a<sup>n</sup>b<sup>n</sup> machine marks one a and one b in each pass, so it accepts exactly when the a’s and the b’s run out together.</p></div>
+ <div class="box trap"><b>Trap</b><p>“M does not accept w” does not mean “M rejects w”: M may run forever on w. Only a machine that halts on every input gives a sure no.</p></div>
+ <div class="box key"><b>Remember</b><p>A TM is a finite control with an unlimited tape. The move δ(q, a) = (p, X, D) writes X, moves the head D (L or R) and goes to p. It accepts by halting in an accepting state and rejects by halting in any other state, but it may also run forever. A configuration u q v has the head on the first symbol of v.</p></div>
+</div></section>
+
+<!-- ============ 2 DESIGNING TURING MACHINES ============ -->
+<section id="tm-design" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Designing Turing machines</h2>
+ <div class="text"><p>Designing a TM is programming with very small steps. A few techniques cover nearly every machine GATE asks about.</p></div>
+ <table class="stack">
+  <thead><tr><th>Technique</th><th>What it does</th><th>Used in</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Technique">Crossing off</td><td data-l="What it does">Replace a symbol by a mark, such as X or Y, once it has been matched, so that later passes skip it</td><td data-l="Used in">a<sup>n</sup>b<sup>n</sup> and a<sup>n</sup>b<sup>n</sup>c<sup>n</sup></td></tr>
+   <tr><td data-l="Technique">Shuttling</td><td data-l="What it does">Go back and forth between the parts being compared, one pair per pass</td><td data-l="Used in">Every pass of the a<sup>n</sup>b<sup>n</sup> machine</td></tr>
+   <tr><td data-l="Technique">Remembering in the state</td><td data-l="What it does">The state can hold a bounded amount of information, such as the symbol just crossed off</td><td data-l="Used in">w#w: carry each symbol of w across the # and compare it</td></tr>
+   <tr><td data-l="Technique">Tracks</td><td data-l="What it does">Think of each cell as holding a few symbols, one per track, by using a larger tape alphabet</td><td data-l="Used in">Marking a symbol without losing it</td></tr>
+   <tr><td data-l="Technique">Subroutines</td><td data-l="What it does">A group of states that does one job and then hands over</td><td data-l="Used in">“Go back to the leftmost X”</td></tr>
+  </tbody>
+ </table>
+ <h3>Three counts: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup></h3>
+ <div class="text"><p>The a<sup>n</sup>b<sup>n</sup> machine of Chapter 1 needs only one more state to accept {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> | n ≥ 1}. After marking a b as Y, it goes on to the first c and marks it Z, and only then returns. Each pass crosses off one a, one b and one c:</p></div>
+ <table class="stack">
+  <thead><tr><th>State</th><th>Reads</th><th>Does</th></tr></thead>
+  <tbody>
+   <tr><td data-l="State">q<sub>0</sub></td><td data-l="Reads">a</td><td data-l="Does">Writes X, moves R, goes to q<sub>1</sub>: a pass begins</td></tr>
+   <tr><td data-l="State">q<sub>0</sub></td><td data-l="Reads">Y</td><td data-l="Does">Moves R, goes to q<sub>4</sub>: no a is left, so check the rest</td></tr>
+   <tr><td data-l="State">q<sub>1</sub></td><td data-l="Reads">a or Y</td><td data-l="Does">Moves R, looking for the first b</td></tr>
+   <tr><td data-l="State">q<sub>1</sub></td><td data-l="Reads">b</td><td data-l="Does">Writes Y, moves R, goes to q<sub>2</sub></td></tr>
+   <tr><td data-l="State">q<sub>2</sub></td><td data-l="Reads">b or Z</td><td data-l="Does">Moves R, looking for the first c</td></tr>
+   <tr><td data-l="State">q<sub>2</sub></td><td data-l="Reads">c</td><td data-l="Does">Writes Z, moves L, goes to q<sub>3</sub></td></tr>
+   <tr><td data-l="State">q<sub>3</sub></td><td data-l="Reads">a, b, Y or Z</td><td data-l="Does">Moves L, going back</td></tr>
+   <tr><td data-l="State">q<sub>3</sub></td><td data-l="Reads">X</td><td data-l="Does">Moves R, goes to q<sub>0</sub>: the pass is over</td></tr>
+   <tr><td data-l="State">q<sub>4</sub></td><td data-l="Reads">Y or Z</td><td data-l="Does">Moves R</td></tr>
+   <tr><td data-l="State">q<sub>4</sub></td><td data-l="Reads">B</td><td data-l="Does">Moves R, goes to q<sub>5</sub>, which accepts</td></tr>
+  </tbody>
+ </table>
+ <figure><div id="fig-passes"></div><figcaption>The a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> machine on aabbcc, each time it is in q<sub>0</sub>: every pass crosses off one a, one b and one c.</figcaption></figure>
+ <div class="text"><p>On aabbcc the machine accepts after 23 moves. If the counts differ, some pass fails: on aabbc, the second pass finds no c, and q<sub>2</sub> halts on the blank, rejecting.</p></div>
+ <h3>Computing a function</h3>
+ <div class="text"><p>A TM can also compute. It starts with the input on the tape and halts with the answer on the tape. A total function f is <strong>computable</strong> if some TM, started on any input x, always halts with f(x) on its tape. Numbers are often written in <strong>unary</strong>, n as n ones, 1<sup>n</sup>. The machine below adds: it takes 1<sup>m</sup>01<sup>n</sup>, m ones, a 0 and n ones, and leaves 1<sup>m+n</sup>. It turns the 0 into a 1, which gives m + n + 1 ones, then runs to the right end and erases the last 1.</p></div>
+ <figure><div id="fig-add"></div><figcaption>Unary addition. q<sub>0</sub> turns the 0 into a 1, q<sub>1</sub> finds the right end, and q<sub>2</sub> erases the last 1.</figcaption></figure>
+ <div class="text"><p>On 11011, which is 2 + 2:</p></div>
+ <pre class="calc">q011011 ⊢ 1q01011 ⊢ 11q0011
+        ⊢ 111q111 ⊢ 1111q11
+        ⊢ 11111q1B ⊢ 1111q21
+        ⊢ 1111Bq3B</pre>
+ <div class="text"><p>The tape is left holding 1111, which is 4. The machine makes m + 1 moves to pass the 1’s and the 0, n more to reach the blank after the last 1, one to step back onto that 1 and one to erase it: m + n + 3 moves in all, 7 here. Addition, multiplication and every function a program computes are computable in this sense.</p></div>
+ <h3>Counting moves</h3>
+ <div class="text"><p>GATE sometimes asks how many moves a machine makes. Count one pass, then add up the passes. In the a<sup>n</sup>b<sup>n</sup> machine of Chapter 1, the k-th a and the k-th b are always n cells apart. So each pass takes 2n + 1 moves: n to go from the a to the b, marking the a on the way, 1 to mark the b, n − 1 to get back to the X, and 1 to step onto the next a. After the n passes, q<sub>0</sub> and q<sub>3</sub> take n + 1 moves to cross the Y’s and step past the blank after them. In all:</p></div>
+ <pre class="calc">n(2n + 1) + (n + 1)
+  = 2n² + 2n + 1 moves
+n = 2: 8 + 4 + 1 = 13</pre>
+ <div class="text"><p>That matches the 13 moves of the run on aabb. The number of moves grows as n<sup>2</sup>, because each pass walks across the string. That is typical of one-tape machines: comparing two parts of the input means walking between them.</p></div>
+ <div class="box trick"><b>Trick</b><p>Most machines GATE shows work in passes. Count the moves of one pass, which usually depends on the length of the string, add up the passes, and add the moves of the final check.</p></div>
+ <div class="box trap"><b>Trap</b><p>A move writes before it moves. Under a → X, R the X goes into the cell the head is leaving, and the next move reads the cell to its right.</p></div>
+ <div class="box key"><b>Remember</b><p>Design with marks and passes: cross off matched symbols, shuttle between the parts, and keep a bounded amount of information in the state. A function is computable if a TM always halts with its value on the tape. The a<sup>n</sup>b<sup>n</sup> machine makes 2n<sup>2</sup> + 2n + 1 moves.</p></div>
+</div></section>
+
+<!-- ============ 3 VARIANTS ============ -->
+<section id="variants" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Variants of Turing machines</h2>
+ <div class="text"><p>Many changes to the TM have been proposed: more tapes, a tape unlimited in both directions, the power to guess. None of them adds power. A standard one-tape machine can simulate each of them, so they all accept exactly the same languages. They differ only in speed and in how easy they are to program.</p></div>
+ <table class="stack">
+  <thead><tr><th>Variant</th><th>How a one-tape TM simulates it</th><th>Cost</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Variant">Tape unlimited in both directions</td><td data-l="How a one-tape TM simulates it">Fold the tape at the first cell: one track for the right half, one for the left half</td><td data-l="Cost">About the same number of moves</td></tr>
+   <tr><td data-l="Variant">Several tracks</td><td data-l="How a one-tape TM simulates it">One cell holds a tuple of symbols, one per track: just a larger tape alphabet</td><td data-l="Cost">No extra moves</td></tr>
+   <tr><td data-l="Variant">A stay move, S</td><td data-l="How a one-tape TM simulates it">A move right followed by a move left</td><td data-l="Cost">At most twice the moves</td></tr>
+   <tr><td data-l="Variant">k tapes, each with its own head</td><td data-l="How a one-tape TM simulates it">Keep each tape on a track, with a mark where its head is; each move sweeps across the used part of the tape</td><td data-l="Cost">t moves become O(t<sup>2</sup>) moves</td></tr>
+   <tr><td data-l="Variant">Nondeterministic</td><td data-l="How a one-tape TM simulates it">Try the runs breadth first: every run of 1 move, then of 2 moves, and so on</td><td data-l="Cost">t moves become 2<sup>O(t)</sup> moves</td></tr>
+  </tbody>
+ </table>
+ <h3>Nondeterministic Turing machines</h3>
+ <div class="text"><p>A <strong>nondeterministic TM</strong> (NTM) may have several moves for one state and symbol. It accepts a string if some sequence of choices leads to an accepting state. A deterministic TM simulates it by exploring the choices breadth first: all runs of one move, then all runs of two moves, and so on. If some run accepts, the simulation reaches it after finitely many steps. Depth first would not do, since it could follow one run that never ends. So every NTM has an equivalent deterministic TM, and an NTM that halts on every branch of every input has an equivalent deterministic TM that halts on every input. The price is time: a run of t moves may take the simulation exponentially many moves. Whether that blow-up can be avoided for machines that run in polynomial time is the P versus NP question.</p></div>
+ <table class="stack">
+  <thead><tr><th>Machine</th><th>Does nondeterminism add power?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Machine">Finite automata</td><td data-l="Does nondeterminism add power?">No: the subset construction turns an NFA into a DFA</td></tr>
+   <tr><td data-l="Machine">Pushdown automata</td><td data-l="Does nondeterminism add power?">Yes: ww<sup>R</sup> needs a PDA that guesses the middle</td></tr>
+   <tr><td data-l="Machine">Turing machines</td><td data-l="Does nondeterminism add power?">No: breadth-first simulation</td></tr>
+   <tr><td data-l="Machine">Linear bounded automata (Chapter 5)</td><td data-l="Does nondeterminism add power?">Unknown: this is the LBA problem</td></tr>
+  </tbody>
+ </table>
+ <h3>More memory, and less</h3>
+ <div class="text"><p>What a machine can do depends on how it may use its memory, not on its form.</p></div>
+ <table class="stack">
+  <thead><tr><th>Machine</th><th>Accepts</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Machine">A TM that never writes, or never moves left</td><td data-l="Accepts">Only regular languages: it is a finite automaton</td></tr>
+   <tr><td data-l="Machine">A PDA: one stack</td><td data-l="Accepts">The context-free languages</td></tr>
+   <tr><td data-l="Machine">A TM whose head never leaves the input</td><td data-l="Accepts">The context-sensitive languages (Chapter 5)</td></tr>
+   <tr><td data-l="Machine">A PDA with two stacks, a machine with a queue, a machine with two counters</td><td data-l="Accepts">Everything a TM accepts</td></tr>
+   <tr><td data-l="Machine">A TM, or any variant above</td><td data-l="Accepts">The recursively enumerable languages (Chapter 4)</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Two stacks are as good as a tape. Cut the tape at the head: the cells to the left of the head go on one stack, with the nearest on top, and the head’s cell and everything after it go on the other, with the head’s cell on top. Writing replaces the top of the right stack. Moving right pops the right stack and pushes that symbol onto the left one; moving left does the opposite. So a PDA with one stack accepts the context-free languages, but a PDA with two accepts everything a TM does.</p></div>
+ <figure><div id="fig-2stack"></div><figcaption>A tape held in two stacks. The left stack holds the cells left of the head, the right stack the head’s cell and the cells after it.</figcaption></figure>
+ <h3>The universal Turing machine</h3>
+ <div class="text"><p>A TM is a finite object: a list of moves. So it can be written as a string, its <strong>code</strong> ⟨M⟩. One common code numbers the states q<sub>1</sub>, q<sub>2</sub>, …, with q<sub>1</sub> the start state, the tape symbols X<sub>1</sub>, X<sub>2</sub>, …, and the directions D<sub>1</sub> = L and D<sub>2</sub> = R. The move δ(q<sub>i</sub>, X<sub>j</sub>) = (q<sub>k</sub>, X<sub>l</sub>, D<sub>m</sub>) is written 0<sup>i</sup>10<sup>j</sup>10<sup>k</sup>10<sup>l</sup>10<sup>m</sup>, and the codes of the moves are joined by 11. For example:</p></div>
+ <pre class="calc">δ(q1, X2) = (q3, X1, R)
+0 1 00 1 000 1 0 1 00
+= 0100100010100</pre>
+ <div class="text"><p>The <strong>universal TM</strong> U takes ⟨M⟩ and an input w, and runs M on w move by move: it accepts if M accepts, rejects if M rejects, and runs forever if M does. U is one machine that runs every machine, just as a computer runs any program: the program is only data. Two facts follow that later chapters use. The language U accepts, A<sub>TM</sub> = {⟨M, w⟩ | M accepts w}, is recursively enumerable (Chapter 4). And the TMs can be listed one after another, since each is a finite string (Chapter 7).</p></div>
+ <div class="box trick"><b>Trick</b><p>Every reasonable change to a TM, such as more tapes, more tracks, a two-way tape or the power to guess, gives the same languages. When GATE asks whether such a variant is more powerful, the answer is no: only the speed changes.</p></div>
+ <div class="box trap"><b>Trap</b><p>Nondeterminism adds no power to finite automata or to TMs, but it does to PDAs: ww<sup>R</sup> has a nondeterministic PDA and no deterministic one. Do not carry the PDA fact over to TMs.</p></div>
+ <div class="box key"><b>Remember</b><p>Multi-tape, multi-track, two-way, stay-option and nondeterministic TMs, PDAs with two stacks, and machines with a queue or two counters all accept exactly the languages TMs accept. A universal TM runs any TM from its code ⟨M⟩.</p></div>
+</div></section>
+
+<!-- ============ 4 RECURSIVE AND RE ============ -->
+<section id="recursive" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Recursive and recursively enumerable languages</h2>
+ <div class="text"><p>Chapter 1 showed that a TM can do three things with an input: accept it, reject it, or run forever. Whether a machine for a language can avoid running forever splits the languages that TMs accept into two classes.</p></div>
+ <h3>Deciders and recognizers</h3>
+ <div class="text"><p>A TM that halts on every input is a <strong>decider</strong>. A language L is <strong>recursive</strong> if some decider accepts exactly L: it halts on every input, accepting the strings of L and rejecting all others. L is <strong>recursively enumerable</strong> (RE) if some TM accepts exactly L. Such a machine is a <strong>recognizer</strong>: it accepts every string of L, and on a string outside L it may reject or run forever.</p></div>
+ <table class="stack">
+  <thead><tr><th>Class</th><th>Other names</th><th>The machine</th><th>On a string not in L</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Class">Recursive</td><td data-l="Other names">Decidable, Turing-decidable</td><td data-l="The machine">A decider: halts on every input</td><td data-l="On a string not in L">Rejects</td></tr>
+   <tr><td data-l="Class">Recursively enumerable</td><td data-l="Other names">Turing-recognizable, semi-decidable, partially decidable, type 0</td><td data-l="The machine">A recognizer</td><td data-l="On a string not in L">Rejects, or runs forever</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Every decider is also a recognizer, so every recursive language is RE. The converse fails: A<sub>TM</sub> = {⟨M, w⟩ | M accepts w} is RE, since the universal TM of Chapter 3 accepts it, but no decider accepts it. Chapter 7 shows why. A decider is what is meant by an algorithm: a procedure that always finishes with an answer. So a recursive language is one whose membership question an algorithm can answer.</p></div>
+ <h3>Why “enumerable”</h3>
+ <div class="text"><p>An <strong>enumerator</strong> is a TM that prints strings, one after another. L is RE exactly when some enumerator prints every string of L and nothing else, in some order, perhaps with repeats. From a recognizer M, an enumerator can be built that runs M on the strings s<sub>1</sub>, s<sub>2</sub>, s<sub>3</sub>, … of Σ* in stages. At stage k it gives one more move each to the runs on s<sub>1</sub>, …, s<sub>k</sub>, the run on s<sub>k</sub> starting fresh, and it prints a string as soon as its run accepts. A run that never ends gets one move per stage, so it never blocks the others. Running many computations side by side in this way is called <strong>dovetailing</strong>.</p></div>
+ <figure><div id="fig-dove"></div><figcaption>Dovetailing. At stage k, the runs on s<sub>1</sub> to s<sub>k</sub> each get one more move; a string is printed when its run accepts.</figcaption></figure>
+ <div class="text"><p>By the end of stage k the enumerator has made 1 + 2 + … + k = k(k + 1)/2 moves, if no run has halted; a run that halts gets no more moves. Every string of L is printed at some finite stage, and no other string ever is. For recursive languages more is true: L is recursive exactly when some enumerator prints L in order of length, and in dictionary order within a length. To decide whether w is in an infinite L, wait until that enumerator prints w or a string that comes after w in that order: one of them must come. A finite L is regular, so it is recursive anyway.</p></div>
+ <h3>A language and its complement</h3>
+ <div class="text"><p>The most useful fact of this chapter: <strong>L is recursive if and only if both L and its complement <span class="ol">L</span> are RE.</strong></p>
+ <p>One way round is easy. If a decider accepts L, swapping its accepting and rejecting states gives a decider for <span class="ol">L</span>, so both are recursive, and so both are RE. For the other way, let M<sub>1</sub> accept L and M<sub>2</sub> accept <span class="ol">L</span>. On input w, run M<sub>1</sub> and M<sub>2</sub> in turns, one move each. Every w is in L or in <span class="ol">L</span>, so one of the two machines accepts after finitely many moves: if M<sub>1</sub> does, accept; if M<sub>2</sub> does, reject. This machine always halts, so it decides L.</p></div>
+ <figure><div id="fig-par"></div><figcaption>Deciding L from a recognizer M<sub>1</sub> for L and a recognizer M<sub>2</sub> for its complement, run in turns.</figcaption></figure>
+ <div class="text"><p>So a language and its complement can only fall into these cases:</p></div>
+ <table class="stack">
+  <thead><tr><th>L</th><th>Its complement</th><th>Possible?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="L">Recursive</td><td data-l="Its complement">Recursive</td><td data-l="Possible?">Yes, and they are always recursive together</td></tr>
+   <tr><td data-l="L">RE, not recursive</td><td data-l="Its complement">Not RE</td><td data-l="Possible?">Yes: A<sub>TM</sub> and its complement, either way round</td></tr>
+   <tr><td data-l="L">Not RE</td><td data-l="Its complement">Not RE</td><td data-l="Possible?">Yes: most languages are like this (Chapter 7)</td></tr>
+   <tr><td data-l="L">RE, not recursive</td><td data-l="Its complement">RE, not recursive</td><td data-l="Possible?">No: L would be recursive</td></tr>
+   <tr><td data-l="L">Recursive</td><td data-l="Its complement">Not recursive</td><td data-l="Possible?">No: the complement of a recursive language is recursive</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2008</b><p>If L and <span class="ol">L</span> are recursively enumerable then L is</p><p>(A) regular (B) context-free (C) context-sensitive (D) recursive</p></div>
+ <div class="text"><p>L and <span class="ol">L</span> are both RE, so by the theorem L is recursive. Nothing smaller is guaranteed: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> and its complement are both recursive, so both RE, yet it is neither regular nor context-free, which rules out (A) and (B); and some recursive languages are not context-sensitive (Chapter 5), which rules out (C). <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Let L be a language and <span class="ol">L</span> be its complement. Which one of the following is NOT a viable possibility?</p><p>(A) Neither L nor <span class="ol">L</span> is recursively enumerable (r.e.). (B) One of L and <span class="ol">L</span> is r.e. but not recursive; the other is not r.e. (C) Both L and <span class="ol">L</span> are r.e. but not recursive. (D) Both L and <span class="ol">L</span> are recursive.</p></div>
+ <div class="text"><p>(C) is exactly the case the theorem forbids: if L and <span class="ol">L</span> are both RE, then L is recursive. The other three happen. (A): most languages are not RE, and neither are their complements (Chapter 7). (B): A<sub>TM</sub> is RE but not recursive, and its complement is not RE. (D): a<sup>n</sup>b<sup>n</sup> and its complement are both recursive. <strong>Answer: (C)</strong>.</p></div>
+ <h3>Subsets can be anything</h3>
+ <div class="text"><p>Classes of languages are not closed under taking subsets. Σ* is regular, and every language over Σ is a subset of it, including A<sub>TM</sub> and languages that are not even RE. So a subset of a recursive, or even of a regular, language may be anything at all.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of the following statements is false?</p><p>(A) Every NFA can be converted to an equivalent DFA (B) Every non-deterministic Turing machine can be converted to an equivalent deterministic Turing machine (C) Every regular language is also a context-free language (D) Every subset of a recursively enumerable set is recursive</p></div>
+ <div class="text"><p>(A) is true: the subset construction. (B) is true: the breadth-first simulation of Chapter 3. (C) is true: a DFA is a PDA that never uses its stack. (D) is false: {0, 1}* is RE, in fact regular, and A<sub>TM</sub>, written in binary, is a subset of it that is not recursive. <strong>Answer: (D)</strong>.</p></div>
+ <h3>Functions and their graphs</h3>
+ <div class="text"><p>A total function f, from strings to strings, can be described by the language of its input–output pairs, {x#f(x)}. Deciding that language and computing f turn out to be the same thing.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Let A and B be finite alphabets and let # be a symbol outside both A and B. Let f be a total function from A<sup>*</sup> to B<sup>*</sup>. We say f is computable if there exists a Turing machine M which given an input x in A<sup>*</sup>, always halts with f(x) on its tape. Let L<sub>f</sub> denote the language {x # f(x) | x ∈ A<sup>*</sup>}. Which of the following statements is true:</p><p>(A) f is computable if and only if L<sub>f</sub> is recursive. (B) f is computable if and only if L<sub>f</sub> is recursively enumerable. (C) If f is computable then L<sub>f</sub> is recursive, but not conversely. (D) If f is computable then L<sub>f</sub> is recursively enumerable, but not conversely.</p></div>
+ <div class="text"><p>If f is computable, L<sub>f</sub> is recursive: on an input x#y, compute f(x), which always halts, and compare it with y, rejecting any input not of the form x#y. Conversely, if L<sub>f</sub> is recursive, f is computable: on input x, try y = ε, then each next string of B* in order of length, asking the decider for L<sub>f</sub> each time whether x#y is in L<sub>f</sub>. Every question gets an answer, since the decider halts, and since f is total, the search reaches y = f(x) after finitely many tries and writes it. So (A) holds, and the “not conversely” of (C) and (D) is false.</p>
+ <p>Strictly, (B) is true as well: if L<sub>f</sub> is only RE, the same search still works with the tries dovetailed, since exactly one y is accepted for each x. But the official key gives (A) alone, the usual textbook statement, so mark (A). <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To show a language is recursive, find a procedure that always halts: a search over a finite set, or a simulation with a known limit on its moves. A search that may go on forever, such as “wait until M accepts”, shows only that the language is RE.</p></div>
+ <div class="box trap"><b>Trap</b><p>RE does not mean “not recursive”: every recursive language is RE. When GATE means the strict case, it says “RE but not recursive”.</p></div>
+ <div class="box key"><b>Remember</b><p>Recursive: a decider halts on every input. RE: a recognizer accepts exactly L, and may run forever on other strings. L is recursive if and only if L and <span class="ol">L</span> are both RE, so if L is RE but not recursive, <span class="ol">L</span> is not RE. A subset of a language may belong to no class at all.</p></div>
+</div></section>
+
+<!-- ============ 5 LBAS AND CSLS ============ -->
+<section id="csl" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Linear bounded automata and context-sensitive languages</h2>
+ <div class="text"><p>Between the PDA, with its one stack, and the TM, with its unlimited tape, sits a machine whose tape is exactly as long as its input. Its languages have their own grammars, and with them the classes of languages line up in one chain.</p></div>
+ <h3>Linear bounded automata</h3>
+ <div class="text"><p>A <strong>linear bounded automaton</strong> (LBA) is a nondeterministic TM whose head never leaves the cells holding the input. The input is written between two end markers, ¢ on the left and $ on the right, which the machine can read but never pass or overwrite. With a larger tape alphabet, one cell can hold several symbols on separate tracks, so an LBA can use any memory up to a fixed multiple of the input’s length: hence “linear bounded”. The a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> machine of Chapter 2 is nearly one already: until its last move it never goes past the blank after the input, and the $ can take that blank’s place.</p></div>
+ <h3>Context-sensitive grammars</h3>
+ <div class="text"><p>A grammar whose productions α → β may have several symbols on the left is called <strong>unrestricted</strong>. It is <strong>context-sensitive</strong> (a CSG) if no production makes the string shorter: |α| ≤ |β| for every production, except that S → ε is allowed when S appears on no right side. The name comes from an equivalent form, αAβ → αγβ, which rewrites A only where it stands between α and β. A language is <strong>context-sensitive</strong> (a CSL) if a CSG generates it, and the CSLs are exactly the languages that LBAs accept. Here is a CSG for {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> | n ≥ 1}:</p></div>
+ <pre class="calc">S  → aSBC | aBC
+CB → BC
+aB → ab
+bB → bb
+bC → bc
+cC → cc</pre>
+ <div class="text"><p>S lays down the a’s, with one B and one C for each; CB → BC sorts the B’s in front of the C’s; and the last four productions turn the B’s and then the C’s into terminals, from left to right. A derivation of aabbcc:</p></div>
+ <pre class="calc">S ⇒ aSBC ⇒ aaBCBC
+  ⇒ aaBBCC     CB → BC
+  ⇒ aabBCC     aB → ab
+  ⇒ aabbCC     bB → bb
+  ⇒ aabbcC     bC → bc
+  ⇒ aabbcc     cC → cc</pre>
+ <div class="text"><p>That is 7 steps. For a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> the shortest derivation takes n steps with the S productions, n(n − 1)/2 swaps CB → BC, and 2n steps that make terminals: n(n − 1)/2 + 3n steps, 1 + 6 = 7 for n = 2. A derivation can also get stuck: from aaBCBC, turning the first B and C into terminals gives aabcBC, and no production applies to cB, so no string of terminals is ever reached that way.</p></div>
+ <h3>Every context-sensitive language is recursive</h3>
+ <div class="text"><p>On an input of length n, an LBA with s states and t tape symbols has at most s × (n + 2) × t<sup>n</sup> configurations: s states, n + 2 places for the head, counting the two end markers, and t<sup>n</sup> ways to fill the n cells. That number is finite, so a decider can list every configuration the LBA can reach from the start and see whether any of them accepts. So every CSL is recursive. The converse fails: some recursive languages are not context-sensitive, by a diagonal argument like the one in Chapter 7. Whether deterministic LBAs accept as much as nondeterministic ones is still unknown, the <strong>LBA problem</strong>. But the complement of a context-sensitive language is always context-sensitive, a result proved in 1987.</p></div>
+ <h3>The Chomsky hierarchy</h3>
+ <div class="text"><p>Grammars and machines line up in four types, each type a special case of the one above it:</p></div>
+ <table class="stack">
+  <thead><tr><th>Type</th><th>Grammar</th><th>Productions</th><th>Machine</th><th>Languages</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Type">0</td><td data-l="Grammar">Unrestricted</td><td data-l="Productions">α → β, with a variable in α</td><td data-l="Machine">TM</td><td data-l="Languages">Recursively enumerable</td></tr>
+   <tr><td data-l="Type">1</td><td data-l="Grammar">Context-sensitive</td><td data-l="Productions">α → β, with |α| ≤ |β|</td><td data-l="Machine">LBA</td><td data-l="Languages">Context-sensitive</td></tr>
+   <tr><td data-l="Type">2</td><td data-l="Grammar">Context-free</td><td data-l="Productions">A → β, one variable on the left</td><td data-l="Machine">PDA</td><td data-l="Languages">Context-free</td></tr>
+   <tr><td data-l="Type">3</td><td data-l="Grammar">Regular</td><td data-l="Productions">A → aB, A → a or A → ε</td><td data-l="Machine">Finite automaton</td><td data-l="Languages">Regular</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>With the deterministic context-free languages (DCFLs) and the recursive languages added, the classes form one chain, each class inside the next and every step strict:</p></div>
+ <pre class="calc">regular ⊂ DCFL ⊂ CFL ⊂ CSL
+        ⊂ recursive ⊂ RE
+        ⊂ all languages</pre>
+ <figure><div id="fig-hier"></div><figcaption>The chain of classes. Each ring holds a language that the ring inside it does not: a<sup>n</sup>b<sup>n</sup> is a DCFL but not regular, and so on.</figcaption></figure>
+ <div class="text"><p>Many languages are context-sensitive but not context-free: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, ww, a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, {a<sup>n<sup>2</sup></sup>}, {a<sup>2<sup>n</sup></sup>} and {a<sup>p</sup> | p is prime}. For each, a machine can check membership using only the cells of its input, with a few tracks. In fact nearly every decidable language GATE names is context-sensitive.</p></div>
+ <div class="box trick"><b>Trick</b><p>When a language is not context-free but a simple program checks it, it is context-sensitive, and so recursive. For languages like a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, the true option is usually “recursive but not context-free”.</p></div>
+ <div class="box trap"><b>Trap</b><p>A context-sensitive grammar may have several symbols on the left, as in CB → BC; only the length rule matters. A production that shrinks the string, such as AB → A, makes the grammar unrestricted, type 0.</p></div>
+ <div class="box key"><b>Remember</b><p>An LBA is a TM confined to its input; a CSG has no production that shrinks. Both give the context-sensitive languages, which are recursive. The Chomsky hierarchy: type 0, RE, TMs; type 1, CSLs, LBAs; type 2, CFLs, PDAs; type 3, regular languages, finite automata.</p></div>
+</div></section>
+
+<!-- ============ 6 CLOSURE ============ -->
+<section id="closure" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Closure properties</h2>
+ <div class="text"><p>GATE’s favourite question on these classes gives a few languages of known classes, combines them, and asks what the result must be. A class is <strong>closed</strong> under an operation if the operation, applied to languages of the class, always gives a language of the class. One table answers most of these questions.</p></div>
+ <table class="stack">
+  <thead><tr><th>Operation</th><th>Regular</th><th>DCFL</th><th>CFL</th><th>CSL</th><th>Recursive</th><th>RE</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Operation">Union</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Intersection</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">No</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Complement</td><td data-l="Regular">Yes</td><td data-l="DCFL">Yes</td><td data-l="CFL">No</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">No</td></tr>
+   <tr><td data-l="Operation">Difference</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">No</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">No</td></tr>
+   <tr><td data-l="Operation">Concatenation</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Star</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Reversal</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Intersection with a regular language</td><td data-l="Regular">Yes</td><td data-l="DCFL">Yes</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Homomorphism</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="CSL">No</td><td data-l="Recursive">No</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Inverse homomorphism</td><td data-l="Regular">Yes</td><td data-l="DCFL">Yes</td><td data-l="CFL">Yes</td><td data-l="CSL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Two patterns make the table easy to remember. First, the regular languages, DCFLs and recursive languages have deterministic machines that always halt with a yes or a no, so they are closed under complement: swap the answers. The CSLs are closed under complement too, though their LBAs guess and the proof is harder (Chapter 5). The CFLs are not, because a nondeterministic PDA’s guesses cannot be swapped, and nor are the RE languages, because a recognizer cannot say no. Second, the RE languages are closed under everything that can be done by running machines and waiting for them to accept: union, intersection, concatenation and star. Complement would need to see that a machine never accepts, which no waiting can show. A homomorphism replaces each symbol by a string; one that erases symbols can turn a recursive language into one that is not recursive, so only the RE languages, among the larger classes, survive it.</p></div>
+ <h3>Union and intersection of RE languages</h3>
+ <div class="text"><p>For the intersection of L(M<sub>1</sub>) and L(M<sub>2</sub>), run M<sub>1</sub> on w and, if it accepts, run M<sub>2</sub> on w. If either runs forever, w is not in both languages, so nothing is lost. For the union this would fail: if M<sub>1</sub> runs forever on a string that M<sub>2</sub> accepts, M<sub>2</sub> never gets to start. So run the two in turns, one move each, as in Chapter 4, and accept as soon as either accepts.</p></div>
+ <h3>Mixing classes</h3>
+ <div class="text"><p>When an operation combines languages of different classes, lift both into the smallest class that contains both and is closed under the operation, using the chain regular ⊂ DCFL ⊂ CFL ⊂ CSL ⊂ recursive ⊂ RE. A difference L<sub>1</sub> − L<sub>2</sub> is L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span>, so first replace each complement by its class:</p></div>
+ <table class="stack">
+  <thead><tr><th>The complement of</th><th>Is always</th><th>But may not be</th></tr></thead>
+  <tbody>
+   <tr><td data-l="The complement of">A regular language</td><td data-l="Is always">Regular</td><td data-l="But may not be">—</td></tr>
+   <tr><td data-l="The complement of">A DCFL</td><td data-l="Is always">A DCFL</td><td data-l="But may not be">Regular</td></tr>
+   <tr><td data-l="The complement of">A CFL</td><td data-l="Is always">A CSL, so recursive</td><td data-l="But may not be">Context-free</td></tr>
+   <tr><td data-l="The complement of">A recursive language</td><td data-l="Is always">Recursive</td><td data-l="But may not be">Context-sensitive</td></tr>
+   <tr><td data-l="The complement of">An RE language that is not recursive</td><td data-l="Is always">Not RE</td><td data-l="But may not be">—</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>For example, if L<sub>1</sub> is recursive and L<sub>2</sub> is RE, then L<sub>2</sub> − L<sub>1</sub> = L<sub>2</sub> ∩ <span class="ol">L<sub>1</sub></span> is an intersection of two RE languages, so RE; but L<sub>1</sub> − L<sub>2</sub> = L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span> involves a complement that may not be RE, so it may not be RE either.</p></div>
+ <h3>“Not closed” means “not always”</h3>
+ <div class="text"><p>A class that is not closed under an operation can still contain the result for particular languages. The intersection of two CFLs is sometimes context-free: a*b* ∩ {a<sup>n</sup>b<sup>n</sup>} is {a<sup>n</sup>b<sup>n</sup>}. And sometimes it is not: {a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>} ∩ {a<sup>m</sup>b<sup>n</sup>c<sup>n</sup>} = {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>}. So “the intersection of two CFLs is context-free” is false as a general claim, and so is “the intersection of two CFLs is not context-free”. GATE asks what is <em>necessarily</em> true, and to show a claim false, one example is enough.</p></div>
+ <div class="box key"><b>GATE 2010</b><p>Let L1 be a recursive language. Let L2 and L3 be languages that are recursively enumerable but not recursive. Which of the following statements is not necessarily true?</p><p>(A) L2 − L1 is recursively enumerable. (B) L1 − L3 is recursively enumerable. (C) L2 ∩ L3 is recursively enumerable. (D) L2 ∪ L3 is recursively enumerable.</p></div>
+ <div class="text"><p>Write each difference as an intersection with a complement. (A): L2 − L1 = L2 ∩ <span class="ol">L1</span>, and <span class="ol">L1</span> is recursive, so RE; the intersection of two RE languages is RE. (B): L1 − L3 = L1 ∩ <span class="ol">L3</span>, and <span class="ol">L3</span> is not RE, since L3 is RE but not recursive. The result need not be RE: with L1 = Σ*, which is recursive, L1 − L3 = <span class="ol">L3</span>. (C) and (D): RE languages are closed under intersection and union. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>Which of the following statements is/are FALSE?</p><p>1. For every non-deterministic Turing machine, there exists an equivalent deterministic Turing machine.<br>2. Turing recognizable languages are closed under union and complementation.<br>3. Turing decidable languages are closed under intersection and complementation.<br>4. Turing recognizable languages are closed under union and intersection.</p><p>(A) 1 and 4 only (B) 1 and 3 only (C) 2 only (D) 3 only</p></div>
+ <div class="text"><p>1 is true (Chapter 3). 2 is false: RE languages are closed under union but not under complement, since A<sub>TM</sub> is RE and its complement is not. 3 is true: recursive languages are closed under intersection and complement. 4 is true. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>For any two languages L<sub>1</sub> and L<sub>2</sub> such that L<sub>1</sub> is context-free and L<sub>2</sub> is recursively enumerable but not recursive, which of the following is/are necessarily true?</p><p>I. <span class="ol">L<sub>1</sub></span> (complement of L<sub>1</sub>) is recursive</p><p>II. <span class="ol">L<sub>2</sub></span> (complement of L<sub>2</sub>) is recursive</p><p>III. <span class="ol">L<sub>1</sub></span> is context-free</p><p>IV. <span class="ol">L<sub>1</sub></span> ∪ L<sub>2</sub> is recursively enumerable</p><p>(A) I only (B) III only (C) III and IV only (D) I and IV only</p></div>
+ <div class="text"><p>I: L<sub>1</sub> is context-free, so recursive, and the complement of a recursive language is recursive: true. II: L<sub>2</sub> is RE but not recursive, so <span class="ol">L<sub>2</sub></span> is not even RE: false. III: CFLs are not closed under complement; for example the complement of {ww} is context-free, but {ww} is not (“Context-free languages and pushdown automata, made simple”, Chapter 11). So III is not necessarily true. IV: <span class="ol">L<sub>1</sub></span> is recursive, so RE, and the union of two RE languages is RE: true. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following types of languages: L<sub>1</sub> : Regular, L<sub>2</sub> : Context-free, L<sub>3</sub> : Recursive, L<sub>4</sub> : Recursively enumerable. Which of the following is/are TRUE?</p><p>I. <span class="ol">L<sub>3</sub></span> ∪ L<sub>4</sub> is recursively enumerable</p><p>II. <span class="ol">L<sub>2</sub></span> ∪ L<sub>3</sub> is recursive</p><p>III. L<sub>1</sub><sup>*</sup> ∩ L<sub>2</sub> is context-free</p><p>IV. L<sub>1</sub> ∪ <span class="ol">L<sub>2</sub></span> is context-free</p><p>(A) I only (B) I and III only (C) I and IV only (D) I, II and III only</p></div>
+ <div class="text"><p>I: <span class="ol">L<sub>3</sub></span> is recursive, so RE, and RE languages are closed under union: true. II: L<sub>2</sub> is context-free, so recursive, and so is <span class="ol">L<sub>2</sub></span>; the union of two recursive languages is recursive: true. III: L<sub>1</sub>* is regular, and the intersection of a regular language with a CFL is context-free: true. IV: <span class="ol">L<sub>2</sub></span> need not be context-free, and then neither need the union be: with L<sub>1</sub> = ∅, L<sub>1</sub> ∪ <span class="ol">L<sub>2</sub></span> = <span class="ol">L<sub>2</sub></span>. False. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>The set of all recursively enumerable languages is</p><p>(A) closed under complementation. (B) closed under intersection. (C) a subset of the set of all recursive languages. (D) an uncountable set.</p></div>
+ <div class="text"><p>(A) is false: A<sub>TM</sub> is RE and its complement is not. (B) is true: run one recognizer and then the other. (C) is false, the wrong way round: every recursive language is RE, but A<sub>TM</sub> is RE and not recursive. (D) is false: each RE language is accepted by some TM, and there are only countably many TMs (Chapter 7), so there are only countably many RE languages. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Which of the following statements is/are TRUE?</p><p>(A) Every subset of a recursively enumerable language is recursive. (B) If a language L and its complement <span class="ol">L</span> are both recursively enumerable, then L must be recursive. (C) Complement of a context-free language must be recursive. (D) If L<sub>1</sub> and L<sub>2</sub> are regular, then L<sub>1</sub> ∩ L<sub>2</sub> must be deterministic context-free.</p></div>
+ <div class="text"><p>(A) is false: {0, 1}* is recursive, and A<sub>TM</sub>, a subset of it, is not (Chapter 4). (B) is true: the theorem of Chapter 4. (C) is true: a CFL is recursive, so its complement is recursive too. (D) is true: L<sub>1</sub> ∩ L<sub>2</sub> is regular, and every regular language is deterministic context-free, since a DFA is a deterministic PDA that never uses its stack. <strong>Answer: (B), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2013</b><p>Consider the following languages.</p><p>L<sub>1</sub> = {0<sup>p</sup> 1<sup>q</sup> 0<sup>r</sup> | p, q, r ≥ 0}<br>L<sub>2</sub> = {0<sup>p</sup> 1<sup>q</sup> 0<sup>r</sup> | p, q, r ≥ 0, p ≠ r}</p><p>Which one of the following statements is FALSE?</p><p>(A) L<sub>2</sub> is context-free. (B) L<sub>1</sub> ∩ L<sub>2</sub> is context-free. (C) Complement of L<sub>2</sub> is recursive. (D) Complement of L<sub>1</sub> is context-free but not regular.</p></div>
+ <div class="text"><p>L<sub>1</sub> = 0*1*0* is regular. L<sub>2</sub> is context-free: like a<sup>n</sup>b<sup>m</sup> with n ≠ m, it needs one stack to compare the two blocks of 0’s, and the 1’s in the middle are skipped. A grammar:</p></div>
+ <pre class="calc">S → 0S0 | 0A | B0
+A → 0A | C
+B → B0 | C
+C → 1C | ε</pre>
+ <div class="text"><p>S writes matching 0’s at both ends, then one extra 0 on one side; A or B adds any number more on the same side, and C writes the 1’s. So (A) is true. (B): every string of L<sub>2</sub> is in L<sub>1</sub>, so L<sub>1</sub> ∩ L<sub>2</sub> = L<sub>2</sub>, which is context-free: true. (C): L<sub>2</sub> is context-free, so recursive, and so is its complement: true. (D): L<sub>1</sub> is regular, so its complement is regular as well, and “context-free but not regular” is false. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Write down each language’s class, replace each complement by the class it is sure to be in, turn each difference into an intersection with a complement, and then read the table for the smallest class that holds them all.</p></div>
+ <div class="box trap"><b>Trap</b><p>The complement of a CFL is always recursive, in fact context-sensitive, but not always context-free. “CFLs are not closed under complement” does not mean the complement is hard to decide.</p></div>
+ <div class="box key"><b>Remember</b><p>Regular, CSL and recursive: closed under union, intersection and complement. CFL: union, concatenation and star, but not intersection or complement. DCFL: complement, but not union or intersection. RE: union, intersection, concatenation and star, but not complement or difference. All six are closed under intersection with a regular language.</p></div>
+</div></section>
+
+<!-- ============ 7 COUNTABILITY ============ -->
+<section id="countable" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Countable and uncountable sets</h2>
+ <div class="text"><p>How many Turing machines are there, and how many languages? Both are infinite, but they are not the same size of infinity, and the difference proves that some languages have no machine at all.</p></div>
+ <h3>Countable sets</h3>
+ <div class="text"><p>A set is <strong>countable</strong> if its elements can be listed, first, second, third and so on, so that every element appears at some finite position. Finite sets are countable, and an infinite countable set can be paired off one to one with the natural numbers 0, 1, 2, …. Some infinite sets that are countable:</p></div>
+ <table class="stack">
+  <thead><tr><th>Set</th><th>A listing</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Set">The even numbers</td><td data-l="A listing">0, 2, 4, 6, …</td></tr>
+   <tr><td data-l="Set">The integers</td><td data-l="A listing">0, 1, −1, 2, −2, 3, −3, …</td></tr>
+   <tr><td data-l="Set">The pairs (i, j) of natural numbers</td><td data-l="A listing">By the sum i + j, and for each sum by i: (0, 0), (0, 1), (1, 0), (0, 2), (1, 1), (2, 0), …</td></tr>
+   <tr><td data-l="Set">Σ* for Σ = {a, b}</td><td data-l="A listing">By length, then in dictionary order: ε, a, b, aa, ab, ba, bb, aaa, …</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>A list must not need forever to reach any element. Listing the pairs as (0, 0), (0, 1), (0, 2), … would never reach (1, 0). Going along the diagonals, where i + j is the same, avoids that, since each diagonal is finite.</p></div>
+ <figure><div id="fig-pairs"></div><figcaption>The pairs (i, j) listed diagonal by diagonal. Every pair gets a finite position: (1, 1) is the 5th.</figcaption></figure>
+ <div class="text"><p>The diagonal with sum s holds s + 1 pairs, so the pairs before it number 1 + 2 + … + s = s(s + 1)/2, and (i, j) comes at position (i + j)(i + j + 1)/2 + i + 1, counting from 1. For (1, 1) the sum is 2, so 2 × 3/2 = 3 pairs come before its diagonal, and it is second on the diagonal: position 3 + 1 + 1 = 5. In the same way, a string over {a, b} of length n comes after the 2<sup>n</sup> − 1 shorter strings, so with a read as 0 and b as 1 it is at position 2<sup>n</sup> + v, where v is its value in binary: ab is at 4 + 1 = 5.</p></div>
+ <div class="text"><p>Every set of finite strings over a finite alphabet is countable, since it is a subset of Σ*. That covers far more than it seems. Each TM has a code ⟨M⟩, a finite string (Chapter 3), so the TMs can be listed: list Σ* and keep the strings that are codes. The same goes for every C program, grammar, regular expression and finite automaton. And so the set of RE languages is countable, since each is the language of some TM in the list; likewise the recursive, context-sensitive, context-free and regular languages.</p></div>
+ <h3>The diagonal argument</h3>
+ <div class="text"><p>The set of all languages over Σ = {a, b} cannot be listed. Suppose it could: L<sub>1</sub>, L<sub>2</sub>, L<sub>3</sub>, …. List the strings too: s<sub>1</sub> = ε, s<sub>2</sub> = a, s<sub>3</sub> = b, …. Make a table with a row for each language and a column for each string, with 1 where the string is in the language and 0 where it is not. Now build a language D by going down the diagonal and doing the opposite: s<sub>i</sub> is in D exactly when s<sub>i</sub> is not in L<sub>i</sub>. Then D differs from L<sub>1</sub> at s<sub>1</sub>, from L<sub>2</sub> at s<sub>2</sub>, and from every L<sub>i</sub> at s<sub>i</sub>. So D is not in the list, and the list was not complete after all. This is <strong>Cantor’s diagonal argument</strong>.</p></div>
+ <figure><div id="fig-diag"></div><figcaption>The diagonal argument. D takes the opposite of L<sub>i</sub> at s<sub>i</sub>, so it differs from every row: here D holds a and aa.</figcaption></figure>
+ <div class="text"><p>So 2<sup>Σ*</sup>, the set of all subsets of Σ*, that is the set of all languages over Σ, is <strong>uncountable</strong>. The same argument shows that the infinite sequences of 0’s and 1’s, the subsets of ℕ and the real numbers are uncountable: each row of such a table is an infinite sequence, and flipping the diagonal gives one more.</p></div>
+ <h3>Some languages are not RE</h3>
+ <div class="text"><p>There are countably many TMs, so countably many RE languages, but uncountably many languages. So some languages are not RE, and in fact nearly all of them are not. The diagonal argument also names one. List the TMs M<sub>1</sub>, M<sub>2</sub>, … and the strings s<sub>1</sub>, s<sub>2</sub>, …, and let</p></div>
+ <pre class="calc">Ld = { si | Mi does not accept si }</pre>
+ <div class="text"><p>If some M<sub>k</sub> accepted L<sub>d</sub>, then s<sub>k</sub> would be in L<sub>d</sub> exactly when M<sub>k</sub> does not accept s<sub>k</sub>, that is, exactly when s<sub>k</sub> is not in L(M<sub>k</sub>) = L<sub>d</sub>, which is impossible. So L<sub>d</sub> is not RE.</p>
+ <p>This also shows that A<sub>TM</sub> is not recursive, as Chapter 4 claimed. If a decider H for A<sub>TM</sub> existed, a machine could decide L<sub>d</sub>: on an input s, find the i with s = s<sub>i</sub>, write down the code of M<sub>i</sub>, ask H whether M<sub>i</sub> accepts s<sub>i</sub>, and give the opposite answer. That machine always halts, since H does, so L<sub>d</sub> would be recursive; but L<sub>d</sub> is not even RE. So no decider for A<sub>TM</sub> exists.</p></div>
+ <h3>Rules for counting</h3>
+ <table class="stack">
+  <thead><tr><th>Set</th><th>Countable?</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Set">A subset of a countable set</td><td data-l="Countable?">Yes</td><td data-l="Why">List the big set and skip what is not in the subset</td></tr>
+   <tr><td data-l="Set">The union of two countable sets</td><td data-l="Countable?">Yes</td><td data-l="Why">Take their elements in turns</td></tr>
+   <tr><td data-l="Set">Σ*, and each single language over Σ</td><td data-l="Countable?">Yes</td><td data-l="Why">By length, then dictionary order</td></tr>
+   <tr><td data-l="Set">The TMs, C programs, grammars and DFAs</td><td data-l="Countable?">Yes</td><td data-l="Why">Each is a finite string</td></tr>
+   <tr><td data-l="Set">The RE, recursive, context-free or regular languages</td><td data-l="Countable?">Yes</td><td data-l="Why">Each is given by a TM, a grammar or a DFA</td></tr>
+   <tr><td data-l="Set">The finite languages over Σ</td><td data-l="Countable?">Yes</td><td data-l="Why">Each is a finite list of strings</td></tr>
+   <tr><td data-l="Set">All languages over Σ, 2<sup>Σ*</sup></td><td data-l="Countable?">No</td><td data-l="Why">The diagonal argument</td></tr>
+   <tr><td data-l="Set">The infinite 0/1 sequences, the subsets of ℕ, the real numbers</td><td data-l="Countable?">No</td><td data-l="Why">The diagonal argument</td></tr>
+   <tr><td data-l="Set">The languages that are not regular, or not RE</td><td data-l="Countable?">No</td><td data-l="Why">An uncountable set minus a countable one</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>The last rule deserves a word. If A is uncountable and B is countable, then A − B is uncountable: otherwise A, the union of A − B and B, would be countable.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Let Σ be a finite non-empty alphabet and let 2<sup>Σ<sup>*</sup></sup> be the power set of Σ<sup>*</sup>. Which one of the following is TRUE?</p><p>(A) Both 2<sup>Σ<sup>*</sup></sup> and Σ<sup>*</sup> are countable (B) 2<sup>Σ<sup>*</sup></sup> is countable and Σ<sup>*</sup> is uncountable (C) 2<sup>Σ<sup>*</sup></sup> is uncountable and Σ<sup>*</sup> is countable (D) Both 2<sup>Σ<sup>*</sup></sup> and Σ<sup>*</sup> are uncountable</p></div>
+ <div class="text"><p>Σ* is countable: list its strings by length, then in dictionary order; since Σ is finite, each length has only finitely many strings. 2<sup>Σ*</sup> is the set of all languages over Σ, which the diagonal argument shows is uncountable. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Consider the following sets:</p><p>S1. Set of all recursively enumerable languages over the alphabet {0,1}</p><p>S2. Set of all syntactically valid C programs</p><p>S3. Set of all languages over the alphabet {0,1}</p><p>S4. Set of all non-regular languages over the alphabet {0,1}</p><p>Which of the above sets are uncountable?</p><p>(A) S1 and S2 (B) S3 and S4 (C) S2 and S3 (D) S1 and S4</p></div>
+ <div class="text"><p>S1: each RE language is accepted by some TM, and the TMs can be listed, so S1 is countable. S2: each C program is a finite string over a finite character set, so S2 is countable. S3: the set of all languages over {0, 1} is uncountable, by the diagonal argument. S4: the regular languages over {0, 1} are countable, each having a DFA, and removing them from the uncountable S3 leaves an uncountable set. So S3 and S4. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Whatever can be written down as one finite string is countable: machines, programs, grammars, and the languages they define. Free infinite choices are uncountable: all languages, all subsets of an infinite set, all infinite sequences.</p></div>
+ <div class="box trap"><b>Trap</b><p>Every single language is a countable set of strings, but the set of all languages is uncountable. Read whether a question asks about one language or about a set of languages.</p></div>
+ <div class="box key"><b>Remember</b><p>Σ*, the TMs and the RE languages are countable; 2<sup>Σ*</sup>, the set of all languages, is uncountable, by Cantor’s diagonal argument. So some languages are not RE, such as L<sub>d</sub>, and the non-regular and non-RE languages form uncountable sets.</p></div>
+</div></section>
+
+<!-- ============ 8 IS IT REGULAR? ============ -->
+<section id="regular" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Is it regular?</h2>
+ <div class="text"><p>Most GATE questions on this chapter come down to placing a language: regular, context-free, or beyond. This chapter and the next give a quick and reliable way to do it, starting with regular languages. The pumping lemma of “Regular languages and finite automata, made simple” proves that a language is not regular; here the aim is to see the answer fast, and to spot the languages that are simpler than they look.</p></div>
+ <h3>The memory test</h3>
+ <div class="text"><p>A DFA reads the string once, from left to right, with a fixed number of states. So ask: to decide membership while reading once, what must the machine remember?</p></div>
+ <table class="stack">
+  <thead><tr><th>What it must remember</th><th>Regular?</th><th>Examples</th></tr></thead>
+  <tbody>
+   <tr><td data-l="What it must remember">A bounded amount: the last few symbols, a count modulo k, whether a pattern has been seen</td><td data-l="Regular?">Yes</td><td data-l="Examples">The number of b’s leaves remainder 1 on division by 3; w ends in ab</td></tr>
+   <tr><td data-l="What it must remember">A count that can grow without limit, to compare with a later count</td><td data-l="Regular?">No</td><td data-l="Examples">a<sup>n</sup>b<sup>n</sup>; a<sup>n</sup>b<sup>m</sup> with n ≠ m; n<sub>a</sub>(w) = n<sub>b</sub>(w)</td></tr>
+   <tr><td data-l="What it must remember">A whole string, to compare with a later part</td><td data-l="Regular?">No</td><td data-l="Examples">ww; ww<sup>R</sup></td></tr>
+   <tr><td data-l="What it must remember">Whether a length is prime, a square or a power of 2</td><td data-l="Regular?">No</td><td data-l="Examples">{a<sup>p</sup> | p is prime}: the lengths in a regular language over one letter repeat with a fixed period from some point on</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2014</b><p>Which one of the following is TRUE?</p><p>(A) The language L = {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} is regular. (B) The language L = {a<sup>n</sup> | n is prime} is regular. (C) The language L = {w | w has 3k+1 b’s for some k ∈ ℕ with Σ = {a,b}} is regular. (D) The language L = {ww | w ∈ Σ<sup>*</sup> with Σ = {0,1}} is regular.</p></div>
+ <div class="text"><p>(A): a DFA for a<sup>n</sup>b<sup>n</sup> would have to count the a’s, so it is not regular. (B): the lengths in a regular language over one letter repeat with a fixed period p from some point on. So if a prime q beyond that point were in the language, q + qp = q(1 + p) would be in it too, and that is not a prime: not regular. (C): the number of b’s is 3k + 1 exactly when it leaves remainder 1 on division by 3, which three states can track, the a’s looping on each: regular. (D): ww is not regular. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of the following are regular sets?</p><p>I. {a<sup>n</sup> b<sup>2m</sup> | n ≥ 0, m ≥ 0}<br>II. {a<sup>n</sup> b<sup>m</sup> | n = 2m}<br>III. {a<sup>n</sup> b<sup>m</sup> | n ≠ m}<br>IV. {xcy | x, y ∈ {a, b}<sup>*</sup>}</p><p>(A) I and IV only (B) I and III only (C) I only (D) IV only</p></div>
+ <div class="text"><p>I: a<sup>n</sup>b<sup>2m</sup> is any number of a’s followed by an even number of b’s, a*(bb)*: regular. II: a<sup>2m</sup>b<sup>m</sup> needs the b’s to be half the a’s, an unbounded count: not regular. III: a<sup>n</sup>b<sup>m</sup> with n ≠ m is not regular either, for if it were, so would be the strings of a*b* outside it, which are a<sup>n</sup>b<sup>n</sup>. IV: any string over {a, b}, a c, then any string: (a + b)*c(a + b)*, regular. <strong>Answer: (A)</strong>.</p></div>
+ <h3>Languages that collapse</h3>
+ <div class="text"><p>A language with a free part can be far simpler than its formula. In {wxw<sup>R</sup> | w, x ∈ {a, b}<sup>+</sup>}, w must come back reversed at the end, which looks like a palindrome condition. But x can be anything, so it can swallow all of w except w’s first symbol. If w = cu, with c one symbol, then wxw<sup>R</sup> = c(uxu<sup>R</sup>)c. So every string in the language has length at least 3 and begins and ends with the same symbol. And every such string, c y c with y non-empty, is in the language, with w = c and x = y.</p></div>
+ <figure><div id="fig-collapse"></div><figcaption>abbaba is wxw<sup>R</sup> with w = ab, but also with w = a: the free x swallows the rest of w.</figcaption></figure>
+ <div class="text"><p>So the rule is: shrink the parts that must match to the smallest they can be, and let the free parts absorb the rest. If what is left is a bounded check, the language is regular.</p></div>
+ <table class="stack">
+  <thead><tr><th>Language, over {a, b}</th><th>Collapses to</th><th>Regular?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language, over {a, b}">{wxw<sup>R</sup> | w, x ∈ Σ<sup>+</sup>}</td><td data-l="Collapses to">Length at least 3, same first and last symbol</td><td data-l="Regular?">Yes</td></tr>
+   <tr><td data-l="Language, over {a, b}">{wxw<sup>R</sup> | w, x ∈ Σ*}</td><td data-l="Collapses to">Σ*, taking w = ε</td><td data-l="Regular?">Yes</td></tr>
+   <tr><td data-l="Language, over {a, b}">{a<sup>n</sup>wa<sup>n</sup> | n ≥ 0, w ∈ Σ*}</td><td data-l="Collapses to">Σ*, taking n = 0</td><td data-l="Regular?">Yes</td></tr>
+   <tr><td data-l="Language, over {a, b}">{αβα | α ∈ a<sup>+</sup>, β ∈ Σ<sup>+</sup>}</td><td data-l="Collapses to">a(a + b)<sup>+</sup>a, taking α = a</td><td data-l="Regular?">Yes</td></tr>
+   <tr><td data-l="Language, over {a, b}">{xww<sup>R</sup>y | w, x, y ∈ Σ<sup>+</sup>}</td><td data-l="Collapses to">aa or bb somewhere, not at either end</td><td data-l="Regular?">Yes</td></tr>
+   <tr><td data-l="Language, over {a, b}">{ww<sup>R</sup>x | w, x ∈ Σ<sup>+</sup>}</td><td data-l="Collapses to">Does not collapse</td><td data-l="Regular?">No</td></tr>
+   <tr><td data-l="Language, over {a, b}">{αβα | α, β ∈ Σ<sup>+</sup>}</td><td data-l="Collapses to">Does not collapse</td><td data-l="Regular?">No</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Shrinking works only when the shortened parts still match. In ww<sup>R</sup>x the string must begin with an even palindrome, and cutting w down changes the palindrome, which then no longer starts the string: for m ≥ 1, (ab)<sup>m</sup>(ba)<sup>n</sup>b is in the language exactly when m ≤ n, so a DFA would have to compare m with n. In αβα, α is repeated, not reversed: the first symbol of α meets the first symbol of the second α, which is not the last symbol of the string. ab<sup>i</sup>ab<sup>j</sup> is in {αβα} exactly when i &gt; j, taking α = ab<sup>j</sup>, so again a DFA would have to compare two counts. When α can hold only a’s, the problem disappears, which is why the a<sup>+</sup> version collapses.</p></div>
+ <div class="box key"><b>GATE 2015</b><p>Which of the following languages is/are regular?</p><p>L<sub>1</sub>: {wxw<sup>R</sup> | w, x ∈ {a, b}<sup>*</sup> and |w|, |x| &gt; 0}, w<sup>R</sup> is the reverse of string w</p><p>L<sub>2</sub>: {a<sup>n</sup> b<sup>m</sup> | m ≠ n and m, n ≥ 0}</p><p>L<sub>3</sub>: {a<sup>p</sup> b<sup>q</sup> c<sup>r</sup> | p, q, r ≥ 0}</p><p>(A) L<sub>1</sub> and L<sub>3</sub> only (B) L<sub>2</sub> only (C) L<sub>2</sub> and L<sub>3</sub> only (D) L<sub>3</sub> only</p></div>
+ <div class="text"><p>L<sub>1</sub> collapses: every string of it is c y c with c one symbol and y non-empty, and every such string is in it, with w = c and x = y. So L<sub>1</sub> = a(a + b)<sup>+</sup>a + b(a + b)<sup>+</sup>b, regular. L<sub>2</sub>, a<sup>n</sup>b<sup>m</sup> with m ≠ n, is not regular. L<sub>3</sub> = a*b*c* is regular. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Which of the following languages is regular?</p><p>(A) {w w<sup>R</sup> | w ∈ {0, 1}<sup>+</sup>} (B) {w w<sup>R</sup> x | x, w ∈ {0, 1}<sup>+</sup>} (C) {w x w<sup>R</sup> | x, w ∈ {0, 1}<sup>+</sup>} (D) {x w w<sup>R</sup> | x, w ∈ {0, 1}<sup>+</sup>}</p></div>
+ <div class="text"><p>(C) is the one that collapses: x is free and non-empty, so {wxw<sup>R</sup>} is the set of strings of length at least 3 that begin and end with the same symbol, which is regular. (A), the even palindromes, is not regular. (B) does not collapse: the string must begin with an even palindrome, and, for m ≥ 1, (01)<sup>m</sup>(10)<sup>n</sup>1 is in it exactly when m ≤ n, so it is not regular. (D) is the reverse of (B)’s language, and the reverse of a regular language is regular, so (D) is not regular either. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Consider the following languages:</p><p>L<sub>1</sub> = {a<sup>n</sup> w a<sup>n</sup> | w ∈ {a, b}<sup>*</sup>}<br>L<sub>2</sub> = {w x w<sup>R</sup> | w, x ∈ {a, b}<sup>*</sup>, |w|, |x| &gt; 0}</p><p>Note that w<sup>R</sup> is the reversal of the string w. Which of the following is/are TRUE?</p><p>(A) L<sub>1</sub> and L<sub>2</sub> are regular. (B) L<sub>1</sub> and L<sub>2</sub> are context-free. (C) L<sub>1</sub> is regular and L<sub>2</sub> is context-free. (D) L<sub>1</sub> and L<sub>2</sub> are context-free but not regular.</p></div>
+ <div class="text"><p>L<sub>1</sub>: n = 0 is allowed, and then a<sup>n</sup>wa<sup>n</sup> is just w, any string at all, so L<sub>1</sub> = {a, b}*. Even if n had to be at least 1, L<sub>1</sub> would be a(a + b)*a. Regular either way. L<sub>2</sub> collapses to a(a + b)<sup>+</sup>a + b(a + b)<sup>+</sup>b, regular. Both are regular, and so both are context-free: (A), (B) and (C) are true, and (D), “context-free but not regular”, is false. <strong>Answer: (A), (B), (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider the following languages.</p><p>L<sub>1</sub> = {wxyx | w,x,y ∈ (0+1)<sup>+</sup>}<br>L<sub>2</sub> = {xy | x,y ∈ (a+b)<sup>*</sup>, |x| = |y|, x ≠ y}</p><p>Which one of the following is TRUE?</p><p>(A) L<sub>1</sub> is regular and L<sub>2</sub> is context-free. (B) L<sub>1</sub> is context-free but not regular and L<sub>2</sub> is context-free. (C) Neither L<sub>1</sub> nor L<sub>2</sub> is context-free. (D) L<sub>1</sub> is context-free but L<sub>2</sub> is not context-free.</p></div>
+ <div class="text"><p>L<sub>1</sub>: x can shrink to its last symbol c. If x = uc, then wxyx = (wu) c (yu) c, with wu and yu non-empty. So L<sub>1</sub> is the set of strings of length at least 4 whose last symbol also appears somewhere from the second position to the third from the end: regular. L<sub>2</sub> is the set of even-length strings whose two halves differ. That is context-free: such a string is two odd-length pieces whose middle symbols differ (“Context-free languages and pushdown automata, made simple”, Chapter 11). It is not regular, for then {ww}, the even-length strings outside it, would be regular too. So L<sub>1</sub> is regular and L<sub>2</sub> is context-free. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider the following two languages over the alphabet {a, b}:</p><p>L<sub>1</sub> = { αβα | α ∈ {a,b}<sup>+</sup> AND β ∈ {a,b}<sup>+</sup> }<br>L<sub>2</sub> = { αβα | α ∈ {a}<sup>+</sup> AND β ∈ {a,b}<sup>+</sup> }</p><p>Which ONE of the following statements is CORRECT?</p><p>(A) Both L<sub>1</sub> and L<sub>2</sub> are regular languages. (B) L<sub>1</sub> is a regular language but L<sub>2</sub> is not a regular language. (C) L<sub>1</sub> is not a regular language but L<sub>2</sub> is a regular language. (D) Neither L<sub>1</sub> nor L<sub>2</sub> is a regular language.</p></div>
+ <div class="text"><p>L<sub>2</sub>: α is a block of a’s, a<sup>k</sup>, and a<sup>k</sup>βa<sup>k</sup> = a(a<sup>k−1</sup>βa<sup>k−1</sup>)a. So every string of L<sub>2</sub> is a y a with y non-empty, and every such string is in L<sub>2</sub>, with α = a: L<sub>2</sub> = a(a + b)<sup>+</sup>a, regular. L<sub>1</sub> does not collapse: α must be a non-empty start of the string that is also its end, with something between, and ab<sup>i</sup>ab<sup>j</sup> is in L<sub>1</sub> exactly when i &gt; j. A DFA would have to compare i with j, so L<sub>1</sub> is not regular. <strong>Answer: (C)</strong>.</p></div>
+ <h3>Counting</h3>
+ <div class="text"><p>Counting modulo a number is regular: n<sub>a</sub>(w) ≡ 2 (mod 7) needs 7 states, and two such conditions together need 7 × 9 = 63 states, by the product construction. Comparing two counts that can grow without limit is not regular. But a condition that looks like a comparison can still be regular when the difference between the counts cannot grow. For example, a string over {a, b} has as many ab’s as ba’s exactly when it is empty or begins and ends with the same symbol, since the ab’s and ba’s alternate along the string.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Let Σ = {a, b, c}. For x ∈ Σ<sup>*</sup>, and α ∈ Σ, let #<sub>α</sub>(x) denote the number of occurrences of α in x.</p><p>Which one or more of the following option(s) define(s) regular language(s)?</p><p>(A) {a<sup>m</sup> b<sup>n</sup> | m, n ≥ 0} (B) {a, b}<sup>*</sup> ∩ {a<sup>m</sup> b<sup>n</sup> c<sup>m − n</sup> | m ≥ n ≥ 0} (C) {w | w ∈ {a, b}<sup>*</sup>, #<sub>a</sub>(w) ≡ 2 (mod 7), and #<sub>b</sub>(w) ≡ 3 (mod 9)} (D) {w | w ∈ {a, b}<sup>*</sup>, #<sub>a</sub>(w) ≡ 2 (mod 7), and #<sub>a</sub>(w) = #<sub>b</sub>(w)}</p></div>
+ <div class="text"><p>(A) is a*b*: regular. (B): intersecting with {a, b}* keeps only the strings with no c, so m − n = 0, which leaves {a<sup>n</sup>b<sup>n</sup>}: not regular. (C): one counter of a’s modulo 7 and one of b’s modulo 9, a DFA with 63 states: regular. (D): n<sub>a</sub>(w) = n<sub>b</sub>(w) is an unbounded comparison. If (D) were regular, so would be its intersection with a*b*, {a<sup>k</sup>b<sup>k</sup> | k ≡ 2 (mod 7)}, which is not. <strong>Answer: (A), (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Let L<sub>1</sub>={w∈{0,1}<sup>*</sup> | w has at least as many occurrences of (110)’s as (011)’s}. Let L<sub>2</sub>={w∈{0,1}<sup>*</sup> | w has at least as many occurrences of (000)’s as (111)’s}. Which one of the following is TRUE?</p><p>(A) L<sub>1</sub> is regular but not L<sub>2</sub> (B) L<sub>2</sub> is regular but not L<sub>1</sub> (C) Both L<sub>1</sub> and L<sub>2</sub> are regular (D) Neither L<sub>1</sub> nor L<sub>2</sub> are regular</p></div>
+ <div class="text"><p>Look at where 110 and 011 can occur. Each 110 marks the end of a block of two or more 1’s that is followed by a 0, and each 011 marks the start of such a block that has a 0 before it. A block with a 0 on both sides gives one of each. Only a block at the very start of the string, or at its very end, can be unmatched. So the number of 110’s minus the number of 011’s is always −1, 0 or 1, and it is −1 exactly when the string ends with a 0 and two or more 1’s but does not begin with two or more 1’s and a 0. A DFA can check that: L<sub>1</sub> is regular.</p>
+ <p>For 000 and 111 there is no such link: 0<sup>k+2</sup> has k occurrences of 000, as many as one likes. 0<sup>k+2</sup>1<sup>j+2</sup> is in L<sub>2</sub> exactly when k ≥ j, so after reading 0<sup>k+2</sup> a DFA would have to remember k: L<sub>2</sub> is not regular. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Shrink the parts that must match, and let the free parts absorb the rest. If only a bounded check is left, such as “the first symbol equals the last”, the language is regular.</p></div>
+ <div class="box trap"><b>Trap</b><p>Collapse works only when the shortened parts still match. In wxw<sup>R</sup> the first symbol of w meets the last symbol of the string, so it collapses; in αβα over {a, b} the first symbol of α meets a symbol in the middle, so it does not.</p></div>
+ <div class="box key"><b>Remember</b><p>Regular means bounded memory while reading once: counts modulo k, the last few symbols, a fixed pattern. Unbounded counts, copies, palindromes and non-periodic lengths are not regular, unless a free part lets the language collapse.</p></div>
+</div></section>
+
+<!-- ============ 9 IS IT CONTEXT-FREE? ============ -->
+<section id="cfl" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Is it context-free?</h2>
+ <div class="text"><p>A PDA has one stack and reads the string once. So the question is: can the checking be done with one stack, reading from left to right?</p></div>
+ <h3>Nested and crossing matches</h3>
+ <div class="text"><p>Draw an arc between each pair of positions that must match. If the arcs nest, like brackets, one stack is enough: push at the left end of an arc and pop at its right end. If two families of arcs cross, one stack cannot do it: when the symbol for the second family is needed, it is buried under the first.</p></div>
+ <figure><div id="fig-cross"></div><figcaption>aabbccdd read two ways. As a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup> the arcs nest, and a stack checks them; as a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup> they cross.</figcaption></figure>
+ <table class="stack">
+  <thead><tr><th>Pattern</th><th>Examples</th><th>Context-free?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Pattern">One count against another</td><td data-l="Examples">a<sup>n</sup>b<sup>n</sup>, a<sup>n</sup>b<sup>2n</sup>, a<sup>m</sup>b<sup>n</sup> with m ≠ n</td><td data-l="Context-free?">Yes</td></tr>
+   <tr><td data-l="Pattern">Nested matches</td><td data-l="Examples">a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>, ww<sup>R</sup>, wcw<sup>R</sup></td><td data-l="Context-free?">Yes</td></tr>
+   <tr><td data-l="Pattern">Matches side by side</td><td data-l="Examples">a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup>, ww<sup>R</sup>xx<sup>R</sup></td><td data-l="Context-free?">Yes</td></tr>
+   <tr><td data-l="Pattern">Sums</td><td data-l="Examples">a<sup>m</sup>b<sup>n</sup>c<sup>m+n</sup>; a<sup>i</sup>b<sup>j</sup>c<sup>k</sup>d<sup>ℓ</sup> with i + j = k + ℓ</td><td data-l="Context-free?">Yes</td></tr>
+   <tr><td data-l="Pattern">A union of options</td><td data-l="Examples">a<sup>n</sup>b<sup>i</sup> with i = n or i = 2n</td><td data-l="Context-free?">Yes, when each option is</td></tr>
+   <tr><td data-l="Pattern">Crossing matches</td><td data-l="Examples">a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, ww, a<sup>m</sup>b<sup>n</sup>a<sup>m</sup>b<sup>n</sup></td><td data-l="Context-free?">No</td></tr>
+   <tr><td data-l="Pattern">Three counts tied together</td><td data-l="Examples">a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, 0<sup>p</sup>1<sup>p</sup>0<sup>p</sup>, a<sup>n</sup>b<sup>n</sup>c<sup>2n</sup></td><td data-l="Context-free?">No</td></tr>
+   <tr><td data-l="Pattern">Products, squares, powers</td><td data-l="Examples">a<sup>m</sup>b<sup>n</sup>c<sup>mn</sup>, {a<sup>n<sup>2</sup></sup>}, {a<sup>2<sup>n</sup></sup>}</td><td data-l="Context-free?">No</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2015</b><p>Which of the following languages are context-free?</p><p>L<sub>1</sub> = {a<sup>m</sup> b<sup>n</sup> a<sup>n</sup> b<sup>m</sup> | m, n ≥ 1}<br>L<sub>2</sub> = {a<sup>m</sup> b<sup>n</sup> a<sup>m</sup> b<sup>n</sup> | m, n ≥ 1}<br>L<sub>3</sub> = {a<sup>m</sup> b<sup>n</sup> | m = 2n + 1}</p><p>(A) L<sub>1</sub> and L<sub>2</sub> only (B) L<sub>1</sub> and L<sub>3</sub> only (C) L<sub>2</sub> and L<sub>3</sub> only (D) L<sub>3</sub> only</p></div>
+ <div class="text"><p>L<sub>1</sub> = a<sup>m</sup>b<sup>n</sup>a<sup>n</sup>b<sup>m</sup>: the outer a’s match the last b’s, and the inner b’s match the inner a’s. The arcs nest, so it is context-free: S → aSb | aTb, T → bTa | ba. L<sub>2</sub> = a<sup>m</sup>b<sup>n</sup>a<sup>m</sup>b<sup>n</sup>: the a-blocks match each other and the b-blocks each other, and the two families of arcs cross: not context-free. L<sub>3</sub>: m = 2n + 1 means two a’s for each b and one a more, S → aaSb | a: context-free. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>Which one of the following languages over Σ = {a, b} is NOT context-free?</p><p>(A) {ww<sup>R</sup> | w ∈ {a, b}<sup>*</sup>} (B) {wa<sup>n</sup>b<sup>n</sup>w<sup>R</sup> | w ∈ {a, b}<sup>*</sup>, n ≥ 0} (C) {wa<sup>n</sup>w<sup>R</sup>b<sup>n</sup> | w ∈ {a, b}<sup>*</sup>, n ≥ 0} (D) {a<sup>n</sup>b<sup>i</sup> | i ∈ {n, 3n, 5n}, n ≥ 0}</p></div>
+ <div class="text"><p>(A), ww<sup>R</sup>, is nested: context-free. (B): a<sup>n</sup>b<sup>n</sup> sits inside w…w<sup>R</sup>, so the arcs nest: a PDA pushes w, pushes the a’s, pops them against the b’s, then pops w against w<sup>R</sup>, guessing where w ends. Context-free. (C): the a’s must match the b’s at the very end, across w<sup>R</sup>, while w matches w<sup>R</sup> across the a’s, so the two families cross: not context-free. (D) is the union of a<sup>n</sup>b<sup>n</sup>, a<sup>n</sup>b<sup>3n</sup> and a<sup>n</sup>b<sup>5n</sup>, each context-free, so it is context-free. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>For a string w, we define w<sup>R</sup> to be the reverse of w. For example, if w = 01101 then w<sup>R</sup> = 10110.</p><p>Which of the following languages is/are context-free?</p><p>(A) {w x w<sup>R</sup> x<sup>R</sup> | w, x ∈ {0, 1}<sup>*</sup>} (B) {w w<sup>R</sup> x x<sup>R</sup> | w, x ∈ {0, 1}<sup>*</sup>} (C) {w x w<sup>R</sup> | w, x ∈ {0, 1}<sup>*</sup>} (D) {w x x<sup>R</sup> w<sup>R</sup> | w, x ∈ {0, 1}<sup>*</sup>}</p></div>
+ <div class="text"><p>(A): w matches w<sup>R</sup> across x, and x matches x<sup>R</sup> across w<sup>R</sup>; the arcs cross, so it is not context-free. (B): two even palindromes side by side, S → PP with P → 0P0 | 1P1 | ε: context-free. (C): w = ε is allowed, so every string x is in the language: it is {0, 1}*, regular and so context-free. (D): wxx<sup>R</sup>w<sup>R</sup> = (wx)(wx)<sup>R</sup>, the even palindromes: context-free. <strong>Answer: (B), (C), (D)</strong>.</p></div>
+ <h3>Sums, products and signed counts</h3>
+ <div class="text"><p>A stack can add and compare. For a<sup>m</sup>b<sup>n</sup>c<sup>m+n</sup>, write c<sup>m+n</sup> as c<sup>n</sup>c<sup>m</sup>: the first n c’s match the b’s and the rest match the a’s, nested. For a<sup>i</sup>b<sup>j</sup>c<sup>k</sup>d<sup>ℓ</sup> with i + j = k + ℓ, push for each a and b and pop for each c and d. When the symbols to be matched alternate, as in i + k = j + ℓ, let a and c count +1 and b and d count −1: the string is in the language when the total ends at 0. The stack holds the running total, as A’s when it is above 0 and as B’s when it is below, just as for equal numbers of a’s and b’s in any order. A stack cannot multiply: conditions like mn = p + q, or lengths that are squares, are out of its reach.</p></div>
+ <div class="box key"><b>GATE 2018</b><p>Consider the following languages:</p><p>I. {a<sup>m</sup> b<sup>n</sup> c<sup>p</sup> d<sup>q</sup> | m + p = n + q, where m, n, p, q ≥ 0}<br>II. {a<sup>m</sup> b<sup>n</sup> c<sup>p</sup> d<sup>q</sup> | m = n and p = q, where m, n, p, q ≥ 0}<br>III. {a<sup>m</sup> b<sup>n</sup> c<sup>p</sup> d<sup>q</sup> | m = n = p and p ≠ q, where m, n, p, q ≥ 0}<br>IV. {a<sup>m</sup> b<sup>n</sup> c<sup>p</sup> d<sup>q</sup> | mn = p + q, where m, n, p, q ≥ 0}</p><p>Which of the languages above are context-free?</p><p>(A) I and IV only (B) I and II only (C) II and III only (D) II and IV only</p></div>
+ <div class="text"><p>I: m + p = n + q. Count +1 for each a and c and −1 for each b and d; the string is in I exactly when the count ends at 0, which a PDA tracks on its stack: context-free. II: m = n and p = q, two matches side by side, a<sup>m</sup>b<sup>m</sup> then c<sup>p</sup>d<sup>p</sup>: context-free. III: m = n = p ties three counts together. Its strings with q = 0 are a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> with n ≥ 1; if III were context-free, so would be its intersection with a*b*c*, which is that language. Not context-free. IV: mn = p + q is a product; its strings with q = 0 are a<sup>m</sup>b<sup>n</sup>c<sup>mn</sup>, which no PDA can check. Not context-free. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Let Σ = {a, b, c, d} and let L = {a<sup>i</sup> b<sup>j</sup> c<sup>k</sup> d<sup>ℓ</sup> | i, j, k, ℓ ≥ 0}.</p><p>Which of the following constraints ensure(s) that the language L is context-free?</p><p>(A) i + k = j + ℓ (B) i = k and j = ℓ (C) i = ℓ and j = k (D) i + j = k + ℓ</p></div>
+ <div class="text"><p>(A): i + k = j + ℓ is GATE 2018’s language I with new letters: +1 for each a and c, −1 for each b and d, context-free. (B): the a’s match the c’s and the b’s match the d’s, and the arcs cross: not context-free. (C): the a’s match the d’s outside and the b’s match the c’s inside, nested: S → aSd | T, T → bTc | ε, context-free. (D): i + j = k + ℓ, push for each a and b and pop for each c and d: context-free. <strong>Answer: (A), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider the following two languages over the alphabet {a, b, c}, where m and n are natural numbers.</p><p>L<sub>1</sub> = {a<sup>m</sup> b<sup>m</sup> c<sup>m+n</sup> | m, n ≥ 1}<br>L<sub>2</sub> = {a<sup>m</sup> b<sup>n</sup> c<sup>m+n</sup> | m, n ≥ 1}</p><p>Which ONE of the following statements is CORRECT?</p><p>(A) Both L<sub>1</sub> and L<sub>2</sub> are context-free languages. (B) L<sub>1</sub> is a context-free language but L<sub>2</sub> is not a context-free language. (C) L<sub>1</sub> is not a context-free language but L<sub>2</sub> is a context-free language. (D) Neither L<sub>1</sub> nor L<sub>2</sub> are context-free languages.</p></div>
+ <div class="text"><p>L<sub>2</sub> = a<sup>m</sup>b<sup>n</sup>c<sup>m+n</sup>: the c’s match the b’s and then the a’s, nested: S → aSc | aTc, T → bTc | bc. Context-free. L<sub>1</sub> = a<sup>m</sup>b<sup>m</sup>c<sup>m+n</sup> with n ≥ 1 needs as many b’s as a’s and more c’s than a’s: three counts tied together. In the pumping lemma, take a<sup>p</sup>b<sup>p</sup>c<sup>p+1</sup>. A pumped piece lies within p symbols, so it cannot touch both the a’s and the c’s. If it changes the a’s or the b’s but not both equally, the a’s and b’s no longer match. If it adds the same number to both, pumping up leaves too few c’s. If it touches only the b’s and c’s, pumping down removes b’s or c’s, and either the b’s fall short of the a’s or the c’s no longer outnumber them. So L<sub>1</sub> is not context-free. <strong>Answer: (C)</strong>.</p></div>
+ <h3>Languages over one letter</h3>
+ <div class="text"><p>Over a single letter, context-free is no more than regular: every context-free language over {a} is regular. So {a<sup>n<sup>2</sup></sup>}, {a<sup>2<sup>n</sup></sup>} and {a<sup>p</sup> | p is prime}, which are not regular because their lengths have growing gaps (Chapter 8), are not context-free either. They are context-sensitive, and so recursive.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of the following is true for the language {a<sup>p</sup> | p is a prime}?</p><p>(A) It is not accepted by a Turing Machine (B) It is regular but not context-free (C) It is context-free but not regular (D) It is neither regular nor context-free, but accepted by a Turing machine</p></div>
+ <div class="text"><p>The language is over one letter, and a context-free language over one letter is regular. It is not regular (Chapter 8), so it is not context-free either, which rules out (B) and (C). A TM can test whether the length is prime by trying every possible divisor, a test that always halts, so the language is recursive and a TM accepts it: (A) is false. <strong>Answer: (D)</strong>.</p></div>
+ <h3>Intersect to expose</h3>
+ <div class="text"><p>Intersecting with a regular language often shows what a language really is, since every class here is closed under intersection with a regular language. It works both ways. To show L is not context-free, find a regular R such that L ∩ R is a known non-context-free language, as for GATE 2018’s III above. And an intersection in the question itself can make a language much simpler than either part.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Let L = L<sub>1</sub> ∩ L<sub>2</sub>, where L<sub>1</sub> and L<sub>2</sub> are languages as defined below:</p><p>L<sub>1</sub> = {a<sup>m</sup> b<sup>m</sup> c a<sup>n</sup> b<sup>n</sup> | m, n ≥ 0}<br>L<sub>2</sub> = {a<sup>i</sup> b<sup>j</sup> c<sup>k</sup> | i, j, k ≥ 0}</p><p>Then L is</p><p>(A) not recursive. (B) regular. (C) context-free but not regular. (D) recursively enumerable but not context-free.</p></div>
+ <div class="text"><p>A string of L<sub>1</sub> is a<sup>m</sup>b<sup>m</sup>ca<sup>n</sup>b<sup>n</sup>, and to be in L<sub>2</sub> = a*b*c*, nothing but c’s may follow the c: so n = 0. L = {a<sup>m</sup>b<sup>m</sup>c | m ≥ 0}, which is context-free, S → Tc with T → aTb | ε, and not regular, since a DFA would have to count the a’s. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Draw the arcs between the parts that must match. Nested or side by side is context-free; crossing, or three counts tied together, is not. Sums are fine, products are not.</p></div>
+ <div class="box trap"><b>Trap</b><p>A free part can make a language far simpler than its formula: in {wxw<sup>R</sup> | w, x ∈ Σ*}, w can be ε, so the language is all of Σ*. Always look for the collapses of Chapter 8 before drawing arcs.</p></div>
+ <div class="box key"><b>Remember</b><p>One stack handles nested matches, one count against another, and sums. Crossing matches, ww, three tied counts, products and non-periodic lengths over one letter are not context-free. Over one letter, context-free means regular.</p></div>
+</div></section>
+
+<!-- ============ 10 PLACING A LANGUAGE ============ -->
+<section id="placing" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Placing a language: mixed questions</h2>
+ <div class="text"><p>GATE often lists a few languages with claims about each: regular, deterministic context-free, context-free, recursive. Asking the same questions in the same order settles them quickly.</p></div>
+ <h3>The method</h3>
+ <table class="stack">
+  <thead><tr><th>Step</th><th>Ask</th><th>If yes</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Step">1</td><td data-l="Ask">Can a free part collapse? Does an intersection cut the language down? Is n = 0 allowed?</td><td data-l="If yes">Carry on with the simpler language</td></tr>
+   <tr><td data-l="Step">2</td><td data-l="Ask">Can it be checked with bounded memory, reading once?</td><td data-l="If yes">Regular</td></tr>
+   <tr><td data-l="Step">3</td><td data-l="Ask">With one stack, never guessing?</td><td data-l="If yes">Deterministic context-free</td></tr>
+   <tr><td data-l="Step">4</td><td data-l="Ask">With one stack, guessing allowed?</td><td data-l="If yes">Context-free</td></tr>
+   <tr><td data-l="Step">5</td><td data-l="Ask">By a program that always halts?</td><td data-l="If yes">Recursive, and nearly always context-sensitive</td></tr>
+   <tr><td data-l="Step">6</td><td data-l="Ask">Only by a search that may never end, such as “wait until M accepts”?</td><td data-l="If yes">RE</td></tr>
+   <tr><td data-l="Step">7</td><td data-l="Ask">Is it the complement of an RE language that is not recursive?</td><td data-l="If yes">Not RE</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Stop at the first yes. The classes are nested, so a language placed at one step also belongs to every class below it in the table: a regular language is also deterministic context-free, context-free, context-sensitive, recursive and RE. That is why “L is recursive” is a true statement about a<sup>n</sup>b<sup>n</sup>, and why “L is context-free but not regular” is false about a regular L.</p></div>
+ <h3>Deterministic or not</h3>
+ <div class="text"><p>A PDA is deterministic when it never has to guess. A marker that shows where the middle is, as in wcw<sup>R</sup> or 0<sup>i</sup>21<sup>i</sup>, removes the need to guess; without it, ww<sup>R</sup> needs a guess of where the middle is. In {a<sup>n</sup>b<sup>n</sup>} ∪ {a<sup>n</sup>b<sup>2n</sup>} the PDA must decide, while still reading a’s, whether to push one or two symbols for each, so that language is context-free but not deterministic. One more test: the complement of a DCFL is a DCFL, so if a language’s complement is not context-free, the language is not deterministic context-free. The complement of ww is context-free, but not deterministic, because ww is not context-free.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>The language L = {0<sup>i</sup> 2 1<sup>i</sup> | i ≥ 0} over the alphabet {0, 1, 2} is</p><p>(A) not recursive. (B) is recursive and is a deterministic CFL. (C) is a regular language. (D) is not a deterministic CFL but a CFL.</p></div>
+ <div class="text"><p>A deterministic PDA pushes a symbol for each 0 and, after the 2, pops one for each 1, accepting when the stack is back to its bottom symbol. The 2 marks the middle, so it never has to guess. So L is a DCFL, hence context-free and recursive. It is not regular, since a DFA would have to count the 0’s. So (A), (C) and (D) are false. <strong>Answer: (B)</strong>.</p></div>
+ <h3>Common languages and their classes</h3>
+ <table class="stack">
+  <thead><tr><th>Language</th><th>Smallest class</th><th>Why not the class before</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language">a*b*; strings ending in ab; n<sub>b</sub>(w) ≡ 1 (mod 3)</td><td data-l="Smallest class">Regular</td><td data-l="Why not the class before">—</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>; a<sup>m</sup>b<sup>n</sup> with m ≠ n; wcw<sup>R</sup>; 0<sup>i</sup>21<sup>i</sup></td><td data-l="Smallest class">DCFL</td><td data-l="Why not the class before">An unbounded count or string to remember</td></tr>
+   <tr><td data-l="Language">ww<sup>R</sup>; {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}; the complement of ww</td><td data-l="Smallest class">CFL</td><td data-l="Why not the class before">A PDA must guess</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>; ww; {a<sup>p</sup> | p is prime}; a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup></td><td data-l="Smallest class">CSL</td><td data-l="Why not the class before">Three tied counts, copies, crossing matches, arithmetic</td></tr>
+   <tr><td data-l="Language">A<sub>TM</sub></td><td data-l="Smallest class">RE</td><td data-l="Why not the class before">No decider exists (Chapter 7)</td></tr>
+   <tr><td data-l="Language">The complement of A<sub>TM</sub>; L<sub>d</sub></td><td data-l="Smallest class">None: not RE</td><td data-l="Why not the class before">No TM accepts it</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2011</b><p>Consider the languages L1, L2 and L3 as given below.</p><p>L1 = {0<sup>p</sup> 1<sup>q</sup> | p, q ∈ ℕ},</p><p>L2 = {0<sup>p</sup> 1<sup>q</sup> | p, q ∈ ℕ and p = q} and</p><p>L3 = {0<sup>p</sup> 1<sup>q</sup> 0<sup>r</sup> | p, q, r ∈ ℕ and p = q = r}.</p><p>Which of the following statements is NOT TRUE?</p><p>(A) Push Down Automata (PDA) can be used to recognize L1 and L2 (B) L1 is a regular language (C) All the three languages are context free (D) Turing machines can be used to recognize all the languages</p></div>
+ <div class="text"><p>L1 = 0*1* is regular. L2 = 0<sup>p</sup>1<sup>p</sup> is context-free but not regular. L3 = 0<sup>p</sup>1<sup>p</sup>0<sup>p</sup> ties three counts together, so it is not context-free. (A) is true: PDAs accept every context-free language, regular ones included. (B) is true. (C) is false, because of L3. (D) is true: all three are recursive. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the following languages.</p><p>L<sub>1</sub> = {a<sup>p</sup> | p is a prime number}<br>L<sub>2</sub> = {a<sup>n</sup> b<sup>m</sup> c<sup>2m</sup> | n ≥ 0, m ≥ 0}<br>L<sub>3</sub> = {a<sup>n</sup> b<sup>n</sup> c<sup>2n</sup> | n ≥ 0}<br>L<sub>4</sub> = {a<sup>n</sup> b<sup>n</sup> | n ≥ 1}</p><p>Which of the following are CORRECT?</p><p>I. L<sub>1</sub> is context-free but not regular.<br>II. L<sub>2</sub> is not context-free.<br>III. L<sub>3</sub> is not context-free but recursive.<br>IV. L<sub>4</sub> is deterministic context-free.</p><p>(A) I, II and IV only (B) II and III only (C) I and IV only (D) III and IV only</p></div>
+ <div class="text"><p>I: L<sub>1</sub>, the primes written in unary, is not context-free (Chapter 9): false. II: L<sub>2</sub> = a<sup>n</sup>b<sup>m</sup>c<sup>2m</sup> is context-free, since the a’s are free and two c’s match each b: S → aS | T, T → bTcc | ε. So “L<sub>2</sub> is not context-free” is false. III: L<sub>3</sub> = a<sup>n</sup>b<sup>n</sup>c<sup>2n</sup> ties three counts together, so it is not context-free, and a TM checks it and always halts, so it is recursive: true. IV: L<sub>4</sub> = a<sup>n</sup>b<sup>n</sup> with n ≥ 1 has a deterministic PDA: true. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2022</b><p>Consider the following languages:</p><p>L<sub>1</sub> = {ww | w ∈ {a, b}<sup>*</sup>}<br>L<sub>2</sub> = {a<sup>n</sup> b<sup>n</sup> c<sup>m</sup> | m, n ≥ 0}<br>L<sub>3</sub> = {a<sup>m</sup> b<sup>n</sup> c<sup>n</sup> | m, n ≥ 0}</p><p>Which of the following statements is/are FALSE?</p><p>(A) L<sub>1</sub> is not context-free but L<sub>2</sub> and L<sub>3</sub> are deterministic context-free. (B) Neither L<sub>1</sub> nor L<sub>2</sub> is context-free. (C) L<sub>2</sub>, L<sub>3</sub> and L<sub>2</sub> ∩ L<sub>3</sub> all are context-free. (D) Neither L<sub>1</sub> nor its complement is context-free.</p></div>
+ <div class="text"><p>L<sub>1</sub> = ww is not context-free. L<sub>2</sub> = a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> and L<sub>3</sub> = a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> are each one match with a free block beside it, and both are deterministic context-free. So (A) is true. (B) is false: L<sub>2</sub> is context-free. (C) is false: L<sub>2</sub> ∩ L<sub>3</sub> = a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, which is not context-free. (D) is false: the complement of ww is context-free (“Context-free languages and pushdown automata, made simple”, Chapter 11). The question asks for the false statements. <strong>Answer: (B), (C), (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Place the language first, at the lowest step that fits, and only then read the options. A claim about a larger class is then true automatically, and a claim of “not” a larger class is false automatically.</p></div>
+ <div class="box trap"><b>Trap</b><p>“Recursive” is not a weaker claim to be avoided. Every context-free language is recursive, so “L is recursive” is true of a<sup>n</sup>b<sup>n</sup>. Read each option as a separate claim, and check whether it says “but not”.</p></div>
+ <div class="box key"><b>Remember</b><p>Simplify, then ask in order: bounded memory (regular), one stack without guessing (DCFL), one stack (CFL), a program that always halts (recursive, usually CSL), a search that may not end (RE). Every class contains the ones before it.</p></div>
+</div></section>
+
+<!-- ============ 11 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>Turing machine</td><td>A finite control and an unlimited tape. δ(q, a) = (p, X, D): write X, move D (L or R), go to p.</td></tr>
+   <tr><td>Three outcomes</td><td>Halts in an accepting state: accept. Halts in any other state: reject. It may also run forever.</td></tr>
+   <tr><td>Configuration</td><td>u q v: the tape holds uv, the state is q, and the head is on the first symbol of v. One move is ⊢.</td></tr>
+   <tr><td>Reading a TM</td><td>Follow one pass: what it marks, where it turns back, and what its last state checks.</td></tr>
+   <tr><td>Church–Turing thesis</td><td>Turing machines can carry out every algorithm.</td></tr>
+   <tr><td>The a<sup>n</sup>b<sup>n</sup> machine</td><td>Mark an a as X and the first b as Y, then return. Each pass takes 2n + 1 moves; in all 2n<sup>2</sup> + 2n + 1, so 13 for aabb.</td></tr>
+   <tr><td>a<sup>n</sup>b<sup>n</sup>c<sup>n</sup></td><td>One more state: each pass marks an a, a b and a c. No PDA can do it.</td></tr>
+   <tr><td>Writes, then moves</td><td>Under a → X, R the X goes into the cell the head is leaving.</td></tr>
+   <tr><td>Computable function</td><td>A TM always halts with f(x) on its tape. Unary addition turns 1<sup>m</sup>01<sup>n</sup> into 1<sup>m+n</sup> in m + n + 3 moves.</td></tr>
+   <tr><td>Variants</td><td>More tapes, tracks, a two-way tape, a stay move, guessing: the same languages. k tapes: t moves become O(t<sup>2</sup>); guessing: 2<sup>O(t)</sup>.</td></tr>
+   <tr><td>Nondeterminism</td><td>Adds power to PDAs only. Not to finite automata, not to TMs; unknown for LBAs.</td></tr>
+   <tr><td>Two stacks</td><td>A PDA with two stacks is as strong as a TM, and so are a queue machine and a two-counter machine.</td></tr>
+   <tr><td>Weak TMs</td><td>A TM that never writes, or never moves left, accepts only regular languages.</td></tr>
+   <tr><td>Universal TM</td><td>Runs any M from its code ⟨M⟩. Its language A<sub>TM</sub> = {⟨M, w⟩ | M accepts w} is RE.</td></tr>
+   <tr><td>Recursive</td><td>A decider halts on every input and accepts exactly L. Also called decidable.</td></tr>
+   <tr><td>Recursively enumerable</td><td>A recognizer accepts exactly L and may run forever on other strings. Also Turing-recognizable, semi-decidable, type 0.</td></tr>
+   <tr><td>Recursive inside RE</td><td>Every recursive language is RE. A<sub>TM</sub> is RE but not recursive.</td></tr>
+   <tr><td>Enumerators</td><td>RE: some enumerator prints L, by dovetailing. Recursive: printed in order of length, then dictionary order.</td></tr>
+   <tr><td>The complement theorem</td><td>L is recursive if and only if L and <span class="ol">L</span> are both RE: run the two recognizers in turns.</td></tr>
+   <tr><td>L and its complement</td><td>Both recursive; one RE but not recursive and the other not RE; or neither RE. Never both RE without being recursive.</td></tr>
+   <tr><td>Subsets</td><td>A subset of a regular language can be anything: {0, 1}* holds A<sub>TM</sub>.</td></tr>
+   <tr><td>Functions</td><td>A total f is computable if and only if {x#f(x)} is recursive: GATE 2017’s key is (A).</td></tr>
+   <tr><td>LBA</td><td>A nondeterministic TM confined to its input, between ¢ and $. LBAs accept the CSLs.</td></tr>
+   <tr><td>CSG</td><td>No production shrinks: |α| ≤ |β|. For a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>: S → aSBC | aBC, CB → BC, aB → ab, bB → bb, bC → bc, cC → cc.</td></tr>
+   <tr><td>CSLs are recursive</td><td>An LBA has at most s × (n + 2) × t<sup>n</sup> configurations, so a decider can explore them all.</td></tr>
+   <tr><td>Chomsky hierarchy</td><td>Type 0: RE, TMs. Type 1: CSLs, LBAs. Type 2: CFLs, PDAs. Type 3: regular, finite automata.</td></tr>
+   <tr><td>The chain</td><td>Regular ⊂ DCFL ⊂ CFL ⊂ CSL ⊂ recursive ⊂ RE ⊂ all languages. Witnesses: a<sup>n</sup>b<sup>n</sup>, ww<sup>R</sup>, a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, a diagonal language, A<sub>TM</sub>, L<sub>d</sub>.</td></tr>
+   <tr><td>Complement</td><td>Closed: regular, DCFL, CSL, recursive. Not closed: CFL, RE.</td></tr>
+   <tr><td>CFL closure</td><td>Union, concatenation, star, reversal, homomorphism. Not intersection, not complement.</td></tr>
+   <tr><td>DCFL closure</td><td>Complement and intersection with a regular language. Not union, intersection, concatenation, star or reversal.</td></tr>
+   <tr><td>RE closure</td><td>Union, intersection, concatenation, star, homomorphism. Not complement, not difference.</td></tr>
+   <tr><td>Recursive and CSL closure</td><td>Union, intersection, complement, concatenation, star, reversal. Not homomorphism.</td></tr>
+   <tr><td>Intersection with a regular language</td><td>Every class in the chain is closed under it.</td></tr>
+   <tr><td>Differences</td><td>L<sub>1</sub> − L<sub>2</sub> = L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span>. RE minus recursive is RE; recursive minus RE may not be RE.</td></tr>
+   <tr><td>Complements by class</td><td>Of a CFL: a CSL, so recursive. Of a recursive language: recursive. Of an RE language that is not recursive: not RE.</td></tr>
+   <tr><td>“Not closed”</td><td>Means “not always”. GATE asks what is necessarily true; one example settles it.</td></tr>
+   <tr><td>Countable</td><td>Can be listed: Σ* by length, then dictionary order; pairs by their sum; TMs, programs, grammars; the RE languages.</td></tr>
+   <tr><td>Positions in a list</td><td>(i, j) is at (i + j)(i + j + 1)/2 + i + 1. A string of length n over {a, b} is at 2<sup>n</sup> + v, with a = 0, b = 1.</td></tr>
+   <tr><td>Uncountable</td><td>2<sup>Σ*</sup>, all languages; infinite 0/1 sequences; subsets of ℕ; the reals. Cantor’s diagonal argument.</td></tr>
+   <tr><td>Uncountable minus countable</td><td>Still uncountable: the non-regular languages, the non-RE languages.</td></tr>
+   <tr><td>Not RE</td><td>Countably many TMs, uncountably many languages. L<sub>d</sub> = {s<sub>i</sub> | M<sub>i</sub> does not accept s<sub>i</sub>} is not RE.</td></tr>
+   <tr><td>The memory test</td><td>Regular: bounded memory while reading once, such as counts modulo k. Not: unbounded counts, copies, palindromes.</td></tr>
+   <tr><td>One letter</td><td>A unary language is regular when its lengths repeat with a fixed period from some point on; a unary CFL is regular. Primes, squares, powers of 2: not CF.</td></tr>
+   <tr><td>Collapse</td><td>Shrink what must match; free parts absorb the rest. {wxw<sup>R</sup> | w, x ≠ ε}: length at least 3, same first and last symbol. a<sup>n</sup>wa<sup>n</sup> with n ≥ 0: Σ*.</td></tr>
+   <tr><td>No collapse</td><td>αβα over {a, b} and ww<sup>R</sup>x: shortening breaks the match, so not regular.</td></tr>
+   <tr><td>Bounded differences</td><td>As many ab’s as ba’s: empty, or the same first and last symbol. 110’s against 011’s: the difference is −1, 0 or 1. Regular.</td></tr>
+   <tr><td>Arcs</td><td>Nested or side by side: context-free. Crossing, or three counts tied together: not.</td></tr>
+   <tr><td>Sums and products</td><td>a<sup>m</sup>b<sup>n</sup>c<sup>m+n</sup>, i + j = k + ℓ, i + k = j + ℓ: context-free. Products such as mn = p + q: not.</td></tr>
+   <tr><td>Intersect to expose</td><td>If L ∩ a*b*c* = a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, then L is not context-free.</td></tr>
+   <tr><td>Deterministic</td><td>A middle marker, as in wcw<sup>R</sup> or 0<sup>i</sup>21<sup>i</sup>, removes the guess. ww<sup>R</sup> and a<sup>n</sup>b<sup>n</sup> ∪ a<sup>n</sup>b<sup>2n</sup> need one.</td></tr>
+   <tr><td>Placing a language</td><td>Simplify, then ask: bounded memory, one stack without guessing, one stack, a program that always halts, a search.</td></tr>
+   <tr><td>Reading the options</td><td>A language belongs to every larger class too: “recursive” is true of every CFL.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>For a closure question, write each language’s class, replace each complement by its class, and read the closure table for the smallest class that holds them all.</p></div>
+ <div class="box trap"><b>Trap</b><p>A collapse can turn an impressive formula into a regular language. Check for free parts before reaching for arcs or the pumping lemma.</p></div>
+ <div class="box key"><b>Remember</b><p>Recursive: halts on every input. RE: accepts, maybe loops. L is recursive if and only if L and <span class="ol">L</span> are RE. Regular ⊂ DCFL ⊂ CFL ⊂ CSL ⊂ recursive ⊂ RE, and only countably many languages are RE.</p></div>
+</div></section>
+
+<!-- ============ 12 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Unless a question says otherwise, a TM has one tape that is infinite to the right, B is the blank, and a TM halts when it has no move. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · Accept, reject or run forever <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A TM M has input alphabet {a, b}, start state q<sub>0</sub>, accepting state q<sub>1</sub> and only these moves:</p>
+  <pre class="calc">δ(q<sub>0</sub>, a) = (q<sub>1</sub>, a, R)
+δ(q<sub>0</sub>, b) = (q<sub>0</sub>, b, R)
+δ(q<sub>0</sub>, B) = (q<sub>0</sub>, B, R)</pre>
+  <p>What does M do on the inputs bba and bb?</p>
+  <ol class="op"><li>(A) It accepts bba and rejects bb</li><li>(B) It accepts bba and runs forever on bb</li><li>(C) It accepts both</li><li>(D) It rejects bba and runs forever on bb</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>On bba, M passes the two b’s in q<sub>0</sub> and then reads the a, which takes it to q<sub>1</sub> after 3 moves. q<sub>1</sub> has no moves, so M halts there and accepts. On bb, M passes the b’s and reaches the blank, and the move on B keeps it in q<sub>0</sub>, moving right over blank after blank, forever. M never rejects anything: L(M) = b*a(a + b)*, the strings with an a, and on every other string it runs forever. So a TM can loop even when its language is regular. Halting is a property of the machine, not of the language.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · After eight moves <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The a<sup>n</sup>b<sup>n</sup> machine of Chapter 1 runs on aaabbb. What is its configuration after 8 moves?</p>
+  <ol class="op"><li>(A) Xq<sub>0</sub>aaYbb</li><li>(B) XXaq<sub>1</sub>Ybb</li><li>(C) XXq<sub>0</sub>aYYb</li><li>(D) XXq<sub>1</sub>aYbb</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The first pass takes 7 moves: q<sub>0</sub> marks the first a as X (1 move), q<sub>1</sub> runs right over the other two a’s (2 moves), marks the first b as Y and steps left (1 move), and q<sub>2</sub> runs left over two a’s (2 moves) and steps right off the X into q<sub>0</sub> (1 move). That gives Xq<sub>0</sub>aaYbb, and move 8 marks the second a: XXq<sub>1</sub>aYbb. (A) comes after 7 moves, (B) after 9, and (C) is the start of the third pass.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Moves on a<sup>5</sup>b<sup>5</sup> <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many moves does the a<sup>n</sup>b<sup>n</sup> machine of Chapter 1 make on a<sup>5</sup>b<sup>5</sup> before it halts?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 61</p>
+  <p>Each of the n passes takes 2n + 1 moves, and the final check takes n + 1 more: one as q<sub>0</sub> reads the first Y and passes to q<sub>3</sub>, n − 1 as q<sub>3</sub> runs over the other Y’s, and one on the blank (Chapter 2). For n = 5 that is 5 × 11 + 6 = 61, which is 2n<sup>2</sup> + 2n + 1.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Adding 3 and 4 <span class="meta">NAT · 1 mark</span></h3>
+  <p>The unary addition machine of Chapter 2 runs on 11101111, that is 1<sup>3</sup>01<sup>4</sup>. How many moves does it make before it halts?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 10</p>
+  <p>It makes m + 1 = 4 moves over the three 1’s and the 0, turning the 0 into a 1; n = 4 more to reach the blank after the last 1; one to step back onto that 1; and one to erase it. 4 + 4 + 1 + 1 = 10, which is m + n + 3, and the tape is left holding 1111111, which is 7.</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · What does it compute? <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A TM has start state q<sub>0</sub>, accepting state q<sub>2</sub> and the moves below. Its input is a binary number that begins with a 0.</p>
+  <pre class="calc">δ(q<sub>0</sub>, 0) = (q<sub>0</sub>, 0, R)
+δ(q<sub>0</sub>, 1) = (q<sub>0</sub>, 1, R)
+δ(q<sub>0</sub>, B) = (q<sub>1</sub>, B, L)
+δ(q<sub>1</sub>, 1) = (q<sub>1</sub>, 0, L)
+δ(q<sub>1</sub>, 0) = (q<sub>2</sub>, 1, R)</pre>
+  <p>What does it leave on the tape for the input 01011?</p>
+  <ol class="op"><li>(A) 01100</li><li>(B) 01010</li><li>(C) 10100</li><li>(D) 01101</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>q<sub>0</sub> runs right to the blank after the number and steps back onto the last digit, in q<sub>1</sub>. q<sub>1</sub> turns 1’s into 0’s, moving left, and the first 0 it meets becomes a 1, which ends the run in q<sub>2</sub>. That is adding 1 in binary: the 1’s at the end become 0’s and the 0 before them becomes a 1. 01011 is 11, and 01100 is 12. The run takes 9 moves: 5 over the digits, 1 on the blank to turn back, 2 changing the two 1’s and 1 changing the 0. The input begins with a 0 so that q<sub>1</sub> always finds one before it reaches the first cell.</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Weaker than a TM <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these machines cannot accept every RE language?</p>
+  <ol class="op"><li>(A) A TM with three tapes</li><li>(B) A PDA with two stacks</li><li>(C) A nondeterministic TM whose head never leaves the cells holding its input</li><li>(D) A nondeterministic TM</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>(C) is a linear bounded automaton (Chapter 5). It accepts only the context-sensitive languages, which are all recursive, so it cannot accept A<sub>TM</sub>, which is RE but not recursive. The other three accept exactly the RE languages (Chapter 3): extra tapes and nondeterminism add speed, not power, and two stacks can hold a TM’s tape, one for each side of the head.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · The same power <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these accept exactly the languages that ordinary TMs accept?</p>
+  <ol class="op"><li>(A) TMs that never move left</li><li>(B) TMs whose tape is infinite in both directions</li><li>(C) TMs that may also leave the head where it is</li><li>(D) Machines with a queue in place of the tape</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C), (D)</p>
+  <p>(A) is the odd one out: a TM that never moves left can never read again what it wrote, so it is no more than a finite automaton and accepts only regular languages. A two-way infinite tape, a stay move and a queue are all among the variants of Chapter 3 that accept exactly what TMs accept: a two-way tape can be folded onto two tracks of a one-way tape, a stay move can be done as a move right and a move back, and a queue can be rotated to bring any cell to its front.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · The length of a code <span class="meta">NAT · 1 mark</span></h3>
+  <p>With the code of Chapter 3, in which a move δ(q<sub>i</sub>, X<sub>j</sub>) = (q<sub>k</sub>, X<sub>l</sub>, D<sub>m</sub>) is written 0<sup>i</sup>10<sup>j</sup>10<sup>k</sup>10<sup>l</sup>10<sup>m</sup> and R is D<sub>2</sub>, how many symbols long is the code of δ(q<sub>2</sub>, X<sub>1</sub>) = (q<sub>3</sub>, X<sub>2</sub>, R)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 14</p>
+  <p>The blocks are 00 for q<sub>2</sub>, 0 for X<sub>1</sub>, 000 for q<sub>3</sub>, 00 for X<sub>2</sub> and 00 for R, with a 1 between each two:</p>
+  <pre class="calc">00 1 0 1 000 1 00 1 00
+= 00101000100100</pre>
+  <p>That is 2 + 1 + 3 + 2 + 2 = 10 zeros and 4 ones: 14 symbols.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · The other side <span class="meta">MCQ · 1 mark</span></h3>
+  <p>L is RE but not recursive. Which is true of its complement <span class="ol">L</span>?</p>
+  <ol class="op"><li>(A) <span class="ol">L</span> is recursive</li><li>(B) <span class="ol">L</span> is RE but not recursive</li><li>(C) <span class="ol">L</span> may or may not be RE</li><li>(D) <span class="ol">L</span> is not RE</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>If <span class="ol">L</span> were RE, then L and <span class="ol">L</span> would both be RE, and by the complement theorem L would be recursive, which it is not. So <span class="ol">L</span> is not RE, whatever L is, which rules out (B) and (C). (A) fails as well: the recursive languages are closed under complement, so if <span class="ol">L</span> were recursive, L would be too.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Possible pairs <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these can be true of a language L and its complement <span class="ol">L</span>?</p>
+  <ol class="op"><li>(A) Both are recursive</li><li>(B) Both are RE, and L is not recursive</li><li>(C) L is RE but not recursive, and <span class="ol">L</span> is not RE</li><li>(D) Neither is RE</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C), (D)</p>
+  <p>(A): any recursive L, such as {a<sup>n</sup>b<sup>n</sup>}. (B) is impossible: if both are RE, L is recursive, by the complement theorem. (C): L = A<sub>TM</sub>. (D): there are only countably many RE languages, so only countably many L for which L or <span class="ol">L</span> is RE, but uncountably many languages (Chapter 7). So for some L, neither is RE.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Dovetailing <span class="meta">NAT · 2 marks</span></h3>
+  <p>An enumerator runs a recognizer M on s<sub>1</sub>, s<sub>2</sub>, s<sub>3</sub>, … as in Chapter 4: at stage k, the runs on s<sub>1</sub> to s<sub>k</sub> each get one more move, the run on s<sub>k</sub> starting fresh. M accepts s<sub>3</sub> on its 5th move, and no run halts before then. How many moves have been made in all, by all the runs, by the end of the stage at which s<sub>3</sub> is printed?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 28</p>
+  <p>The run on s<sub>3</sub> starts at stage 3 and gets one move per stage, so its 5th move comes at stage 3 + 4 = 7, and s<sub>3</sub> is printed then. By the end of stage k, the enumerator has made 1 + 2 + … + k = k(k + 1)/2 moves, so by the end of stage 7 it has made 7 × 8/2 = 28.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Printed in order <span class="meta">MCQ · 1 mark</span></h3>
+  <p>An enumerator prints the strings of an infinite language L in order of length, and in dictionary order within each length. Which is the smallest class that L must belong to?</p>
+  <ol class="op"><li>(A) Regular</li><li>(B) Recursive</li><li>(C) RE, perhaps not recursive</li><li>(D) Context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>To decide whether w is in L, run the enumerator until it prints w or a string that comes after w in that order. Since L is infinite, one of them comes, so the test always halts: L is recursive. Nothing smaller is forced: every infinite recursive language has such an enumerator, which tries s<sub>1</sub>, s<sub>2</sub>, … in order with a decider and prints the ones in L. So L need not be context-free or regular.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Not context-sensitive <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which production can a context-sensitive grammar, as defined in Chapter 5, not have? A, B, C and S are variables, and a and b are terminals.</p>
+  <ol class="op"><li>(A) AB → BA</li><li>(B) aB → ab</li><li>(C) AB → a</li><li>(D) S → aSBC</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The productions of a CSG may not make the string shorter: |α| ≤ |β|. AB → a turns two symbols into one, so it is not allowed. AB → BA and aB → ab keep the length, and S → aSBC makes the string longer. Having several symbols on the left is fine.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Steps for a<sup>4</sup>b<sup>4</sup>c<sup>4</sup> <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many steps does a derivation of aaaabbbbcccc take in the grammar of Chapter 5?</p>
+  <pre class="calc">S → aSBC | aBC
+CB → BC
+aB → ab
+bB → bb
+bC → bc
+cC → cc</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>Count each kind of step. S → aSBC three times and S → aBC once give a<sup>4</sup>BCBCBCBC: 4 steps. CB → BC must then move every B ahead of every C. Each step fixes one C that stands before a B, and BCBCBCBC has 3 + 2 + 1 = 6 such pairs: 6 steps. Last, aB → ab once, bB → bb three times, bC → bc once and cC → cc three times: 8 steps. In all 4 + 6 + 8 = 18, which is n(n − 1)/2 + 3n for n = 4. Every derivation of the string takes the same number, since each kind of step is needed exactly that many times.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Context-sensitive languages <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which statements are true?</p>
+  <ol class="op"><li>(A) Every recursive language is context-sensitive</li><li>(B) Every context-sensitive language is recursive</li><li>(C) The complement of a context-sensitive language is context-sensitive</li><li>(D) Every context-free language that does not contain ε is context-sensitive</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C), (D)</p>
+  <p>(A) is false: some recursive languages are not context-sensitive. (B): an LBA has only finitely many configurations on each input, so a decider can try them all (Chapter 5). (C) is true, a result proved in 1987. (D): a context-free language without ε has a grammar in Chomsky normal form, whose productions A → BC and A → a never make the string shorter, so that grammar is context-sensitive.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · Counting configurations <span class="meta">NAT · 1 mark</span></h3>
+  <p>An LBA has 5 states and 3 tape symbols, and runs on an input of length 4. By the count of Chapter 5, at most how many configurations can it have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2430</p>
+  <p>s × (n + 2) × t<sup>n</sup> = 5 × 6 × 3<sup>4</sup> = 5 × 6 × 81 = 2430: 5 states, 6 places for the head, counting the two end markers, and 81 ways to fill the 4 cells.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Context-free meets recursive <span class="meta">MCQ · 1 mark</span></h3>
+  <p>L<sub>1</sub> is context-free and L<sub>2</sub> is recursive. What is L<sub>1</sub> ∩ L<sub>2</sub> always?</p>
+  <ol class="op"><li>(A) Recursive</li><li>(B) Context-free</li><li>(C) Context-sensitive</li><li>(D) RE, but perhaps not recursive</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>L<sub>1</sub> is recursive too, like every context-free language, and the recursive languages are closed under intersection: run both deciders and accept if both accept. Nothing smaller is guaranteed: with L<sub>1</sub> = Σ*, which is regular, L<sub>1</sub> ∩ L<sub>2</sub> is L<sub>2</sub> itself, which can be any recursive language, even one that is not context-sensitive.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Necessarily RE <span class="meta">MSQ · 2 marks</span></h3>
+  <p>L<sub>1</sub> and L<sub>2</sub> are RE. Which of these are necessarily RE?</p>
+  <ol class="op"><li>(A) L<sub>1</sub> ∪ L<sub>2</sub></li><li>(B) L<sub>1</sub> ∩ L<sub>2</sub></li><li>(C) L<sub>1</sub> − L<sub>2</sub></li><li>(D) L<sub>1</sub>L<sub>2</sub></li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(A): run recognizers for the two in turns, and accept as soon as either accepts. (B): run the first and, if it accepts, the second. (D): try every way of cutting w in two, running the recognizers on all the pieces in turns, and accept when both parts of one cut are accepted. (C) fails: with L<sub>1</sub> = Σ*, L<sub>1</sub> − L<sub>2</sub> is <span class="ol">L<sub>2</sub></span>, and for L<sub>2</sub> = A<sub>TM</sub> that is not RE.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Complement but not union <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which class is closed under complement but not under union?</p>
+  <ol class="op"><li>(A) Regular</li><li>(B) Deterministic context-free</li><li>(C) Context-free</li><li>(D) Recursively enumerable</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>DCFLs are closed under complement, but {a<sup>n</sup>b<sup>n</sup>} and {a<sup>n</sup>b<sup>2n</sup>} are both DCFLs and their union is not: a PDA for it must guess (Chapter 10). The regular languages are closed under both operations, and the CFLs and RE languages are closed under union but not under complement.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Not closed under homomorphism <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which class is not closed under homomorphism?</p>
+  <ol class="op"><li>(A) Regular</li><li>(B) Context-free</li><li>(C) Recursive</li><li>(D) Recursively enumerable</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>A homomorphism that erases a symbol can hide a search. Take the strings ⟨M, w⟩c<sup>k</sup> such that M accepts w within k moves, where c is a new symbol. A decider simply runs M for k moves, so this language is recursive. The homomorphism that erases c and keeps every other symbol maps it onto A<sub>TM</sub>, which is not recursive. The regular languages and CFLs are closed under homomorphism (replace each terminal in a grammar by its image), and so are the RE languages: a machine can run the recognizer, in turns, on every string that maps onto its input.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · Closed under complement <span class="meta">NAT · 1 mark</span></h3>
+  <p>Of the six classes regular, DCFL, CFL, CSL, recursive and RE, how many are closed under complement?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>The regular languages (swap a DFA’s accepting states), the DCFLs, the CSLs (the 1987 result) and the recursive languages (swap a decider’s answers): 4. The CFLs are not: the complement of {ww} is context-free, but {ww} is not. Nor are the RE languages: A<sub>TM</sub> is RE, but its complement is not.</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · A union with a complement <span class="meta">MCQ · 2 marks</span></h3>
+  <p>L<sub>1</sub> is regular and L<sub>2</sub> is context-free. What is L<sub>1</sub> ∪ <span class="ol">L<sub>2</sub></span> always?</p>
+  <ol class="op"><li>(A) Regular</li><li>(B) Context-free</li><li>(C) Deterministic context-free</li><li>(D) Recursive</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>L<sub>2</sub> is context-free, so it is context-sensitive, and the CSLs are closed under complement (the 1987 result): <span class="ol">L<sub>2</sub></span> is context-sensitive. L<sub>1</sub> is regular, so it is context-sensitive too, and the CSLs are closed under union, so L<sub>1</sub> ∪ <span class="ol">L<sub>2</sub></span> is always context-sensitive, and so recursive. Context-sensitive is not among the options; of the four, only (D) always holds. With L<sub>1</sub> = ∅ the union is <span class="ol">L<sub>2</sub></span> itself, and when L<sub>2</sub> is the complement of {ww}, that is {ww}, which is not context-free. So (A), (B) and (C) can all fail.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · A string’s position <span class="meta">NAT · 1 mark</span></h3>
+  <p>The strings over {a, b} are listed by length, then in dictionary order: ε, a, b, aa, ab, …, with ε at position 1. At what position is bab?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <p>There are 1 + 2 + 4 = 7 strings shorter than 3 symbols. Among the 8 strings of length 3, read a as 0 and b as 1: bab is 101, which is 5, so it is the 6th of them, at position 7 + 6 = 13. The formula of Chapter 7 agrees: 2<sup>3</sup> + 5 = 13.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · A pair’s position <span class="meta">NAT · 1 mark</span></h3>
+  <p>The pairs (i, j) of natural numbers are listed diagonal by diagonal, as in Chapter 7: (0, 0), (0, 1), (1, 0), (0, 2), …, with (0, 0) at position 1. At what position is (2, 3)?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 18</p>
+  <p>Its sum is 5, and the diagonals before it, with sums 0 to 4, hold 1 + 2 + 3 + 4 + 5 = 15 pairs. On its own diagonal, (2, 3) comes after (0, 5) and (1, 4), so it is third: 15 + 3 = 18. The formula (i + j)(i + j + 1)/2 + i + 1 gives 15 + 2 + 1 = 18.</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Which is uncountable? <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these sets is uncountable?</p>
+  <ol class="op"><li>(A) The set of all TMs with input alphabet {a, b}</li><li>(B) The set of all finite subsets of {a}*</li><li>(C) The set of all subsets of {a}*</li><li>(D) The set of all strings over {a, b}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>{a}* is like ℕ, with a<sup>n</sup> standing for n, so its subsets are as many as the subsets of ℕ, which the diagonal argument shows are uncountable. The TMs and the strings can be listed (Chapter 7). So can the finite subsets of {a}*: each one is a finite list of strings, which can be written down as one string.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Which are countable? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these sets are countable?</p>
+  <ol class="op"><li>(A) The set of RE languages over {0, 1}</li><li>(B) The set of pairs (i, j) of natural numbers</li><li>(C) The set of languages over {0, 1} that are not RE</li><li>(D) The set of infinite sequences of 0’s and 1’s</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B)</p>
+  <p>(A): each RE language is accepted by some TM, and the TMs can be listed. (B): list the pairs diagonal by diagonal. (C): all the languages form an uncountable set, and removing the countably many RE languages leaves an uncountable set. (D): the diagonal argument; flip the i-th digit of the i-th sequence to get a sequence that is not in any list.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · The regular one <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these languages over {a, b} is regular? n<sub>a</sub>(w) and n<sub>b</sub>(w) count the a’s and the b’s in w.</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>m</sup> | n ≤ m}</li><li>(B) {w | n<sub>a</sub>(w) − n<sub>b</sub>(w) is divisible by 3}</li><li>(C) {w | n<sub>a</sub>(w) = 2n<sub>b</sub>(w)}</li><li>(D) {a<sup>p</sup> | p is a square}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>(B): a DFA with three states tracks n<sub>a</sub>(w) − n<sub>b</sub>(w) modulo 3, adding 1 for each a and taking 1 away for each b. (A) and (C) compare two counts that can grow without limit. (D) is over one letter, and the gaps between squares grow, so its lengths do not repeat with a fixed period: not regular.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · Counting a collapse <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many strings of length 5 are in {wxw<sup>R</sup> | w, x ∈ {a, b}<sup>+</sup>}?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>The language collapses (Chapter 8) to the strings of length at least 3 that begin and end with the same symbol. For length 5, choose the first symbol (2 ways) and the three middle ones (2<sup>3</sup> = 8 ways); the last symbol is then fixed. 2 × 8 = 16.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Which are regular? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these languages over {a, b} are regular?</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>wa<sup>n</sup> | n ≥ 1, w ∈ {a, b}*}</li><li>(B) {ww<sup>R</sup> | w ∈ {a, b}*}</li><li>(C) {αβα | α, β ∈ {a, b}<sup>+</sup>}</li><li>(D) The strings with as many ab’s as ba’s</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (D)</p>
+  <p>(A) collapses to a(a + b)*a: n = 1 is enough, since a<sup>n</sup>wa<sup>n</sup> = a(a<sup>n−1</sup>wa<sup>n−1</sup>)a. (D): the ab’s and ba’s alternate along the string, so there are as many of each exactly when the string is empty or begins and ends with the same symbol. (B), the even palindromes, is not regular. (C) does not collapse: ab<sup>i</sup>ab<sup>j</sup> is in it exactly when i &gt; j, so a DFA would have to compare i with j.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · The one that is not regular <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which of these languages over {a, b} is not regular?</p>
+  <ol class="op"><li>(A) {ww<sup>R</sup> | w ∈ {a, b}<sup>+</sup>}</li><li>(B) {xww<sup>R</sup>y | x, w, y ∈ {a, b}<sup>+</sup>}</li><li>(C) {wxw<sup>R</sup> | w, x ∈ {a, b}*}</li><li>(D) {a<sup>m</sup>b<sup>n</sup> | m + n is even}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>(B) collapses: the middle two symbols of ww<sup>R</sup> are equal, and w can shrink to its last symbol, while x and y absorb the rest. So the language is the strings with two equal symbols side by side, with at least one symbol before them and one after: regular. (C) is all of {a, b}*, taking w = ε. (D) only needs the string to be in a*b* with an even length: regular. (A), the non-empty even palindromes, is not regular.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Crossing arcs <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these languages is not context-free? In each, n, m ≥ 1.</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>}</li><li>(B) {a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>}</li><li>(C) {a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup>}</li><li>(D) {a<sup>n+m</sup>b<sup>n</sup>c<sup>m</sup>}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Draw the arcs. In (A) the a’s match the d’s around the b’s matching the c’s: nested. In (C) the two matches sit side by side. In (D), a<sup>n+m</sup> = a<sup>m</sup>a<sup>n</sup>: the last n a’s match the b’s, and the first m match the c’s around them, nested again. In (B) the arcs from the a’s to the c’s cross those from the b’s to the d’s, which one stack cannot handle.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Which are context-free? <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these languages are context-free? In each, i, j, k ≥ 0.</p>
+  <ol class="op"><li>(A) {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j = k}</li><li>(B) {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i + j = k}</li><li>(C) {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}</li><li>(D) {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | k = i × j}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C)</p>
+  <p>(B): c<sup>k</sup> = c<sup>j</sup>c<sup>i</sup>, so the arcs nest: S → aSc | T, T → bTc | ε. (C) is the union of {a<sup>i</sup>b<sup>i</sup>c<sup>k</sup>} and {a<sup>i</sup>b<sup>j</sup>c<sup>j</sup>}, each context-free. (A) ties three counts together, and (D) needs a product, which a stack cannot compute.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · Square lengths <span class="meta">MCQ · 1 mark</span></h3>
+  <p>L = {a<sup>n<sup>2</sup></sup> | n ≥ 1}. Which is true?</p>
+  <ol class="op"><li>(A) L is regular</li><li>(B) L is context-free but not regular</li><li>(C) L is not recursive</li><li>(D) L is context-sensitive but not context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The gap between n<sup>2</sup> and (n + 1)<sup>2</sup> is 2n + 1, which keeps growing, so the lengths in L do not repeat with a fixed period and L is not regular. Over one letter, context-free means regular, so L is not context-free either. An LBA can test whether the length is a square, so L is context-sensitive, and hence recursive.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Strings of a sum <span class="meta">NAT · 2 marks</span></h3>
+  <p>L = {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup>d<sup>ℓ</sup> | i + k = j + ℓ}, where i, j, k, ℓ ≥ 0. How many strings of length 6 does L contain?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>Length 6 means i + j + k + ℓ = 6, and with i + k = j + ℓ both sums are 3. (i, k) can be any of the 4 pairs (0, 3), (1, 2), (2, 1) and (3, 0), and so can (j, ℓ): 4 × 4 = 16 strings, all different, since a string fixes i, j, k and ℓ. L is context-free: count +1 for each a and c and −1 for each b and d (Chapter 9).</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · Between n and 2n <span class="meta">MCQ · 2 marks</span></h3>
+  <p>L = {a<sup>n</sup>b<sup>m</sup> | n ≤ m ≤ 2n}. Which is true?</p>
+  <ol class="op"><li>(A) L is context-free but not regular</li><li>(B) L is regular</li><li>(C) L is context-sensitive but not context-free</li><li>(D) L is not recursive</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Match each a with one b or with two: S → aSb | aSbb | ε. With k uses of aSbb and n − k of aSb, m = n + k, which covers every m from n to 2n. L is not regular: the a<sup>n</sup> for different n need different states, since a<sup>n</sup>b<sup>n</sup> is in L but a<sup>m</sup>b<sup>n</sup> is not when m &gt; n.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · One or two for each <span class="meta">MSQ · 2 marks</span></h3>
+  <p>L = {0<sup>n</sup>1<sup>n</sup> | n ≥ 0} ∪ {0<sup>n</sup>1<sup>2n</sup> | n ≥ 0}. Which statements are true?</p>
+  <ol class="op"><li>(A) L is context-free</li><li>(B) L is deterministic context-free</li><li>(C) L is not regular</li><li>(D) The complement of L is not context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>(A): a union of two context-free languages. (C): a machine must count the 0’s to check the 1’s, so L is not regular. (B) is false: while reading the 0’s, a PDA must decide whether to push one symbol or two for each, and it cannot know yet (Chapter 10). (D) is false: the complement is the strings outside 0*1*, which form a regular set, together with the 0<sup>n</sup>1<sup>m</sup> where m &lt; n, n &lt; m &lt; 2n or m &gt; 2n. Each of those three is context-free; for instance S → 0S1 | 0S11 | 00111 gives n &lt; m &lt; 2n. So the complement is context-free.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Deterministic but not regular <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these languages is deterministic context-free but not regular?</p>
+  <ol class="op"><li>(A) {wcw<sup>R</sup> | w ∈ {a, b}*}</li><li>(B) {ww<sup>R</sup> | w ∈ {a, b}*}</li><li>(C) {wcw | w ∈ {a, b}*}</li><li>(D) {w ∈ {a, b}* | w ends in ab}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>(A): a deterministic PDA pushes w, sees the c, which marks the middle, and pops against w<sup>R</sup>. A DFA would have to remember all of w, so it is not regular. (B) is context-free, but a PDA must guess where the middle is. (C) compares w with itself in the same order, which crosses the arcs: not context-free. (D) is regular.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · Powers of two <span class="meta">MCQ · 2 marks</span></h3>
+  <p>L = {a<sup>2<sup>n</sup></sup> | n ≥ 0}, and <span class="ol">L</span> is its complement over {a}. Which is true?</p>
+  <ol class="op"><li>(A) L is not context-free, but <span class="ol">L</span> is</li><li>(B) <span class="ol">L</span> is regular</li><li>(C) L is RE but not recursive</li><li>(D) L and <span class="ol">L</span> are both recursive, and neither is context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The gaps between powers of 2 keep growing, so L is not regular, and neither is <span class="ol">L</span>, since the regular languages are closed under complement. Over one letter, context-free means regular, so neither is context-free, which rules out (A) and (B). A TM can test whether a length is a power of 2 by halving it again and again, and always halts, so L is recursive, and so is <span class="ol">L</span>.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · The complement of ww <span class="meta">MCQ · 1 mark</span></h3>
+  <p>L = {ww | w ∈ {a, b}*}. Which is true of <span class="ol">L</span>, its complement over {a, b}?</p>
+  <ol class="op"><li>(A) <span class="ol">L</span> is regular</li><li>(B) <span class="ol">L</span> is deterministic context-free</li><li>(C) <span class="ol">L</span> is context-free but not deterministic context-free</li><li>(D) <span class="ol">L</span> is not context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p><span class="ol">L</span> is context-free: its strings have odd length, or are two odd-length pieces whose middle symbols differ (“Context-free languages and pushdown automata, made simple”, Chapter 11). If <span class="ol">L</span> were a DCFL, its complement L would be a DCFL too, and so context-free, but {ww} is not. So <span class="ol">L</span> is context-free but not deterministic, and not regular either.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · How many are context-free? <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many of these six languages are context-free? All exponents are at least 0.</p>
+  <pre class="calc">1. {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}
+2. {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i &lt; j &lt; k}
+3. {a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>}
+4. {a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>}
+5. {wcw | w ∈ {a, b}*}
+6. {wxw<sup>R</sup> | w, x ∈ {a, b}*}</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>1 is the union of {a<sup>i</sup>b<sup>i</sup>c<sup>k</sup>} and {a<sup>i</sup>b<sup>j</sup>c<sup>j</sup>}: context-free. 2 ties three counts together: not context-free. 3 is nested: context-free. 4 has crossing arcs: not context-free. 5 compares w with itself in the same order: not context-free. 6 collapses: with w = ε every string is in it, so it is {a, b}*, regular and so context-free. That makes 1, 3 and 6: 3.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: the GATE questions and the 40 solved questions were worked again by a program that runs Turing machines move by move, derives strings in unrestricted and context-sensitive grammars, builds the languages of context-free grammars, builds and compares finite automata, lists strings and pairs in order, and tries every pumping split of chosen strings, and every example in the chapters was worked out by the same program. The drawings were read back in a browser and checked against the same machines and grammars.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers: states, arrows and boxes ---------- */
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+/* a state of an automaton: o.r its radius, o.acc the inner ring of an accepting state, o.f its fill, o.c its outline, o.ts its text style */
+const RS=17;
+const state=(p,t,o={})=>{const r=o.r||RS,c=o.c||'currentColor';return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:${o.f||'var(--bg)'};stroke:${c};stroke-width:1.8"/>`
+ +(o.acc?`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r-4}" style="fill:none;stroke:${c};stroke-width:1.4"/>`:'')+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.ts||''));};
+/* the arrow from nowhere into the start state p, coming from the left */
+const into=(p,r=RS,len=20,c='currentColor')=>line(p[0]-r-len,p[1],p[0]-r-6,p[1],`stroke:${c};stroke-width:1.8`)+head(p[0]-r,p[1],0,c);
+/* an edge between two states and a loop on one, drawn by the library with this book’s radius */
+const E=(a,b,t,o={})=>BK.edge(a,b,t,{r:RS,...o});
+const LP=(p,t,o={})=>BK.loop(p,t,{r:RS,...o});
+/* the same, dashed: for the arrows of a state that is deleted */
+const dashed=s=>s.replace(/class="w" style="stroke:/g,'class="w" style="stroke-dasharray:5 4;stroke:');
+/* a name with a subscript, such as q0 */
+const SB=(s,k)=>`${s}<tspan dy="4" style="font-size:10px">${k}</tspan>`;
+const MONO=`${mono};opacity:1`;
+const BOLD='opacity:1;font-weight:700';
+/* the label of one machine in a figure of several, such as (A) */
+const plab=(x,y,t)=>tx(x,y,t,'start','lab','font-weight:700');
+/* ---------- parse trees ---------- */
+/* a parse tree from nested arrays, such as ['S', ['a'], ['S', ['ε']], ['b']]. Leaves are dx apart from x0, levels dy apart from y0,
+   and each parent sits midway over its first and last child. o.hl(path, label) may return {f, c, tc, sw} to colour a node,
+   o.he(path) a style for the line into a node, o.tip(node) a tooltip. A node’s path is the string of its child indices from the root.
+   Returns [svg body, nodes], each node {t, x, y, d, path, kids, yield}. */
+const isVarL=s=>/^[A-Z]/.test(s);
+const ptree=(t,o={})=>{const dx=o.dx||34,dy=o.dy||44,x0=o.x0??20,y0=o.y0??22,r=o.r||12,ink=o.ink||'currentColor',fill=o.fill||TB,tink=o.tink||ink;
+ let k=0;const nodes=[];
+ const lay=(n,d,path)=>{const kids=n.slice(1).map((c,i)=>lay(c,d+1,path+i));
+  const x=kids.length?(kids[0].x+kids[kids.length-1].x)/2:x0+(k++)*dx;
+  const me={t:n[0],x,y:y0+d*dy,d,path,kids,yield:kids.length?kids.map(c=>c.yield).join(''):(n[0]==='ε'?'':n[0])};nodes.push(me);return me;};
+ lay(t,0,'');
+ const top=n=>isVarL(n.t)?r:13,bot=n=>isVarL(n.t)?r:6;
+ let e='',v='';
+ for(const n of nodes){
+  for(const c of n.kids)e+=line(n.x,n.y+bot(n),c.x,c.y-top(c),(o.he&&o.he(c.path))||`stroke:${ink};stroke-width:1.4;stroke-opacity:.6`);
+  const hl=(o.hl&&o.hl(n.path,n.t))||{};
+  if(isVarL(n.t))v+=`<circle cx="${r1(n.x)}" cy="${r1(n.y)}" r="${r}" style="fill:${hl.f||fill};stroke:${hl.c||ink};stroke-width:${hl.sw||1.5}"/>`+tx(n.x,n.y+5,n.t,'middle','sm',`opacity:1;font-weight:700;fill:${hl.tc||tink}`);
+  else if(n.t==='ε')v+=tx(n.x,n.y+5,'ε','middle','sm',`opacity:.85;font-style:italic;fill:${hl.tc||ink}`);
+  else v+=(hl.f?rect(n.x-12,n.y-11,24,22,`fill:${hl.f}`,6):'')+tx(n.x,n.y+5,n.t,'middle','sm',`${mono};opacity:1;font-weight:700;font-size:15px;fill:${hl.tc||ink}`);
+  if(o.tip){const s=o.tip(n);if(s)v+=vhit([n.x,n.y],s,14);}}
+ return [e+v,nodes];};
+/* the production a tree node used, such as S → aSb, or S → ε */
+const prodOf=n=>n.t+' → '+(n.kids.length?n.kids.map(c=>c.t).join(''):'');
+/* two-line loop labels, above a state (dir −1) or below it (dir 1) */
+const lab2=(p,a,b,dir=-1,c='currentColor')=>{const y1=dir<0?p[1]-53:p[1]+47,st=`opacity:1;font-weight:600;fill:${c}`;return tx(p[0],y1,a,'middle','sm',st)+tx(p[0],y1+16,b,'middle','sm',st);};
+/* ---------- tapes and math text ---------- */
+/* text with subscripts and superscripts: q_1, A_{TM}, a^nb^n, ww^R; each one is set low or high, and the text after it brought back */
+const mt=s=>{const p=s.split(/([_^])(\{[^}]*\}|.)/);let o=p[0];
+ for(let i=1;i<p.length;i+=3){const d=p[i]==='_'?4:-6,a=p[i+1].replace(/^\{|\}$/g,'');o+=`<tspan dy="${d}" style="font-size:10px">${a}</tspan>`+(p[i+2]?`<tspan dy="${-d}">${p[i+2]}</tspan>`:'');}
+ return o;};
+/* a tape from (x, y): one cell per symbol of s, B for a blank, each cw wide and h high; f(i, ch) styles a cell as for bits; o.more puts … after the last cell, in colour o.ink */
+const tape=(x,y,s,cw,h,f=()=>({}),o={})=>bits(x,y,s,cw,h,(i,ch)=>({o:ch==='B'?.45:1,...f(i,ch)}))+(o.more?tx(x+s.length*cw+8,y+h/2+5,'…','start','lab',`opacity:.85${o.ink?';fill:'+o.ink:''}`):'');
+/* the head under cell i of a tape drawn from (x, y): a small triangle pointing up at the cell */
+const headUp=(x,y,i,cw,h,c='currentColor')=>{const cx=x+i*cw+cw/2,yt=y+h+4;return `<path d="M${r1(cx)} ${r1(yt)}L${r1(cx-7)} ${r1(yt+11)}L${r1(cx+7)} ${r1(yt+11)}Z" style="fill:${c}"/>`;};
+
+/* ---------- hero: one move of the aⁿbⁿ machine: in q1 reading b, it writes Y, moves left and goes to q2 (on the dark band) ---------- */
+{const W='#fff',INK='#10131a',LB='#dbe6fb',LA='#f5e2b0';
+ const cw=40,h=34,x0=100,y1=62,y2=184,T1='XabbBBB',T2='XaYbBBB';
+ const F=hi=>(i,ch)=>({f:i===hi?LA:LB,s:INK,so:1,c:INK,b:ch!=='B'});
+ /* the finite control above cell i, in state k, with an arrow down to the tape that starts at height y */
+ const ctl=(i,y,k)=>{const cx=x0+i*cw+cw/2;return rect(cx-27,y-48,54,28,`fill:${W}`,7)+tx(cx,y-29,mt('q_'+k),'middle','lab',`fill:${INK};font-weight:700`)
+  +line(cx,y-20,cx,y-9,`stroke:${W};stroke-width:2`)+head(cx,y-2,Math.PI/2,W);};
+ let b=tx(x0-12,y1+h/2+5,'before','end','sm',`opacity:1;fill:${W}`)+tx(x0-12,y2+h/2+5,'after','end','sm',`opacity:1;fill:${W}`);
+ b+=tape(x0,y1,T1,cw,h,F(2),{more:true,ink:W})+ctl(2,y1,1);
+ b+=tx(245,124,mt('in q_1 reading b: write Y, move left, go to q_2'),'middle','sm',`opacity:1;font-weight:600;fill:${W}`);
+ b+=tape(x0,y2,T2,cw,h,F(2),{more:true,ink:W})+ctl(1,y2,2);
+ const tipB=['X: the first a, already marked','a: not marked yet','b: the head is here, in q₁, about to mark it Y','b: not marked yet','B: a blank; blanks fill the rest of the tape','B: a blank','B: a blank'];
+ const tipA=['X: the first a, already marked','a: the head has moved here, one cell left, in q₂','Y: the b that was just marked','b: not marked yet','B: a blank; blanks fill the rest of the tape','B: a blank','B: a blank'];
+ for(let i=0;i<7;i++)b+=hit(x0+i*cw,y1,cw,h,tipB[i])+hit(x0+i*cw,y2,cw,h,tipA[i]);
+ b+=hit(x0+2*cw-7,y1-48,54,46,'The finite control, in state q₁, with the head on the third cell')+hit(x0+cw-7,y2-48,54,46,'The finite control, now in state q₂, with the head one cell to the left');
+ put('hero',svg('0 0 460 232','Above, a tape holding X, a, b, b and then blanks, with the control in state q₁ and the head on the first b. Below, the same tape one move later: in q₁ reading b, the machine wrote Y, moved one cell left onto the a, and went to q₂.',b));
+ centre('hero');}
+
+/* ---------- Chapter 1: the TM for aⁿbⁿ ---------- */
+{const q=[[115,130],[260,130],[405,130],[115,245],[260,245]];
+ let b=into(q[0]);
+ b+=E(q[0],q[1],'a → X, R',{lo:-13})+E(q[1],q[2],'b → Y, L',{lo:-13})+E(q[2],q[0],'X → X, R',{bend:48});
+ b+=LP(q[1],'',{a:90})+lab2(q[1],'a → a, R','Y → Y, R',1)+LP(q[2],'',{a:90})+lab2(q[2],'a → a, L','Y → Y, L',1);
+ b+=E(q[0],q[3],'Y → Y, R',{lo:-40})+LP(q[3],'',{a:180})+tx(q[3][0]-33,q[3][1]+5,'Y → Y, R','end','sm','opacity:1;font-weight:600')+E(q[3],q[4],'B → B, R',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,SB('q',i),{acc:i===4}));
+ const tip=['q₀ starts each pass. On an a it writes X and goes to q₁; on a Y every a is marked, so it goes to q₃ to check the rest',
+  'q₁ runs right over a’s and Y’s to the first b, writes Y on it and turns back in q₂',
+  'q₂ runs left over a’s and Y’s to the X, then steps right into q₀ for the next pass',
+  'q₃ checks that only Y’s are left, and accepts on reaching the blank',
+  'q₄ accepts. It has no moves, so the machine halts here'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-anbn',svg('0 0 460 275','A Turing machine with states q₀ to q₄. q₀, the start, goes to q₁ on a → X, R, and to q₃ on Y → Y, R. q₁ loops on a → a, R and Y → Y, R, and goes to q₂ on b → Y, L. q₂ loops on a → a, L and Y → Y, L, and goes back to q₀ on X → X, R. q₃ loops on Y → Y, R and goes to q₄ on B → B, R. q₄ is the accepting state.',b,460));
+ centre('fig-anbn');}
+
+/* ---------- Chapter 2: the aⁿbⁿcⁿ machine on aabbcc, each time it is in q0, and when it accepts ---------- */
+{const cw=34,h=30,x0=150,rows=[[0,'aabbccBB',0,0],[9,'XaYbZcBB',1,0],[18,'XXYYZZBB',2,0],[23,'XXYYZZBB',7,5]];
+ const NEW=[[],[0,2,4],[1,3,5],[]];
+ let b='';
+ rows.forEach(([m,t,hd,st],r)=>{const y=14+r*52,old=t.split('').map((c,i)=>'XYZ'.includes(c)&&!NEW[r].includes(i));
+  b+=tx(x0-14,y+h/2+5,mt(`move ${m} · q_${st}`),'end','sm',`opacity:1;${r===3?'font-weight:700;fill:var(--green)':''}`);
+  b+=tape(x0,y,t,cw,h,i=>NEW[r].includes(i)?{f:TG,s:GOLD,so:1,sw:1.6,b:true}:old[i]?{f:TB}:{})+headUp(x0,y,hd,cw,h,r===3?'var(--green)':'currentColor');
+  const tip=[`Move 0: the start, in q₀, with the head on the first a`,`Move 9: back in q₀ after the first pass, which crossed off one a, one b and one c, as X, Y and Z`,`Move 18: back in q₀ after the second pass, with every symbol crossed off. q₀ now reads a Y and hands over to q₄ to check the rest`,`Move 23: q₄ has run over the Y’s and Z’s and reached the blank, and moved on into q₅, which accepts`][r];
+  b+=hit(x0-150,y,150+t.length*cw,h+16,tip);});
+ b+=swatch(150,236,TG,`stroke:${GOLD}`)+sm(168,236,'crossed off in this pass','start','opacity:1')+swatch(330,236,TB,'stroke:currentColor;stroke-opacity:.35')+sm(348,236,'crossed off before','start','opacity:1');
+ put('fig-passes',svg('0 0 460 246','The tape of the aⁿbⁿcⁿ machine on aabbcc at four moments, with the head marked under its cell. At move 0, in q₀, it holds aabbcc. At move 9, back in q₀ after the first pass, the first a, b and c have become X, Y and Z: XaYbZc. At move 18, in q₀ again, all six symbols are crossed off: XXYYZZ, with the head on the first Y. At move 23 the machine is in q₅, past the blank after the last Z, and accepts.',b,460));
+ centre('fig-passes');}
+
+/* ---------- Chapter 2: unary addition ---------- */
+{const q=[[60,92],[185,92],[310,92],[420,92]];
+ let b=into(q[0])+LP(q[0],'1 → 1, R')+E(q[0],q[1],'0 → 1, R',{lo:-13})+LP(q[1],'1 → 1, R')+E(q[1],q[2],'B → B, L',{lo:-13})+E(q[2],q[3],'1 → B, R',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,SB('q',i),{acc:i===3}));
+ const tip=['q₀ passes the first block of 1’s and turns the 0 into a 1','q₁ passes the second block of 1’s and finds the blank after it','q₂ is on the last 1 and erases it','q₃ accepts: the tape holds the sum'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ const cw=34,h=30,x0=150;
+ b+=tx(x0-14,150+h/2+5,'before','end','sm','opacity:1')+tape(x0,150,'11011B',cw,h,i=>i===2?{f:TG,s:GOLD,so:1,sw:1.6,b:true}:{})+tx(x0+6*cw+14,150+h/2+5,'2 + 2','start','sm',`${MONO};font-weight:700`);
+ b+=tx(x0-14,196+h/2+5,'after','end','sm','opacity:1')+tape(x0,196,'1111BB',cw,h,i=>i===2?{f:TG,s:GOLD,so:1,sw:1.6,b:true}:i===4?{f:TR,s:'var(--red)',so:1,sw:1.6}:{})+tx(x0+6*cw+14,196+h/2+5,'4','start','sm',`${MONO};font-weight:700`);
+ b+=hit(x0+2*cw,150,cw,h,'The 0 between the two numbers')+hit(x0+2*cw,196,cw,h,'q₀ turned the 0 into a 1')+hit(x0+4*cw,196,cw,h,'q₂ erased the last 1, leaving 1111');
+ put('fig-add',svg('0 0 460 238','A Turing machine for unary addition. q₀, the start, loops on 1 → 1, R and goes to q₁ on 0 → 1, R. q₁ loops on 1 → 1, R and goes to q₂ on B → B, L. q₂ goes to q₃, the accepting state, on 1 → B, R. Below, the tape before and after: 11011, which is 2 + 2, becomes 1111, which is 4. The 0 became a 1, and the last 1 was erased.',b,460));
+ centre('fig-add');}
+/* ---------- Chapter 3: a tape held in two stacks ---------- */
+{const cw=40,h=32,x0=110,y0=22,T='abXYbB',hd=2;
+ const fillOf=i=>i<hd?{f:TB,s:'var(--blue)',so:1,sw:1.4}:i===hd?{f:TG,s:GOLD,so:1,sw:1.8,b:true}:i<5?{f:TN,s:'var(--green)',so:1,sw:1.4}:{};
+ let b=tx(x0-12,y0+h/2+5,'tape','end','sm','opacity:1')+tape(x0,y0,T,cw,h,fillOf,{more:true})+headUp(x0,y0,hd,cw,h)+tx(x0+hd*cw+cw/2+12,y0+h+16,'head','start','sm','opacity:1');
+ /* a stack: cells from the bottom up, drawn from the base line yb, centred at x */
+ const sw=50,sh=28,yb=196;
+ const stack=(x,cells,styleOf,tips)=>{let s=`<path d="M${r1(x-sw/2-5)} ${r1(yb-cells.length*sh-16)}V${r1(yb+4)}H${r1(x+sw/2+5)}V${r1(yb-cells.length*sh-16)}" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-opacity:.7"/>`;
+  cells.forEach((c,k)=>{const y=yb-(k+1)*sh,st=styleOf(k);s+=rect(x-sw/2,y,sw,sh,`fill:${st.f};stroke:${st.s};stroke-width:${st.sw||1.4}`,3)+tx(x,y+sh/2+5.5,c,'middle','sm',`${mono};font-size:15px;opacity:1;font-weight:${st.b?700:400}`)+hit(x-sw/2,y,sw,sh,tips[k]);});
+  return s;};
+ const L=['a','b'],R=['b','Y','X'],lx=140,rx=320;
+ b+=stack(lx,L,()=>({f:TB,s:'var(--blue)'}),['Left stack, bottom: a, the first cell of the tape','Left stack, top: b, the cell just left of the head. A move left pops it, and it becomes the head’s cell']);
+ b+=stack(rx,R,k=>k===2?{f:TG,s:GOLD,sw:1.8,b:true}:{f:TN,s:'var(--green)'},['Right stack, bottom: b, the last cell that is not blank','Right stack: Y, the cell just right of the head','Right stack, top: X, the head’s cell. A move right that writes Z pops X and pushes Z onto the left stack']);
+ b+=tx(lx-sw/2-14,yb-2*sh+sh/2+5,'top','end','ix','opacity:.8')+tx(rx+sw/2+14,yb-3*sh+sh/2+5,'top','start','ix','opacity:.8');
+ b+=tx(lx,yb+22,'left stack','middle','sm','opacity:1;font-weight:700')+tx(lx,yb+38,'the cells left','middle','ix','opacity:.85')+tx(lx,yb+52,'of the head','middle','ix','opacity:.85');
+ b+=tx(rx,yb+22,'right stack','middle','sm','opacity:1;font-weight:700')+tx(rx,yb+38,'the head’s cell, then','middle','ix','opacity:.85')+tx(rx,yb+52,'the cells after it','middle','ix','opacity:.85');
+ put('fig-2stack',svg('0 0 460 258','A tape holding a, b, X, Y, b and then blanks, with the head on the X. Below it, two stacks. The left stack holds a with b on top: the cells left of the head, the nearest on top. The right stack holds b, then Y, with X on top: the head’s cell on top, then the cells after it, up to the last one that is not blank.',b,460));
+ centre('fig-2stack');}
+
+/* ---------- Chapter 4: dovetailing, for a machine M that accepts the strings ending in a and runs forever on ε ---------- */
+{const S=['ε','a','b','aa','ab'],halt={1:[3,'acc'],2:[2,'rej'],3:[4,'acc'],4:[3,'rej']},K=7,x0=128,px=46,cw=40,ch=26,y0=64,py=34;
+ let b=tx(230,20,'M accepts the strings that end in a, and runs forever on ε','middle','sm',BOLD)+tx(x0-12,48,'stage','end','sm','opacity:1');
+ for(let k=1;k<=K;k++)b+=tx(x0+(k-1)*px+cw/2,48,String(k),'middle','sm',`${MONO};font-weight:700`);
+ S.forEach((s,i)=>{const y=y0+i*py;b+=tx(x0-12,y+ch/2+5,mt(`s_${i+1} = ${s}`),'end','sm','opacity:1');
+  for(let k=i+1;k<=K;k++){const m=k-i,hl=halt[i];if(hl&&m>hl[0])break;const end=hl&&m===hl[0]?hl[1]:'';
+   const st=end==='acc'?`fill:${TN};stroke:var(--green);stroke-width:1.8`:end==='rej'?`fill:${TR};stroke:var(--red);stroke-width:1.8`:`fill:${TB};stroke:currentColor;stroke-opacity:.35;stroke-width:1`;
+   const x=x0+(k-1)*px;b+=rect(x,y,cw,ch,st,4)+tx(x+cw/2,y+ch/2+5,String(m),'middle','sm',`${MONO};opacity:1;font-weight:${end?700:400}`);
+   b+=hit(x,y,cw,ch,`Stage ${k}: move ${m} of the run on ${s}`+(end==='acc'?`. The run accepts, so ${s} is printed`:end==='rej'?'. The run rejects and gets no more moves':''));}});
+ b+=tx(x0,y0+5*py+20,'printed so far: a at stage 4, and aa at stage 7','start','sm','opacity:1;font-weight:600');
+ const ly=y0+5*py+46;
+ b+=swatch(x0,ly,TB,'stroke:currentColor;stroke-opacity:.35')+sm(x0+18,ly,'a move','start','opacity:1')+swatch(x0+92,ly,TN,'stroke:var(--green)')+sm(x0+110,ly,'accepts: printed','start','opacity:1')+swatch(x0+240,ly,TR,'stroke:var(--red)')+sm(x0+258,ly,'rejects','start','opacity:1');
+ put('fig-dove',svg(`0 0 460 ${ly+6}`,'A grid with the stages 1 to 7 across and the strings s₁ = ε to s₅ = ab down, for a machine M that accepts the strings ending in a and runs forever on ε; each cell is one move of one run. At stage k the runs on s₁ to s_k each make one more move. The run on ε never halts and makes a move at every stage. The run on a accepts on its 3rd move, at stage 4, so a is printed. The run on b rejects on its 2nd move, at stage 4, and gets no more moves. The run on aa accepts on its 4th move, at stage 7, so aa is printed. The run on ab rejects on its 3rd move, at stage 7.',b,460));
+ centre('fig-dove');}
+
+/* ---------- Chapter 4: deciding L from recognizers for L and its complement ---------- */
+{let b=rect(86,18,262,184,'fill:none;stroke:currentColor;stroke-opacity:.6;stroke-width:1.6;stroke-dasharray:6 5',12)+tx(98,38,'decider for L','start','sm',BOLD);
+ b+=tx(20,115,'w','start','lab',`${MONO}`)+ar([36,110],[120,110],'currentColor',1.8,0);
+ b+=line(120,74,120,146,SOLID)+ar([120,74],[160,74],'currentColor',1.8,0)+ar([120,146],[160,146],'currentColor',1.8,0);
+ b+=rect(160,54,130,40,`fill:${TB};stroke:var(--blue);stroke-width:1.6`,8)+tx(225,79,mt('M_1 accepts L'),'middle','sm',BOLD);
+ b+=rect(160,126,130,40,`fill:${TB};stroke:var(--blue);stroke-width:1.6`,8)+tx(225,151,mt('M_2 accepts ')+'<tspan style="text-decoration:overline">L</tspan>','middle','sm',BOLD);
+ b+=tx(225,114,'one move each, in turns','middle','ix','opacity:.9');
+ b+=ar([290,74],[372,74],'var(--green)',1.8,0)+pill(408,74,66,26,'accept',`fill:${TN};stroke:var(--green);stroke-width:1.6`,'font-weight:700;fill:var(--green)');
+ b+=ar([290,146],[372,146],'var(--red)',1.8,0)+pill(408,146,66,26,'reject',`fill:${TR};stroke:var(--red);stroke-width:1.6`,'font-weight:700;fill:var(--red)');
+ b+=tx(230,226,mt('exactly one of M_1 and M_2 accepts w, so the decider always halts'),'middle','sm','opacity:1');
+ b+=hit(160,54,130,40,'M₁ is a recognizer for L: it accepts every string of L, and may run forever on the others')+hit(160,126,130,40,'M₂ is a recognizer for the complement of L: it accepts every string outside L, and may run forever on the strings of L');
+ b+=hit(372,60,72,28,'If M₁ accepts, w is in L')+hit(372,132,72,28,'If M₂ accepts, w is not in L');
+ put('fig-par',svg('0 0 460 240','A decider for L built from two recognizers. The input w goes to M₁, which accepts L, and to M₂, which accepts the complement of L. They run in turns, one move each. If M₁ accepts, the decider accepts; if M₂ accepts, it rejects. Exactly one of them accepts w, so the decider always halts.',b,460));
+ centre('fig-par');}
+
+/* ---------- Chapter 5: the chain of classes ---------- */
+{const rings=[['all languages','L_d','All languages, uncountably many. The diagonal language, the strings sᵢ that Mᵢ does not accept, is not RE (Chapter 7)'],
+  ['RE','A_{TM}','RE: accepted by Turing machines. The pairs ⟨M, w⟩ with M accepting w form an RE language that is not recursive'],
+  ['recursive','diagonal','Recursive: decided by Turing machines that always halt. Some recursive languages are not context-sensitive, by a diagonal argument'],
+  ['context-sensitive','a^nb^nc^n','Context-sensitive: accepted by LBAs. aⁿbⁿcⁿ is context-sensitive but not context-free'],
+  ['context-free','ww^R','Context-free: accepted by PDAs. The even palindromes, ww reversed, are context-free but not deterministic'],
+  ['DCFL','a^nb^n','Deterministic context-free: accepted by deterministic PDAs. aⁿbⁿ is a DCFL but not regular'],
+  ['regular','a*b*','Regular: accepted by finite automata, such as a*b*']];
+ const H=262;let b='';
+ rings.forEach(([name,ex,tip],k)=>{const x=8+24*k,y=8+24*k,w=444-48*k,h=H-8-8*k-y;
+  b+=rect(x,y,w,h,`fill:${k===6?TG:k%2?TB:'var(--bg)'};stroke:${k===6?GOLD:'currentColor'};stroke-opacity:${k===6?1:.5};stroke-width:1.3`,10);
+  if(k<6)b+=tx(x+12,y+17,name,'start','sm',BOLD)+tx(x+w-12,y+17,ex==='diagonal'?'by a diagonal argument':mt(ex),'end','sm',ex==='diagonal'?'opacity:.85;font-style:italic':`${MONO};font-weight:700`);
+  else b+=tx(x+w/2,y+22,name,'middle','sm',BOLD)+tx(x+w/2,y+41,ex,'middle','sm',`${MONO};font-weight:700`);
+  b+=hit(x,y,w,k<6?24:h,tip);});
+ put('fig-hier',svg(`0 0 460 ${H}`,'Seven nested boxes, each class of languages inside the next, with a language in each that the box inside it does not hold. From the outside in: all languages, with the diagonal language; RE, with the pairs ⟨M, w⟩ where M accepts w; recursive, with a language from a diagonal argument; context-sensitive, with aⁿbⁿcⁿ; context-free, with ww reversed; deterministic context-free, with aⁿbⁿ; and regular, with a*b*.',b,460));
+ centre('fig-hier');}
+/* ---------- Chapter 7: the pairs (i, j) listed diagonal by diagonal ---------- */
+{const N=5,x0=150,y0=64,px=62,py=42,R=15,P=(i,j)=>[x0+i*px,y0+j*py],pos=(i,j)=>(i+j)*(i+j+1)/2+i+1;
+ let b='';
+ for(let i=0;i<N;i++)b+=tx(x0+i*px,30,'i = '+i,'middle','sm',`${MONO};font-weight:700`);
+ for(let j=0;j<N;j++)b+=tx(x0-46,y0+j*py+5,'j = '+j,'middle','sm',`${MONO};font-weight:700`);
+ /* the order: along each diagonal from (0, s) up to (s, 0), then a jump to the next diagonal */
+ for(let s=0;s<N;s++){for(let i=0;i<s;i++)b+=ar(P(i,s-i),P(i+1,s-i-1),'var(--blue)',1.6,R+1);
+  if(s+1<N)b+=ed(P(s,0),P(0,s+1),'stroke:currentColor;stroke-width:1.3;stroke-dasharray:4 4;stroke-opacity:.55',R+1);}
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p=P(i,j);
+  if(i+j<N){const hl=i===1&&j===1;b+=`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${R}" style="fill:${hl?TG:TB};stroke:${hl?GOLD:'var(--blue)'};stroke-width:${hl?2.2:1.4}"/>`+tx(p[0],p[1]+5,String(pos(i,j)),'middle','sm',`${MONO};opacity:1;font-weight:700`);
+   b+=vhit(p,`The pair (${i}, ${j}) is number ${pos(i,j)}: the ${(i+j)*(i+j+1)/2} pairs on the diagonals before it, with sums 0 to ${i+j-1}, then ${i+1} on its own`.replace(', with sums 0 to -1',''),R+3);}
+  else b+=`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="3" style="fill:currentColor;opacity:.35"/>`;}
+ put('fig-pairs',svg('0 0 460 250','A grid of the pairs (i, j), with i from 0 to 4 across and j from 0 to 4 down. Each pair with i + j at most 4 shows its place in the list. The list goes along each diagonal, where i + j is the same, from (0, s) up to (s, 0), then jumps to the next: (0, 0) is 1; (0, 1) and (1, 0) are 2 and 3; (0, 2), (1, 1) and (2, 0) are 4, 5 and 6; and so on up to (4, 0), which is 15. (1, 1) is the 5th.',b,460));
+ centre('fig-pairs');}
+
+/* ---------- Chapter 7: the diagonal argument ---------- */
+{const S=['ε','a','b','aa','ab'],rows=[['all strings','11111'],['even length','10011'],['has a b','00101'],['starts with b','00100'],['length 2','00011']];
+ const x0=160,px=54,cw=48,ch=28,y0=56,py=32,yD=y0+5*py+14;
+ let b='';
+ S.forEach((s,c)=>{const x=x0+c*px+cw/2;b+=tx(x,22,mt(`s_${c+1}`),'middle','ix','opacity:.85')+tx(x,42,s,'middle','sm',`${MONO};font-weight:700`);});
+ rows.forEach(([d,v],r)=>{const y=y0+r*py;b+=tx(x0-12,y+ch/2+5,mt(`L_${r+1}`)+`<tspan style="font-weight:400;opacity:.8"> · ${d}</tspan>`,'end','sm',BOLD);
+  [...v].forEach((bit,c)=>{const x=x0+c*px,dg=r===c;b+=rect(x,y,cw,ch,dg?`fill:${TG};stroke:${GOLD};stroke-width:2`:`fill:var(--bg);stroke:currentColor;stroke-opacity:.3;stroke-width:1`,4)+tx(x+cw/2,y+ch/2+5,bit,'middle','sm',`${MONO};opacity:${dg?1:.8};font-weight:${dg?700:400}`);
+   b+=hit(x,y,cw,ch,`${S[c]} is ${bit==='1'?'':'not '}in L${'₁₂₃₄₅'[r]}, the strings: ${d}`+(dg?'. On the diagonal: D takes the opposite':''));});});
+ const D=rows.map(([,v],i)=>v[i]==='1'?'0':'1');
+ b+=line(x0-4,yD-8,x0+4*px+cw+4,yD-8,'stroke:currentColor;stroke-opacity:.5;stroke-width:1.2');
+ b+=tx(x0-12,yD+ch/2+5,'D','end','sm',`${BOLD};fill:var(--green)`)+tx(x0-30,yD+ch/2+5,'flip the diagonal','end','ix','opacity:.85');
+ D.forEach((bit,c)=>{const x=x0+c*px;b+=rect(x,yD,cw,ch,`fill:${TN};stroke:var(--green);stroke-width:1.8`,4)+tx(x+cw/2,yD+ch/2+5,bit,'middle','sm',`${MONO};opacity:1;font-weight:700`);
+  b+=hit(x,yD,cw,ch,`${S[c]} is ${bit==='1'?'':'not '}in D, the opposite of L${'₁₂₃₄₅'[c]} at ${S[c]}, so D is not L${'₁₂₃₄₅'[c]}`);});
+ put('fig-diag',svg(`0 0 460 ${yD+ch+10}`,'A table with the languages L₁ to L₅ as rows and the strings s₁ to s₅, that is ε, a, b, aa and ab, as columns; 1 means the string is in the language. L₁, all strings: 1 1 1 1 1. L₂, even length: 1 0 0 1 1. L₃, has a b: 0 0 1 0 1. L₄, starts with b: 0 0 1 0 0. L₅, length 2: 0 0 0 1 1. The diagonal reads 1, 0, 1, 0, 1. The row D below flips it: 0, 1, 0, 1, 0. So D holds a and aa, and differs from every Lᵢ at sᵢ.',b,460));
+ centre('fig-diag');}
+
+/* ---------- Chapter 8: abbaba as w x wᴿ in two ways ---------- */
+{const s='abbaba',cw=44,h=34,x0=98;
+ /* arcs above a row of cells, joining the cells of each pair */
+ const arcs=(y,pairs,c)=>pairs.map(([i,j])=>{const a=x0+i*cw+cw/2,e=x0+j*cw+cw/2,hh=10+(j-i)*7;return `<path d="M${r1(a)} ${r1(y-3)}Q${r1((a+e)/2)} ${r1(y-3-2*hh)} ${r1(e)} ${r1(y-3)}" style="fill:none;stroke:${c};stroke-width:2"/>`;}).join('');
+ const row=(y,cuts)=>{const [w,xe]=cuts;let r='';
+  r+=bits(x0,y,s,cw,h,i=>i<w||i>=xe?{f:TB,s:'var(--blue)',so:1,sw:1.4,b:true}:{f:TG,s:GOLD,so:1,sw:1.4});
+  const parts=[[0,w,'w'],[w,xe,'x'],[xe,6,'w^R']];
+  for(const [a,e,t] of parts){const x1=x0+a*cw+3,x2=x0+e*cw-3;r+=brace(x1,x2,y+h+9,-1)+tx((x1+x2)/2,y+h+27,mt(`${t} = `)+s.slice(a,e),'middle','sm',`${MONO};opacity:1`);}
+  return r;};
+ let b=arcs(64,[[0,5],[1,4]],'var(--blue)')+row(64,[2,4])+arcs(194,[[0,5]],'var(--blue)')+row(194,[1,5]);
+ b+=hit(x0,64,6*cw,h,'w = ab, x = ba, wᴿ = ba: the a’s at the two ends match, and so do the b’s next to them')+hit(x0,194,6*cw,h,'w = a, x = bbab, wᴿ = a: only the first and last symbols must match, and x takes the rest');
+ put('fig-collapse',svg('0 0 460 266','The string abbaba drawn twice. Above, it is cut as w = ab, x = ba and wᴿ = ba, with arcs joining the a’s at the two ends and the b’s next to them. Below, it is cut as w = a, x = bbab and wᴿ = a: only the first and last symbols need to match, and x takes the rest.',b,460));
+ centre('fig-collapse');}
+
+/* ---------- Chapter 9: nested and crossing matches ---------- */
+{const s='aabbccdd',cw=34,h=32,x0=160;
+ const arcs=(y,pairs,c)=>pairs.map(([i,j])=>{const a=x0+i*cw+cw/2,e=x0+j*cw+cw/2,hh=8+(j-i)*6.5;return `<path d="M${r1(a)} ${r1(y-3)}Q${r1((a+e)/2)} ${r1(y-3-2*hh)} ${r1(e)} ${r1(y-3)}" style="fill:none;stroke:${c};stroke-width:2.2"/>`;}).join('');
+ const cells=y=>bits(x0,y,s,cw,h,()=>({b:true}));
+ const y1=86,y2=214;
+ let b=arcs(y1,[[0,7],[1,6]],'var(--blue)')+arcs(y1,[[2,5],[3,4]],GOLD)+cells(y1);
+ b+=tx(x0-16,y1+8,mt('a^nb^mc^md^n'),'end','sm',`${MONO};font-weight:700;opacity:1`)+tx(x0-16,y1+26,'nested','end','sm','opacity:1;font-weight:600;fill:var(--green)');
+ b+=arcs(y2,[[0,4],[1,5]],'var(--blue)')+arcs(y2,[[2,6],[3,7]],GOLD)+cells(y2);
+ b+=tx(x0-16,y2+8,mt('a^nb^mc^nd^m'),'end','sm',`${MONO};font-weight:700;opacity:1`)+tx(x0-16,y2+26,'crossing','end','sm','opacity:1;font-weight:600;fill:var(--red)');
+ b+=hit(x0,y1-70,8*cw,70+h,'Read as aⁿbᵐcᵐdⁿ: the a’s match the d’s, around the b’s matching the c’s. The arcs nest, so a stack can check them: push the a’s and b’s, pop for the c’s and then the d’s');
+ b+=hit(x0,y2-70,8*cw,70+h,'Read as aⁿbᵐcⁿdᵐ: the a’s match the c’s and the b’s match the d’s. The two families of arcs cross, and one stack cannot check both');
+ put('fig-cross',svg('0 0 460 256','The string aabbccdd drawn twice, with arcs joining the symbols that must match. Above, read as aⁿbᵐcᵐdⁿ: each a is joined to a d and each b to a c, and the b–c arcs sit inside the a–d arcs, so they nest. Below, read as aⁿbᵐcⁿdᵐ: each a is joined to a c and each b to a d, and the two families of arcs cross.',b,460));
+ centre('fig-cross');}
+}
+</script>
+</body>
+</html>
