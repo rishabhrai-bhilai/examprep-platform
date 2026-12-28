@@ -423,5 +423,15 @@ export const BOOKS = [
     chapters: { 'RL, FA, RE & RG': '' },
     summary: 'Strings, languages and the operations on them, DFAs and how to read one, the dead state, designing DFAs for prefixes, patterns, counts and binary remainders, the product construction and the complement, counting the states a language needs, NFAs, ε-moves and the ε-closure, the subset construction and how big the DFA can be, minimizing a DFA and machines with outputs, regular expressions and their laws, counting strings, from automata to expressions and back by removing states and by Arden’s rule, regular grammars, closure properties and the powers of a language, and the pumping lemma, with the tricks that make each question quick. The 54 past GATE questions on the chapter that need nothing beyond regular languages are worked in full.',
     stats: ['13 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-toc-cfl',
+    branch: 'CS',
+    subject: 'Theory of Computation',
+    title: 'Context-free languages and pushdown automata, made simple',
+    file: '/book-content/cs/toc/context-free.html',
+    chapters: { 'CFL & PDA': '' },
+    summary: 'Context-free grammars and derivations, reading a grammar’s language and testing the options with short strings, designing grammars from the outside in, leftmost and rightmost derivations and counting parse trees, ambiguity, the dangling else and inherent ambiguity, counting with a grammar by scoring its productions, useless variables, ε-productions and unit productions, Chomsky and Greibach normal forms and the CYK table, pushdown automata, their runs and the two kinds of acceptance, designing PDAs, deterministic PDAs and what guessing adds, telling whether a language is context-free and the pumping lemma, closure properties, and mixed questions on regular languages, with the tricks that make each question quick. The 47 past GATE questions on the chapter whose hardest part is context-free languages are worked in full.',
+    stats: ['13 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
