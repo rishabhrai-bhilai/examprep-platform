@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>{const t=new URLSearchParams(location.search).get("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}</script>
+<title>Context-free languages and pushdown automata for GATE</title>
+<meta name="description" content="A study book for GATE CS, in plain language: context-free grammars, reading and designing grammars, parse trees, ambiguity, counting with grammars, normal forms, pushdown automata, deterministic PDAs, the pumping lemma for context-free languages, closure properties and mixed questions on regular languages, with a trick sheet and 40 solved questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&text=%E2%86%92%E2%89%A5%E2%87%92%E2%88%88%E2%88%AA%E2%89%A0%E2%89%A4%E2%80%B2%E2%8A%A5%E2%8A%A2%E2%9F%A8%E2%9F%A9%E2%8A%82%E2%88%A9%E2%8A%86%E2%84%95%E2%88%85%E2%88%83&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../book.css">
+<style>.box pre.calc{background:var(--bg)}.ol{text-decoration:overline}.ol2{border-top:1.5px solid currentColor;padding-top:1px}</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <p class="cn" style="color:#fff;opacity:.8">GATE CS · Theory of Computation</p>
+   <h1>Context-free languages and pushdown automata, made simple</h1>
+   <p class="lead">A finite automaton cannot check that a string has as many b’s as a’s: it would have to count without limit. A grammar can, by writing an a and its b in the same step, and so can a pushdown automaton, a finite automaton with a stack. This book explains, in small steps, how to read and write grammars, how to count the parse trees of a string and spot ambiguity, how to clean a grammar and put it in normal form, how to read and design pushdown automata, when guessing can be removed from them, how to tell whether a language is context-free, and which operations keep a language context-free.</p>
+   <div class="kpis"><div><b>13</b>chapters</div><div><b>1</b>trick sheet</div><div><b>40</b>solved questions</div></div>
+   <p class="note">GATE has set 70 past questions that touch this chapter, in every year from 2007 to 2026. This book works in full the 47 whose hardest part is context-free languages, each in the chapter it belongs to; six of them are also worked in “Grammars and parsing, made simple”. The other 23 also need Turing machines or undecidability, so they are not worked here.</p>
+  </div>
+  <figure>
+   <div id="hero"></div>
+   <p class="res">S → aSb | ε writes each a with its b, and a stack does the same: push for a, pop for b.</p>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Chapters"><div class="scroll">
+ <a href="#grammars">Grammars</a><a href="#reading">Reading grammars</a><a href="#design">Designing grammars</a><a href="#trees">Parse trees</a><a href="#ambiguity">Ambiguity</a><a href="#counting">Counting</a><a href="#normal">Normal forms</a><a href="#pda">PDAs</a><a href="#pda-design">Designing PDAs</a><a href="#dpda">Deterministic PDAs</a><a href="#not-cfl">Is it context-free?</a><a href="#closure">Closure</a><a href="#mixed">Regular or not</a><a href="#tricks">Trick sheet</a><a href="#questions">Questions</a>
+</div></nav>
+
+<!-- ============ 1 GRAMMARS ============ -->
+<section id="grammars" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 1</p>
+ <h2>Context-free grammars</h2>
+ <div class="text"><p>“Regular languages and finite automata, made simple” ended with languages that no finite automaton accepts, such as {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}. An automaton reads a string once, from the left, and remembers only which of its few states it is in, so it cannot remember how many a’s it has seen. A grammar works the other way round: it does not read a string, it builds one, and a single rule can write an a on the left and its b on the right at the same moment. This chapter sets out what a grammar is and how it builds strings.</p></div>
+ <h3>Variables, terminals and productions</h3>
+ <div class="text"><p>A <strong>context-free grammar</strong> (CFG) has four parts, written G = (V, T, P, S):</p></div>
+ <table class="stack">
+  <thead><tr><th>Part</th><th>What it is</th><th>In S → aSb | ε</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Part">V, the variables</td><td data-l="What it is">Names for parts of a string, written as capital letters. Also called non-terminals.</td><td data-l="In S → aSb | ε">S</td></tr>
+   <tr><td data-l="Part">T, the terminals</td><td data-l="What it is">The symbols the finished strings are made of.</td><td data-l="In S → aSb | ε">a and b</td></tr>
+   <tr><td data-l="Part">P, the productions</td><td data-l="What it is">Rules A → α: one variable on the left, and on the right any string α of variables and terminals, ε included.</td><td data-l="In S → aSb | ε">S → aSb and S → ε</td></tr>
+   <tr><td data-l="Part">S, the start variable</td><td data-l="What it is">The variable every string is built from.</td><td data-l="In S → aSb | ε">S</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Productions with the same left side are written together, joined by a bar: S → aSb | ε is short for the two productions S → aSb and S → ε. When no start variable is named, it is the left side of the first production.</p></div>
+ <h3>Derivations</h3>
+ <div class="text"><p>A <strong>derivation</strong> starts from S. At each step it picks a variable in the current string and replaces it by the right side of one of that variable’s productions. One step is written ⇒, and ⇒* means “in zero or more steps”. With S → aSb | ε:</p></div>
+ <pre class="calc">S ⇒ aSb
+  ⇒ aaSbb
+  ⇒ aaaSbbb
+  ⇒ aaabbb</pre>
+ <div class="text"><p>The first three steps use S → aSb and the last uses S → ε, which makes S disappear. Each string on the way is a <strong>sentential form</strong>. The last one has no variables left: it is a string of the language. The <strong>language</strong> of G, written L(G), is the set of all strings of terminals w with S ⇒* w.</p>
+ <p>Here every derivation uses S → aSb some number of times, n, and then S → ε once, so L(G) = {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}: ε, ab, aabb, aaabbb and so on. The a and the b written by the same step end up at the two ends of everything written after them: the a’s all come first and the b’s all last. A language is <strong>context-free</strong> if some context-free grammar generates it.</p></div>
+ <h3>Why “context-free”</h3>
+ <div class="text"><p>The left side of every production is a single variable. So a variable may be replaced whatever stands around it: its surroundings, its context, never matter. Grammars whose productions may look at the neighbours, such as aAb → aab, are more powerful, and they are not used in this book.</p>
+ <p>A regular grammar is a context-free grammar of a special shape: every right side has at most one variable, always at the right end (right-linear) or always at the left end (left-linear). So every regular language is context-free. The converse fails, since a<sup>n</sup>b<sup>n</sup> is context-free but not regular. The deciding step is S → aSb: it has a variable with terminals on both sides of it, which no regular grammar allows.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Language L<sub>1</sub> is defined by the grammar: S<sub>1</sub> → aS<sub>1</sub>b | ε</p><p>Language L<sub>2</sub> is defined by the grammar: S<sub>2</sub> → abS<sub>2</sub> | ε</p><p>Consider the following statements:</p><p>P: L<sub>1</sub> is regular</p><p>Q: L<sub>2</sub> is regular</p><p>Which one of the following is TRUE?</p><p>(A) Both P and Q are true (B) P is true and Q is false (C) P is false and Q is true (D) Both P and Q are false</p></div>
+ <div class="text"><p>S<sub>1</sub> → aS<sub>1</sub>b | ε is the grammar above, so L<sub>1</sub> = {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}, which is not regular: P is false. S<sub>2</sub> → abS<sub>2</sub> | ε writes one block ab after another and stops when it chooses, so L<sub>2</sub> = (ab)*, the language of a regular expression: Q is true. S<sub>2</sub> → abS<sub>2</sub> | ε is even a right-linear grammar. A grammar for a language does not decide whether the language is regular; S<sub>1</sub> and S<sub>2</sub> differ in where the variable stands. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Which of the following languages is generated by the given grammar?</p><p>S → aS | bS | ε</p><p>(A) {a<sup>n</sup> b<sup>m</sup> | n, m ≥ 0} (B) {w ∈ {a,b}<sup>*</sup> | w has equal number of a’s and b’s } (C) {a<sup>n</sup> | n ≥ 0} ∪ {b<sup>n</sup> | n ≥ 0} ∪ {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} (D) {a, b}<sup>*</sup></p></div>
+ <div class="text"><p>Each step S → aS or S → bS writes one symbol, a or b, in front of S, and S → ε ends the string. So any string can be built one symbol at a time from the left, and L = {a, b}*. Each wrong option misses a short string: (A) and (C) miss ba, and (B) misses a. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find the language of a grammar, follow one production at a time and say what it writes and where. S → aSb writes an a on the left and a b on the right of whatever comes later; S → aS writes an a on the left only. The language is what these writes can add up to.</p></div>
+ <div class="box trap"><b>Trap</b><p>A derivation counts only when it ends with no variables left. A sentential form such as aaSbb is not a string of the language, and a variable that can never be finished, as with A → aA and no other production for A, adds nothing to L(G).</p></div>
+ <div class="box key"><b>Remember</b><p>A CFG is (V, T, P, S) with productions A → α, one variable on the left. L(G) = {w | S ⇒* w, w made of terminals only}. S → aSb | ε generates {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}. Every regular language is context-free, and a<sup>n</sup>b<sup>n</sup> is context-free but not regular.</p></div>
+</div></section>
+
+<!-- ============ 2 READING A GRAMMAR ============ -->
+<section id="reading" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 2</p>
+ <h2>Reading a grammar’s language</h2>
+ <div class="text"><p>Most grammar questions in GATE give a grammar and four descriptions of languages, and ask which one the grammar generates. Two skills settle them: reading what each variable generates, and testing the options with short strings.</p></div>
+ <h3>Read each variable on its own</h3>
+ <div class="text"><p>The language of a variable is the set of strings of terminals it derives. Start with the variables whose productions use no other variable, and work up. Some shapes come back again and again:</p></div>
+ <table class="stack">
+  <thead><tr><th>Productions</th><th>The variable generates</th><th>Shortest strings</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Productions">A → aA | ε</td><td data-l="The variable generates">a*, any number of a’s</td><td data-l="Shortest strings">ε, a, aa</td></tr>
+   <tr><td data-l="Productions">A → aA | a</td><td data-l="The variable generates">a<sup>+</sup>, at least one a</td><td data-l="Shortest strings">a, aa, aaa</td></tr>
+   <tr><td data-l="Productions">A → aAb | ε</td><td data-l="The variable generates">a<sup>n</sup>b<sup>n</sup>, n ≥ 0</td><td data-l="Shortest strings">ε, ab, aabb</td></tr>
+   <tr><td data-l="Productions">A → aAb | ab</td><td data-l="The variable generates">a<sup>n</sup>b<sup>n</sup>, n ≥ 1</td><td data-l="Shortest strings">ab, aabb</td></tr>
+   <tr><td data-l="Productions">A → aAbb | ε</td><td data-l="The variable generates">a<sup>n</sup>b<sup>2n</sup>, n ≥ 0</td><td data-l="Shortest strings">ε, abb, aabbbb</td></tr>
+   <tr><td data-l="Productions">A → aAa | bAb | a | b | ε</td><td data-l="The variable generates">All palindromes over {a, b}</td><td data-l="Shortest strings">ε, a, b, aa, bb, aaa</td></tr>
+   <tr><td data-l="Productions">A → aAbA | bAaA | ε</td><td data-l="The variable generates">Equal numbers of a’s and b’s</td><td data-l="Shortest strings">ε, ab, ba, aabb</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Then combine the variables as the productions say. S → XY generates a string of X followed by a string of Y: it <strong>concatenates</strong> their languages. S → X | Y generates a string of X or a string of Y: it takes the <strong>union</strong>. With X → aX | a and Y → aYb | ε, S → XY generates a<sup>k</sup> followed by a<sup>n</sup>b<sup>n</sup>, that is a<sup>k+n</sup>b<sup>n</sup> with k ≥ 1: more a’s than b’s.</p></div>
+ <h3>Test the options with short strings</h3>
+ <div class="text"><p>Wrong options usually differ from the right one only at an edge: m &gt; n against m ≥ n, or n ≥ 0 against n ≥ 1. So list the grammar’s shortest strings, then, for each option, look for a short string that the option holds and the grammar does not, or the other way round. One such string, a <strong>witness</strong>, is enough to rule an option out.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>S → aSa | bSb | a | b</p><p>The language generated by the above grammar over the alphabet {a, b} is the set of</p><p>(A) all palindromes. (B) all odd length palindromes. (C) strings that begin and end with the same symbol. (D) all even length palindromes.</p></div>
+ <div class="text"><p>S → aSa and S → bSb write the same symbol at both ends, and the last step writes a single symbol, a or b, in the middle. So every string is a palindrome of odd length, and every odd palindrome can be built from its middle outwards: abbba is S ⇒ aSa ⇒ abSba ⇒ abbba. (A) and (D) hold even palindromes such as aa, and the grammar makes no string of even length. (C) holds aaba, which begins and ends with a but is not a palindrome. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Identify the language generated by the following grammar, where S is the start variable.</p><p>S → XY<br>X → aX | a<br>Y → aYb | ε</p><p>(A) {a<sup>m</sup> b<sup>n</sup> | m ≥ n, n &gt; 0} (B) {a<sup>m</sup> b<sup>n</sup> | m ≥ n, n ≥ 0} (C) {a<sup>m</sup> b<sup>n</sup> | m &gt; n, n ≥ 0} (D) {a<sup>m</sup> b<sup>n</sup> | m &gt; n, n &gt; 0}</p></div>
+ <div class="text"><p>X → aX | a generates a<sup>k</sup> with k ≥ 1, and Y → aYb | ε generates a<sup>n</sup>b<sup>n</sup> with n ≥ 0. So S → XY generates a<sup>k</sup>a<sup>n</sup>b<sup>n</sup> = a<sup>m</sup>b<sup>n</sup> with m = k + n: since k ≥ 1, m &gt; n, and n can be 0. Every such string is generated, with k = m − n. Witnesses: a, with n = 0, rules out (A) and (D), which need n &gt; 0; ab, with m = n, rules out (B), since X always adds at least one a too many. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following context-free grammars:</p><p>G<sub>1</sub>: S → aS | B, B → b | bB</p><p>G<sub>2</sub>: S → aA | bB, A → aA | B | ε, B → bB | ε</p><p>Which one of the following pairs of languages is generated by G<sub>1</sub> and G<sub>2</sub>, respectively?</p><p>(A) {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 or n &gt; 0} and {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 and n &gt; 0} (B) {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 and n &gt; 0} and {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 or n ≥ 0} (C) {a<sup>m</sup> b<sup>n</sup> | m ≥ 0 or n &gt; 0} and {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 and n &gt; 0} (D) {a<sup>m</sup> b<sup>n</sup> | m ≥ 0 and n &gt; 0} and {a<sup>m</sup> b<sup>n</sup> | m &gt; 0 or n &gt; 0}</p></div>
+ <div class="text"><p>In G<sub>1</sub>, S → aS writes a’s in front, and S → B ends with B → b | bB, which generates b<sup>n</sup> with n ≥ 1. So L(G<sub>1</sub>) = {a<sup>m</sup>b<sup>n</sup> | m ≥ 0 and n &gt; 0}. In G<sub>2</sub>, A → aA | B | ε generates a’s followed by B’s b’s, and B → bB | ε generates b*. So S → aA gives a<sup>m</sup>b<sup>n</sup> with m ≥ 1, and S → bB gives b<sup>n</sup> with n ≥ 1: L(G<sub>2</sub>) holds every a<sup>m</sup>b<sup>n</sup> except ε, that is m &gt; 0 or n &gt; 0. Witnesses: b is in L(G<sub>1</sub>) but not in the first language of (B), which needs m &gt; 0; a is not in L(G<sub>1</sub>) but is in the first language of (A) and of (C). <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the context-free grammar G below</p><p>S → aSb | X<br>X → aX | Xb | a | b</p><p>where S and X are non-terminals, and a and b are terminal symbols. The starting non-terminal is S.</p><p>Which one of the following statements is CORRECT?</p><p>(A) The language generated by G is (a+b)<sup>*</sup> (B) The language generated by G is a<sup>*</sup>(a+b)b<sup>*</sup> (C) The language generated by G is a<sup>*</sup>b<sup>*</sup>(a+b) (D) The language generated by G is not a regular language</p></div>
+ <div class="text"><p>Read X first. X → aX writes a’s on the left, X → Xb writes b’s on the right, and X → a | b ends with a single a or b. So X generates a<sup>i</sup> c b<sup>j</sup>, where c is a or b: the language a*(a+b)b*. S → aSb wraps more a’s on the left and as many b’s on the right around a string of X, which stays inside a*(a+b)b*. So L(G) = a*(a+b)b*, which is regular. Witnesses: ba is in (A) and in (C), as b followed by a, but a b is never followed by an a in L(G). (D) is false since a*(a+b)b* is a regular expression. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider the following context-free grammar G, where S, A, and B are the variables (non-terminals), a and b are the terminal symbols, S is the start variable, and the rules of G are described as:</p><p>S → aaB | Abb<br>A → a | aA<br>B → b | bB</p><p>Which ONE of the languages L(G) is accepted by G?</p><p>(A) L(G) = {a<sup>2</sup> b<sup>n</sup> | n ≥ 1} ∪ {a<sup>n</sup> b<sup>2</sup> | n ≥ 1} (B) L(G) = {a<sup>n</sup> b<sup>2n</sup> | n ≥ 1} ∪ {a<sup>2n</sup> b<sup>n</sup> | n ≥ 1} (C) L(G) = {a<sup>n</sup> b<sup>n</sup> | n ≥ 1} (D) L(G) = {a<sup>2n</sup> b<sup>2n</sup> | n ≥ 1}</p></div>
+ <div class="text"><p>B → b | bB generates b<sup>n</sup> with n ≥ 1, and A → a | aA generates a<sup>n</sup> with n ≥ 1. So S → aaB generates aab<sup>n</sup> and S → Abb generates a<sup>n</sup>bb, both with n ≥ 1: exactly (A). Witnesses: aab and aabbb are both in L(G). aab is in neither (C) nor (D), whose strings have as many a’s as b’s, and aabbb is not in (B), whose strings have twice as many of one symbol as of the other. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the following context-free grammar over the alphabet Σ = {a, b, c} with S as the start symbol:</p><p>S → abScT | abcT<br>T → bT | b</p><p>Which one of the following represents the language generated by the above grammar?</p><p>(A) {(ab)<sup>n</sup> (cb)<sup>n</sup> | n ≥ 1} (B) {(ab)<sup>n</sup> cb<sup>m<sub>1</sub></sup> cb<sup>m<sub>2</sub></sup> … cb<sup>m<sub>n</sub></sup> | n, m<sub>1</sub>, m<sub>2</sub>, …, m<sub>n</sub> ≥ 1} (C) {(ab)<sup>n</sup> (cb<sup>m</sup>)<sup>n</sup> | m, n ≥ 1} (D) {(ab)<sup>n</sup> (cb<sup>n</sup>)<sup>m</sup> | m, n ≥ 1}</p></div>
+ <div class="text"><p>T → bT | b generates b<sup>m</sup> with m ≥ 1. Each use of S → abScT writes ab on the left and cT on the right of the next S, and S → abcT ends with one more ab and cT. With n productions in all, S generates (ab)<sup>n</sup> followed by n blocks cT, and each T chooses its own number of b’s: (ab)<sup>n</sup>cb<sup>m<sub>1</sub></sup>cb<sup>m<sub>2</sub></sup>…cb<sup>m<sub>n</sub></sup>, which is (B). Witnesses: ababcbcbb, with n = 2 and blocks cb and cbb, is generated. (A) and (C) need every block to have the same number of b’s, and (D) needs that number to be n. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Statement for Linked Answer Questions 78 &amp; 79:</p><p>Consider the CFG with {S, A, B} as the non-terminal alphabet, {a, b} as the terminal alphabet, S as the start symbol and the following set of production rules:</p><p>S → aB<br>B → b<br>B → bS<br>B → aBB</p><p>S → bA<br>A → a<br>A → aS<br>A → bAA</p><p>Which of the following strings is generated by the grammar?</p><p>(A) aaaabb (B) aabbbb (C) aabbab (D) abbbba</p></div>
+ <div class="text"><p>Read the three variables together. A generates the strings with one more a than b: A → a is the shortest, A → aS adds an a to a string of S, and A → bAA adds a b and two strings with an extra a each. In the same way, B generates the strings with one more b than a, and S → aB | bA generates the non-empty strings with equally many a’s and b’s. Count the options: aaaabb has 4 a’s and 2 b’s, aabbbb has 2 and 4, abbbba has 2 and 4. Only aabbab has 3 of each, and it is S ⇒ aB ⇒ aaBB ⇒ aabB ⇒ aabbS ⇒ aabbaB ⇒ aabbab. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Before reading the options, write the grammar’s five shortest strings. Most wrong options fail on one of them: a string the grammar makes that the option leaves out, or the other way round.</p></div>
+ <div class="box trap"><b>Trap</b><p>Options that differ only in m &gt; n against m ≥ n, or n &gt; 0 against n ≥ 0, are the usual trap. Check the smallest case each option allows, such as ε, a or ab, against the grammar.</p></div>
+ <div class="box key"><b>Remember</b><p>S → XY concatenates the languages of X and Y; S → X | Y takes their union. A → aA | ε is a*, A → aA | a is a<sup>+</sup>, A → aAb | ε is a<sup>n</sup>b<sup>n</sup>, A → aAa | bAb | a | b | ε is all palindromes, and A → aAbA | bAaA | ε is equal numbers of a’s and b’s.</p></div>
+</div></section>
+
+<!-- ============ 3 DESIGNING GRAMMARS ============ -->
+<section id="design" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 3</p>
+ <h2>Designing grammars</h2>
+ <div class="text"><p>To write a grammar for a language, split the language into parts that are easy to generate, give each part a variable, and join the parts with productions. This chapter collects the patterns GATE needs.</p></div>
+ <h3>Matching from the outside in</h3>
+ <div class="text"><p>Most context-free languages tie the number of one symbol to the number of another. A production that writes both partners in the same step, one on each side of a variable, does the matching: everything generated later lands between them. So build such a language from the outside in, writing the outermost partners first.</p></div>
+ <table class="stack">
+  <thead><tr><th>Language</th><th>Grammar</th><th>Idea</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>, n ≥ 0</td><td data-l="Grammar">S → aSb | ε</td><td data-l="Idea">One a and one b per step</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>2n</sup>, n ≥ 0</td><td data-l="Grammar">S → aSbb | ε</td><td data-l="Idea">Two b’s for each a</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>, m ≥ n</td><td data-l="Grammar">S → aSb | B<br>B → bB | ε</td><td data-l="Idea">Matched pairs around any number of extra b’s</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>, n ≠ m</td><td data-l="Grammar">S → aSb | A | B<br>A → aA | a<br>B → bB | b</td><td data-l="Idea">Matched pairs around at least one extra a, or at least one extra b</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>c<sup>n+m</sup></td><td data-l="Grammar">S → aSc | T<br>T → bTc | ε</td><td data-l="Idea">Each c matched to an a or a b: the a’s outside, the b’s inside</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup></td><td data-l="Grammar">S → aSd | T<br>T → bTc | ε</td><td data-l="Idea">b–c pairs inside the a–d pairs</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup></td><td data-l="Grammar">S → AB<br>A → aAb | ε<br>B → cBd | ε</td><td data-l="Idea">Two matches, one after the other</td></tr>
+   <tr><td data-l="Language">wcw<sup>R</sup>, w ∈ {a, b}*</td><td data-l="Grammar">S → aSa | bSb | c</td><td data-l="Idea">Each symbol matched with its mirror image across c</td></tr>
+   <tr><td data-l="Language">Balanced brackets, a for ( and b for )</td><td data-l="Grammar">S → SS | aSb | ε</td><td data-l="Idea">A pair of brackets around a balanced string, or two balanced strings in a row</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Look at how the matches sit. In a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>, each b–c pair lies inside the a–d pairs, the way inner brackets lie inside outer ones. In a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup>, the two kinds of pairs lie side by side. Both are possible because a production like S → aSd encloses everything written after it between its a and its d. What a grammar cannot do is make matches that cross, such as each a with a c and each b with a d in a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>: Chapter 11 shows that this language is not context-free.</p></div>
+ <h3>Union, concatenation and star</h3>
+ <div class="text"><p>Grammars combine as easily as regular expressions. If S<sub>1</sub> generates L<sub>1</sub> and S<sub>2</sub> generates L<sub>2</sub>, and the two grammars use different variables, then:</p></div>
+ <pre class="calc">S → S<sub>1</sub> | S<sub>2</sub>    gives L<sub>1</sub> ∪ L<sub>2</sub>
+S → S<sub>1</sub>S<sub>2</sub>       gives L<sub>1</sub>L<sub>2</sub>
+S → S<sub>1</sub>S | ε    gives L<sub>1</sub>*</pre>
+ <div class="text"><p>So the context-free languages are closed under union, concatenation and star. For example, {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k} is the union of the strings with i = j and the strings with j = k:</p></div>
+ <pre class="calc">S → XC | AY
+X → aXb | ε     a and b matched
+C → cC | ε      any c’s
+A → aA | ε      any a’s
+Y → bYc | ε     b and c matched</pre>
+ <div class="box key"><b>GATE 2010</b><p>Consider the languages L1 = {0<sup>i</sup>1<sup>j</sup> | i ≠ j}, L2 = {0<sup>i</sup>1<sup>j</sup> | i = j}, L3 = {0<sup>i</sup>1<sup>j</sup> | i = 2j + 1}, L4 = {0<sup>i</sup>1<sup>j</sup> | i ≠ 2j}. Which one of the following statements is true?</p><p>(A) Only L2 is context free. (B) Only L2 and L3 are context free. (C) Only L1 and L2 are context free. (D) All are context free.</p></div>
+ <div class="text"><p>Write a grammar for each language, using the patterns above:</p></div>
+ <table class="stack">
+  <thead><tr><th>Language</th><th>Grammar</th><th>How it works</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language">L1, i ≠ j</td><td data-l="Grammar">S → 0S1 | A | B<br>A → 0A | 0<br>B → 1B | 1</td><td data-l="How it works">Matched 0–1 pairs around some 0’s only, or some 1’s only</td></tr>
+   <tr><td data-l="Language">L2, i = j</td><td data-l="Grammar">S → 0S1 | ε</td><td data-l="How it works">One 0 and one 1 per step</td></tr>
+   <tr><td data-l="Language">L3, i = 2j + 1</td><td data-l="Grammar">S → 00S1 | 0</td><td data-l="How it works">Two 0’s for each 1, around one extra 0</td></tr>
+   <tr><td data-l="Language">L4, i ≠ 2j</td><td data-l="Grammar">S → 00S1 | A | B | 0B<br>A → 0A | 0<br>B → 1B | 1</td><td data-l="How it works">Pairs 00…1 around a middle that is some 0’s, some 1’s, or one 0 and some 1’s</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>L4 needs a closer look. Take pairs 00…1 off the outside of 0<sup>i</sup>1<sup>j</sup> for as long as possible. If i ≠ 2j, the middle that remains is not empty: it is some 0’s when i &gt; 2j, some 1’s when i &lt; 2j and i is even, and a single 0 followed by some 1’s when i &lt; 2j and i is odd. The grammar generates exactly these middles. All four languages have grammars, so all four are context-free. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Build from the outside in. A production like S → aSb writes a symbol and its partner in the same step, one on each side, so that everything written later goes between them. Then add, in the middle, a variable for whatever is left over.</p></div>
+ <div class="box trap"><b>Trap</b><p>A grammar’s matches must nest like brackets or sit side by side. Two matches that cross, as in a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, cannot be written with one production each, however the variables are arranged.</p></div>
+ <div class="box key"><b>Remember</b><p>a<sup>n</sup>b<sup>n</sup>: S → aSb | ε. wcw<sup>R</sup>: S → aSa | bSb | c. Balanced brackets: S → SS | aSb | ε. Union: S → S<sub>1</sub> | S<sub>2</sub>. Concatenation: S → S<sub>1</sub>S<sub>2</sub>. Star: S → S<sub>1</sub>S | ε.</p></div>
+</div></section>
+
+<!-- ============ 4 PARSE TREES ============ -->
+<section id="trees" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 4</p>
+ <h2>Derivations and parse trees</h2>
+ <div class="text"><p>When a sentential form has two or more variables, a derivation may rewrite any of them next, so one string can have many derivations. A parse tree keeps what matters, which production rewrote each variable, and drops the order. This chapter shows how the two are linked and how to count the parse trees of a string.</p></div>
+ <h3>Leftmost and rightmost derivations</h3>
+ <div class="text"><p>A <strong>leftmost derivation</strong> always rewrites the leftmost variable of the sentential form; a <strong>rightmost derivation</strong> always rewrites the rightmost one. Take S → AB, A → aA | a, B → b and the string aab:</p></div>
+ <pre class="calc">leftmost:  S ⇒ AB ⇒ aAB
+             ⇒ aaB ⇒ aab
+rightmost: S ⇒ AB ⇒ Ab
+             ⇒ aAb ⇒ aab</pre>
+ <div class="text"><p>Both use the same productions, S → AB, A → aA, A → a and B → b, in a different order.</p></div>
+ <h3>Parse trees</h3>
+ <div class="text"><p>A <strong>parse tree</strong>, or derivation tree, shows each production used as a node with its children. The root is the start variable. Each inner node is a variable, and its children, from left to right, are the symbols on the right side of the production that rewrote it. A production A → ε gives A a single child ε. The leaves, read from left to right, spell the string; this string is the tree’s <strong>yield</strong>.</p></div>
+ <figure><div id="fig-tree"></div><figcaption>The parse tree of aab for S → AB, A → aA | a, B → b. Its leaves, read from left to right, spell aab.</figcaption></figure>
+ <div class="text"><p>Both derivations above have this tree. In general, every parse tree has exactly one leftmost derivation: start at the root and always rewrite the leftmost variable not yet rewritten, using the production the tree shows for it. In the same way it has exactly one rightmost derivation. So, for any string:</p></div>
+ <pre class="calc">parse trees
+ = leftmost derivations
+ = rightmost derivations</pre>
+ <div class="text"><p>Counting all derivations gives a larger number, since the variables of one tree can be rewritten in many orders. When a GATE question asks how many derivation trees, or how many leftmost or rightmost derivations, a string has, all three ask the same thing.</p></div>
+ <h3>Counting the parse trees of a string</h3>
+ <div class="text"><p>Count leftmost derivations. Start from S. At each step, try every production of the leftmost variable, and drop a branch as soon as the terminals in front of its first variable stop matching the start of the string, or the sentential form can no longer fit: its terminals and the shortest strings its variables can still become are already longer than the string. The branches that reach the string are its leftmost derivations, one per tree.</p></div>
+ <div class="box key"><b>GATE 2007</b><p>Statement for Linked Answer Questions 78 &amp; 79:</p><p>Consider the CFG with {S, A, B} as the non-terminal alphabet, {a, b} as the terminal alphabet, S as the start symbol and the following set of production rules:</p><p>S → aB<br>B → b<br>B → bS<br>B → aBB</p><p>S → bA<br>A → a<br>A → aS<br>A → bAA</p><p>For the correct answer string to Q.78, how many derivation trees are there?</p><p>(A) 1 (B) 2 (C) 3 (D) 4</p></div>
+ <div class="text"><p>The string of Q.78 is aabbab (Chapter 2). Build its leftmost derivations. It starts with a, so S ⇒ aB. The next symbol is a, so B ⇒ aBB: aaBB. The leftmost B must now begin with the b in third place, by B → b or by B → bS:</p></div>
+ <pre class="calc">B → b:  aabB, and B must give
+        bab: B ⇒ bS ⇒ baB ⇒ bab
+B → bS: aabSB, and SB must give
+        bab: S ⇒ bA ⇒ ba, B ⇒ b</pre>
+ <div class="text"><p>In the first branch, the last B must give bab: B → b is too short and B → aBB starts with a, so only B → bS, with S ⇒ aB ⇒ ab, works. In the second, S must start with b, so S → bA, and A then B must give ab: A → a and B → b. Each branch has exactly one way through, so aabbab has two leftmost derivations, and two parse trees. <strong>Answer: (B)</strong>.</p></div>
+ <figure><div id="fig-2007"></div><figcaption>The two parse trees of aabbab. On the left, the first b is a whole B; on the right, it begins a B → bS.</figcaption></figure>
+ <div class="box key"><b>GATE 2026</b><p>Consider the following grammar where S is the start symbol, and a and b are terminal symbols.</p><p>S → aSbS | bS | ε</p><p>Which of the following statements is/are true?</p><p>(A) The grammar is ambiguous (B) The string abb has two distinct derivations in this grammar (C) The string abab has only one rightmost derivation (D) The language generated by the grammar is undecidable</p></div>
+ <div class="text"><p>In S → aSbS, the a is matched with the b of the same production. In abb that b can be the first b or the second, and the other b comes from S → bS, before it or after it:</p></div>
+ <pre class="calc">S ⇒ aSbS ⇒ abSbS ⇒ abbS ⇒ abb
+S ⇒ aSbS ⇒ abS ⇒ abbS ⇒ abb</pre>
+ <figure><div id="fig-2026"></div><figcaption>The two parse trees of abb. The b matched with a is the second b on the left, the first b on the right.</figcaption></figure>
+ <div class="text"><p>So abb has two parse trees, and the grammar is ambiguous: (A) and (B) are true, (B) counting derivations as GATE does, by tree. For abab, the b matched with the first a cannot be the last b: the S between them would have to generate ba, and every a this grammar writes has its b after it. So that b is the second symbol, the first S generates ε, and the last S generates ab in one way only. abab has one parse tree, hence one rightmost derivation: (C) is true. (D) is false: every context-free language is decidable, as Chapter 7 shows. <strong>Answer: (A), (B), (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To count parse trees, count leftmost derivations: rewrite only the leftmost variable, try each of its productions, and cut a branch as soon as the terminals in front of its first variable stop matching the string.</p></div>
+ <div class="box trap"><b>Trap</b><p>Derivations and parse trees are different counts. The order in which variables are rewritten does not change the tree, so a string with one tree can have many derivations. Count trees, leftmost derivations or rightmost derivations, which are always equal.</p></div>
+ <div class="box key"><b>Remember</b><p>One parse tree = one leftmost derivation = one rightmost derivation. An inner node and its children are one production, and the leaves read from left to right are the tree’s yield.</p></div>
+</div></section>
+
+<!-- ============ 5 AMBIGUITY ============ -->
+<section id="ambiguity" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 5</p>
+ <h2>Ambiguity</h2>
+ <div class="text"><p>A grammar is <strong>ambiguous</strong> if some string of its language has two different parse trees, or, what is the same, two different leftmost derivations. One such string proves it. To show that a grammar is not ambiguous, you need a reason why every string has only one tree, such as each step of a derivation being forced by the string.</p></div>
+ <h3>The classic example: expressions</h3>
+ <div class="text"><p>Take E → E + E | E * E | id. The string id + id * id has two parse trees. In one, + is at the root, so the tree groups the string as id + (id * id); in the other, * is at the root, and the grouping is (id + id) * id. With 2, 3 and 4 for the three ids, the first means 2 + 12 = 14 and the second 5 × 4 = 20. A compiler using this grammar would not know which the program means.</p></div>
+ <figure><div id="fig-amb"></div><figcaption>Two parse trees for id + id * id. The left one does * first, the right one does + first.</figcaption></figure>
+ <div class="text"><p>The cure is to give each level of precedence its own variable:</p></div>
+ <pre class="calc">E → E + T | T     sums of terms
+T → T * F | F     products
+F → id</pre>
+ <div class="text"><p>A + can now only join whole terms, so * always binds more tightly, and E → E + T, whose E is on the left, makes a + b + c group as (a + b) + c. This grammar generates the same strings as the first one and is not ambiguous. Ambiguity belongs to a grammar, not to its language.</p></div>
+ <h3>Shapes that are ambiguous, and shapes that are not</h3>
+ <table class="stack">
+  <thead><tr><th>Grammar</th><th>Ambiguous?</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Grammar">S → aS | Sa | ε</td><td data-l="Ambiguous?">Yes</td><td data-l="Why">a has two trees: S ⇒ aS ⇒ a and S ⇒ Sa ⇒ a</td></tr>
+   <tr><td data-l="Grammar">S → aS | ε</td><td data-l="Ambiguous?">No</td><td data-l="Why">a<sup>n</sup> is built one a at a time from the left, in one way only</td></tr>
+   <tr><td data-l="Grammar">S → aSb | ε</td><td data-l="Ambiguous?">No</td><td data-l="Why">a<sup>n</sup>b<sup>n</sup> uses S → aSb exactly n times, then S → ε</td></tr>
+   <tr><td data-l="Grammar">S → SS | aSb | ε</td><td data-l="Ambiguous?">Yes</td><td data-l="Why">ab is S ⇒ aSb ⇒ ab, and also S ⇒ SS ⇒ aSbS ⇒ abS ⇒ ab</td></tr>
+   <tr><td data-l="Grammar">S → aSbS | ε</td><td data-l="Ambiguous?">No</td><td data-l="Why">The b matched with the first a must be the first b that balances it, so each step is forced</td></tr>
+   <tr><td data-l="Grammar">S → aSbS | bSaS | ε</td><td data-l="Ambiguous?">Yes</td><td data-l="Why">abab has two trees: its first a can be matched with the first b or the last</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Two warning signs: a production with the same variable twice on its right side, as in E → E + E or S → SS, and two productions that can each add the same symbol on the same side of a string, such as S → aS together with S → Sa.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Which of the following grammars is/are ambiguous?</p><p>(A) S → aSb | ε (B) E → E + E | E * E | id (C) S → aS | Sa | ε (D) S → aS | ε</p></div>
+ <div class="text"><p>(A) is not ambiguous: a<sup>n</sup>b<sup>n</sup> is S → aSb used n times, then S → ε, with no choice anywhere. (D) is not ambiguous either: a<sup>n</sup> is built one a at a time from the left. (B) is ambiguous: id + id * id has two trees, as shown above. (C) is ambiguous: a is both S ⇒ aS ⇒ a and S ⇒ Sa ⇒ a. <strong>Answer: (B), (C)</strong>.</p></div>
+ <h3>The dangling else</h3>
+ <div class="text"><p>Statements with an optional else give the best-known ambiguous grammar. Write i for if, t for then and e for else, b for the condition and a for any other statement:</p></div>
+ <pre class="calc">S → iEtS | iEtSeS | a
+E → b</pre>
+ <div class="text"><p>The string ibtibtaea, that is if b then if b then a else a, has two trees: the else can belong to the inner if or to the outer one. Languages like C settle this with a rule outside the grammar: an else belongs to the nearest if that has none. It can also be settled inside the grammar, by splitting statements into matched ones, whose every if has its else, and unmatched ones:</p></div>
+ <pre class="calc">S → M | U
+M → iEtMeM | a
+U → iEtS | iEtMeU
+E → b</pre>
+ <div class="text"><p>Between a then and its else only a matched statement M may stand, so an else can never pass an if that still lacks one. This grammar generates the same strings and is not ambiguous.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider two grammars G<sub>1</sub> and G<sub>2</sub> with the production rules given below:</p><p>G<sub>1</sub>: S → if E then S | if E then S else S | a<br>E → b</p><p>G<sub>2</sub>: S → if E then S | M<br>M → if E then M else S | c<br>E → b</p><p>where if, then, else, a, b, c are the terminals.</p><p>Which of the following option(s) is/are CORRECT?</p><p>(A) G<sub>1</sub> is not LL(1) and G<sub>2</sub> is LL(1). (B) G<sub>1</sub> is LL(1) and G<sub>2</sub> is not LL(1). (C) G<sub>1</sub> and G<sub>2</sub> are not LL(1). (D) G<sub>1</sub> and G<sub>2</sub> are ambiguous.</p></div>
+ <div class="text"><p>G<sub>1</sub> is the dangling-else grammar above, so it is ambiguous. G<sub>2</sub> tries the matched-statement cure but gets it wrong: in M → if E then M else S, the statement after else is an S, which may be an if without an else. The 14 tokens if b then if b then c else if b then c else c have two trees: in one, the first else belongs to the second if and the last else to the third; in the other, the first else again belongs to the second if, but the last else belongs to the first if: it passes over the third if, which has no else of its own and sits inside the first if’s then-part. So (D) is true. “Grammars and parsing, made simple” draws both trees.</p>
+ <p>An LL(1) parser chooses the production for a variable by looking at the next input symbol alone, so no two productions of a variable may begin with the same terminal. In G<sub>1</sub>, both if-productions of S begin with if. In G<sub>2</sub>, S → if E then S begins with if, and so does S → M, through M → if E then M else S. Neither grammar is LL(1), and indeed no ambiguous grammar is. So (C) is true, and (A) and (B) are false. <strong>Answer: (C), (D)</strong>.</p></div>
+ <h3>Inherently ambiguous languages</h3>
+ <div class="text"><p>Most languages with an ambiguous grammar also have an unambiguous one, as the expressions above show. A context-free language all of whose grammars are ambiguous is <strong>inherently ambiguous</strong>. The standard example is {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}, built in Chapter 3 as the union of two parts. The strings a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> are in both parts, and every grammar for the language, however clever, gives some of them two trees. Every regular language has an unambiguous grammar, made from a DFA, which has one run per string, and so does every deterministic context-free language (Chapter 10). No algorithm can decide, for every grammar, whether it is ambiguous.</p></div>
+ <div class="box trick"><b>Trick</b><p>To show a grammar is ambiguous, find one short string with two trees. Try the shortest strings first, and look at the productions that repeat a variable, as E → E + E does, or that can add the same symbol on the same side, as S → aS and S → Sa do.</p></div>
+ <div class="box trap"><b>Trap</b><p>S → aS | Sa | ε and S → aS | ε generate the same language, a*, but only the first is ambiguous. Whether a grammar is ambiguous says nothing about whether its language is inherently ambiguous.</p></div>
+ <div class="box key"><b>Remember</b><p>Ambiguous: some string has two parse trees, or two leftmost derivations. E → E + E | E * E | id and the dangling else are ambiguous; E → E + T | T, T → T * F | F, F → id is not. No ambiguous grammar is LL(1). {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k} is inherently ambiguous.</p></div>
+</div></section>
+
+<!-- ============ 6 COUNTING WITH A GRAMMAR ============ -->
+<section id="counting" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 6</p>
+ <h2>Counting with a grammar</h2>
+ <div class="text"><p>Some questions ask what is true of every string a grammar generates, such as “every string has more a’s than b’s”. You cannot list every string, but you can look at what each production adds, because every string is built from productions and nothing else.</p></div>
+ <h3>Give each production a score</h3>
+ <div class="text"><p>Pick a quantity, such as the number of a’s minus the number of b’s, and work out what each production adds to it. If every production adds 0 or more, every string has a total of 0 or more. To find the smallest total, look at what the derivation is forced to use: each variable in a sentential form must still be rewritten until it vanishes or becomes terminals, so it adds at least the smallest total any string of that variable has.</p>
+ <p>A second count is often useful: the number of variables in the sentential form. A derivation starts with one variable, S, and ends with none. Each production A → α removes one variable, A, and adds as many as α has. So, over a whole derivation, the variables added are exactly one fewer than the productions used.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Consider a context-free grammar G with the following 3 rules.</p><p>S → aS, S → aSbS, S → c</p><p>Let w ∈ L(G). Let n<sub>a</sub>(w), n<sub>b</sub>(w), n<sub>c</sub>(w) denote the number of times a, b, c occur in w, respectively. Which of the following statements is/are TRUE?</p><p>(A) n<sub>a</sub>(w) &gt; n<sub>b</sub>(w) (B) n<sub>a</sub>(w) &gt; n<sub>c</sub>(w) − 2 (C) n<sub>c</sub>(w) = n<sub>b</sub>(w) + 1 (D) n<sub>c</sub>(w) = n<sub>b</sub>(w) * 2</p></div>
+ <div class="text"><p>Score the three productions:</p></div>
+ <table class="stack">
+  <thead><tr><th>Production</th><th>a’s</th><th>b’s</th><th>c’s</th><th>Change in the number of S’s</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Production">S → aS</td><td data-l="a’s">1</td><td data-l="b’s">0</td><td data-l="c’s">0</td><td data-l="Change in the number of S’s">0</td></tr>
+   <tr><td data-l="Production">S → aSbS</td><td data-l="a’s">1</td><td data-l="b’s">1</td><td data-l="c’s">0</td><td data-l="Change in the number of S’s">+1</td></tr>
+   <tr><td data-l="Production">S → c</td><td data-l="a’s">0</td><td data-l="b’s">0</td><td data-l="c’s">1</td><td data-l="Change in the number of S’s">−1</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>The derivation starts with one S and ends with none. Each S → aSbS adds one S and one b, and each S → c removes one S and adds one c. So n<sub>c</sub>(w) = 1 + n<sub>b</sub>(w): (C) is true, and (D) is false, since the string c has n<sub>c</sub> = 1 but 2n<sub>b</sub> = 0. Every b comes with an a, and S → aS adds a’s alone, so n<sub>a</sub> ≥ n<sub>b</sub>, but not always more: the string c has no a’s and no b’s, so (A) is false. Then n<sub>c</sub> − 2 = n<sub>b</sub> − 1 &lt; n<sub>b</sub> ≤ n<sub>a</sub>, so (B) is true. <strong>Answer: (B), (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Consider the following context-free grammar G.</p><p>S → abaABAbba<br>A → aaBBAb | bBabaa<br>B → aBb | ab</p><p>In the above grammar, S is the start symbol, a and b are terminal symbols, and A and B are non-terminal symbols.</p><p>Let L(G) be the language generated by the grammar G. For a string s ∈ L(G), let n<sub>1</sub>(s) be the number of a’s in s and n<sub>2</sub>(s) be the number of b’s in s.</p><p>Which of the following statements is/are true?</p><p>(A) There is a string s ∈ L(G) such that n<sub>1</sub>(s) &lt; n<sub>2</sub>(s) (B) For every string s ∈ L(G), n<sub>1</sub>(s) ≥ n<sub>2</sub>(s) (C) There is a string s ∈ L(G) such that n<sub>1</sub>(s) &gt; 2n<sub>2</sub>(s) (D) For every string s ∈ L(G), n<sub>1</sub>(s) ≤ 2n<sub>2</sub>(s)</p></div>
+ <div class="text"><p>First score a − b, the a’s minus the b’s, that each production writes:</p></div>
+ <pre class="calc">S → abaABAbba    3 − 3 = 0
+A → aaBBAb       2 − 1 = +1
+A → bBabaa       3 − 2 = +1
+B → aBb | ab     0</pre>
+ <div class="text"><p>Every string of B has as many a’s as b’s. Each A uses at least one production of A, each scoring +1, and S has two A’s. So every string has n<sub>1</sub>(s) − n<sub>2</sub>(s) ≥ 2: (A) is false and (B) is true. Now score 2b − a:</p></div>
+ <pre class="calc">S → abaABAbba    6 − 3 = 3
+A → aaBBAb       2 − 2 = 0
+A → bBabaa       4 − 3 = 1
+B → aBb | ab     2 − 1 = 1</pre>
+ <div class="text"><p>Every production of B scores 1, so every string of B scores at least 1. An A ends with A → bBabaa, which with its B scores at least 2, and each A → aaBBAb before it adds two more B’s. So each A scores at least 2, and every string scores at least 3 + 2 + 1 + 2 = 8. So 2n<sub>2</sub>(s) − n<sub>1</sub>(s) ≥ 8 &gt; 0, that is n<sub>1</sub>(s) &lt; 2n<sub>2</sub>(s), for every string: (C) is false and (D) is true. The shortest string, with A → bBabaa and B → ab everywhere, has 12 a’s and 10 b’s, and reaches both bounds: 12 − 10 = 2 and 20 − 12 = 8. <strong>Answer: (B), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>If G is a grammar with productions</p><p>S → SaS | aSb | bSa | SS | ε</p><p>where S is the start variable, then which one of the following strings is not generated by G?</p><p>(A) abab (B) aaab (C) abbaa (D) babba</p></div>
+ <div class="text"><p>Score a − b: S → SaS scores +1, and S → aSb, S → bSa, S → SS and S → ε score 0. So every string of G has at least as many a’s as b’s. babba has 2 a’s and 3 b’s, so G cannot generate it. The other three can be generated:</p></div>
+ <pre class="calc">abab:  S ⇒ SS, each S ⇒ aSb ⇒ ab
+aaab:  S ⇒ SaS ⇒ aS ⇒ aSaS
+         ⇒ aaS ⇒ aaaSb ⇒ aaab
+abbaa: S ⇒ SaS ⇒ SSaS, with
+       S ⇒ ab, S ⇒ bSa ⇒ ba, S ⇒ ε</pre>
+ <div class="text"><p><strong>Answer: (D)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find what holds for every string of a grammar, give each production a score, such as the a’s it writes minus the b’s. If every production scores 0 or more, so does every string, and the productions a derivation cannot avoid give the smallest total.</p></div>
+ <div class="box trap"><b>Trap</b><p>Check the shortest string before trusting a strict inequality. In S → aS | aSbS | c the a’s usually outnumber the b’s, but the string c has none of either, so n<sub>a</sub> &gt; n<sub>b</sub> fails.</p></div>
+ <div class="box key"><b>Remember</b><p>A quantity that every production keeps at 0 or more is 0 or more for every string. A derivation starts with one variable and ends with none, so the variables added are one fewer than the productions used.</p></div>
+</div></section>
+
+<!-- ============ 7 NORMAL FORMS ============ -->
+<section id="normal" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 7</p>
+ <h2>Cleaning a grammar, and normal forms</h2>
+ <div class="text"><p>Grammars are easier to reason about, and to parse, when their productions have a fixed shape. This chapter removes the useless parts of a grammar, its ε-productions and its unit productions, and then puts it into Chomsky or Greibach normal form. The payoff for GATE is a rule for counting the steps of a derivation, and a method for testing whether a string is in a language.</p></div>
+ <h3>Useless variables</h3>
+ <div class="text"><p>A variable is <strong>generating</strong> if it derives some string of terminals, and <strong>reachable</strong> if some sentential form derived from S contains it. A variable that is not both is <strong>useless</strong>: deleting it, together with every production that mentions it, leaves the language unchanged. Delete the variables that are not generating first, and only then the ones that are not reachable.</p></div>
+ <pre class="calc">S → AB | a
+A → a
+B → bB</pre>
+ <div class="text"><p>Every production of B contains B again, so B never finishes: it is not generating. Deleting B removes S → AB, which leaves S → a and A → a. Now A is unreachable, so it goes too, and the grammar is S → a. In the other order, A would still be reachable through S → AB when the unreachable variables are removed, so it would wrongly stay.</p></div>
+ <h3>ε-productions</h3>
+ <div class="text"><p>A variable is <strong>nullable</strong> if it derives ε. To remove the ε-productions, find the nullable variables. Then, for each production, add a copy for every way of leaving out some of the nullable variables on its right side, but never a copy with an empty right side. Finally delete every production A → ε. The new grammar generates L(G) − {ε}. For example, S is nullable in S → aSb | ε, so S → aSb gets the copy S → ab, and S → ε goes:</p></div>
+ <pre class="calc">S → aSb | ε    becomes
+S → aSb | ab   which gives L − {ε}</pre>
+ <div class="text"><p>If ε is in the language, some production must still make it: keep it with a new start variable, S<sub>0</sub> → S | ε. So every ε-production can be removed from a grammar only when ε is not in its language.</p></div>
+ <h3>Unit productions</h3>
+ <div class="text"><p>A <strong>unit production</strong> is A → B, one variable alone on the right. To remove it, give A every production of B that is not a unit production, and those of any variable B reaches by unit productions, then delete A → B. In E → E + T | T, T → T * F | F, F → id, the unit productions are E → T and T → F, and E also reaches F through them. Replacing them gives E → E + T | T * F | id, T → T * F | id and F → id.</p></div>
+ <h3>Chomsky normal form</h3>
+ <div class="text"><p>A grammar is in <strong>Chomsky normal form</strong> (CNF) if every production is A → BC, two variables, or A → a, one terminal. S → ε is also allowed when ε is in the language, provided S appears on no right side. Every context-free language has a grammar in CNF. To convert a grammar:</p></div>
+ <table class="stack">
+  <thead><tr><th>Step</th><th>What to do</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Step">1. Clean</td><td data-l="What to do">Remove ε-productions, unit productions and useless variables, in that order.</td></tr>
+   <tr><td data-l="Step">2. Terminals</td><td data-l="What to do">In every right side of length 2 or more, replace each terminal a by a new variable X<sub>a</sub>, with X<sub>a</sub> → a.</td></tr>
+   <tr><td data-l="Step">3. Split</td><td data-l="What to do">Break each right side with three or more variables into pairs: A → BCD becomes A → BY and Y → CD.</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>For S → aSb | ab, which has no ε-productions, unit productions or useless variables:</p></div>
+ <pre class="calc">S → aSb | ab
+terminals:  S → ASB | AB
+            A → a,  B → b
+split ASB:  S → AC | AB
+            C → SB</pre>
+ <div class="text"><p>The result, S → AC | AB, C → SB, A → a, B → b, is in CNF and generates a<sup>n</sup>b<sup>n</sup> with n ≥ 1.</p></div>
+ <h3>A derivation in CNF has 2n − 1 steps</h3>
+ <div class="text"><p>In CNF, every derivation of a string of length n ≥ 1 has exactly 2n − 1 steps. Each step A → a makes one terminal, so there are exactly n of them. Now count the variables in the sentential form, as in Chapter 6: a step A → BC adds one, a step A → a removes one, and the count goes from 1 at the start to 0 at the end. So there are n − 1 steps A → BC, and n + (n − 1) = 2n − 1 steps in all. The parse tree is a binary tree: each inner node has two variable children or a single terminal child.</p></div>
+ <figure><div id="fig-cnf"></div><figcaption>The parse tree of aabb in CNF: 3 nodes use A → BC and 4 use A → a, 7 steps in all, which is 2 × 4 − 1.</figcaption></figure>
+ <div class="box key"><b>GATE 2024</b><p>Let G=(V,Σ,S,P) be a context-free grammar in Chomsky Normal Form with Σ={a,b,c} and V containing 10 variable symbols including the start symbol S. The string w=a<sup>30</sup>b<sup>30</sup>c<sup>30</sup> is derivable from S. The number of steps (application of rules) in the derivation S → <sup>*</sup> w is _________</p></div>
+ <div class="text"><p>w = a<sup>30</sup>b<sup>30</sup>c<sup>30</sup> has length n = 90. By the 2n − 1 rule, any derivation of it in a CNF grammar has 90 steps A → a and 89 steps A → BC, 2 × 90 − 1 = 179 in all. The 10 variables do not matter. Nor does it matter that {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>} is not context-free: the question only says that this one string is derived. <strong>Answer: 179</strong>.</p></div>
+ <h3>Greibach normal form</h3>
+ <div class="text"><p>In <strong>Greibach normal form</strong> (GNF), every production is A → aα: one terminal followed by any number of variables, possibly none. Each step then writes exactly one terminal, so a string of length n has a derivation of exactly n steps. Every context-free language without ε has a grammar in GNF. A GNF grammar has no left recursion, since every right side begins with a terminal.</p></div>
+ <h3>Testing membership: the CYK table</h3>
+ <div class="text"><p>CNF makes membership testable. A derivation of a string of length n has exactly 2n − 1 steps, so trying every derivation of that length settles whether the string is in L(G). So membership in a context-free language is <strong>decidable</strong>: some program answers yes or no for every string. The CYK algorithm does it quickly. It finds, for each substring, the variables that derive it, from the shortest substrings up to the whole string. A variable derives a single symbol a if it has the production A → a, and a longer substring if it has a production A → BC and the substring splits into a part B derives followed by a part C derives. The string is in L(G) if S derives all of it. With the CNF grammar above and the string aabb:</p></div>
+ <table class="stack">
+  <thead><tr><th>Substring</th><th>Derived by</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Substring">a</td><td data-l="Derived by">A</td><td data-l="Why">A → a</td></tr>
+   <tr><td data-l="Substring">b</td><td data-l="Derived by">B</td><td data-l="Why">B → b</td></tr>
+   <tr><td data-l="Substring">aa</td><td data-l="Derived by">none</td><td data-l="Why">a·a is A then A, and no production has the right side AA</td></tr>
+   <tr><td data-l="Substring">ab</td><td data-l="Derived by">S</td><td data-l="Why">a·b is A then B: S → AB</td></tr>
+   <tr><td data-l="Substring">bb</td><td data-l="Derived by">none</td><td data-l="Why">b·b is B then B, and no production has the right side BB</td></tr>
+   <tr><td data-l="Substring">aab</td><td data-l="Derived by">none</td><td data-l="Why">a·ab is A then S, and no production has the right side AS; aa·b starts with aa, which nothing derives</td></tr>
+   <tr><td data-l="Substring">abb</td><td data-l="Derived by">C</td><td data-l="Why">ab·b is S then B: C → SB</td></tr>
+   <tr><td data-l="Substring">aabb</td><td data-l="Derived by">S</td><td data-l="Why">a·abb is A then C: S → AC</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>S derives aabb, so aabb is in the language. A string of length n has about n<sup>2</sup>/2 substrings, and each has fewer than n places to split, so CYK takes time proportional to n<sup>3</sup>, times the size of the grammar.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Which of the following statements are true?</p><p>I. Every left-recursive grammar can be converted to a right-recursive grammar and vice-versa<br>II. All ε-productions can be removed from any context-free grammar by suitable transformations<br>III. The language generated by a context-free grammar all of whose productions are of the form X → w or X → wY (where, w is a string of terminals and Y is a non-terminal), is always regular<br>IV. The derivation trees of strings generated by a context-free grammar in Chomsky Normal Form are always binary trees</p><p>(A) I, II, III and IV (B) II, III and IV only (C) I, III and IV only (D) I, II and IV only</p></div>
+ <div class="text"><p>I is true. Left recursion A → Aα | β can be replaced by A → βA′, A′ → αA′ | ε, which generates the same strings, β followed by α’s, with right recursion; “Grammars and parsing, made simple” shows the method for whole grammars, and the same idea works backwards. II is false: if ε is in the language, some production must make it, as shown above. III is true: X → wY and X → w are right-linear productions, and a right-linear grammar generates a regular language; a production with several terminals, such as X → abY, splits into X → aZ and Z → bY. IV is true: in CNF, each inner node of a parse tree has two variable children or one terminal child. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>For the number of steps in a derivation of a string of length n: 2n − 1 in Chomsky normal form, n in Greibach normal form. The number of variables in the grammar never matters.</p></div>
+ <div class="box trap"><b>Trap</b><p>Remove useless variables in the right order: the ones that are not generating first, then the ones that are not reachable. The other order can leave a useless variable behind.</p></div>
+ <div class="box key"><b>Remember</b><p>CNF: A → BC or A → a; a string of length n takes 2n − 1 steps, and its parse tree is binary. GNF: A → aα; n steps. ε-productions can all be removed only when ε is not in the language. CYK decides membership in O(n<sup>3</sup>) time.</p></div>
+</div></section>
+
+<!-- ============ 8 PUSHDOWN AUTOMATA ============ -->
+<section id="pda" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 8</p>
+ <h2>Pushdown automata</h2>
+ <div class="text"><p>A <strong>pushdown automaton</strong> (PDA) is an ε-NFA with a stack. The stack can hold any number of symbols, but the machine sees only the top one: it can push symbols on top and pop the top one off. With a stack a machine can count without limit, so a PDA can accept a<sup>n</sup>b<sup>n</sup>: push one symbol for each a, and pop one for each b.</p></div>
+ <h3>The parts and the moves</h3>
+ <div class="text"><p>A PDA is P = (Q, Σ, Γ, δ, q<sub>0</sub>, Z<sub>0</sub>, F): the states Q, the input alphabet Σ, the stack alphabet Γ, the moves δ, the start state q<sub>0</sub>, the start stack symbol Z<sub>0</sub>, which is the only symbol on the stack at the start and is often written ⊥ or Z, and the accepting states F. A move depends on three things: the state, the next input symbol or none (an ε-move), and the symbol on top of the stack. It pops that top symbol, pushes a string of stack symbols in its place, and goes to a new state. A PDA may be nondeterministic: several moves may apply at once, and the PDA accepts a string if one of its runs does.</p></div>
+ <table class="stack">
+  <thead><tr><th>Label on an arrow</th><th>Reads</th><th>Does to the stack</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Label on an arrow">a, X → YX</td><td data-l="Reads">a</td><td data-l="Does to the stack">Pops X and pushes YX, so Y now sits on top of X: a push</td></tr>
+   <tr><td data-l="Label on an arrow">a, X → ε</td><td data-l="Reads">a</td><td data-l="Does to the stack">Pops X: a pop</td></tr>
+   <tr><td data-l="Label on an arrow">a, X → X</td><td data-l="Reads">a</td><td data-l="Does to the stack">Pops X and pushes it back: no change</td></tr>
+   <tr><td data-l="Label on an arrow">ε, X → X</td><td data-l="Reads">Nothing</td><td data-l="Does to the stack">No change: a free move to another state</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>GATE also writes a, X → YX as a, X/YX or a/X/YX, or as δ(q, a, X) = {(p, YX)}, where p is the new state. In a pushed string, the first symbol becomes the new top. Some PDAs, like GATE 2021’s below, may also pop nothing: a, ε → A pushes A whatever is on top. These variations do not change what PDAs can do.</p></div>
+ <h3>Configurations and runs</h3>
+ <div class="text"><p>A <strong>configuration</strong> records everything that matters at one moment: (state, input still to read, stack), with the stack written top first. One move, from one configuration to the next, is written ⊢. Here is a PDA for {a<sup>n</sup>b<sup>n</sup> | n ≥ 1}:</p></div>
+ <figure><div id="fig-pda"></div><figcaption>A PDA for a<sup>n</sup>b<sup>n</sup> with n ≥ 1. It pushes an A for each a and pops one for each b; q<sub>2</sub> accepts.</figcaption></figure>
+ <div class="text"><p>Its run on aabb:</p></div>
+ <pre class="calc">(q0, aabb, Z) ⊢ (q0, abb, AZ)
+              ⊢ (q0, bb, AAZ)
+              ⊢ (q1, b, AZ)
+              ⊢ (q1, ε, Z)
+              ⊢ (q2, ε, Z)</pre>
+ <div class="text"><p>The run ends in q<sub>2</sub>, an accepting state, with all the input read, so aabb is accepted. On aab the run gets stuck at (q<sub>1</sub>, ε, AZ): the input is used up, but an A is on top, the ε-move to q<sub>2</sub> needs Z, and q<sub>1</sub> does not accept. On abb it reaches (q<sub>1</sub>, b, Z) with a b still to read; the only move left is the ε-move to q<sub>2</sub>, and q<sub>2</sub> has no moves at all, so that b is never read and abb is rejected.</p></div>
+ <h3>Two ways to accept</h3>
+ <table class="stack">
+  <thead><tr><th>Acceptance</th><th>When the input is used up, it needs</th><th>Ignores</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Acceptance">By final state</td><td data-l="When the input is used up, it needs">The PDA to be in an accepting state</td><td data-l="Ignores">What is left on the stack</td></tr>
+   <tr><td data-l="Acceptance">By empty stack</td><td data-l="When the input is used up, it needs">The stack to be empty, the start symbol included</td><td data-l="Ignores">The state</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>For nondeterministic PDAs the two give the same languages: a PDA that accepts one way can be changed into one that accepts the other way. GATE always says which is meant.</p></div>
+ <h3>PDAs and grammars</h3>
+ <div class="text"><p>PDAs accept exactly the context-free languages. Going from a grammar to a PDA shows why. The PDA has one state and accepts by empty stack. It starts with S on the stack. If a variable is on top, it replaces it by the right side of one of its productions, by an ε-move that guesses which. If a terminal is on top, it pops it, provided it is the next input symbol. For S → aSb | ε and the input ab, leaving out the single state:</p></div>
+ <pre class="calc">(ab, S) ⊢ (ab, aSb)   S → aSb
+        ⊢ (b, Sb)     pop a
+        ⊢ (b, b)      S → ε
+        ⊢ (ε, ε)      pop b</pre>
+ <div class="text"><p>The stack always holds the part of a leftmost derivation not yet matched with the input, so it empties exactly when a derivation of the input is complete. This is what a top-down parser does. The other direction, from a PDA to a grammar, also works, so a language is context-free exactly when some PDA accepts it.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>In a pushdown automaton P = (Q, Σ, Γ, δ, q<sub>0</sub>, F), a transition of the form,</p><p>p –( a, X → Y) → q</p><p>where p, q ∈ Q, a ∈ Σ ∪ {ε}, and X, Y ∈ Γ ∪ {ε}, represents</p><p>(q, Y) ∈ δ(p, a, X).</p><p>Consider the following pushdown automaton over the input alphabet Σ = {a, b} and stack alphabet Γ = {#, A}.</p><p>The PDA is drawn below.</p><p>The number of strings of length 100 accepted by the above pushdown automaton is __________.</p></div>
+ <figure><div id="fig-2021"></div><figcaption>GATE 2021’s PDA. # marks the bottom of the stack, each a pushes an A, and each b pops one.</figcaption></figure>
+ <div class="text"><p>The first move pushes #, the bottom marker. In q<sub>1</sub>, each a pushes an A. The ε-move to q<sub>2</sub> leaves the stack alone, and in q<sub>2</sub> each b pops an A. The move to q<sub>3</sub>, the only accepting state, needs an A on top, and q<sub>3</sub> has no moves, so the input must already be used up. So the PDA accepts a<sup>m</sup>b<sup>n</sup> exactly when an A is left after the b’s: m &gt; n ≥ 0. A string of length 100 is a<sup>m</sup>b<sup>100−m</sup> with m &gt; 100 − m, that is m from 51 to 100: 50 strings. <strong>Answer: 50</strong>.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Consider the pushdown automaton (PDA) P below, which runs on the input alphabet {a, b}, has stack alphabet {⊥, A}, and has three states {s, p, q}, with s being the start state. A transition from state u to state v, labelled c/X/γ, where c is an input symbol or ε, X is a stack symbol, and γ is a string of stack symbols, represents the fact that in state u, the PDA can read c from the input, with X on the top of its stack, pop X from the stack, push in the string γ on the stack, and go to state v. In the initial configuration, the stack has only the symbol ⊥ in it. The PDA accepts by empty stack.</p><p>The PDA is drawn below.</p><p>Which one of the following options correctly describes the language accepted by P?</p><p>(A) {a<sup>m</sup> b<sup>n</sup> | 1 ≤ m and n &lt; m} (B) {a<sup>m</sup> b<sup>n</sup> | 0 ≤ n ≤ m} (C) {a<sup>m</sup> b<sup>n</sup> | 0 ≤ m and 0 ≤ n} (D) {a<sup>m</sup> | 0 ≤ m} ∪ {b<sup>n</sup> | 0 ≤ n}</p></div>
+ <figure><div id="fig-2023"></div><figcaption>GATE 2023’s PDA, which accepts by empty stack. q pops everything, ⊥ included, without reading.</figcaption></figure>
+ <div class="text"><p>The stack starts as ⊥. In s, each a pushes an A. The first b pops an A and moves to p, where each further b pops another. The ε-moves to q need an A on top, and in q the PDA pops all the A’s and then ⊥, without reading any input. So the stack can be emptied only if an A is still there when the input ends: at least one a, and fewer b’s than a’s. That is (A). Witness: ε is in (B), (C) and (D), but it is not accepted, since in s, with ⊥ on top, the only move reads an a. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To find a PDA’s language, first ask what the stack counts, usually one symbol pushed for each a and one popped for each b. Then ask what the last move needs on top: an A means more a’s than b’s, and the bottom symbol means exactly as many.</p></div>
+ <div class="box trap"><b>Trap</b><p>In a, X → YX the first symbol of the pushed string becomes the new top. Reading the pushed string the wrong way round gives the wrong stack, and so the wrong language.</p></div>
+ <div class="box key"><b>Remember</b><p>A PDA is an ε-NFA with a stack: a move reads one symbol or none, pops the top symbol and pushes a string. It accepts by final state or by empty stack, which give the same languages for nondeterministic PDAs. PDAs accept exactly the context-free languages.</p></div>
+</div></section>
+
+<!-- ============ 9 DESIGNING PDAS ============ -->
+<section id="pda-design" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 9</p>
+ <h2>Designing pushdown automata</h2>
+ <div class="text"><p>PDA designs follow the same patterns as the grammars of Chapter 3. A stack matches symbols in nested pairs, because the symbol pushed last is popped first.</p></div>
+ <table class="stack">
+  <thead><tr><th>Language</th><th>How the PDA works</th><th>Can it be deterministic?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup></td><td data-l="How the PDA works">Push an A for each a, pop one for each b, and accept when the bottom symbol is back on top</td><td data-l="Can it be deterministic?">Yes</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>2n</sup></td><td data-l="How the PDA works">Push two A’s for each a, pop one for each b</td><td data-l="Can it be deterministic?">Yes</td></tr>
+   <tr><td data-l="Language">a<sup>m</sup>b<sup>n</sup>, m &gt; n</td><td data-l="How the PDA works">As for a<sup>n</sup>b<sup>n</sup>, but accept when an A is still on top at the end</td><td data-l="Can it be deterministic?">Yes</td></tr>
+   <tr><td data-l="Language">wcw<sup>R</sup></td><td data-l="How the PDA works">Push each symbol until c, then pop one for each matching symbol</td><td data-l="Can it be deterministic?">Yes: c marks the middle</td></tr>
+   <tr><td data-l="Language">ww<sup>R</sup></td><td data-l="How the PDA works">Push each symbol, guess the middle with an ε-move, then pop one for each matching symbol</td><td data-l="Can it be deterministic?">No: the middle must be guessed</td></tr>
+   <tr><td data-l="Language">Equal numbers of a’s and b’s, in any order</td><td data-l="How the PDA works">The stack holds the surplus: on a, pop a B if one is on top, else push an A; on b, the same the other way round</td><td data-l="Can it be deterministic?">Yes</td></tr>
+   <tr><td data-l="Language">{a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}</td><td data-l="How the PDA works">Guess at the start which pair to match, then match it as for a<sup>n</sup>b<sup>n</sup></td><td data-l="Can it be deterministic?">No: the guess is needed</td></tr>
+  </tbody>
+ </table>
+ <h3>Guessing the middle</h3>
+ <div class="text"><p>For ww<sup>R</sup>, the even palindromes, the PDA pushes what it reads and must start popping exactly at the middle. It cannot see where the middle is, so it guesses: an ε-move to the popping state may be taken after any symbol, and only the run that guessed right can pop the whole first half and accept. For all palindromes, odd ones included, the guessing move may also read one symbol, the middle one, without touching the stack.</p></div>
+ <figure><div id="fig-wwr"></div><figcaption>A PDA for ww<sup>R</sup>. X stands for any stack symbol, a, b or Z; the ε-move from q<sub>0</sub> to q<sub>1</sub> is the guess.</figcaption></figure>
+ <h3>Equal counts in any order</h3>
+ <div class="text"><p>Pushing on a and popping on b works only when all the a’s come first. For equal numbers of a’s and b’s in any order, the stack holds whichever symbol is ahead. On abba:</p></div>
+ <pre class="calc">read a: Z  → AZ   a is ahead by 1
+read b: AZ → Z    level
+read b: Z  → BZ   b is ahead by 1
+read a: BZ → Z    level: accept</pre>
+ <div class="box key"><b>GATE 2015</b><p>Consider the NPDA ⟨Q = {q<sub>0</sub>, q<sub>1</sub>, q<sub>2</sub>}, Σ = {0, 1}, Γ = {0, 1, ⊥}, δ, q<sub>0</sub>, ⊥, F = {q<sub>2</sub>}⟩, where (as per usual convention) Q is the set of states, Σ is the input alphabet, Γ is the stack alphabet, δ is the state transition function, q<sub>0</sub> is the initial state, ⊥ is the initial stack symbol, and F is the set of accepting states. The state transition is as follows:</p><p>The PDA is drawn below.</p><p>Which one of the following sequences must follow the string 101100 so that the overall string is accepted by the automaton?</p><p>(A) 10110 (B) 10010 (C) 01010 (D) 01001</p></div>
+ <figure><div id="fig-2015"></div><figcaption>GATE 2015’s NPDA. q<sub>0</sub> pushes; the move to q<sub>1</sub> reads 0, 1 or nothing; q<sub>1</sub> pops a 1 on 0 and a 0 on 1.</figcaption></figure>
+ <div class="text"><p>In q<sub>0</sub> the NPDA pushes every symbol it reads. It guesses the middle with the move to q<sub>1</sub>, which reads one symbol, 0 or 1, or none, and leaves the stack alone. In q<sub>1</sub> each symbol read must be the opposite of the top, which it pops: 0 pops a 1 and 1 pops a 0. At ⊥ it moves to q<sub>2</sub> and accepts. So it accepts the strings x m y in which m is one symbol or none, and y is x reversed with every bit flipped.</p>
+ <p>The whole string has 6 + 5 = 11 symbols. That is odd, so the middle move reads one symbol, and x is the first 5: x = 10110, and the middle is the sixth symbol, 0. After x is pushed, the stack holds 01101 from the top. Each of the last five symbols must be the opposite of the top:</p></div>
+ <pre class="calc">top:   0  1  1  0  1
+read:  1  0  0  1  0</pre>
+ <div class="text"><p>So the string must continue with 10010. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>When a language needs the middle of a string, as ww<sup>R</sup> does, the PDA must guess it with an ε-move, and the guess makes it nondeterministic. A marker in the middle, as in wcw<sup>R</sup>, removes the need to guess.</p></div>
+ <div class="box trap"><b>Trap</b><p>Pushing on a and popping on b checks n<sub>a</sub> = n<sub>b</sub> only for strings of the form a…ab…b. When a’s and b’s can come in any order, as in abba, the stack must hold the surplus symbol, whichever it is.</p></div>
+ <div class="box key"><b>Remember</b><p>a<sup>n</sup>b<sup>n</sup>: push for each a, pop for each b, accept at the bottom. ww<sup>R</sup>: push, guess the middle, pop matching symbols. wcw<sup>R</sup>: push until c, then pop, with no guess. Equal counts in any order: the stack holds the surplus.</p></div>
+</div></section>
+
+<!-- ============ 10 DETERMINISTIC PDAS ============ -->
+<section id="dpda" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 10</p>
+ <h2>Deterministic pushdown automata</h2>
+ <div class="text"><p>A PDA is <strong>deterministic</strong> (a DPDA) if it never has a choice. For each state, input symbol and top of stack there is at most one move, and if there is an ε-move for some state and top symbol, there is no move that reads a symbol for that same state and top. A language that a DPDA accepts by final state is a <strong>deterministic context-free language</strong> (DCFL).</p></div>
+ <h3>For PDAs, guessing matters</h3>
+ <div class="text"><p>For finite automata, guessing adds nothing: the subset construction turns every NFA into a DFA (“Regular languages and finite automata, made simple”, Chapter 6). For PDAs it does add something. No DPDA accepts ww<sup>R</sup>: reading from the left, it would have to know where the middle is. A subset construction cannot help, because the runs that guess different middles need different stacks, and a machine has only one stack. So the classes sit strictly inside each other:</p></div>
+ <pre class="calc">regular ⊂ DCFL ⊂ CFL</pre>
+ <div class="text"><p>a<sup>n</sup>b<sup>n</sup> and wcw<sup>R</sup> are deterministic context-free but not regular; ww<sup>R</sup> is context-free but not deterministic.</p></div>
+ <h3>What is known about DCFLs</h3>
+ <table class="stack">
+  <thead><tr><th>Fact</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Fact">Every regular language is a DCFL</td><td data-l="Why">A DFA is a DPDA that never uses its stack.</td></tr>
+   <tr><td data-l="Fact">The complement of a DCFL is a DCFL</td><td data-l="Why">Swap the accepting and non-accepting states, once the DPDA has been made to read every input to its end.</td></tr>
+   <tr><td data-l="Fact">A DCFL intersected with a regular language is a DCFL</td><td data-l="Why">Run the DPDA and a DFA side by side, one stack between them.</td></tr>
+   <tr><td data-l="Fact">DCFLs are not closed under union or intersection</td><td data-l="Why">a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> and a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> are DCFLs. Their intersection, a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, is not even context-free, and their union is inherently ambiguous.</td></tr>
+   <tr><td data-l="Fact">Every DCFL has an unambiguous grammar</td><td data-l="Why">A DPDA has one run per string. The DCFLs are exactly the languages that have LR(1) grammars.</td></tr>
+   <tr><td data-l="Fact">By empty stack, a DPDA accepts only prefix-free languages</td><td data-l="Why">Once its stack is empty it can read nothing more, so no string it accepts is the start of another. That is why DPDAs accept by final state.</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>The union fact explains the inherently ambiguous language of Chapter 5: {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k} has no unambiguous grammar, so it is not a DCFL, although both of its halves are.</p></div>
+ <h3>Which machines gain from guessing</h3>
+ <div class="text"><p>A <strong>Turing machine</strong> is a finite control with an unlimited tape that it can read, write and move along in both directions; it is the most powerful machine in this subject. For each kind of machine, does a nondeterministic version accept more languages?</p></div>
+ <table class="stack">
+  <thead><tr><th>Machine</th><th>Does guessing add power?</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Machine">Finite automata</td><td data-l="Does guessing add power?">No: every NFA has an equivalent DFA</td></tr>
+   <tr><td data-l="Machine">Pushdown automata</td><td data-l="Does guessing add power?">Yes: ww<sup>R</sup> needs a nondeterministic PDA</td></tr>
+   <tr><td data-l="Machine">Turing machines</td><td data-l="Does guessing add power?">No: deterministic and nondeterministic Turing machines accept the same languages, and so do one-tape and many-tape ones; these change only the speed</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2016</b><p>Consider the transition diagram of a PDA given below with input alphabet Σ = {a, b} and stack alphabet Γ = {X, Z}. Z is the initial stack symbol. Let L denote the language accepted by the PDA.</p><p>The PDA is drawn below.</p><p>Which one of the following is TRUE?</p><p>(A) L = {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} and is not accepted by any finite automata (B) L = {a<sup>n</sup> | n ≥ 0} ∪ {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} and is not accepted by any deterministic PDA (C) L is not accepted by any Turing machine that halts on every input (D) L = {a<sup>n</sup> | n ≥ 0} ∪ {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} and is deterministic context-free</p></div>
+ <figure><div id="fig-2016"></div><figcaption>GATE 2016’s PDA, its states named s, m and f from the left. s and f accept.</figcaption></figure>
+ <div class="text"><p>In s, each a pushes an X. The first b pops an X and moves to m, where each further b pops another. When Z is back on top, m moves to f by an ε-move. s accepts, so every a<sup>n</sup> is accepted by staying in s, ε included. f is reached exactly when the b’s have popped every X, so a<sup>n</sup>b<sup>n</sup> with n ≥ 1 is accepted. Nothing else is: after a b, no a can be read. So L = {a<sup>n</sup> | n ≥ 0} ∪ {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}.</p>
+ <p>The PDA is deterministic. In s, the two moves on a need different tops, X and Z, and the move on b needs X. In m, the move on b needs X and the ε-move needs Z, so they never compete. So L is deterministic context-free: (D). (A) gives the wrong language, (B) is false since this PDA is deterministic, and (C) is false since every context-free language is decided by a program that always halts (Chapter 7). <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider the language L = {a<sup>n</sup> | n ≥ 0} ∪ {a<sup>n</sup> b<sup>n</sup> | n ≥ 0} and the following statements.</p><p>I. L is deterministic context-free.</p><p>II. L is context-free but not deterministic context-free.</p><p>III. L is not LL(k) for any k.</p><p>Which of the above statements is/are TRUE?</p><p>(A) I only (B) II only (C) I and III only (D) III only</p></div>
+ <div class="text"><p>I is true: L is the language of GATE 2016’s DPDA, just above. So II is false. III is true. An LL(k) parser builds the parse tree from the root down, and must choose each production by looking at the next k input symbols. For a<sup>n</sup> with n &gt; k, those k symbols are all a’s whether or not b’s follow, so the parser cannot tell whether the a it is reading will need a b. Every grammar for L forces such a choice, so no grammar for L is LL(k), for any k. A bottom-up parser decides only after it has seen the b’s, and L, like every DCFL, has an LR(1) grammar. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>Consider the following languages over the alphabet Σ = {0, 1, c}:</p><p>L<sub>1</sub> = {0<sup>n</sup> 1<sup>n</sup> | n ≥ 0}<br>L<sub>2</sub> = {w c w<sup>r</sup> | w ∈ {0,1}<sup>*</sup>}<br>L<sub>3</sub> = {w w<sup>r</sup> | w ∈ {0,1}<sup>*</sup>}</p><p>Here, w<sup>r</sup> is the reverse of the string w. Which of these languages are deterministic Context-free languages?</p><p>(A) None of the languages (B) Only L<sub>1</sub> (C) Only L<sub>1</sub> and L<sub>2</sub> (D) All the three languages</p></div>
+ <div class="text"><p>L<sub>1</sub> = 0<sup>n</sup>1<sup>n</sup> is accepted by the DPDA that pushes on 0 and pops on 1. L<sub>2</sub> = wcw<sup>r</sup> is accepted by a DPDA that pushes until c and then pops one symbol for each matching symbol: the c tells it where the middle is. L<sub>3</sub> = ww<sup>r</sup> has no marker, the middle must be guessed, and no DPDA accepts it. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2009</b><p>Which one of the following is FALSE?</p><p>(A) There is a unique minimal DFA for every regular language. (B) Every NFA can be converted to an equivalent PDA. (C) Complement of every context-free language is recursive. (D) Every nondeterministic PDA can be converted to an equivalent deterministic PDA.</p></div>
+ <div class="text"><p>(A) is true: the minimal DFA of a regular language is unique, apart from the names of its states. (B) is true: an NFA is a PDA that never uses its stack. (C) is true. A language is <strong>recursive</strong>, or decidable, if some Turing machine decides it: on every input it halts and answers yes or no. Membership in a context-free language is decidable (Chapter 7), so the same program with its answer reversed decides the complement, even when the complement is not context-free. (D) is false: ww<sup>R</sup> is accepted by a nondeterministic PDA but by no DPDA. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>Which of the following pairs have DIFFERENT expressive power?</p><p>(A) Deterministic finite automata (DFA) and Non-deterministic finite automata (NFA) (B) Deterministic push down automata (DPDA) and Non-deterministic push down automata (NPDA) (C) Deterministic single-tape Turing machine and Non-deterministic single-tape Turing machine (D) Single-tape Turing machine and multi-tape Turing machine</p></div>
+ <div class="text"><p>By the table above, guessing adds power only to pushdown automata. DFAs and NFAs accept the same languages, as do deterministic and nondeterministic Turing machines, and one-tape and many-tape Turing machines. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Which ONE of the following languages is accepted by a deterministic pushdown automaton?</p><p>(A) Any regular language. (B) Any context-free language. (C) Any language accepted by a non-deterministic pushdown automaton. (D) Any decidable language.</p></div>
+ <div class="text"><p>(A) is true: a DFA is a DPDA that never uses its stack. (B) and (C) are false: ww<sup>R</sup> is context-free, and a nondeterministic PDA accepts it, but no DPDA does. (D) is false: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> is decidable, by a simple program that counts, but it is not even context-free (Chapter 11). <strong>Answer: (A)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>To decide whether a language is deterministic context-free, ask whether a machine reading from the left always knows what to do next with its one stack. A marker like the c in wcw<sup>R</sup>, or a change of symbol as in a<sup>n</sup>b<sup>n</sup>, tells it. A middle that must be guessed, as in ww<sup>R</sup>, or a choice between two uses of the stack that is settled only later, as in {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}, does not.</p></div>
+ <div class="box trap"><b>Trap</b><p>{a<sup>n</sup>} ∪ {a<sup>n</sup>b<sup>n</sup>} looks as if it needs a guess, but it does not: a DPDA pushes the a’s and accepts while it reads them, and starts popping only when a b comes. It is a DCFL, even though it is not LL(k) for any k.</p></div>
+ <div class="box key"><b>Remember</b><p>regular ⊂ DCFL ⊂ CFL. DFA = NFA, DPDA &lt; NPDA, and deterministic = nondeterministic for Turing machines. DCFLs are closed under complement and under intersection with a regular language, but not under union or intersection. Every DCFL has an unambiguous grammar. wcw<sup>R</sup> is a DCFL, ww<sup>R</sup> is not.</p></div>
+</div></section>
+
+<!-- ============ 11 IS IT CONTEXT-FREE? ============ -->
+<section id="not-cfl" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 11</p>
+ <h2>Is it context-free?</h2>
+ <div class="text"><p>GATE often lists a few languages and asks which are context-free. Most can be settled by asking what one stack can check. For the rest there is a pumping lemma, like the one for regular languages.</p></div>
+ <h3>What one stack can check</h3>
+ <div class="text"><p>A stack gives back its symbols in the reverse of the order they went in. So a PDA can compare two counts, or check a string against its mirror image, but it loses whatever it pops: once it has compared the a’s with the b’s, it cannot compare them again with the c’s.</p></div>
+ <table class="stack">
+  <thead><tr><th>Language</th><th>Context-free?</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup></td><td data-l="Context-free?">Yes</td><td data-l="Why">Push the a’s, pop one for each b</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>c<sup>n+m</sup></td><td data-l="Context-free?">Yes</td><td data-l="Why">Push the a’s and the b’s, pop one for each c</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup></td><td data-l="Context-free?">Yes</td><td data-l="Why">The b–c pairs nest inside the a–d pairs</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup></td><td data-l="Context-free?">Yes</td><td data-l="Why">Two matches, one after the other</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup></td><td data-l="Context-free?">No</td><td data-l="Why">The a–c and b–d matches cross</td></tr>
+   <tr><td data-l="Language">a<sup>n</sup>b<sup>n</sup>c<sup>n</sup></td><td data-l="Context-free?">No</td><td data-l="Why">Three counts must agree, and a stack compares two</td></tr>
+   <tr><td data-l="Language">ww<sup>R</sup></td><td data-l="Context-free?">Yes</td><td data-l="Why">The first half comes off the stack reversed, as it should</td></tr>
+   <tr><td data-l="Language">ww and wcw</td><td data-l="Context-free?">No</td><td data-l="Why">The first half would have to come off in the order it went in, which needs a queue, not a stack</td></tr>
+   <tr><td data-l="Language">The strings not of the form ww</td><td data-l="Context-free?">Yes</td><td data-l="Why">A surprise, explained below</td></tr>
+   <tr><td data-l="Language">a<sup>n<sup>2</sup></sup>, a<sup>2<sup>n</sup></sup>, a<sup>p</sup> for prime p</td><td data-l="Context-free?">No</td><td data-l="Why">Over a one-letter alphabet every context-free language is regular, and these are not</td></tr>
+   <tr><td data-l="Language">{a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}</td><td data-l="Context-free?">Yes</td><td data-l="Why">A union of two context-free languages</td></tr>
+   <tr><td data-l="Language">{a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j and j = k}</td><td data-l="Context-free?">No</td><td data-l="Why">It is a<sup>n</sup>b<sup>n</sup>c<sup>n</sup></td></tr>
+   <tr><td data-l="Language">n<sub>a</sub>(w) = n<sub>b</sub>(w)</td><td data-l="Context-free?">Yes</td><td data-l="Why">The stack holds the surplus</td></tr>
+   <tr><td data-l="Language">n<sub>a</sub>(w) = n<sub>b</sub>(w) = n<sub>c</sub>(w)</td><td data-l="Context-free?">No</td><td data-l="Why">Three counts again</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>The surprise: ww is not context-free, but the strings over {a, b} that are not of the form ww are. A string of odd length is never of the form ww. A string of even length 2n fails to be of the form ww exactly when some position i holds a different symbol from position i + n. Cut it after position 2i − 1: the first piece has odd length with position i in its middle, and the second piece has odd length with position i + n in its middle. So the string is two odd-length pieces whose middle symbols differ, and a grammar generates those:</p></div>
+ <pre class="calc">S → AB | BA | O
+A → aAa | aAb | bAa | bAb | a
+B → aBa | aBb | bBa | bBb | b
+O → aaO | abO | baO | bbO | a | b</pre>
+ <div class="text"><p>A generates the odd-length strings with a in the middle, B those with b in the middle, and O all the odd-length strings.</p></div>
+ <h3>The pumping lemma for context-free languages</h3>
+ <div class="text"><p>If L is context-free, there is a number p, the <strong>pumping length</strong>, such that every string z in L with |z| ≥ p can be written as z = uvwxy with:</p></div>
+ <pre class="calc">|vwx| ≤ p
+|vx| ≥ 1
+uv<sup>i</sup>wx<sup>i</sup>y is in L for every i ≥ 0</pre>
+ <div class="text"><p>Why it holds: each node of a parse tree has a bounded number of children, so a long string has a tall tree. A longest path from the root then has more variables on it than the grammar has, so some variable A appears twice on it. The lower A generates w, and the upper A generates vwx, where v and x are what its subtree adds on the two sides of the lower one. Putting a copy of the upper subtree in place of the lower one repeats v and x; putting the lower subtree in place of the upper one removes them. So v and x can be pumped together, any number of times.</p></div>
+ <figure><div id="fig-pump"></div><figcaption>A variable A repeated on one path. The upper A yields vwx and the lower A yields w, so v and x can be pumped together.</figcaption></figure>
+ <div class="text"><p>To show that a language is not context-free, pick a string z in L, of length at least p and built from p, and show that every split z = uvwxy with |vwx| ≤ p and |vx| ≥ 1 leaves L for some i. For a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, take z = a<sup>p</sup>b<sup>p</sup>c<sup>p</sup>. The window vwx has at most p symbols, so it cannot reach from the a’s to the c’s: there are p b’s between them. So v and x hold at most two of the three symbols. Pumping up to i = 2 adds at least one symbol but leaves the count of at least one symbol unchanged, so the three counts are no longer equal. a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> is not context-free. Like the lemma for regular languages, this one can only show that a language is not context-free: passing it proves nothing.</p></div>
+ <div class="box key"><b>GATE 2016</b><p>Consider the following languages:</p><p>L<sub>1</sub> = {a<sup>n</sup> b<sup>m</sup> c<sup>n+m</sup> : m, n ≥ 1}<br>L<sub>2</sub> = {a<sup>n</sup> b<sup>n</sup> c<sup>2n</sup> : n ≥ 1}</p><p>Which one of the following is TRUE?</p><p>(A) Both L<sub>1</sub> and L<sub>2</sub> are context-free. (B) L<sub>1</sub> is context-free while L<sub>2</sub> is not context-free. (C) L<sub>2</sub> is context-free while L<sub>1</sub> is not context-free. (D) Neither L<sub>1</sub> nor L<sub>2</sub> is context-free.</p></div>
+ <div class="text"><p>L<sub>1</sub> is context-free: S → aSc | aTc, T → bTc | bc generates a<sup>n</sup>b<sup>m</sup>c<sup>n+m</sup> with n, m ≥ 1, each c matched with an a outside or a b inside (Chapter 3). L<sub>2</sub> is not: take z = a<sup>p</sup>b<sup>p</sup>c<sup>2p</sup>. The window vwx cannot reach from the a’s to the c’s, so pumping up adds symbols to at most two of the three blocks, and to at least one. If it adds no c’s, the c’s are no longer twice the a’s or the b’s; if it adds c’s, it adds no a’s, and the c’s are no longer twice the a’s. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Match the following:</p><p>(E) Checking that identifiers are declared before their use<br>(F) Number of formal parameters in the declaration of a function agrees with the number of actual parameters in a use of that function<br>(G) Arithmetic expressions with matched pairs of parentheses<br>(H) Palindromes</p><p>(P) L = {a<sup>n</sup> b<sup>m</sup> c<sup>n</sup> d<sup>m</sup> | n ≥ 1, m ≥ 1}<br>(Q) X → XbX | XcX | dXf | g<br>(R) L = {wcw | w ∈ (a | b)<sup>*</sup>}<br>(S) X → bXb | cXc | ε</p><p>(A) E – P, F – R, G – Q, H – S (B) E – R, F – P, G – S, H – Q (C) E – R, F – P, G – Q, H – S (D) E – P, F – R, G – S, H – Q</p></div>
+ <div class="text"><p>(E), declared before use, has the shape of R, wcw: a name w is declared, other code c follows, and the same name w must appear again. (F), as many actual parameters as formal ones, for two functions declared and then called in the same order, has the shape of P, a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, whose matches cross. Neither is context-free, which is why compilers check both in semantic analysis, with a symbol table, and not with the grammar. (G) matches Q, X → XbX | XcX | dXf | g, with b and c as the operators, d and f as the brackets, and g as an operand. (H) matches S, X → bXb | cXc | ε, which generates the palindromes of even length over {b, c}. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Ask how many counts must agree, and how the matched parts lie. Two counts, nested or one after the other: context-free. Three counts, or two matches that cross: not context-free. Over a one-letter alphabet, context-free means regular.</p></div>
+ <div class="box trap"><b>Trap</b><p>{a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k} is context-free, a union of two, but {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j and j = k} is a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, which is not. Read “or” and “and” carefully.</p></div>
+ <div class="box key"><b>Remember</b><p>Pumping lemma: z = uvwxy with |vwx| ≤ p, |vx| ≥ 1, and uv<sup>i</sup>wx<sup>i</sup>y ∈ L for every i ≥ 0. Not context-free: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, ww, wcw, a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, a<sup>n<sup>2</sup></sup>, a<sup>p</sup> for prime p.</p></div>
+</div></section>
+
+<!-- ============ 12 CLOSURE ============ -->
+<section id="closure" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 12</p>
+ <h2>What stays context-free</h2>
+ <div class="text"><p>A class of languages is <strong>closed</strong> under an operation if applying the operation to languages of the class always gives a language of the class. GATE asks this for five classes. Three are in this book and the one before: regular, deterministic context-free and context-free. The other two are defined by Turing machines, the machines of Chapter 10. A language is <strong>recursive</strong> if some Turing machine decides it: on every input it halts with yes or no. It is <strong>recursively enumerable</strong> (RE) if some Turing machine accepts it: it halts with yes on every string of the language, but on other strings it may run forever.</p></div>
+ <figure><div id="fig-hier"></div><figcaption>Each class holds the ones inside it, with an example of a language that is in it but in no smaller one.</figcaption></figure>
+ <h3>The closure table</h3>
+ <div class="scroll tbl"><table class="stack">
+  <thead><tr><th>Operation</th><th>Regular</th><th>DCFL</th><th>CFL</th><th>Recursive</th><th>RE</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Operation">Union</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Intersection</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">No</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Complement</td><td data-l="Regular">Yes</td><td data-l="DCFL">Yes</td><td data-l="CFL">No</td><td data-l="Recursive">Yes</td><td data-l="RE">No</td></tr>
+   <tr><td data-l="Operation">Difference L<sub>1</sub> − L<sub>2</sub></td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">No</td><td data-l="Recursive">Yes</td><td data-l="RE">No</td></tr>
+   <tr><td data-l="Operation">Intersection with a regular language</td><td data-l="Regular">Yes</td><td data-l="DCFL">Yes</td><td data-l="CFL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Concatenation</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Star</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+   <tr><td data-l="Operation">Reversal</td><td data-l="Regular">Yes</td><td data-l="DCFL">No</td><td data-l="CFL">Yes</td><td data-l="Recursive">Yes</td><td data-l="RE">Yes</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Why each answer for context-free languages</h3>
+ <div class="text"><p>Take grammars G<sub>1</sub> and G<sub>2</sub> with start variables S<sub>1</sub> and S<sub>2</sub>, and no variable in common. Then:</p></div>
+ <pre class="calc">union:          S → S<sub>1</sub> | S<sub>2</sub>
+concatenation:  S → S<sub>1</sub>S<sub>2</sub>
+star:           S → SS<sub>1</sub> | ε
+reversal:       reverse every
+                right side</pre>
+ <div class="text"><p>Intersection fails: a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> and a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> are context-free, but their intersection is a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, which is not. Complement fails too: if it held, then L<sub>1</sub> ∩ L<sub>2</sub>, which is the complement of <span class="ol">L<sub>1</sub></span> ∪ <span class="ol">L<sub>2</sub></span> by De Morgan’s law, would always be context-free. A concrete case: the complement of ww is context-free (Chapter 11), but its complement, ww itself, is not. Intersection with a regular language works: run the PDA and a DFA for the regular language side by side, the DFA needing no stack. So L − R = L ∩ <span class="ol">R</span> is context-free too, <span class="ol">R</span> being regular.</p></div>
+ <h3>Mixing classes</h3>
+ <table class="stack">
+  <thead><tr><th>Combination</th><th>Always context-free?</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Combination">L ∪ R, LR, L ∩ R, L − R</td><td data-l="Always context-free?">Yes</td><td data-l="Why">R is context-free too, and L − R = L ∩ <span class="ol">R</span></td></tr>
+   <tr><td data-l="Combination">R − L</td><td data-l="Always context-free?">No</td><td data-l="Why">With R = Σ*, R − L is <span class="ol">L</span></td></tr>
+   <tr><td data-l="Combination"><span class="ol">L</span> when L is a DCFL</td><td data-l="Always context-free?">Yes</td><td data-l="Why">DCFLs are closed under complement</td></tr>
+   <tr><td data-l="Combination">A subset of a context-free language</td><td data-l="Always context-free?">No</td><td data-l="Why">Every language is a subset of Σ*</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>Here L is context-free and R is regular. Before using the table, simplify the expression with the laws of sets: L ∪ <span class="ol">L</span> = Σ*, De Morgan’s laws, and (A ∩ L) ∪ (<span class="ol">A</span> ∩ L) = L. A messy expression often turns out to be one of the languages it was built from.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Let L<sub>1</sub>, L<sub>2</sub> be any two context-free languages and R be any regular language. Then which of the following is/are CORRECT?</p><p>I. L<sub>1</sub> ∪ L<sub>2</sub> is context-free.<br>II. <span class="ol">L<sub>1</sub></span> is context-free.<br>III. L<sub>1</sub> − R is context-free.<br>IV. L<sub>1</sub> ∩ L<sub>2</sub> is context-free.</p><p>(A) I, II and IV only (B) I and III only (C) II and IV only (D) I only</p></div>
+ <div class="text"><p>I is true: context-free languages are closed under union. II is false: they are not closed under complement. III is true: L<sub>1</sub> − R = L<sub>1</sub> ∩ <span class="ol">R</span>, and <span class="ol">R</span> is regular. IV is false: a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> ∩ a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> = a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Suppose that L<sub>1</sub> is a regular language and L<sub>2</sub> is a context-free language. Which one of the following languages is NOT necessarily context-free?</p><p>(A) L<sub>1</sub> ∩ L<sub>2</sub> (B) L<sub>1</sub> · L<sub>2</sub> (C) L<sub>1</sub> − L<sub>2</sub> (D) L<sub>1</sub> ∪ L<sub>2</sub></p></div>
+ <div class="text"><p>(A), (B) and (D) are always context-free, by the mixing table. (C) is L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span>, and with L<sub>1</sub> = Σ* it is <span class="ol">L<sub>2</sub></span>, the complement of a context-free language, which need not be context-free. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Let L<sub>1</sub> be a regular language and L<sub>2</sub> be a context-free language. Which of the following languages is/are context-free?</p><p>(A) L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span> (B) <span class="ol2"><span class="ol">L<sub>1</sub></span> ∪ <span class="ol">L<sub>2</sub></span></span> (C) L<sub>1</sub> ∪ (L<sub>2</sub> ∪ <span class="ol">L<sub>2</sub></span>) (D) (L<sub>1</sub> ∩ L<sub>2</sub>) ∪ (<span class="ol">L<sub>1</sub></span> ∩ L<sub>2</sub>)</p></div>
+ <div class="text"><p>Simplify each one first. (A) L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span> is <span class="ol">L<sub>2</sub></span> when L<sub>1</sub> = Σ*, so it need not be context-free. (B) By De Morgan’s law it is L<sub>1</sub> ∩ L<sub>2</sub>, a context-free language intersected with a regular one: context-free. (C) L<sub>2</sub> ∪ <span class="ol">L<sub>2</sub></span> = Σ*, so (C) is Σ*: regular, so context-free. (D) is (L<sub>1</sub> ∪ <span class="ol">L<sub>1</sub></span>) ∩ L<sub>2</sub> = Σ* ∩ L<sub>2</sub> = L<sub>2</sub>: context-free. <strong>Answer: (B), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2023</b><p>Which of the following statements is/are CORRECT?</p><p>(A) The intersection of two regular languages is regular. (B) The intersection of two context-free languages is context-free. (C) The intersection of two recursive languages is recursive. (D) The intersection of two recursively enumerable languages is recursively enumerable.</p></div>
+ <div class="text"><p>(A) is true. (B) is false: a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> ∩ a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> = a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>. (C) is true: run the two deciders one after the other, and say yes if both say yes; both always halt. (D) is true: run the two machines one after the other, and accept if both accept. If the string is in both languages, both halt with yes; if not, rejecting it by running forever is allowed. <strong>Answer: (A), (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2025</b><p>Consider the two lists List I and List II given below:</p><table class="stack"><thead><tr><th>List I</th><th>List II</th></tr></thead><tbody><tr><td data-l="List I">(i) Context free languages</td><td data-l="List II">(a) Closed under union</td></tr><tr><td data-l="List I">(ii) Recursive languages</td><td data-l="List II">(b) Not closed under complementation</td></tr><tr><td data-l="List I">(iii) Regular languages</td><td data-l="List II">(c) Closed under intersection</td></tr></tbody></table><p>For matching of items in List I with those in List II, which of the following option(s) is/are CORRECT?</p><p>(A) (i) – (a), (ii) – (b), and (iii) – (c) (B) (i) – (b), (ii) – (a), and (iii) – (c) (C) (i) – (b), (ii) – (c), and (iii) – (a) (D) (i) – (a), (ii) – (c), and (iii) – (b)</p></div>
+ <div class="text"><p>Context-free languages are closed under union, (a), and not closed under complement, (b), or intersection. Recursive languages are closed under union, (a), and intersection, (c), and complement, so (b) does not fit them. Regular languages are closed under union, (a), and intersection, (c), and complement, so (b) does not fit them either. (A) pairs recursive with (b): wrong. (B) pairs context-free with (b), recursive with (a), regular with (c): all right. (C) pairs context-free with (b), recursive with (c), regular with (a): all right. (D) pairs regular with (b): wrong. <strong>Answer: (B), (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the context-free grammars over the alphabet {a, b, c} given below. S and T are non-terminals.</p><p>G<sub>1</sub>: S → aSb | T, T → cT | ε<br>G<sub>2</sub>: S → bSa | T, T → cT | ε</p><p>The language L(G<sub>1</sub>) ∩ L(G<sub>2</sub>) is</p><p>(A) Finite. (B) Not finite but regular. (C) Context-Free but not regular. (D) Recursive but not context-free.</p></div>
+ <div class="text"><p>L(G<sub>1</sub>) = {a<sup>n</sup>c<sup>m</sup>b<sup>n</sup>} and L(G<sub>2</sub>) = {b<sup>n</sup>c<sup>m</sup>a<sup>n</sup>}, with n, m ≥ 0. A string of G<sub>1</sub> that has an a starts with a, and a string of G<sub>2</sub> that has an a starts with b, since its a’s come with as many b’s in front. So a string in both has no a’s. Then n = 0, and the intersection is c* = {c<sup>m</sup> | m ≥ 0}: infinite, and regular. Two context-free languages can have a regular intersection, or a non-context-free one. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2017</b><p>Consider the following languages over the alphabet Σ = {a, b, c}.<br>Let L<sub>1</sub> = {a<sup>n</sup> b<sup>n</sup> c<sup>m</sup> | m, n ≥ 0} and L<sub>2</sub> = {a<sup>m</sup> b<sup>n</sup> c<sup>n</sup> | m, n ≥ 0}.</p><p>Which of the following are context-free languages?</p><p>I. L<sub>1</sub> ∪ L<sub>2</sub></p><p>II. L<sub>1</sub> ∩ L<sub>2</sub></p><p>(A) I only (B) II only (C) I and II (D) Neither I nor II</p></div>
+ <div class="text"><p>I is context-free, a union of two context-free languages. II is L<sub>1</sub> ∩ L<sub>2</sub> = a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, the standard example of a language that is not context-free. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2011</b><p>Let P be a regular language and Q be a context-free language such that Q ⊆ P. (For example, let P be the language represented by the regular expression p<sup>*</sup>q<sup>*</sup> and Q be {p<sup>n</sup> q<sup>n</sup> | n ∈ ℕ}). Then which of the following is ALWAYS regular?</p><p>(A) P ∩ Q (B) P − Q (C) Σ<sup>*</sup> − P (D) Σ<sup>*</sup> − Q</p></div>
+ <div class="text"><p>(A) P ∩ Q = Q, since Q ⊆ P, and Q need not be regular. (B) Since Q ⊆ P, Q = P − (P − Q). So if P − Q were always regular, Q would be regular too, as the difference of two regular languages; but in the example given, Q = {p<sup>n</sup>q<sup>n</sup>} is not. (C) Σ* − P is the complement of a regular language, so it is always regular. (D) Σ* − Q is the complement of a context-free language, which need not even be context-free. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>Simplify set expressions before using the closure table: L ∪ <span class="ol">L</span> = Σ*, L ∩ <span class="ol">L</span> = ∅, De Morgan’s laws, and (A ∩ L) ∪ (<span class="ol">A</span> ∩ L) = L. Then put in R = Σ* to test whether a mix of a regular and a context-free language is always context-free.</p></div>
+ <div class="box trap"><b>Trap</b><p>Context-free languages are not closed under intersection or complement, but they are closed under intersection with a regular language, and so under L − R. R − L is not safe: with R = Σ* it is the complement of L.</p></div>
+ <div class="box key"><b>Remember</b><p>CFL: closed under union, concatenation, star, reversal and intersection with a regular language; not under intersection or complement. DCFL: closed under complement, not under union or intersection. Recursive: closed under union, intersection and complement. RE: closed under union and intersection, not complement.</p></div>
+</div></section>
+
+<!-- ============ 13 REGULAR OR NOT ============ -->
+<section id="mixed" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 13</p>
+ <h2>Regular or not: mixed questions</h2>
+ <div class="text"><p>Several of the GATE questions in this book mix regular languages with languages that are not regular, and ask what must always be true. They need no machine at all, only the closure facts of “Regular languages and finite automata, made simple” and a habit of testing each claim against simple languages.</p></div>
+ <h3>Test every claim with simple languages</h3>
+ <div class="text"><p>A claim about every language can be broken by one counterexample, and the best ones are the simplest: ∅, Σ*, a finite language, a<sup>n</sup>b<sup>n</sup>, and the complement of a<sup>n</sup>b<sup>n</sup>.</p></div>
+ <table class="stack">
+  <thead><tr><th>Claim</th><th>True?</th><th>Test</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Claim">Every subset of a regular language is regular</td><td data-l="True?">No</td><td data-l="Test">a<sup>n</sup>b<sup>n</sup> ⊆ a*b*; every language is a subset of Σ*</td></tr>
+   <tr><td data-l="Claim">Every finite language is regular</td><td data-l="True?">Yes</td><td data-l="Test">Join its strings with +</td></tr>
+   <tr><td data-l="Claim">A union of two non-regular languages is not regular</td><td data-l="True?">No</td><td data-l="Test">L ∪ <span class="ol">L</span> = Σ*</td></tr>
+   <tr><td data-l="Claim">If L<sub>1</sub> ∪ L<sub>2</sub> is regular, so are L<sub>1</sub> and L<sub>2</sub></td><td data-l="True?">No</td><td data-l="Test">The same example</td></tr>
+   <tr><td data-l="Claim">A union of infinitely many regular languages is regular</td><td data-l="True?">No</td><td data-l="Test">a<sup>n</sup>b<sup>n</sup> is the union of the one-string languages {a<sup>n</sup>b<sup>n</sup>}</td></tr>
+   <tr><td data-l="Claim">The union or intersection of a regular and a non-regular language is not regular</td><td data-l="True?">No</td><td data-l="Test">Σ* ∪ L = Σ* and ∅ ∩ L = ∅ for every L</td></tr>
+   <tr><td data-l="Claim">The complement of a non-regular language is not regular</td><td data-l="True?">Yes</td><td data-l="Test">If <span class="ol">L</span> were regular, L, its complement, would be too</td></tr>
+  </tbody>
+ </table>
+ <div class="box key"><b>GATE 2007</b><p>Which of the following is TRUE?</p><p>(A) Every subset of a regular set is regular. (B) Every finite subset of a non-regular set is regular. (C) The union of two non-regular sets is not regular. (D) Infinite union of finite sets is regular.</p></div>
+ <div class="text"><p>(A) is false: a<sup>n</sup>b<sup>n</sup> is a subset of a*b*. (B) is true: every finite language is regular, whatever language it was taken from. (C) is false: a<sup>n</sup>b<sup>n</sup> and its complement are not regular, but their union is Σ*. (D) is false: a<sup>n</sup>b<sup>n</sup> is the union of the finite sets {a<sup>n</sup>b<sup>n</sup>}, one for each n. <strong>Answer: (B)</strong>.</p></div>
+ <div class="box key"><b>GATE 2020</b><p>Consider the following statements.</p><p>I. If L<sub>1</sub> ∪ L<sub>2</sub> is regular, then both L<sub>1</sub> and L<sub>2</sub> must be regular.</p><p>II. The class of regular languages is closed under infinite union.</p><p>Which of the above statements is/are TRUE?</p><p>(A) I only (B) II only (C) Both I and II (D) Neither I nor II</p></div>
+ <div class="text"><p>I is false: with L<sub>1</sub> = a<sup>n</sup>b<sup>n</sup> and L<sub>2</sub> its complement, L<sub>1</sub> ∪ L<sub>2</sub> = Σ* is regular, but neither L<sub>1</sub> nor L<sub>2</sub> is. II is false: every language is the union of its one-string languages, each of them regular, so closure under infinite union would make every language regular. <strong>Answer: (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2024</b><p>Let L<sub>1</sub>, L<sub>2</sub> be two regular languages and L<sub>3</sub> a language which is not regular. Which of the following statements is/are always TRUE?</p><p>(A) L<sub>1</sub> = L<sub>2</sub> if and only if L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span> = φ (B) L<sub>1</sub> ∪ L<sub>3</sub> is not regular (C) <span class="ol">L<sub>3</sub></span> is not regular (D) <span class="ol">L<sub>1</sub></span> ∪ <span class="ol">L<sub>2</sub></span> is regular</p></div>
+ <div class="text"><p>(A) is false: L<sub>1</sub> ∩ <span class="ol">L<sub>2</sub></span> = ∅ says only that L<sub>1</sub> ⊆ L<sub>2</sub>. With L<sub>1</sub> = ∅ and L<sub>2</sub> = Σ* it holds, yet L<sub>1</sub> ≠ L<sub>2</sub>. (B) is false: with L<sub>1</sub> = Σ*, L<sub>1</sub> ∪ L<sub>3</sub> = Σ*, which is regular. (C) is true: if <span class="ol">L<sub>3</sub></span> were regular, its complement L<sub>3</sub> would be regular too. (D) is true: complements and unions of regular languages are regular. <strong>Answer: (C), (D)</strong>.</p></div>
+ <div class="box key"><b>GATE 2026</b><p>Let L<sub>1</sub> and L<sub>2</sub> be two languages over a finite alphabet, such that L<sub>1</sub> ∩ L<sub>2</sub> and L<sub>2</sub> are regular languages.</p><p>Which of the following statements is/are always true?</p><p>(A) L<sub>1</sub> is regular (B) L<sub>1</sub> ∪ L<sub>2</sub> is regular (C) <span class="ol">L<sub>2</sub></span> is context-free (D) L<sub>1</sub> is context-free</p></div>
+ <div class="text"><p>Take L<sub>2</sub> = ∅. Then L<sub>1</sub> ∩ L<sub>2</sub> = ∅, and both given languages are regular, whatever L<sub>1</sub> is. So L<sub>1</sub> can be any language at all, even one that is not context-free, and L<sub>1</sub> ∪ L<sub>2</sub> = L<sub>1</sub>: (A), (B) and (D) can all fail. (C) is always true: L<sub>2</sub> is regular, so <span class="ol">L<sub>2</sub></span> is regular, and every regular language is context-free. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box key"><b>GATE 2014</b><p>If L<sub>1</sub>={a<sup>n</sup> | n≥ 0} and L<sub>2</sub>={b<sup>n</sup> | n≥ 0}, consider</p><p>(I) L<sub>1</sub>· L<sub>2</sub> is a regular language</p><p>(II) L<sub>1</sub>· L<sub>2</sub>={a<sup>n</sup>b<sup>n</sup> | n≥ 0}</p><p>Which one of the following is CORRECT?</p><p>(A) Only (I) (B) Only (II) (C) Both (I) and (II) (D) Neither (I) nor (II)</p></div>
+ <div class="text"><p>L<sub>1</sub> · L<sub>2</sub> is every a<sup>i</sup> followed by every b<sup>j</sup>: the language a*b*, which is regular, so (I) is true. The counts i and j need not be equal: aab is in L<sub>1</sub> · L<sub>2</sub> but not in {a<sup>n</sup>b<sup>n</sup>}, so (II) is false. Concatenation joins any string of the first language to any string of the second; it does not match their lengths. <strong>Answer: (A)</strong>.</p></div>
+ <div class="box key"><b>GATE 2019</b><p>If L is a regular language over Σ = {a, b}, which one of the following languages is NOT regular?</p><p>(A) L · L<sup>R</sup> = {xy | x ∈ L, y<sup>R</sup> ∈ L} (B) {ww<sup>R</sup> | w ∈ L} (C) Prefix (L) = {x ∈ Σ<sup>*</sup> | ∃ y ∈ Σ<sup>*</sup> such that xy ∈ L} (D) Suffix (L) = {y ∈ Σ<sup>*</sup> | ∃ x ∈ Σ<sup>*</sup> such that xy ∈ L}</p></div>
+ <div class="text"><p>(A) is L · L<sup>R</sup>, the concatenation of two regular languages, since the reversal of a regular language is regular: regular. (C) and (D) are regular: for prefixes, make accepting every state of the DFA from which an accepting state can be reached, and for suffixes, apply the same idea to the reversed language. (B) is not always regular: with L = Σ*, it is {ww<sup>R</sup>}, the even palindromes. To check the second half, a DFA would have to remember all of w, and finitely many states cannot. <strong>Answer: (B)</strong>.</p></div>
+ <h3>The product of two automata</h3>
+ <div class="text"><p>To run two DFAs on the same input at once, use the product: its states are the pairs (state of the first, state of the second), and on each symbol both parts move. With the right accepting pairs, the product accepts the intersection, the union or the difference of the two languages. “Regular languages and finite automata, made simple” builds it in Chapter 3. A product of DFAs with m and n states has mn states, but its minimal DFA can be much smaller.</p></div>
+ <div class="box key"><b>GATE 2008</b><p>Given below are two finite state automata (→ indicates the start state and F indicates a final state)</p><p>Y:</p><table class="stack"><thead><tr><th></th><th>a</th><th>b</th></tr></thead><tbody><tr><td data-l="">→ 1</td><td data-l="a">1</td><td data-l="b">2</td></tr><tr><td data-l="">2 (F)</td><td data-l="a">2</td><td data-l="b">1</td></tr></tbody></table><p>Z:</p><table class="stack"><thead><tr><th></th><th>a</th><th>b</th></tr></thead><tbody><tr><td data-l="">→ 1</td><td data-l="a">2</td><td data-l="b">2</td></tr><tr><td data-l="">2 (F)</td><td data-l="a">1</td><td data-l="b">1</td></tr></tbody></table><p>Which of the following represents the product automaton Z × Y?</p><p>Each option is a table of moves for the states P, Q, R and S. They are set side by side below: each cell gives the state reached on a, then the state reached on b.</p><table class="stack"><thead><tr><th>State</th><th>(A)</th><th>(B)</th><th>(C)</th><th>(D)</th></tr></thead><tbody><tr><td data-l="State">→ P</td><td data-l="(A)">S, R</td><td data-l="(B)">S, Q</td><td data-l="(C)">Q, S</td><td data-l="(D)">S, Q</td></tr><tr><td data-l="State">Q</td><td data-l="(A)">R, S</td><td data-l="(B)">R, S</td><td data-l="(C)">R, S</td><td data-l="(D)">S, R</td></tr><tr><td data-l="State">R (F)</td><td data-l="(A)">Q, P</td><td data-l="(B)">Q, P</td><td data-l="(C)">Q, P</td><td data-l="(D)">Q, P</td></tr><tr><td data-l="State">S</td><td data-l="(A)">Q, P</td><td data-l="(B)">P, Q</td><td data-l="(C)">Q, P</td><td data-l="(D)">Q, P</td></tr></tbody></table></div>
+ <div class="text"><p>Write each state of Z × Y as a pair (state of Z, state of Y). Both 1’s start, so (1, 1) is the start, and both 2’s accept, so (2, 2) is the only accepting pair. On each symbol both parts move:</p></div>
+ <table class="stack">
+  <thead><tr><th>Pair</th><th>On a</th><th>On b</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Pair">→ (1, 1)</td><td data-l="On a">(2, 1)</td><td data-l="On b">(2, 2)</td></tr>
+   <tr><td data-l="Pair">(1, 2)</td><td data-l="On a">(2, 2)</td><td data-l="On b">(2, 1)</td></tr>
+   <tr><td data-l="Pair">(2, 1)</td><td data-l="On a">(1, 1)</td><td data-l="On b">(1, 2)</td></tr>
+   <tr><td data-l="Pair">(2, 2) (F)</td><td data-l="On a">(1, 2)</td><td data-l="On b">(1, 1)</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>In every option, P starts and R accepts, so P = (1, 1) and R = (2, 2). From the start, b leads to (2, 2), so P must go to R on b, and only (A) has that. Reading (A) with P = (1, 1), S = (2, 1), R = (2, 2) and Q = (1, 2), the rows of P, Q and R agree with the table. The row of S is printed Q, P where the product gives P, Q, so (A) is not exact, but it is the only option that comes close, and GATE’s key gives (A). Z tracks whether the length is odd and Y whether the number of b’s is odd, so the product accepts the strings of odd length with an odd number of b’s. <strong>Answer: (A)</strong>.</p></div>
+ <figure><div id="fig-mn"></div><figcaption>GATE 2015’s DFAs. M accepts the strings that end in a, and N those that end in b.</figcaption></figure>
+ <div class="box key"><b>GATE 2015</b><p>Consider the DFAs M and N given above. The number of states in a minimal DFA that accepts the language L(M) ∩ L(N) is ________.</p></div>
+ <div class="text"><p>M is in its accepting state exactly after reading an a, so L(M) is the strings that end in a. Likewise L(N) is the strings that end in b. No string ends in both, so L(M) ∩ L(N) = ∅. The product has 4 pairs, but none accepts, and the minimal DFA for ∅ is a single state that does not accept, with a loop on a and on b. <strong>Answer: 1</strong>.</p></div>
+ <h3>What an operation does to the minimal DFA</h3>
+ <div class="text"><p>Complement swaps the accepting and non-accepting states of a complete DFA. Two strings that one DFA must tell apart, the other must tell apart too, so the minimal DFA of the complement has exactly as many states as the minimal DFA of L. No other operation keeps the number of states for every L.</p></div>
+ <div class="box key"><b>GATE 2021</b><p>Let L ⊆ {0, 1}<sup>*</sup> be an arbitrary regular language accepted by a minimal DFA with k states. Which one of the following languages must necessarily be accepted by a minimal DFA with k states?</p><p>(A) L − {01} (B) L ∪ {01} (C) {0, 1}<sup>*</sup> − L (D) L · L</p></div>
+ <div class="text"><p>(C) keeps k, as shown above. The others fail on small examples, using the state counts of complete DFAs:</p></div>
+ <table class="stack">
+  <thead><tr><th>Option</th><th>Take L</th><th>k</th><th>The new language</th><th>Its states</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Option">(A)</td><td data-l="Take L">{0, 1}*</td><td data-l="k">1</td><td data-l="The new language">Every string except 01</td><td data-l="Its states">4</td></tr>
+   <tr><td data-l="Option">(B)</td><td data-l="Take L">∅</td><td data-l="k">1</td><td data-l="The new language">{01}</td><td data-l="Its states">4</td></tr>
+   <tr><td data-l="Option">(D)</td><td data-l="Take L">Strings ending in 1</td><td data-l="k">2</td><td data-l="The new language">Strings ending in 1 with at least two 1’s</td><td data-l="Its states">3</td></tr>
+  </tbody>
+ </table>
+ <div class="text"><p>For {01}, the minimal DFA needs a start, a state for “read 0”, an accepting state for “read 01”, and a dead state; every string except 01 needs the same four states with the accepting ones swapped. <strong>Answer: (C)</strong>.</p></div>
+ <div class="box trick"><b>Trick</b><p>For an “always true” claim, try ∅ and Σ* first. Putting L = ∅ or L = Σ* into a union or an intersection usually settles the claim at once, as it does for L<sub>1</sub> ∪ L<sub>3</sub> and for L<sub>1</sub> ∩ L<sub>2</sub>.</p></div>
+ <div class="box trap"><b>Trap</b><p>A union, a subset or a superset of non-regular languages can be regular. Only the complement is safe: the complement of a non-regular language is never regular.</p></div>
+ <div class="box key"><b>Remember</b><p>Finite languages are regular. Subsets, infinite unions and unions of non-regular languages may or may not be regular. The complement of L has a minimal DFA with exactly as many states as that of L. The product of DFAs with m and n states has mn states before it is minimized.</p></div>
+</div></section>
+
+<!-- ============ 14 TRICK SHEET ============ -->
+<section id="tricks" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 14</p>
+ <h2>The last-day revision sheet</h2>
+ <div class="text"><p>Every rule and shortcut from this book in one table. Read it the night before the exam.</p></div>
+ <div class="scroll tbl"><table class="stack sheet">
+  <thead><tr><th>Rule</th><th>How to remember it</th></tr></thead>
+  <tbody>
+   <tr><td>CFG</td><td>(V, T, P, S): productions A → α, a single variable on the left. L(G) is the strings of terminals that S derives.</td></tr>
+   <tr><td>Why “context-free”</td><td>A variable is rewritten whatever stands around it. A language is context-free if some CFG generates it.</td></tr>
+   <tr><td>Regular grammars</td><td>Right-linear or left-linear, so every regular language is context-free. a<sup>n</sup>b<sup>n</sup> is context-free but not regular.</td></tr>
+   <tr><td>Reading a grammar</td><td>Read each variable on its own, from the ones that use no other variable upwards. S → XY concatenates, S → X | Y takes the union.</td></tr>
+   <tr><td>Common shapes</td><td>A → aA | ε is a*; A → aA | a is a<sup>+</sup>; A → aAb | ε is a<sup>n</sup>b<sup>n</sup>; A → aAbb | ε is a<sup>n</sup>b<sup>2n</sup>; A → aAa | bAb | a | b | ε is all palindromes.</td></tr>
+   <tr><td>Equal numbers of a’s and b’s</td><td>S → aSbS | bSaS | ε, or S → aB | bA, A → a | aS | bAA, B → b | bS | aBB for the non-empty ones.</td></tr>
+   <tr><td>Testing options</td><td>List the five shortest strings. One witness, a short string in one language but not the other, rules an option out.</td></tr>
+   <tr><td>Edges</td><td>Most wrong options differ only at m &gt; n against m ≥ n, or n ≥ 0 against n ≥ 1. Check the smallest case.</td></tr>
+   <tr><td>Designing a grammar</td><td>Build from the outside in: S → aSb writes a symbol and its partner in one step, and everything later goes between them.</td></tr>
+   <tr><td>Unequal counts</td><td>a<sup>n</sup>b<sup>m</sup>, n ≠ m: S → aSb | A | B, A → aA | a, B → bB | b.</td></tr>
+   <tr><td>Nested and side by side</td><td>a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>: S → aSd | T, T → bTc | ε. a<sup>n</sup>b<sup>n</sup>c<sup>m</sup>d<sup>m</sup>: S → XY. Crossing matches cannot be written.</td></tr>
+   <tr><td>Union, concatenation, star</td><td>S → S<sub>1</sub> | S<sub>2</sub>; S → S<sub>1</sub>S<sub>2</sub>; S → S<sub>1</sub>S | ε.</td></tr>
+   <tr><td>Parse tree</td><td>An inner node and its children are one production; the leaves read from left to right are the string.</td></tr>
+   <tr><td>Counting trees</td><td>Parse trees = leftmost derivations = rightmost derivations. Count leftmost derivations, cutting a branch as soon as it stops matching.</td></tr>
+   <tr><td>Ambiguous</td><td>Some string has two parse trees. One string proves it.</td></tr>
+   <tr><td>Ambiguous shapes</td><td>E → E + E | E * E | id; S → aS | Sa | ε; S → SS | aSb | ε; S → aSbS | bSaS | ε; the dangling else.</td></tr>
+   <tr><td>Not ambiguous</td><td>S → aSb | ε; S → aSbS | ε; E → E + T | T, T → T * F | F, F → id.</td></tr>
+   <tr><td>Dangling-else fix</td><td>Only a matched statement may stand between then and else: S → M | U, M → iEtMeM | a, U → iEtS | iEtMeU.</td></tr>
+   <tr><td>LL(1)</td><td>No two productions of a variable may begin with the same terminal. No ambiguous grammar is LL(1).</td></tr>
+   <tr><td>Inherently ambiguous</td><td>A language all of whose grammars are ambiguous, such as {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}. No algorithm decides whether a grammar is ambiguous.</td></tr>
+   <tr><td>Scoring productions</td><td>If every production adds 0 or more to n<sub>a</sub> − n<sub>b</sub>, so does every string. The productions a derivation cannot avoid give the minimum.</td></tr>
+   <tr><td>Counting variables</td><td>A derivation starts with one variable and ends with none: the variables added are one fewer than the productions used.</td></tr>
+   <tr><td>Useless variables</td><td>Remove the ones that generate no terminal string first, then the unreachable ones.</td></tr>
+   <tr><td>ε-productions</td><td>Find the nullable variables, add every copy that leaves some out, delete A → ε. The result generates L − {ε}.</td></tr>
+   <tr><td>Unit productions</td><td>Replace A → B by the non-unit productions of B and of every variable B reaches.</td></tr>
+   <tr><td>CNF</td><td>A → BC or A → a, plus S → ε if ε is in L. A string of length n takes 2n − 1 steps; the parse tree is binary.</td></tr>
+   <tr><td>GNF</td><td>A → aα, α only variables. A string of length n takes n steps. No left recursion.</td></tr>
+   <tr><td>CYK</td><td>For each substring, the variables that derive it, shortest first. Decides membership in O(n<sup>3</sup>) time.</td></tr>
+   <tr><td>Left recursion</td><td>A → Aα | β becomes A → βA′, A′ → αA′ | ε.</td></tr>
+   <tr><td>PDA</td><td>An ε-NFA with a stack: (Q, Σ, Γ, δ, q<sub>0</sub>, Z<sub>0</sub>, F). A move reads a symbol or none, pops the top and pushes a string.</td></tr>
+   <tr><td>Reading a label</td><td>a, X → YX pushes Y on top of X; a, X → ε pops X; a, X → X leaves the stack alone.</td></tr>
+   <tr><td>Configuration</td><td>(state, input left, stack top first). One move is ⊢.</td></tr>
+   <tr><td>Acceptance</td><td>By final state or by empty stack: the same languages for nondeterministic PDAs.</td></tr>
+   <tr><td>CFG to PDA</td><td>One state, S on the stack. A variable on top: replace it by a right side. A terminal on top: pop it if it matches the input.</td></tr>
+   <tr><td>Reading a PDA</td><td>Ask what the stack counts, then what the last move needs on top: an A means more a’s, the bottom symbol means equal.</td></tr>
+   <tr><td>PDA patterns</td><td>a<sup>n</sup>b<sup>n</sup>: push, pop. ww<sup>R</sup>: push, guess the middle, pop. wcw<sup>R</sup>: push until c, pop. Equal counts in any order: the stack holds the surplus.</td></tr>
+   <tr><td>DPDA</td><td>At most one move in every situation, and no ε-move beside a reading move for the same state and top.</td></tr>
+   <tr><td>The classes</td><td>regular ⊂ DCFL ⊂ CFL. a<sup>n</sup>b<sup>n</sup> and wcw<sup>R</sup> are DCFLs; ww<sup>R</sup> is not.</td></tr>
+   <tr><td>Guessing</td><td>DFA = NFA; DPDA &lt; NPDA; deterministic = nondeterministic Turing machine.</td></tr>
+   <tr><td>DCFL facts</td><td>Closed under complement and ∩ regular; not under ∪, ∩, concatenation, star or reversal. Every DCFL has an unambiguous grammar.</td></tr>
+   <tr><td>{a<sup>n</sup>} ∪ {a<sup>n</sup>b<sup>n</sup>}</td><td>A DCFL, but not LL(k) for any k.</td></tr>
+   <tr><td>Context-free</td><td>Two counts, nested or side by side: a<sup>n</sup>b<sup>m</sup>c<sup>n+m</sup>, a<sup>n</sup>b<sup>m</sup>c<sup>m</sup>d<sup>n</sup>, ww<sup>R</sup>, equal a’s and b’s, the complement of ww.</td></tr>
+   <tr><td>Not context-free</td><td>Three counts or crossing matches: a<sup>n</sup>b<sup>n</sup>c<sup>n</sup>, ww, wcw, a<sup>n</sup>b<sup>m</sup>c<sup>n</sup>d<sup>m</sup>, a<sup>n<sup>2</sup></sup>, a<sup>p</sup> for prime p.</td></tr>
+   <tr><td>One-letter alphabet</td><td>Every context-free language over {a} is regular.</td></tr>
+   <tr><td>Pumping lemma</td><td>z = uvwxy with |vwx| ≤ p, |vx| ≥ 1, uv<sup>i</sup>wx<sup>i</sup>y in L for all i ≥ 0. It only proves that a language is not context-free.</td></tr>
+   <tr><td>CFL closure</td><td>Closed under ∪, concatenation, star, reversal, ∩ regular and − regular; not under ∩ or complement.</td></tr>
+   <tr><td>Recursive and RE</td><td>Recursive: ∪, ∩, complement. RE: ∪ and ∩, not complement.</td></tr>
+   <tr><td>Simplify first</td><td>L ∪ <span class="ol">L</span> = Σ*, De Morgan, (A ∩ L) ∪ (<span class="ol">A</span> ∩ L) = L. Then test with ∅ and Σ*.</td></tr>
+   <tr><td>R − L</td><td>Not always context-free: with R = Σ* it is the complement of L.</td></tr>
+   <tr><td>Regular or not</td><td>Finite: always regular. Subsets, infinite unions and unions of non-regular languages: either way. The complement of a non-regular language: never regular.</td></tr>
+   <tr><td>Product DFA</td><td>States are pairs and both parts move together: mn states before minimizing.</td></tr>
+   <tr><td>Minimal DFA of the complement</td><td>Exactly as many states as that of L. No other operation keeps the count for every L.</td></tr>
+  </tbody>
+ </table></div>
+ <div class="box trick"><b>Trick</b><p>Most questions fall to one of three moves: test the options on the grammar’s shortest strings; count leftmost derivations for parse trees; or ask what one stack can match, two counts nested or side by side, but not three and not crossing.</p></div>
+ <div class="box trap"><b>Trap</b><p>Context-free languages are closed under intersection with a regular language, not with each other, and the complement of a context-free language need not be context-free. The complement of a DCFL always is.</p></div>
+ <div class="box key"><b>Remember</b><p>CFGs and PDAs describe the same languages, the context-free languages. regular ⊂ DCFL ⊂ CFL. In CNF a derivation of a string of length n takes 2n − 1 steps, and a string has as many parse trees as leftmost derivations.</p></div>
+</div></section>
+
+<!-- ============ 15 QUESTIONS ============ -->
+<section id="questions" class="band ch"><div class="wrap">
+ <p class="cn">Chapter 15</p>
+ <h2>40 solved questions</h2>
+ <div class="text"><p>Questions in GATE style, in the order of the chapters. Unless a question says otherwise, S is the start variable, capital letters are variables, and every other symbol is a terminal. Try each one before you open its solution.</p></div>
+
+ <article class="q" id="q1"><h3>Q1 · A string of the grammar <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which string does the grammar S → aSa | bSb | c generate?</p>
+  <ol class="op"><li>(A) abcba</li><li>(B) abcab</li><li>(C) aacbb</li><li>(D) abba</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Each step writes the same symbol at both ends, and the last step writes c in the middle, so every string is a palindrome with one c at its centre. abcba is S ⇒ aSa ⇒ abSba ⇒ abcba. abcab and aacbb are not palindromes, and abba has no c.</p></details></article>
+
+ <article class="q" id="q2"><h3>Q2 · Regular after all <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these grammars generates a regular language?</p>
+  <ol class="op"><li>(A) S → aSb | ε</li><li>(B) S → aSbb | ε</li><li>(C) S → aSa | bSb | ε</li><li>(D) S → aSb | aS | bS | ε</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>In (D), S → aS | bS | ε alone builds every string over {a, b}, one symbol at a time from the left, so L = {a, b}*, which is regular; S → aSb adds nothing new. (A) generates a<sup>n</sup>b<sup>n</sup>, (B) a<sup>n</sup>b<sup>2n</sup> and (C) the even palindromes, none of them regular. A production like S → aSb does not by itself make a language non-regular.</p></details></article>
+
+ <article class="q" id="q3"><h3>Q3 · Strings of length 4 <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many strings of length 4 does the grammar S → aSb | bSa | ε generate?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>A string of length 4 takes two wrapping steps and then S → ε. The outer step writes a…b or b…a, and the inner one ab or ba, so there are 2 × 2 = 4 strings: aabb, abab, baba and bbaa.</p></details></article>
+
+ <article class="q" id="q4"><h3>Q4 · Two variables <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which language does this grammar generate?</p>
+  <pre class="calc">S → AB
+A → aA | ε
+B → bBc | ε</pre>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>n</sup>c<sup>n</sup> | n ≥ 0}</li><li>(B) {a<sup>i</sup>b<sup>n</sup>c<sup>n</sup> | i, n ≥ 0}</li><li>(C) {a<sup>i</sup>b<sup>n</sup>c<sup>n</sup> | i ≥ 1, n ≥ 0}</li><li>(D) {a<sup>n</sup>b<sup>i</sup>c<sup>n</sup> | i, n ≥ 0}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>A generates a*, any number of a’s, and B generates b<sup>n</sup>c<sup>n</sup>. S → AB puts a string of A in front of a string of B: a<sup>i</sup>b<sup>n</sup>c<sup>n</sup>, with i and n free. Witnesses: bc, with i = 0, rules out (C); a, with n = 0, rules out (A) and (D).</p></details></article>
+
+ <article class="q" id="q5"><h3>Q5 · More a’s <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which language does S → aS | aSb | a generate?</p>
+  <ol class="op"><li>(A) {a<sup>m</sup>b<sup>n</sup> | m &gt; n ≥ 0}</li><li>(B) {a<sup>m</sup>b<sup>n</sup> | m ≥ n ≥ 0}</li><li>(C) {a<sup>m</sup>b<sup>n</sup> | m &gt; n ≥ 1}</li><li>(D) {a<sup>n+1</sup>b<sup>n</sup> | n ≥ 0}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>S → aSb writes an a with its b, S → aS an extra a, and the last step, S → a, one more extra a. So every string is a<sup>m</sup>b<sup>n</sup> with m &gt; n, and each such string is made by n steps S → aSb, then m − n − 1 steps S → aS, then S → a. Witnesses: ε is in (B) but not generated; a is generated but not in (C); aaab is generated but not in (D).</p></details></article>
+
+ <article class="q" id="q6"><h3>Q6 · Balanced strings <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these strings does S → aSb | SS | ε generate?</p>
+  <ol class="op"><li>(A) abba</li><li>(B) aabbab</li><li>(C) abbaab</li><li>(D) aabb</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (D)</p>
+  <p>Read a as an opening bracket and b as a closing one: the grammar generates the balanced strings. aabbab is (())(), and aabb is (()). In abba and abbaab, the first three symbols abb already close more brackets than they open.</p></details></article>
+
+ <article class="q" id="q7"><h3>Q7 · Two extra b’s <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which grammar generates {a<sup>n</sup>b<sup>n+2</sup> | n ≥ 0}?</p>
+  <ol class="op"><li>(A) S → aSb | b</li><li>(B) S → aSbb | ε</li><li>(C) S → aSb | bb</li><li>(D) S → aSb | bb | ε</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Build from the outside in: S → aSb writes matched pairs, and the middle must be the two extra b’s, so the last step is S → bb. (A) generates a<sup>n</sup>b<sup>n+1</sup>, (B) a<sup>n</sup>b<sup>2n</sup>, and (D) also generates a<sup>n</sup>b<sup>n</sup>, ε included.</p></details></article>
+
+ <article class="q" id="q8"><h3>Q8 · Between one and two <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which grammar generates {a<sup>i</sup>b<sup>j</sup> | i ≤ j ≤ 2i}?</p>
+  <ol class="op"><li>(A) S → aSb | aS | ε</li><li>(B) S → aSb | Sbb | ε</li><li>(C) S → aSbb | ε</li><li>(D) S → aSb | aSbb | ε</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>In (D), each a is written with one b or with two, so a string with i a’s has from i to 2i b’s, and every number in between is made by choosing how many a’s get two. (A) can write an a with no b: aab is generated, with j &lt; i. (B) writes bb with no a: bb is generated, but 2 ≤ 2 × 0 fails. (C) gives only j = 2i, so ab is missing.</p></details></article>
+
+ <article class="q" id="q9"><h3>Q9 · Adding the counts <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which grammars generate {a<sup>n</sup>b<sup>m</sup>c<sup>n+m</sup> | n, m ≥ 0}?</p>
+  <ol class="op"><li>(A) S → aSc | T, T → bTc | ε</li><li>(B) S → aSc | bSc | ε</li><li>(C) S → aSc | bTc | ε, T → bTc | ε</li><li>(D) S → aSc | bc | ε</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>The b–c pairs must nest inside the a–c pairs. (A) writes the a–c pairs, then T writes b<sup>m</sup>c<sup>m</sup> in the middle. (C) does the same, with the first b–c pair written by S → bTc and the case m = 0 by S → ε. (B) lets an a come after a b: bacc is generated. (D) allows at most one b: bbcc is in the language but not generated.</p></details></article>
+
+ <article class="q" id="q10"><h3>Q10 · Two steps in <span class="meta">MCQ · 1 mark</span></h3>
+  <p>With S → AB, A → aA | a, B → bB | b, what is the sentential form after the first two steps of the leftmost derivation of aabb?</p>
+  <ol class="op"><li>(A) aAB</li><li>(B) AbB</li><li>(C) aAbB</li><li>(D) aaB</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>The leftmost derivation is S ⇒ AB ⇒ aAB ⇒ aaB ⇒ aabB ⇒ aabb: after S ⇒ AB, the leftmost variable A is rewritten by A → aA. AbB comes second in the rightmost derivation, aaB comes third, and aAbB appears in no derivation of aabb after only two steps.</p></details></article>
+
+ <article class="q" id="q11"><h3>Q11 · Counting nodes <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many nodes does the parse tree of aaabbb for S → aSb | ε have, counting the leaf ε?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 11</p>
+  <p>The derivation uses S → aSb three times and S → ε once, so the tree has 4 nodes labelled S. Each of the first three has the leaves a and b, and the last has the single leaf ε: 7 leaves. In all, 4 + 7 = 11 nodes.</p></details></article>
+
+ <article class="q" id="q12"><h3>Q12 · Trees of aaaa <span class="meta">NAT · 2 marks</span></h3>
+  <p>How many parse trees does the string aaaa have in the grammar S → SS | a?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 5</p>
+  <p>The root uses S → SS and splits aaaa into two non-empty parts: 1 + 3, 2 + 2 or 3 + 1. The string a has one tree, aa one, and aaa two, since it splits as 1 + 2 or 2 + 1. So aaaa has 1 × 2 + 1 × 1 + 2 × 1 = 5 trees. For 1 to 5 a’s the counts are 1, 1, 2, 5 and 14, the Catalan numbers.</p></details></article>
+
+ <article class="q" id="q13"><h3>Q13 · Spot the ambiguity <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these grammars are ambiguous?</p>
+  <ol class="op"><li>(A) S → aSb | c</li><li>(B) S → aS | Sb | c</li><li>(C) S → SaS | b</li><li>(D) S → aS | bS | c</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C)</p>
+  <p>(B): acb is S ⇒ aS ⇒ aSb ⇒ acb, with the a written first, and S ⇒ Sb ⇒ aSb ⇒ acb, with the b written first. (C): in babab, the a at the root can be the first a or the second. (A) builds a<sup>n</sup>cb<sup>n</sup> in one way only, and (D) builds each string one symbol at a time from the left, so neither is ambiguous.</p></details></article>
+
+ <article class="q" id="q14"><h3>Q14 · Two values <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the grammar E → E − E | 1 | 2 | 3, the string 3 − 2 − 1 has more than one parse tree. If each tree is evaluated as it groups the string, which values result?</p>
+  <ol class="op"><li>(A) 0 only</li><li>(B) 0 and 2</li><li>(C) 2 only</li><li>(D) 0 and −2</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>The root is E → E − E, and the string splits at either −. Splitting at the second gives (3 − 2) − 1 = 0; splitting at the first gives 3 − (2 − 1) = 2. So the string has two trees, with the values 0 and 2.</p></details></article>
+
+ <article class="q" id="q15"><h3>Q15 · Right recursion <span class="meta">MCQ · 1 mark</span></h3>
+  <p>In the grammar E → T − E | T, T → n, how is n − n − n grouped?</p>
+  <ol class="op"><li>(A) Either way, since the grammar is ambiguous</li><li>(B) As (n − n) − n, and the grammar is not ambiguous</li><li>(C) As n − (n − n), and the grammar is not ambiguous</li><li>(D) As n − (n − n), but the grammar is ambiguous</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>E → T − E puts a single n on the left of the − and everything after it in the E on the right, so the string is n − (n − n). Each E uses T − E exactly when its first n is followed by a −, so every string has one tree. Right recursion, E on the right, groups to the right; E → E − T would group to the left.</p></details></article>
+
+ <article class="q" id="q16"><h3>Q16 · What every string has <span class="meta">MCQ · 2 marks</span></h3>
+  <p>Which statement holds for every string w generated by S → aSb | aaS | ε, where n<sub>a</sub>(w) and n<sub>b</sub>(w) are its numbers of a’s and b’s?</p>
+  <ol class="op"><li>(A) n<sub>a</sub>(w) ≥ n<sub>b</sub>(w), and n<sub>a</sub>(w) − n<sub>b</sub>(w) is even</li><li>(B) n<sub>a</sub>(w) &gt; n<sub>b</sub>(w)</li><li>(C) n<sub>a</sub>(w) = n<sub>b</sub>(w)</li><li>(D) n<sub>a</sub>(w) ≤ 2n<sub>b</sub>(w)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>Score n<sub>a</sub> − n<sub>b</sub>: S → aSb adds 0, S → aaS adds 2, and S → ε adds 0. So every string has n<sub>a</sub> − n<sub>b</sub> ≥ 0 and even. (B) fails on ε. (C) and (D) fail on aa, which has 2 a’s and no b.</p></details></article>
+
+ <article class="q" id="q17"><h3>Q17 · Seven b’s <span class="meta">NAT · 2 marks</span></h3>
+  <p>In the grammar S → aSS | b, a string w has 7 b’s. How many steps does a derivation of w take?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 13</p>
+  <p>Count the S’s in the sentential form. S → aSS replaces one S by two, adding one, and S → b removes one. The count goes from 1 to 0, so there is one more step S → b than S → aSS: 7 steps S → b and 6 steps S → aSS, 13 in all. Each step writes exactly one terminal, so w has length 13.</p></details></article>
+
+ <article class="q" id="q18"><h3>Q18 · Ten a’s <span class="meta">NAT · 2 marks</span></h3>
+  <p>A string w generated by S → aSbS | c has 10 a’s. What is the length of w?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 31</p>
+  <p>Each step S → aSbS writes one a and one b, and replaces one S by two. Each step S → c writes one c and removes one S. The number of S’s goes from 1 to 0, so there is one more c than a’s. So w has 10 a’s, 10 b’s and 11 c’s: 31 symbols.</p></details></article>
+
+ <article class="q" id="q19"><h3>Q19 · Nullable variables <span class="meta">NAT · 1 mark</span></h3>
+  <p>How many variables of this grammar are nullable, that is, derive ε?</p>
+  <pre class="calc">S → AB | a
+A → BC | a
+B → b | ε
+C → AB | c
+D → d | ε</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 2</p>
+  <p>B and D are nullable, through B → ε and D → ε. A → BC needs C to be nullable, and C → AB needs A: each waits for the other, and neither has another way to ε, so neither is nullable. Then S → AB fails too, since A is not nullable. D is never reached from S, but it is still nullable.</p></details></article>
+
+ <article class="q" id="q20"><h3>Q20 · Size of a CNF tree <span class="meta">NAT · 1 mark</span></h3>
+  <p>A parse tree for a grammar in Chomsky normal form has 31 nodes labelled with variables. What is the length of the string it derives?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 16</p>
+  <p>Each variable node is one step of the derivation, and in CNF a string of length n takes 2n − 1 steps: n steps A → a and n − 1 steps A → BC. So 2n − 1 = 31, and n = 16.</p></details></article>
+
+ <article class="q" id="q21"><h3>Q21 · A CYK table <span class="meta">MCQ · 2 marks</span></h3>
+  <p>The grammar G below is in Chomsky normal form. Which variables derive the string abab, and is abab in L(G)?</p>
+  <pre class="calc">S → AB | BC
+A → BA | a
+B → CC | b
+C → AB | a</pre>
+  <ol class="op"><li>(A) None, so abab is not in L(G)</li><li>(B) S and B, so abab is in L(G)</li><li>(C) Only S, so abab is in L(G)</li><li>(D) Only B, so abab is not in L(G)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Fill the table from the shortest substrings up. a is derived by A and C, b by B. ab is A then B, and both S → AB and C → AB apply: {S, C}. ba is B then A or B then C: {A, S}, through A → BA and S → BC. aba splits as ab·a, giving C then C, so B → CC: {B}. bab splits as b·ab, giving B then C, so S → BC, and as ba·b, giving A then B: {S, C}. Finally abab splits as a·bab, giving C then C, and as ab·ab, also C then C: {B}, while aba·b gives B then B, which nothing derives. Only B derives abab, so S does not, and abab is not in L(G).</p></details></article>
+
+ <article class="q" id="q22"><h3>Q22 · Useless variables <span class="meta">NAT · 2 marks</span></h3>
+  <p>After every useless variable, and every production that uses one, is removed from this grammar, how many productions are left?</p>
+  <pre class="calc">S → aA | bB | c
+A → aA | a
+B → bB
+C → cS | c</pre>
+  <details open><summary>Solution</summary><p class="ans">Answer: 4</p>
+  <p>First the variables that derive no string of terminals: every production of B contains B again, so B never finishes. Removing B takes S → bB and B → bB with it. Next the unreachable ones: from S → aA | c only A can be reached, so C goes, with C → cS and C → c. What is left is S → aA | c and A → aA | a: 4 productions, and the language, c together with a<sup>n</sup> for n ≥ 2, is unchanged.</p></details></article>
+
+ <article class="q" id="q23"><h3>Q23 · The stack after aaab <span class="meta">MCQ · 1 mark</span></h3>
+  <p>The PDA for a<sup>n</sup>b<sup>n</sup> of Chapter 8 pushes an A for each a and pops one for each b, starting with Z on the stack. What does the stack hold, top first, after it reads aaab?</p>
+  <ol class="op"><li>(A) AAAZ</li><li>(B) AZ</li><li>(C) AAZ</li><li>(D) Z</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The three a’s push three A’s, AAAZ, and the b pops one, leaving AAZ, with the PDA in q<sub>1</sub>. Two more b’s would bring Z back to the top, and the ε-move to the accepting state would then accept aaabbb.</p></details></article>
+
+ <article class="q" id="q24"><h3>Q24 · Two for one <span class="meta">MCQ · 2 marks</span></h3>
+  <p>A PDA has start state q<sub>0</sub>, start stack symbol Z and the single accepting state q<sub>2</sub>, and these moves:</p>
+  <pre class="calc">δ(q<sub>0</sub>, a, Z) = (q<sub>0</sub>, AAZ)
+δ(q<sub>0</sub>, a, A) = (q<sub>0</sub>, AAA)
+δ(q<sub>0</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, ε, Z) = (q<sub>2</sub>, Z)</pre>
+  <p>Which language does it accept by final state?</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>2n</sup> | n ≥ 0}</li><li>(B) {a<sup>2n</sup>b<sup>n</sup> | n ≥ 1}</li><li>(C) {a<sup>n</sup>b<sup>n</sup> | n ≥ 1}</li><li>(D) {a<sup>n</sup>b<sup>2n</sup> | n ≥ 1}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>Each a pushes two A’s, since AAZ and AAA leave two new A’s on top, and each b pops one. q<sub>2</sub> is reached only when Z is back on top after at least one b, so the b’s are exactly twice the a’s, and n ≥ 1: abb is accepted, aabb is not. ε is not accepted, since q<sub>0</sub> does not accept, which rules out (A).</p></details></article>
+
+ <article class="q" id="q25"><h3>Q25 · Emptying the stack <span class="meta">NAT · 2 marks</span></h3>
+  <p>A PDA with start state q<sub>0</sub> and start stack symbol Z accepts by empty stack, with these moves:</p>
+  <pre class="calc">δ(q<sub>0</sub>, a, Z) = (q<sub>0</sub>, AZ)
+δ(q<sub>0</sub>, a, A) = (q<sub>0</sub>, AA)
+δ(q<sub>0</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, ε, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, ε, Z) = (q<sub>1</sub>, ε)</pre>
+  <p>How many strings of length 7 does it accept?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 3</p>
+  <p>The a’s push A’s, and the first b moves to q<sub>1</sub>, where each b pops an A. The ε-moves can then pop the A’s that are left and Z itself, so the stack can be emptied whenever the b’s did not run out of A’s. The PDA accepts a<sup>n</sup>b<sup>m</sup> with 1 ≤ m ≤ n. For length 7: a<sup>6</sup>b, a<sup>5</sup>b<sup>2</sup> and a<sup>4</sup>b<sup>3</sup>, 3 strings.</p></details></article>
+
+ <article class="q" id="q26"><h3>Q26 · Facts about PDAs <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) For nondeterministic PDAs, acceptance by final state and acceptance by empty stack give the same class of languages</li><li>(B) A move of a PDA may read no input symbol</li><li>(C) The stack of a PDA can hold at most as many symbols as the PDA has states</li><li>(D) Every DFA can be turned into a PDA that never pushes onto its stack and accepts the same language</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(A) is true: each kind of acceptance can be changed into the other. (B) is true: such a move is an ε-move. (D) is true: turn each move of the DFA on a symbol a into the move a, Z → Z, which leaves the stack alone. (C) is false: the stack has no limit, which is what lets a PDA count.</p></details></article>
+
+ <article class="q" id="q27"><h3>Q27 · The middle marker <span class="meta">MCQ · 1 mark</span></h3>
+  <p>A PDA for {wcw<sup>R</sup> | w ∈ {a, b}*} pushes each symbol it reads, a or b, onto a stack that starts as Z, until it reads c; then it pops one matching symbol for each symbol it reads. On the input abbcbba, what does the stack hold, top first, just before the c is read?</p>
+  <ol class="op"><li>(A) baZ</li><li>(B) abbZ</li><li>(C) bbaZ</li><li>(D) Z</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>The symbols go on in the order a, b, b, so the last one read is on top: bbaZ. After the c, the input bba pops b, b and a in turn, and Z is on top again when the input ends, so abbcbba is accepted. No guessing was needed, so this PDA is deterministic.</p></details></article>
+
+ <article class="q" id="q28"><h3>Q28 · The surplus <span class="meta">NAT · 1 mark</span></h3>
+  <p>The PDA of Chapter 9 for equal numbers of a’s and b’s keeps the surplus on its stack: on a, it pops a B if one is on top and otherwise pushes an A, and on b it does the same the other way round. After it reads aabbbba, how many symbols are on the stack above the bottom symbol Z?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 1</p>
+  <p>Follow the stack, top first: a gives AZ, a AAZ, b AZ, b Z, b BZ, b BBZ, and a BZ. One B is left: aabbbba has one more b than a’s.</p></details></article>
+
+ <article class="q" id="q29"><h3>Q29 · Deterministic or not <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Which of these languages are deterministic context-free?</p>
+  <ol class="op"><li>(A) {a<sup>i</sup>b<sup>j</sup>c<sup>k</sup> | i = j or j = k}</li><li>(B) {ww<sup>R</sup> | w ∈ {a, b}*}</li><li>(C) {a<sup>n</sup>b<sup>m</sup> | n ≠ m}</li><li>(D) {a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> | n, m ≥ 0}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C), (D)</p>
+  <p>(C): push the a’s and pop one for each b; accept at the end unless the stack is exactly back at the bottom. Nothing is guessed. (D): push the a’s, pop one for each b, check that the bottom is back on top, then read the c’s. That needs no guess either. (B) needs the middle to be guessed. (A) is inherently ambiguous, and every deterministic context-free language has an unambiguous grammar, so it is not one.</p></details></article>
+
+ <article class="q" id="q30"><h3>Q30 · Keeping it deterministic <span class="meta">MCQ · 2 marks</span></h3>
+  <p>This PDA is deterministic:</p>
+  <pre class="calc">δ(q<sub>0</sub>, a, Z) = (q<sub>0</sub>, AZ)
+δ(q<sub>0</sub>, a, A) = (q<sub>0</sub>, AA)
+δ(q<sub>0</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, b, A) = (q<sub>1</sub>, ε)
+δ(q<sub>1</sub>, ε, Z) = (q<sub>2</sub>, Z)</pre>
+  <p>After which added move is it still deterministic?</p>
+  <ol class="op"><li>(A) δ(q<sub>0</sub>, ε, A) = (q<sub>1</sub>, A)</li><li>(B) δ(q<sub>1</sub>, a, Z) = (q<sub>0</sub>, AZ)</li><li>(C) δ(q<sub>0</sub>, b, Z) = (q<sub>2</sub>, Z)</li><li>(D) δ(q<sub>1</sub>, b, A) = (q<sub>2</sub>, A)</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (C)</p>
+  <p>Look for two moves from the same state and the same top that could both apply. (A) is an ε-move from q<sub>0</sub> with A on top, beside the moves on a and on b from q<sub>0</sub> with A on top. (B) reads a from q<sub>1</sub> with Z on top, beside the ε-move from q<sub>1</sub> with Z on top. (D) gives q<sub>1</sub> a second move on b with A on top. (C) reads b from q<sub>0</sub> with Z on top, where there is only a move on a and no ε-move, so no choice arises.</p></details></article>
+
+ <article class="q" id="q31"><h3>Q31 · Deterministic languages <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which statement is true?</p>
+  <ol class="op"><li>(A) Every context-free language is accepted by some DPDA</li><li>(B) The complement of every deterministic context-free language is deterministic context-free</li><li>(C) The union of two deterministic context-free languages is always deterministic context-free</li><li>(D) Some DPDA that accepts by empty stack accepts {a}*</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>(B) is true: swap the accepting states once the DPDA reads every input to its end. (A) is false: ww<sup>R</sup> is accepted by no DPDA. (C) is false: a<sup>n</sup>b<sup>n</sup>c<sup>m</sup> and a<sup>m</sup>b<sup>n</sup>c<sup>n</sup> are deterministic, but their union is inherently ambiguous. (D) is false: once its stack is empty a DPDA can read nothing more, so it cannot accept both a and aa.</p></details></article>
+
+ <article class="q" id="q32"><h3>Q32 · Which are context-free? <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these languages are context-free?</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>2n</sup>c<sup>m</sup> | n, m ≥ 0}</li><li>(B) {a<sup>n</sup>b<sup>n</sup>c<sup>2n</sup> | n ≥ 0}</li><li>(C) {a<sup>m</sup>b<sup>n</sup> | m ≠ n}</li><li>(D) {a<sup>m</sup>b<sup>n</sup>c<sup>m</sup>d<sup>n</sup> | m, n ≥ 0}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (C)</p>
+  <p>(A) has the grammar S → Sc | T, T → aTbb | ε: T matches each a with two b’s, and S adds the c’s. (C) has S → aSb | A | B with A → aA | a and B → bB | b. (B) ties three counts together, and in (D) the a–c and b–d matches cross, so neither is context-free.</p></details></article>
+
+ <article class="q" id="q33"><h3>Q33 · One letter <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Which of these languages over {a} is context-free?</p>
+  <ol class="op"><li>(A) {a<sup>n<sup>2</sup></sup> | n ≥ 0}</li><li>(B) {a<sup>2n</sup> | n ≥ 0}</li><li>(C) {a<sup>p</sup> | p is prime}</li><li>(D) {a<sup>2<sup>n</sup></sup> | n ≥ 0}</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>Over a one-letter alphabet every context-free language is regular. (B) is the even-length strings, (aa)*, which is regular. The other three have gaps between their lengths that grow without limit, so they are not regular, and so not context-free.</p></details></article>
+
+ <article class="q" id="q34"><h3>Q34 · Pumping up <span class="meta">NAT · 1 mark</span></h3>
+  <p>In the pumping lemma for context-free languages, a string z of length 20 is written as uvwxy with |vx| = 2. What is the length of uv<sup>3</sup>wx<sup>3</sup>y?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 24</p>
+  <p>uv<sup>3</sup>wx<sup>3</sup>y has two more copies of v and two more of x than z: 20 + 2 × 2 = 24.</p></details></article>
+
+ <article class="q" id="q35"><h3>Q35 · ww and its complement <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Let L = {ww | w ∈ {a, b}*}. Which statement is true?</p>
+  <ol class="op"><li>(A) L and its complement are both context-free</li><li>(B) L is not context-free, but its complement is</li><li>(C) L is context-free, but its complement is not</li><li>(D) Neither L nor its complement is context-free</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B)</p>
+  <p>ww is not context-free: the first half would have to come off the stack in the order it went on. Its complement is: a string fails to be of the form ww exactly when it has odd length, or when it splits into two odd-length pieces whose middle symbols differ, and Chapter 11 gives a grammar for that.</p></details></article>
+
+ <article class="q" id="q36"><h3>Q36 · Always context-free <span class="meta">MSQ · 2 marks</span></h3>
+  <p>Let L be a context-free language and R a regular language over the same alphabet. Which of these are always context-free?</p>
+  <ol class="op"><li>(A) R − L</li><li>(B) L ∩ R</li><li>(C) L − R</li><li>(D) (L ∪ R)*</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (B), (C), (D)</p>
+  <p>(B): run a PDA for L and a DFA for R side by side. (C) is L ∩ <span class="ol">R</span>, and <span class="ol">R</span> is regular. (D): R is context-free, so L ∪ R is, and so is its star. (A) can fail: with R = Σ*, R − L is the complement of L, which need not be context-free.</p></details></article>
+
+ <article class="q" id="q37"><h3>Q37 · Where two languages meet <span class="meta">MCQ · 1 mark</span></h3>
+  <p>Let L<sub>1</sub> = {a<sup>n</sup>b<sup>m</sup> | n ≤ m} and L<sub>2</sub> = {a<sup>n</sup>b<sup>m</sup> | n ≥ m}. What is L<sub>1</sub> ∩ L<sub>2</sub>?</p>
+  <ol class="op"><li>(A) {a<sup>n</sup>b<sup>n</sup> | n ≥ 0}, which is context-free but not regular</li><li>(B) A regular language</li><li>(C) A language that is not context-free</li><li>(D) ∅</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A)</p>
+  <p>A string in both has n ≤ m and n ≥ m, so n = m: the intersection is a<sup>n</sup>b<sup>n</sup>, context-free and not regular. Two context-free languages can meet in a context-free language, a regular one or neither; here it is the first.</p></details></article>
+
+ <article class="q" id="q38"><h3>Q38 · A product <span class="meta">NAT · 2 marks</span></h3>
+  <p>M<sub>1</sub> accepts the strings over {a, b} with an even number of a’s, and M<sub>2</sub> the strings whose length is a multiple of 3. How many states does the minimal DFA for L(M<sub>1</sub>) ∩ L(M<sub>2</sub>) have?</p>
+  <details open><summary>Solution</summary><p class="ans">Answer: 6</p>
+  <p>The product’s states are the pairs (number of a’s mod 2, length mod 3): 2 × 3 = 6, and (0, 0) alone accepts. No two can be merged. Two pairs with different lengths mod 3 are told apart by enough b’s to bring one of them to a multiple of 3. Two pairs with the same length but different numbers of a’s are told apart by the same b’s, which leave one with an even number of a’s and the other with an odd one.</p></details></article>
+
+ <article class="q" id="q39"><h3>Q39 · Regular or not <span class="meta">MSQ · 1 mark</span></h3>
+  <p>Which of these statements are true?</p>
+  <ol class="op"><li>(A) The union of a regular language and a non-regular language can be regular</li><li>(B) Every subset of a finite language is regular</li><li>(C) The intersection of two non-regular languages is never regular</li><li>(D) If L is not regular, its complement is not regular</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (A), (B), (D)</p>
+  <p>(A): Σ* ∪ L = Σ* for every L. (B): a subset of a finite language is finite, so regular. (D): if the complement were regular, L, its complement, would be regular too. (C) is false: a<sup>n</sup>b<sup>n</sup> and its complement are not regular, and their intersection is ∅.</p></details></article>
+
+ <article class="q" id="q40"><h3>Q40 · Keeping two states <span class="meta">MCQ · 1 mark</span></h3>
+  <p>L, the strings over {0, 1} that end in 0, has a minimal DFA with 2 states. Which of these languages also has a minimal DFA with exactly 2 states?</p>
+  <ol class="op"><li>(A) L − {0}</li><li>(B) L ∪ {1}</li><li>(C) L · L</li><li>(D) {0, 1}* − L</li></ol>
+  <details open><summary>Solution</summary><p class="ans">Answer: (D)</p>
+  <p>The complement swaps the accepting states and keeps the number of states. Each of the others needs 3. (A), the strings that end in 0 except 0 itself, must tell the empty string from 1: appending 0 gives 0, which is not accepted, and 10, which is. In (B), the empty string must be told apart from a string such as 01: 1 is accepted after the empty string but not after 01. (C), the strings that end in 0 and have at least two 0’s, needs different states for ε, 0 and 00: appending 0 is accepted after 0 but not after ε, and of the three, only 00 itself is accepted.</p></details></article>
+</div></section>
+
+<footer class="band"><div class="wrap text">
+ <p>Every answer in this book was checked by a script: the GATE questions and the 40 solved questions were worked again by a program that builds the strings each grammar generates, counts parse trees through leftmost derivations, runs pushdown automata through every configuration under both kinds of acceptance, tests them for determinism, fills CYK tables, and builds, minimizes and compares finite automata, and every example in the chapters was worked out by the same program. The drawings were read back in a browser and checked against the same grammars and automata.</p>
+</div></footer>
+
+<script src="../../book.js"></script>
+<script>
+{
+const {svg,tx,head}=BK;
+const $=id=>document.getElementById(id);
+const put=(id,html)=>{const el=$(id);if(el)el.innerHTML=html;};
+const r1=n=>Math.round(n*10)/10;
+const mono='font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const centre=id=>{for(const s of $(id)?.querySelectorAll('svg')||[])s.style.margin='0 auto';};
+const line=(x1,y1,x2,y2,st)=>`<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" style="${st}"/>`;
+const rect=(x,y,wd,h,st,rx=0)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}"${rx?` rx="${rx}"`:''} style="${st}"/>`;
+const sm=(x,y,s,a='middle',st='')=>tx(x,y,s,a,'sm',st);
+const strong=c=>`opacity:1;font-weight:700;fill:${c}`;
+const num=(x,y,s,a='middle',c='currentColor')=>tx(x,y,s,a,'sm',`${mono};opacity:1;font-weight:700;fill:${c}`);
+const badge=(x,y,n,c='var(--blue)')=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="9" style="fill:${c}"/>`+tx(x,y+4,String(n),'middle','ix','opacity:1;fill:var(--bg);font-weight:700');
+const swatch=(x,y,c,st='')=>rect(x,y-10,12,12,`fill:${c}${st?';'+st:''}`,3);
+/* an invisible hover target that shows a tooltip */
+const hit=(x,y,wd,h,t)=>`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" style="fill:transparent"><title>${t}</title></rect>`;
+const ehit=(p,q,t)=>`<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}" style="stroke:transparent;stroke-width:16"><title>${t}</title></line>`;
+const vhit=(p,t,r=20)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:transparent"><title>${t}</title></circle>`;
+/* a horizontal bar starting at x0, rounded at its right end */
+const hbar=(x0,y,len,h,c)=>{const r=Math.min(4,len,h/2),e=x0+len;return `<path d="M${r1(x0)} ${r1(y)}H${r1(e-r)}A${r} ${r} 0 0 1 ${r1(e)} ${r1(y+r)}V${r1(y+h-r)}A${r} ${r} 0 0 1 ${r1(e-r)} ${r1(y+h)}H${r1(x0)}Z" style="fill:${c}"/>`;};
+
+const R0=16;
+const GOLD='var(--gold)';
+const SOLID='stroke:currentColor;stroke-width:1.8';
+const FAINT='stroke:currentColor;stroke-opacity:.3;stroke-width:1.5';
+const TREE='stroke:var(--gold);stroke-width:3.6;stroke-linecap:round';
+const BLUE='stroke:var(--blue);stroke-width:2.6';
+const REDD='stroke:var(--red);stroke-width:2.2;stroke-dasharray:6 4';
+const DASH='stroke:currentColor;stroke-width:1.6;stroke-dasharray:6 5;opacity:.75';
+/* a vertex: a circle with its name; o.f fill, o.c ring colour, o.sw ring width, o.r radius */
+const nd=(p,t,o={})=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${o.r||R0}" class="bl" style="${o.f?`fill:${o.f};`:''}${o.c?`stroke:${o.c};`:''}stroke-width:${o.sw||1.8}"/>`+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.st||''));
+/* the segment p-q with both ends pulled in by r */
+const trim=(p,q,r=R0)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]);return [p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,q[0]-Math.cos(a)*r,q[1]-Math.sin(a)*r,a];};
+const ed=(p,q,st=SOLID,r=R0)=>{const [x1,y1,x2,y2]=trim(p,q,r);return line(x1,y1,x2,y2,st);};
+/* a straight arrow from vertex p to vertex q */
+const ar=(p,q,c='currentColor',sw=1.8,r=R0)=>{const [x1,y1,x2,y2,a]=trim(p,q,r);return line(x1,y1,x2-Math.cos(a)*6,y2-Math.sin(a)*6,`stroke:${c};stroke-width:${sw}`)+head(x2,y2,a,c);};
+/* a curve from vertex p to vertex q, bowed sideways by k; an arrow head at q unless noHead */
+const bow=(p,q,k,c='currentColor',st='',noHead=false,r=R0)=>{
+ const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),cx=(p[0]+q[0])/2+dy/L*k,cy=(p[1]+q[1])/2-dx/L*k;
+ const at=n=>{const l=Math.hypot(cx-n[0],cy-n[1]);return [n[0]+(cx-n[0])/l*r,n[1]+(cy-n[1])/l*r];};
+ const s=at(p),e=at(q),a=Math.atan2(e[1]-cy,e[0]-cx),ex=noHead?e[0]:e[0]-Math.cos(a)*6,ey=noHead?e[1]:e[1]-Math.sin(a)*6;
+ return `<path d="M${r1(s[0])} ${r1(s[1])}Q${r1(cx)} ${r1(cy)} ${r1(ex)} ${r1(ey)}" style="fill:none;stroke:${c};stroke-width:1.8${st?';'+st:''}"/>`+(noHead?'':head(e[0],e[1],a,c));};
+/* a legend entry: a short line in style st, then its name */
+const key=(x,y,st,t)=>line(x,y-4,x+30,y-4,st)+sm(x+38,y,t,'start','opacity:1');
+/* an edge weight on a small pill that hides the edge under it */
+const wl=(x,y,t,c='currentColor',bg='var(--bg)')=>{const s=String(t),wd=s.length*7.8+9,halo=bg==='halo';return (halo?'':rect(x-wd/2,y-9,wd,18,`fill:${bg}`,5))+tx(x,y+4.5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}${halo?';paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round':''}`);};
+/* a distance in a small box */
+const dbox=(x,y,t,c='var(--blue)')=>{const s=String(t),wd=s.length*8+12;return rect(x-wd/2,y-10,wd,20,`fill:var(--bg);stroke:${c};stroke-width:1.4`,5)+tx(x,y+5,s,'middle','sm',`${mono};opacity:1;font-weight:700;fill:${c}`);};
+const mid=(p,q,t=.5)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+/* the point d to the side of the middle of p-q */
+const side=(p,q,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=mid(p,q);return [m[0]-(q[1]-p[1])/L*d,m[1]+(q[0]-p[0])/L*d];};
+/* a table cell: a box with a number in it */
+const cell=(x,y,wd,h,t,o={})=>rect(x,y,wd,h,`fill:${o.f||'var(--bg)'};stroke:${o.c||'currentColor'};stroke-opacity:${o.so??.3};stroke-width:${o.sw||1}`,o.rx||0)+(t===''?'':tx(x+wd/2,y+h/2+5,String(t),'middle','sm',`${mono};font-size:14px;opacity:1;${o.b?'font-weight:700;':''}fill:${o.tc||'currentColor'}`));
+const pill=(x,y,wd,h,t,st,tst='')=>rect(x-wd/2,y-h/2,wd,h,st,h/2)+tx(x,y+4.5,t,'middle','sm',`${mono};opacity:1;${tst}`);
+const ord=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+/* a spot d from node p for a small label, as far as possible from the edges that meet p (their other ends nb) */
+const freeSpot=(p,nb,d=20)=>{const A=nb.map(q=>Math.atan2(q[1]-p[1],q[0]-p[0]));let best=0,bs=-1;
+ for(const c of [Math.PI/4,0,-Math.PI/4,3*Math.PI/4,Math.PI,-3*Math.PI/4]){const m=Math.min(...A.map(a=>Math.abs(((c-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)),9);if(m>bs+1e-6){bs=m;best=c;}}
+ return [p[0]+d*Math.cos(best),p[1]+d*Math.sin(best)];};
+const and=a=>a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+
+/* tints: blue, gold, green, red */
+const TB='var(--tb)',TG='var(--tg)',TN='var(--tn)',TR='var(--tr)';
+/* a bracket from x1 to x2 at height y, its ends bent towards the drawing (dir 1: down, −1: up) */
+const brace=(x1,x2,y,dir,c='currentColor')=>`<path d="M${r1(x1)} ${r1(y+5*dir)}V${r1(y)}H${r1(x2)}V${r1(y+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+/* the same, standing up: from y1 to y2 at x, its ends bent towards the drawing (dir 1: right, −1: left) */
+const vbrace=(x,y1,y2,dir,c='currentColor')=>`<path d="M${r1(x+5*dir)} ${r1(y1)}H${r1(x)}V${r1(y2)}H${r1(x+5*dir)}" style="fill:none;stroke:${c};stroke-width:1.3;stroke-opacity:.8"/>`;
+const pdot=(x,y,c)=>`<circle cx="${r1(x)}" cy="${r1(y)}" r="4.5" style="fill:${c};stroke:var(--bg);stroke-width:2"/>`;
+/* a row of bit cells; f(i, bit) may give f fill, s stroke, so stroke opacity, sw stroke width, d dashes, c text colour, b bold, o text opacity */
+const bits=(x,y,s,cw,h,f=()=>({}))=>[...s].map((ch,i)=>{const q=f(i,ch)||{};
+ return rect(x+i*cw,y,cw,h,`fill:${q.f||'var(--bg)'};stroke:${q.s||'currentColor'};stroke-opacity:${q.so??.35};stroke-width:${q.sw||1}${q.d?';stroke-dasharray:'+q.d:''}`)
+  +tx(x+i*cw+cw/2,y+h/2+5.5,ch,'middle','sm',`${mono};font-size:15px;opacity:${q.o??1};${q.b?'font-weight:700;':''}fill:${q.c||'currentColor'}`);}).join('');
+/* a time line going down at x, from y1 to y2 */
+const tline=(x,y1,y2,c='currentColor')=>line(x,y1,x,y2-6,`stroke:${c};stroke-width:2`)+head(x,y2,Math.PI/2,c);
+/* a cross marking a lost frame or ACK */
+const lost=(x,y)=>line(x-6,y-6,x+6,y+6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round')+line(x-6,y+6,x+6,y-6,'stroke:var(--red);stroke-width:2.6;stroke-linecap:round');
+/* a tick mark: drawn, so that no font is needed */
+const tick=(x,y,c='var(--green)')=>`<path d="M${r1(x-6)} ${r1(y)}L${r1(x-2)} ${r1(y+4)}L${r1(x+6)} ${r1(y-5)}" style="fill:none;stroke:${c};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`;
+
+
+const OK='var(--green)',BAD='var(--red)';
+/* a linear scale: value v0 sits at x0 and v1 at x1 */
+const sc=(v0,v1,x0,x1)=>v=>x0+(v-v0)*(x1-x0)/(v1-v0);
+/* a field of a header grid: a box with its name, and a tooltip */
+const field=(x,y,wd,h,t,tip,f='var(--bg)',dash=false)=>rect(x,y,wd,h,`fill:${f};stroke:currentColor;stroke-opacity:.55;stroke-width:1.2${dash?';stroke-dasharray:5 4':''}`)+tx(x+wd/2,y+h/2+4.5,t,'middle','sm','opacity:1')+hit(x,y,wd,h,tip);
+const legend=(x,y,items)=>{let s='',xx=x;for(const [f,t,wd] of items){s+=swatch(xx,y,f,'stroke:currentColor;stroke-opacity:.55')+sm(xx+18,y,t,'start','opacity:1');xx+=wd;}return s;};
+/* a header drawn 32 bits wide: rows of [name, bits, tip, fill]; o.cw px per bit, o.x0, o.y0, o.h row height; returns svg body and the y below it */
+const hdrGrid=(rows,o)=>{const {cw,x0,y0,h}=o;let b='';
+ for(const k of [0,8,16,24,31])b+=tx(x0+(k+.5)*cw,y0-8,String(k),'middle','ix','opacity:.8');
+ rows.forEach((r,i)=>{let x=x0;const y=y0+i*h;b+=tx(x0-6,y+h/2+4,String(i*4),'end','ix','opacity:.8');
+  for(const [t,n,tip,f,dash] of r){b+=field(x,y,n*cw,h,t,tip,f,dash);x+=n*cw;}});
+ return [b,y0+rows.length*h];};
+/* a message between two time lines: an arrow from (x1, y1) to (x2, y2) in colour c, with one or two lines of label at fraction f along it, on a halo */
+const halo=c=>`opacity:1;fill:${c};paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round`;
+const msg=(x1,y1,x2,y2,l1,l2,c,f=.5,dy=0)=>{const p=mid([x1,y1],[x2,y2],f);
+ return ar([x1,y1],[x2,y2],c,1.8,0)+(l1?tx(p[0],p[1]+(l2?-4:4)+dy,l1,'middle','sm',halo(c)+';font-weight:700'):'')+(l2?tx(p[0],p[1]+12+dy,l2,'middle','sm',`${mono};font-size:12px;`+halo(c)):'');};
+/* a state name beside a time line, at height y */
+const stl=(x,y,t,a,c='currentColor')=>tx(x,y,t,a,'sm',`opacity:1;font-size:12px;fill:${c}`);
+/* chart axes: x from x0 to x1 at y = yb, y from yb up to yt */
+const axes=(x0,x1,yb,yt,c='currentColor')=>line(x0,yb,x1,yb,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`)+line(x0,yb,x0,yt,`stroke:${c};stroke-width:1.4;stroke-opacity:.7`);
+const poly=(pts,st)=>`<polyline points="${pts.map(p=>p.map(r1).join(',')).join(' ')}" style="fill:none;${st}"/>`;
+/* ---------- this book’s own helpers: states, arrows and boxes ---------- */
+/* a polyline arrow through the points, its head at the last */
+const par=(pts,c='currentColor',sw=1.8,dash=false)=>{const n=pts.length,p=pts[n-2],q=pts[n-1],a=Math.atan2(q[1]-p[1],q[0]-p[0]),e=[q[0]-Math.cos(a)*6,q[1]-Math.sin(a)*6];
+ return poly([...pts.slice(0,-1),e],`stroke:${c};stroke-width:${sw}${dash?';stroke-dasharray:5 4':''}`)+head(q[0],q[1],a,c);};
+/* a state of an automaton: o.r its radius, o.acc the inner ring of an accepting state, o.f its fill, o.c its outline, o.ts its text style */
+const RS=17;
+const state=(p,t,o={})=>{const r=o.r||RS,c=o.c||'currentColor';return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" style="fill:${o.f||'var(--bg)'};stroke:${c};stroke-width:1.8"/>`
+ +(o.acc?`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r-4}" style="fill:none;stroke:${c};stroke-width:1.4"/>`:'')+(t===''?'':tx(p[0],p[1]+5,t,'middle','lab',o.ts||''));};
+/* the arrow from nowhere into the start state p, coming from the left */
+const into=(p,r=RS,len=20,c='currentColor')=>line(p[0]-r-len,p[1],p[0]-r-6,p[1],`stroke:${c};stroke-width:1.8`)+head(p[0]-r,p[1],0,c);
+/* an edge between two states and a loop on one, drawn by the library with this book’s radius */
+const E=(a,b,t,o={})=>BK.edge(a,b,t,{r:RS,...o});
+const LP=(p,t,o={})=>BK.loop(p,t,{r:RS,...o});
+/* the same, dashed: for the arrows of a state that is deleted */
+const dashed=s=>s.replace(/class="w" style="stroke:/g,'class="w" style="stroke-dasharray:5 4;stroke:');
+/* a name with a subscript, such as q0 */
+const SB=(s,k)=>`${s}<tspan dy="4" style="font-size:10px">${k}</tspan>`;
+const MONO=`${mono};opacity:1`;
+const BOLD='opacity:1;font-weight:700';
+/* the label of one machine in a figure of several, such as (A) */
+const plab=(x,y,t)=>tx(x,y,t,'start','lab','font-weight:700');
+/* ---------- parse trees ---------- */
+/* a parse tree from nested arrays, such as ['S', ['a'], ['S', ['ε']], ['b']]. Leaves are dx apart from x0, levels dy apart from y0,
+   and each parent sits midway over its first and last child. o.hl(path, label) may return {f, c, tc, sw} to colour a node,
+   o.he(path) a style for the line into a node, o.tip(node) a tooltip. A node’s path is the string of its child indices from the root.
+   Returns [svg body, nodes], each node {t, x, y, d, path, kids, yield}. */
+const isVarL=s=>/^[A-Z]/.test(s);
+const ptree=(t,o={})=>{const dx=o.dx||34,dy=o.dy||44,x0=o.x0??20,y0=o.y0??22,r=o.r||12,ink=o.ink||'currentColor',fill=o.fill||TB,tink=o.tink||ink;
+ let k=0;const nodes=[];
+ const lay=(n,d,path)=>{const kids=n.slice(1).map((c,i)=>lay(c,d+1,path+i));
+  const x=kids.length?(kids[0].x+kids[kids.length-1].x)/2:x0+(k++)*dx;
+  const me={t:n[0],x,y:y0+d*dy,d,path,kids,yield:kids.length?kids.map(c=>c.yield).join(''):(n[0]==='ε'?'':n[0])};nodes.push(me);return me;};
+ lay(t,0,'');
+ const top=n=>isVarL(n.t)?r:13,bot=n=>isVarL(n.t)?r:6;
+ let e='',v='';
+ for(const n of nodes){
+  for(const c of n.kids)e+=line(n.x,n.y+bot(n),c.x,c.y-top(c),(o.he&&o.he(c.path))||`stroke:${ink};stroke-width:1.4;stroke-opacity:.6`);
+  const hl=(o.hl&&o.hl(n.path,n.t))||{};
+  if(isVarL(n.t))v+=`<circle cx="${r1(n.x)}" cy="${r1(n.y)}" r="${r}" style="fill:${hl.f||fill};stroke:${hl.c||ink};stroke-width:${hl.sw||1.5}"/>`+tx(n.x,n.y+5,n.t,'middle','sm',`opacity:1;font-weight:700;fill:${hl.tc||tink}`);
+  else if(n.t==='ε')v+=tx(n.x,n.y+5,'ε','middle','sm',`opacity:.85;font-style:italic;fill:${hl.tc||ink}`);
+  else v+=(hl.f?rect(n.x-12,n.y-11,24,22,`fill:${hl.f}`,6):'')+tx(n.x,n.y+5,n.t,'middle','sm',`${mono};opacity:1;font-weight:700;font-size:15px;fill:${hl.tc||ink}`);
+  if(o.tip){const s=o.tip(n);if(s)v+=vhit([n.x,n.y],s,14);}}
+ return [e+v,nodes];};
+/* the production a tree node used, such as S → aSb, or S → ε */
+const prodOf=n=>n.t+' → '+(n.kids.length?n.kids.map(c=>c.t).join(''):'');
+/* two-line loop labels, above a state (dir −1) or below it (dir 1) */
+const lab2=(p,a,b,dir=-1,c='currentColor')=>{const y1=dir<0?p[1]-53:p[1]+47,st=`opacity:1;font-weight:600;fill:${c}`;return tx(p[0],y1,a,'middle','sm',st)+tx(p[0],y1+16,b,'middle','sm',st);};
+/* ---------- hero: the parse tree of aabb for S → aSb | ε, and the stack of a PDA reading aabb (on the dark band) ---------- */
+{const W='#fff',INK='#10131a',LB='#dbe6fb',LA='#f5e2b0';
+ const pairCol={'0':LA,'2':LA,'10':LB,'12':LB};
+ const [tb,ns]=ptree(['S',['a'],['S',['a'],['S',['ε']],['b']],['b']],{x0:26,dx:34,y0:28,dy:44,r:13,ink:W,fill:LB,tink:INK,
+  hl:(p,t)=>pairCol[p]?{tc:pairCol[p]}:null,
+  tip:n=>isVarL(n.t)?`This S used ${prodOf(n)}${n.kids.length>1?`, writing an a and its b in the same step`:''}; it derives ${n.yield||'ε'}`:null});
+ let b=tb+tx(94,212,'S → aSb | ε','middle','sm',`${MONO};font-weight:700;fill:${W}`);
+ /* the stack, top first, before any input and after each symbol of aabb */
+ const xs=[262,306,350,394,438],cw=30,ch=22,yb=150,st=['Z','AZ','AAZ','AZ','Z'],rd=['','a','a','b','b'],op=['start','push','push','pop','pop'];
+ b+=tx(350,30,'the stack while reading aabb','middle','sm',`opacity:1;fill:${W}`);
+ xs.forEach((x,k)=>{const s=[...st[k]].reverse();
+  s.forEach((c,i)=>{const y=yb-i*ch;b+=rect(x-cw/2,y,cw,ch,`fill:${c==='Z'?LA:LB};stroke:${INK};stroke-width:1`,3)+tx(x,y+16,c,'middle','sm',`${MONO};font-weight:700;fill:${INK}`);});
+  b+=tx(x,yb+44,rd[k]||'–','middle','sm',`${MONO};font-weight:700;fill:${W}`)+tx(x,yb+62,op[k],'middle','ix',`opacity:1;fill:${W}`);
+  b+=hit(x-cw/2-4,yb-3*ch,cw+8,4*ch+50,k?`After ${'aabb'.slice(0,k)}: the ${rd[k]} ${op[k]==='push'?'pushed':'popped'} an A, and the stack holds ${st[k]}, top first`:'At the start the stack holds only Z, the bottom symbol');});
+ b+=tx(232,yb+44,'read','end','ix',`opacity:1;fill:${W}`);
+ put('hero',svg('0 0 460 230','On the left, the parse tree of aabb for the grammar S → aSb | ε. The root S has the children a, S and b; that S has the children a, S and b; the last S has the single child ε. The outer a and b come from the same step, and so do the inner a and b. On the right, the stack of a pushdown automaton reading aabb, top first: Z at the start, then AZ after a, AAZ after the second a, AZ after the first b and Z after the second b. Each a pushes an A and each b pops one.',b));
+ centre('hero');}
+
+/* ---------- Chapter 4: the parse tree of aab ---------- */
+{const [tb,ns]=ptree(['S',['A',['a'],['A',['a']]],['B',['b']]],{x0:170,dx:60,y0:26,dy:46,r:13,tip:n=>isVarL(n.t)?`${n.t} uses ${prodOf(n)} and derives ${n.yield}`:null});
+ let b=tb;
+ const leaves=ns.filter(n=>!n.kids.length).sort((p,q)=>p.x-q.x);
+ leaves.forEach(n=>b+=line(n.x,n.y+9,n.x,182,'stroke:currentColor;stroke-width:1.2;stroke-opacity:.45;stroke-dasharray:3 4'));
+ b+=bits(leaves[0].x-30,184,'aab',60,30,()=>({f:TG}))+tx(leaves[0].x-38,204,'yield','end','sm','opacity:1');
+ put('fig-tree',svg('0 0 460 230','The parse tree of aab for the grammar S → AB, A → aA | a, B → b. The root S has the children A and B. That A has the children a and A, and the lower A has the single child a. B has the single child b. Dashed lines take the three leaves down to the string they spell, a, a and b.',b,460));
+ centre('fig-tree');}
+
+/* ---------- Chapter 4: the two parse trees of aabbab, GATE 2007 ---------- */
+{const tip=n=>isVarL(n.t)?`${n.t} uses ${prodOf(n)} and derives ${n.yield}`:null,hl=p=>p==='11'?{f:TG,c:GOLD,sw:2.4}:null;
+ const [t1]=ptree(['S',['a'],['B',['a'],['B',['b']],['B',['b'],['S',['a'],['B',['b']]]]]],{x0:30,dx:30,y0:24,dy:36,tip,hl});
+ const [t2]=ptree(['S',['a'],['B',['a'],['B',['b'],['S',['b'],['A',['a']]]],['B',['b']]]],{x0:274,dx:30,y0:24,dy:36,tip,hl});
+ let b=t1+t2+line(230,14,230,206,'stroke:currentColor;stroke-opacity:.2;stroke-width:1');
+ b+=tx(105,228,'first b: B → b','middle','sm',BOLD)+tx(349,228,'first b: B → bS','middle','sm',BOLD);
+ put('fig-2007',svg('0 0 460 240','Two parse trees of aabbab for GATE 2007’s grammar. In both, S → aB and then B → aBB. On the left, the first of the two B’s, highlighted, uses B → b, and the second uses B → bS, with S → aB and B → b. On the right, the first B, highlighted, uses B → bS, with S → bA and A → a, and the second B uses B → b.',b,460));
+ centre('fig-2007');}
+
+/* ---------- Chapter 4: the two parse trees of abb, GATE 2026 ---------- */
+{const tip=n=>isVarL(n.t)?`${n.t} uses ${prodOf(n)}${n.yield?` and derives ${n.yield}`:', deriving ε'}`:(n.path==='2'?'The b written with the a, by the same production S → aSbS':null),hl=p=>p==='2'?{f:TG,tc:'currentColor'}:null;
+ const [t1]=ptree(['S',['a'],['S',['b'],['S',['ε']]],['b'],['S',['ε']]],{x0:44,dx:34,y0:26,dy:44,tip,hl});
+ const [t2]=ptree(['S',['a'],['S',['ε']],['b'],['S',['b'],['S',['ε']]]],{x0:280,dx:34,y0:26,dy:44,tip,hl});
+ let b=t1+t2+line(230,14,230,166,'stroke:currentColor;stroke-opacity:.2;stroke-width:1');
+ b+=tx(112,190,'a’s b is the second b','middle','sm',BOLD)+tx(348,190,'a’s b is the first b','middle','sm',BOLD);
+ put('fig-2026',svg('0 0 460 202','Two parse trees of abb for the grammar S → aSbS | bS | ε. Both start with S → aSbS, whose b is highlighted. On the left, the S between a and that b uses S → bS and then S → ε, so the highlighted b is the second b of the string, and the last S uses S → ε. On the right, the S between a and b uses S → ε, so the highlighted b is the first b, and the last S uses S → bS and then S → ε.',b,460));
+ centre('fig-2026');}
+
+/* ---------- Chapter 5: two parse trees for id + id * id ---------- */
+{const tip=n=>isVarL(n.t)?`${n.t} uses ${prodOf(n)} and derives ${n.yield.replace(/([+*])/g,' $1 ')}`:null,hl=p=>p==='1'?{f:TG}:null;
+ const [t1]=ptree(['E',['E',['id']],['+'],['E',['E',['id']],['*'],['E',['id']]]],{x0:36,dx:34,y0:26,dy:40,tip,hl});
+ const [t2]=ptree(['E',['E',['E',['id']],['+'],['E',['id']]],['*'],['E',['id']]],{x0:288,dx:34,y0:26,dy:40,tip,hl});
+ let b=t1+t2+line(230,14,230,150,'stroke:currentColor;stroke-opacity:.2;stroke-width:1');
+ b+=tx(104,178,'id + (id * id)','middle','sm',`${MONO};font-weight:700`)+tx(356,178,'(id + id) * id','middle','sm',`${MONO};font-weight:700`);
+ b+=tx(104,198,'2 + 3 × 4 = 14','middle','sm','opacity:.85')+tx(356,198,'(2 + 3) × 4 = 20','middle','sm','opacity:.85');
+ put('fig-amb',svg('0 0 460 210','Two parse trees for id + id * id in the grammar E → E + E | E * E | id. On the left, the root uses E → E + E, and its right E uses E → E * E, so the tree groups the string as id + (id * id): with 2, 3 and 4, that is 14. On the right, the root uses E → E * E, and its left E uses E → E + E, so the tree groups it as (id + id) * id, which is 20. The operator at each root is highlighted: it is done last.',b,460));
+ centre('fig-amb');}
+
+/* ---------- Chapter 7: the CNF parse tree of aabb ---------- */
+{const two=new Set(['','1','10']);
+ const [tb]=ptree(['S',['A',['a']],['C',['S',['A',['a']],['B',['b']]],['B',['b']]]],{x0:146,dx:56,y0:24,dy:40,
+  hl:(p,t)=>isVarL(t)?(two.has(p)?{f:TB,c:'var(--blue)'}:{f:TG,c:GOLD}):null,
+  tip:n=>isVarL(n.t)?`${n.t} uses ${prodOf(n)}: ${n.kids.length===2?'two variables':'one terminal'}`:null});
+ let b=tb+legend(110,214,[[TB,'A → BC: 3 nodes',140],[TG,'A → a: 4 nodes',130]]);
+ put('fig-cnf',svg('0 0 460 230','The parse tree of aabb for the grammar S → AC | AB, C → SB, A → a, B → b. The root S uses S → AC; A uses A → a; C uses C → SB; that S uses S → AB; its A and B use A → a and B → b; the last B uses B → b. Three nodes, S, C and the inner S, use a production with two variables, and four nodes, two A’s and two B’s, use a production with one terminal: 7 steps for a string of length 4.',b,460));
+ centre('fig-cnf');}
+/* ---------- Chapter 8: a PDA for a^n b^n with n ≥ 1 ---------- */
+{const q=[[70,84],[230,84],[390,84]],n=[SB('q',0),SB('q',1),SB('q',2)];
+ let b=into(q[0])+LP(q[0],'')+lab2(q[0],'a, Z → AZ','a, A → AA')+E(q[0],q[1],'b, A → ε',{lo:-13})+LP(q[1],'b, A → ε')+E(q[1],q[2],'ε, Z → Z',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,n[i],{acc:i===2}));
+ const tip=['q0, the start: each a pushes an A, on Z or on another A','q1: each b pops an A','q2, accepting: reached by an ε-move when Z is back on top, so the b’s matched the a’s'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-pda',svg('0 0 460 112','A pushdown automaton with three states. q0 is the start; it loops on a, Z → AZ and a, A → AA, pushing an A for each a. On b, A → ε it goes to q1, which loops on b, A → ε, popping an A for each b. On ε, Z → Z it goes to q2, the accepting state.',b,460));
+ centre('fig-pda');}
+
+/* ---------- Chapter 8: GATE 2021’s PDA ---------- */
+{const q=[[85,76],[195,76],[305,76],[415,76]],n=[0,1,2,3].map(k=>SB('q',k));
+ let b=into(q[0])+tx(q[0][0]-RS-26,81,'start','end','sm','opacity:1');
+ b+=E(q[0],q[1],'ε, ε → #',{lo:-13})+LP(q[1],'a, ε → A')+E(q[1],q[2],'ε, ε → ε',{lo:-13})+LP(q[2],'b, A → ε')+E(q[2],q[3],'ε, A → A',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,n[i],{acc:i===3}));
+ const tip=['q0, the start: its only move pushes #, the bottom marker, without reading','q1: each a pushes an A','q2: each b pops an A','q3, the only accepting state: entered only with an A on top, and it has no moves'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-2021',svg('0 0 460 104','GATE 2021’s pushdown automaton. From the start q0, the move ε, ε → # goes to q1. q1 loops on a, ε → A. The move ε, ε → ε goes from q1 to q2, which loops on b, A → ε. The move ε, A → A goes from q2 to q3, the accepting state.',b,460));
+ centre('fig-2021');}
+
+/* ---------- Chapter 8: GATE 2023’s PDA, accepting by empty stack ---------- */
+{const s=[110,84],p=[340,84],q=[225,204];
+ let b=into(s)+LP(s,'')+lab2(s,'a/⊥/A⊥','a/A/AA')+E(s,p,'b/A/ε',{lo:-13})+LP(p,'b/A/ε');
+ b+=E(s,q,'ε/A/ε',{lo:22})+E(p,q,'ε/A/ε',{lo:-22})+LP(q,'',{a:90})+lab2(q,'ε/A/ε','ε/⊥/ε',1);
+ b+=state(s,'s')+state(p,'p')+state(q,'q');
+ b+=vhit(s,'s, the start: each a pushes an A; the first b pops an A and moves to p')+vhit(p,'p: each further b pops an A')+vhit(q,'q: pops every A, then ⊥, without reading; it is entered only with an A on top');
+ put('fig-2023',svg('0 0 460 284','GATE 2023’s pushdown automaton with states s, p and q, s the start. s loops on a/⊥/A⊥ and a/A/AA. The move b/A/ε goes from s to p, and p loops on b/A/ε. The move ε/A/ε goes from s to q and from p to q. q loops on ε/A/ε and ε/⊥/ε. A label c/X/γ reads c with X on top, pops X and pushes γ.',b,460));
+ centre('fig-2023');}
+
+/* ---------- Chapter 9: a PDA for ww^R ---------- */
+{const q=[[90,84],[260,84],[410,84]],n=[SB('q',0),SB('q',1),SB('q',2)];
+ let b=into(q[0])+LP(q[0],'')+lab2(q[0],'a, X → aX','b, X → bX')+E(q[0],q[1],'ε, X → X',{lo:-13})+LP(q[1],'')+lab2(q[1],'a, a → ε','b, b → ε')+E(q[1],q[2],'ε, Z → Z',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,n[i],{acc:i===2}));
+ const tip=['q0, the start: pushes each symbol it reads, whatever is on top','q1: pops one matching symbol for each symbol read; the ε-move into it is the guess that the middle has come','q2, accepting: reached when Z is back on top'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-wwr',svg('0 0 460 112','A pushdown automaton for ww reversed. The start q0 loops on a, X → aX and b, X → bX, pushing each symbol, where X is any stack symbol. The move ε, X → X goes to q1, guessing the middle. q1 loops on a, a → ε and b, b → ε, popping a matching symbol for each symbol read. The move ε, Z → Z goes to q2, the accepting state.',b,460));
+ centre('fig-wwr');}
+
+/* ---------- Chapter 9: GATE 2015’s NPDA ---------- */
+{const q=[[85,84],[255,84],[410,84]],n=[SB('q',0),SB('q',1),SB('q',2)];
+ let b=into(q[0])+LP(q[0],'')+lab2(q[0],'1, Z → 1Z','0, Z → 0Z')+E(q[0],q[1],'0/1/ε, Z → Z')+LP(q[1],'')+lab2(q[1],'0, 1Z → Z','1, 0Z → Z')+E(q[1],q[2],'ε, ⊥ → ε');
+ q.forEach((p,i)=>b+=state(p,n[i],{acc:i===2}));
+ const tip=['q0, the start: pushes each symbol it reads','q1: on 0 pops a 1, and on 1 pops a 0; the move into it reads one symbol, 0 or 1, or none','q2, accepting: reached by popping ⊥'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-2015',svg('0 0 460 122','GATE 2015’s NPDA, where Z stands for any stack symbol. The start q0 loops on 1, Z → 1Z and 0, Z → 0Z, pushing each symbol read. The move 0/1/ε, Z → Z goes to q1, reading 0, 1 or nothing. q1 loops on 0, 1Z → Z and 1, 0Z → Z, popping a 1 on 0 and a 0 on 1. The move ε, ⊥ → ε goes to q2, the accepting state.',b,460));
+ centre('fig-2015');}
+
+/* ---------- Chapter 10: GATE 2016’s PDA ---------- */
+{const q=[[90,84],[250,84],[400,84]],n=['s','m','f'];
+ let b=into(q[0])+LP(q[0],'')+lab2(q[0],'a, X/XX','a, Z/XZ')+E(q[0],q[1],'b, X/ε',{lo:-13})+LP(q[1],'b, X/ε')+E(q[1],q[2],'ε, Z/Z',{lo:-13});
+ q.forEach((p,i)=>b+=state(p,n[i],{acc:i!==1}));
+ const tip=['s, the start, accepting: each a pushes an X, on Z or on another X','m: each b pops an X','f, accepting: reached by an ε-move when Z is back on top'];
+ q.forEach((p,i)=>b+=vhit(p,tip[i]));
+ put('fig-2016',svg('0 0 460 112','GATE 2016’s pushdown automaton, its states named s, m and f from the left. s is the start, and s and f accept. s loops on a, X/XX and a, Z/XZ. The move b, X/ε goes from s to m, which loops on b, X/ε. The move ε, Z/Z goes from m to f.',b,460));
+ centre('fig-2016');}
+/* ---------- Chapter 11: why the pumping lemma holds: a variable repeated on one path ---------- */
+{const nodeV=(p,t,f,c)=>`<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="12" style="fill:${f};stroke:${c};stroke-width:1.6"/>`+tx(p[0],p[1]+5,t,'middle','sm',`opacity:1;font-weight:700`);
+ const S=[230,22],A1=[230,84],A2=[230,138],yb=196,X=[30,110,190,270,350,430];
+ const tri=(apex,x1,x2,f,c,sw=1.4)=>`<path d="M${apex[0]} ${apex[1]+12}L${x1} ${yb}H${x2}Z" style="fill:${f};stroke:${c};stroke-width:${sw};stroke-linejoin:round"/>`;
+ let b=tri(S,X[0],X[5],'var(--bg)','currentColor')+tri(A1,X[1],X[4],TB,'var(--blue)',1.6)+tri(A2,X[2],X[3],TG,GOLD,1.6);
+ b+=line(S[0],S[1]+12,A1[0],A1[1]-12,DASH)+line(A1[0],A1[1]+12,A2[0],A2[1]-12,DASH);
+ b+=nodeV(S,'S','var(--bg)','currentColor')+nodeV(A1,'A','var(--bg)','var(--blue)')+nodeV(A2,'A','var(--bg)',GOLD);
+ 'uvwxy'.split('').forEach((c,i)=>{b+=brace(X[i]+3,X[i+1]-3,yb+8,-1)+tx((X[i]+X[i+1])/2,yb+28,c,'middle','sm',`${MONO};font-weight:700;font-size:15px`);});
+ b+=brace(X[1]+3,X[4]-3,yb+42,-1,'var(--blue)')+tx(230,yb+60,'the upper A yields vwx','middle','sm','opacity:1;fill:var(--blue);font-weight:700');
+ b+=brace(X[2]+3,X[3]-3,yb+74,-1,GOLD)+tx(230,yb+92,'the lower A yields w','middle','sm','opacity:1;font-weight:700');
+ b+=vhit(S,'The root, the start variable: it yields the whole string uvwxy',16)+vhit(A1,'The upper A, on a longest path: its subtree yields vwx',16)+vhit(A2,'The lower A, on the same path: its subtree yields w. Putting the upper subtree in its place repeats v and x; putting it in place of the upper one removes them',16);
+ put('fig-pump',svg('0 0 460 300','A parse tree drawn as a large triangle under the root S, whose leaves spell u, v, w, x and y from left to right. On one path from the root, the variable A appears twice. The upper A’s subtree, a smaller triangle, yields vwx; the lower A’s subtree, inside it, yields w.',b,460));
+ centre('fig-pump');}
+
+/* ---------- Chapter 12: the classes of languages, each inside the next ---------- */
+{const supT=s=>{let o='',up=false;for(const part of s.split(/(\^[A-Za-z0-9])/)){if(!part)continue;if(part[0]==='^'){o+=`<tspan dy="-5" style="font-size:10px">${part.slice(1)}</tspan>`;up=true;}else{o+=up?`<tspan dy="5">${part}</tspan>`:part;up=false;}}return o;};
+ const bands=[['Recursively enumerable','','A Turing machine halts with yes on every string of the language; on other strings it may run forever'],
+  ['Recursive','a^nb^nc^n','A Turing machine decides it, halting on every input. aⁿbⁿcⁿ is recursive but not context-free'],
+  ['Context-free','ww^R','A grammar or a PDA. ww reversed is context-free but not deterministic'],
+  ['Deterministic context-free','a^nb^n','A DPDA. aⁿbⁿ is deterministic context-free but not regular'],
+  ['Regular','a*','A DFA. a* is regular but not finite'],
+  ['Finite','{ab}','A finite language, such as {ab}']];
+ let b='';
+ bands.forEach(([name,ex,tip],i)=>{const x=10+26*i,y=10+34*i,w=440-52*i,h=260-42*i;
+  b+=rect(x,y,w,h,`fill:${i%2?TB:'var(--bg)'};stroke:currentColor;stroke-opacity:.5;stroke-width:1.3`,10);
+  b+=tx(x+12,y+22,name,'start','sm',BOLD)+(ex?tx(x+w-12,y+22,supT(ex),'end','sm',`${MONO};font-weight:700`):'');
+  b+=hit(x,y,w,30,`${name}: ${tip}`);});
+ put('fig-hier',svg('0 0 460 280','Six nested boxes, each class of languages inside the next. From the outside in: recursively enumerable; recursive, with the example aⁿbⁿcⁿ; context-free, with ww reversed; deterministic context-free, with aⁿbⁿ; regular, with a*; and finite, with {ab}. Each example is in its own class but in no smaller one.',b,460));
+ centre('fig-hier');}
+
+/* ---------- Chapter 13: GATE 2015’s DFAs M and N ---------- */
+{const draw=(s,f,x,y,name)=>{let b=plab(s[0]-62,s[1]-58,name)+into(s)+LP(s,y)+E(s,f,x,{lo:-13})+LP(f,x)+E(f,s,y,{bend:-30});
+  b+=state(s,'')+state(f,'',{acc:true});
+  b+=vhit(s,`${name}’s start state: reached again after every ${y}`)+vhit(f,`${name}’s accepting state: reached after every ${x}, so ${name} accepts the strings that end in ${x}`);return b;};
+ const b=draw([70,95],[190,95],'a','b','M')+draw([300,95],[420,95],'b','a','N');
+ put('fig-mn',svg('0 0 460 170','GATE 2015’s two DFAs, each with a start state and an accepting state. In M, the start loops on b and goes to the accepting state on a; the accepting state loops on a and goes back to the start on b. N is the same with a and b swapped: the start loops on a and goes to the accepting state on b, which loops on b and goes back on a.',b,460));
+ centre('fig-mn');}
+}
+</script>
+</body>
+</html>
