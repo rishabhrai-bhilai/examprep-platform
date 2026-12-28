@@ -453,5 +453,15 @@ export const BOOKS = [
     chapters: { 'Undecidability': '' },
     summary: 'Decision problems as languages, deciders and recognizers, problems with a fixed answer, the halting problem and why no machine decides it, mapping reductions and which properties travel along them, Rice’s theorem used in two steps and which properties of a language are RE, questions about a limited number of steps, what can be decided about regular languages, about context-free languages and about deterministic PDAs, accepting histories, Post’s correspondence problem and the questions about grammars that it settles, the decidability table for all six classes with a method for any question about it, and P, NP, NP-complete and NP-hard, with a reduction from 3-SAT to independent set worked in full and the tricks that make each question quick. The 23 past GATE questions on undecidability are worked in full.',
     stats: ['10 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-dm-logic',
+    branch: 'CS',
+    subject: 'Discrete Mathematics',
+    title: 'Mathematical logic, made simple',
+    file: '/book-content/cs/dm/logic.html',
+    chapters: { 'Mathematical Logic': '' },
+    summary: 'Propositions, the connectives and their truth tables, the order of the connectives and which of them are commutative and associative, the many English ways of saying “if”, “only if” and “unless”, the converse, inverse and contrapositive, tautologies, contradictions and contingencies and the quick hunt for a false row, the laws of logic and how to compare formulas, CNF and DNF read off a truth table, complete sets of connectives, valid arguments, the rules of inference and the two famous mistakes, truth-tellers and liars, predicates and the quantifiers “for all” and “there exists”, translating English sentences with one quantifier and with two, “exactly one” and “everyone else”, the order of quantifiers drawn as a grid, the laws that move quantifiers, and models, domains and induction, with the tricks that make each question quick. The 41 past GATE questions on mathematical logic are worked in full.',
+    stats: ['12 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
