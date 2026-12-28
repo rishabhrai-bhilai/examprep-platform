@@ -443,5 +443,15 @@ export const BOOKS = [
     chapters: { 'CSL, RS, RES, LBA & TM': '' },
     summary: 'Turing machines, their moves and configurations, designing machines with marks and passes and counting their moves, computing functions, the variants of the Turing machine and why none adds power, two stacks and the universal machine, recursive and recursively enumerable languages, deciders, recognizers and dovetailing, a language and its complement, linear bounded automata, context-sensitive grammars and the Chomsky hierarchy, closure properties of all six classes, countable and uncountable sets and the diagonal argument, telling quickly whether a language is regular, telling whether it is context-free, and a method for placing any language in its class, with the tricks that make each question quick. The 34 past GATE questions on the chapter whose hardest part is Turing machines and the classes of languages are worked in full.',
     stats: ['10 chapters', 'Trick sheet', '40 solved questions']
+  },
+  {
+    id: 'cs-toc-undec',
+    branch: 'CS',
+    subject: 'Theory of Computation',
+    title: 'Undecidability and reductions, made simple',
+    file: '/book-content/cs/toc/undecidability.html',
+    chapters: { 'Undecidability': '' },
+    summary: 'Decision problems as languages, deciders and recognizers, problems with a fixed answer, the halting problem and why no machine decides it, mapping reductions and which properties travel along them, Rice’s theorem used in two steps and which properties of a language are RE, questions about a limited number of steps, what can be decided about regular languages, about context-free languages and about deterministic PDAs, accepting histories, Post’s correspondence problem and the questions about grammars that it settles, the decidability table for all six classes with a method for any question about it, and P, NP, NP-complete and NP-hard, with a reduction from 3-SAT to independent set worked in full and the tricks that make each question quick. The 23 past GATE questions on undecidability are worked in full.',
+    stats: ['10 chapters', 'Trick sheet', '40 solved questions']
   }
 ]
